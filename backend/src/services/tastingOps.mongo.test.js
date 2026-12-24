@@ -290,6 +290,52 @@ describeWithMongo('what the host does to a tasting (real MongoDB)', () => {
       expect(second.body).toMatchObject({ revealed: ['C'], complete: true, tasting: { status: 'revealed' } });
     });
 
+    /** What every write of a tasting leaves behind, as another request would find it the moment it has landed. */
+    const afterEachWrite = async (run, look) => {
+      const real = Tasting.findOneAndUpdate;
+      const spy = jest.spyOn(Tasting, 'findOneAndUpdate').mockImplementation((...args) => {
+        const query = real.apply(Tasting, args);
+        const pending = { lean() { query.lean(); return pending; }, then: (resolve, reject) => query.exec().then(async (doc) => { await look(); return doc; }).then(resolve, reject) };
+        return pending;
+      });
+      try { return await run(); } finally { spy.mockRestore(); }
+    };
+
+    test.each([
+      ['reveals it', (id) => api('POST', `/${id}/reveal`, HOST, { all: true })],
+      ['takes it out', async (id) => {
+        const { flight } = (await api('GET', `/${id}`, HOST)).body.tasting;
+        await api('POST', `/${id}/reveal`, HOST, { letters: ['A', 'B'] });
+        return api('DELETE', `/${id}/wines/${flight.find((row) => row.letter === 'C').id}`, HOST);
+      }],
+    ])('the last hidden wine and the end of the evening are one write, so nobody comes in between and reads the whole table: the host %s', async (_, ends) => {
+      const id = await newTasting({ mode: 'blind', seats: 2 });
+      const code = await openLink(id);
+      await api('POST', '/join', ANNA, { code });
+      await api('POST', '/join', BEN, { code });
+      await api('POST', `/${id}/start`, HOST);
+      await api('PUT', `/${id}/entries/A`, ANNA, { score: 90, note: 'quince' });
+      const found = [];
+      const res = await afterEachWrite(() => ends(id), async () => {
+        const { status, wines, tasters } = await Tasting.findById(id).lean();
+        found.push([status, wines.filter((wine) => !wine.revealedAt).length === 0, tasters.some((row) => row.state === 'waiting')]);
+      });
+      expect(res).toMatchObject({ status: 200, body: { complete: true, tasting: { status: 'revealed', counts: { waiting: 0 } } } });
+      expect(found.filter(([status, nothingHidden, waits]) => nothingHidden && (status === 'running' || waits))).toEqual([]);
+      expect(found[found.length - 1]).toEqual(['revealed', true, false]);
+      expect(await api('POST', '/join', BEN, { code })).toMatchObject({ status: 404, body: { code: 'tasting_join_closed' } });
+      await settle();
+    });
+
+    test('a wine that comes in the very moment the last one is revealed is still hidden, and the evening goes on', async () => {
+      const id = await newTasting({ mode: 'blind' });
+      await api('POST', `/${id}/start`, HOST);
+      const waylaid = beforeNextWrite('findOneAndUpdate', () => api('POST', `/${id}/wines`, HOST, { wines: [{ name: 'Late' }] }));
+      expect((await api('POST', `/${id}/reveal`, HOST, { all: true })).body).toMatchObject({ complete: false, tasting: { status: 'running' } });
+      expect(waylaid.used).toBe(true);
+      expect((await Tasting.findById(id).lean()).wines.map((wine) => Boolean(wine.revealedAt))).toEqual([true, true, true, false]);
+    });
+
     test('letters that are no letters are refused, not an error of the server', async () => {
       const id = await newTasting({ mode: 'open' });
       await api('POST', `/${id}/start`, HOST);

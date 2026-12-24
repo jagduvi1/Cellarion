@@ -159,7 +159,7 @@ function referenceOut(structure, asked, member = false) {
 
 // ── How the group placed a wine ─────────────────────────────────────────────
 
-/** How many of these entries, all of one wine, are on each step: { <level>: [on 1, … on 5] }. Frozen when a tasting closes (tastingOps resultWrites). */
+/** How many of these entries, all of one wine, are on each step: { <level>: [on 1, … on 5] }. Frozen when a tasting closes (tastingOps recordOf). */
 function countLevels(entriesOfWine, asked) {
   return Object.fromEntries(asked.map((field) => {
     const counts = [0, 0, 0, 0, 0];

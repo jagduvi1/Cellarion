@@ -150,7 +150,7 @@ describe('a closed evening', () => {
     expect(viewFor(ANNA, [several]).history.rows[0].winners.map((won) => [won.flight, won.wine.name, won.average])).toEqual([[1, 'Secret wine 2', 1.75], [2, 'Secret wine 1', 1]]);
     // A place in one flight is no score: such an evening gives the group no best wine, never its worst.
     expect(viewFor(ANNA, [one, several]).best).toEqual([]);
-    // The same from the entries, where the close was cut short.
+    // The same from the entries, where the tasting was closed without its figures.
     const cutShort = ranked({ entries: [score(HANNA, 1, null, { rank: 2 }), score(HANNA, 2, null, { rank: 1 }), score(ANNA, 1, null, { rank: 2 }), score(ANNA, 2, null, { rank: 1 })] });
     expect(viewFor(ANNA, [cutShort]).history.rows[0].winners).toMatchObject([{ wine: { name: 'Secret wine 2' }, average: 1 }]);
   });
@@ -179,6 +179,12 @@ describe('a closed evening', () => {
     expect(viewFor(ANNA, [alone]).history.rows[0].winners).toEqual([]);
     const frozen = { average: 1, count: 1, spread: null, low: 1, high: 1, rank: 1 };
     expect(viewFor(ANNA, [evening({ method: 'rank', entries: [], wines: [wine(1, { result: frozen })] })]).history.rows[0].winners).toEqual([]);
+  });
+
+  test('the wine the table agreed on wins, also where one person alone placed a late bottle before it', () => {
+    const frozen = (average, count, rank) => ({ average, count, spread: null, low: 1, high: 3, rank });
+    const late = evening({ method: 'rank', entries: [], wines: [wine(1, { result: frozen(1.33, 3, 2) }), wine(2, { result: frozen(2.33, 3, 3) }), wine(3, { late: true, result: frozen(1, 1, 1) })] });
+    expect(viewFor(ANNA, [late]).history.rows[0].winners).toMatchObject([{ wine: { name: 'Secret wine 1' }, average: 1.33 }]);
   });
 
   test('the history has no place, theme or join link, and nobody\'s score, note or guess', () => {

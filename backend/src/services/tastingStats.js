@@ -7,8 +7,8 @@
  * A closed tasting loses entries (its guests are deleted, a member leaves):
  * its winner, with the votes, and what each wine scored are read as they were
  * frozen when it closed, while who judged alike compares the tasters who are
- * left. It can lose a price too, with the account of the one who paid it: which
- * wine was the best for its money is frozen as well, and once that one has no
+ * left. It can lose a price too, with the account of the one who paid it or with
+ * a guest: which wine was the best for its money is frozen as well, and once that one has no
  * price left there is none to name.
  *
  * A wine whose bottle was faulty (services/tastingFaulty) is in none of it:

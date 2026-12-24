@@ -202,14 +202,24 @@ const tallyFor = (tasting, wines, placeOf) => (isRanked(tasting)
   : tallyWines(wines, tasting.entries, tasting.scale));
 
 /**
- * A wine's figures (a value of tallyFor's Map) for a page that people read who
- * were not at the table: a group's (services/tastingView closedRecordOf) or a
- * write-up's (services/tastingWriteup pageOf). The average of one taster is that
- * taster's own score, so a wine only one of them judged comes without it, and
- * where the wines are ranked without its place too, which is the rank they gave it.
+ * The tally of the given wines for a page that people read who were not at the
+ * table: a group's (services/tastingView closedRecordOf) or a write-up's
+ * (services/tastingWriteup pageOf). The average of one taster is that taster's
+ * own score, so a wine only one of them judged comes without it, and where the
+ * wines are ranked without its place too, which is the rank they gave it. There
+ * the others stand in places of their own: a gap would say where that one taster
+ * had put it, and a late bottle one person put first would leave a flight without
+ * a winner.
+ * → the Map of tallyFor
  */
-const withoutALoneJudge = (tasting, figures) => (figures.count > 1
-  ? figures
-  : { ...figures, average: null, ...(isRanked(tasting) ? { rank: null } : {}) });
+function tallyForOthers(tasting, wines) {
+  const tally = tallyFor(tasting, wines);
+  if (!isRanked(tasting)) return new Map([...tally].map(([id, figures]) => [id, figures.count > 1 ? figures : { ...figures, average: null }]));
+  const flightOf = new Map(wines.map((wine) => [String(wine._id), wine.flight]));
+  const told = [...tally].filter(([, { count, rank: place }]) => count > 1 && place !== null);
+  const placeAmongTold = (id, { rank: place }) => 1 + told.filter(([other, figures]) => flightOf.get(other) === flightOf.get(id) && figures.rank < place).length;
+  const placed = new Map(told.map(([id, figures]) => [id, { ...figures, rank: placeAmongTold(id, figures) }]));
+  return new Map([...tally].map(([id, figures]) => [id, placed.get(id) || { ...figures, average: null, rank: null }]));
+}
 
-module.exports = { round2, scoreOn, statsFor, rank, tallyWines, soundPlaces, tallyRanks, tallyFor, withoutALoneJudge };
+module.exports = { round2, scoreOn, statsFor, rank, tallyWines, soundPlaces, tallyRanks, tallyFor, tallyForOthers };

@@ -11,7 +11,7 @@ const { z } = require('zod');
 const WishlistItem = require('../../models/WishlistItem');
 const JournalEntry = require('../../models/JournalEntry');
 const { registerTool } = require('../registry');
-const { ok, fail, objectId, pageParams } = require('../toolUtil');
+const { ok, fail, objectId, pageParams, writtenByOthers } = require('../toolUtil');
 const { findVisibleWine } = require('../../services/wineVisibility');
 const { isValidId } = require('../../utils/validation');
 const { gridFilled } = require('../../services/tastingGrid');
@@ -228,6 +228,7 @@ registerTool({
   description:
     'The user\'s tasting journal: dated entries with occasion, mood, dishes and the wines poured. Newest first. ' +
     'A wine saved from a tasting with a grid has grid, the user\'s own assessment: appearance and nose in their words, the levels as steps from 1 to 5. ' +
+    'An entry saved from a tasting has the title its host gave it, and wine names other tasters may have typed. ' +
     'Call for "when did I last taste…", dinner recaps, or context before recommending a repeat pairing.',
   scope: 'read',
   annotations: { readOnlyHint: true, openWorldHint: false },
@@ -272,6 +273,7 @@ registerTool({
         };
       }),
     }));
-    return ok(`${data.length} of ${total} journal entr(ies)`, data, { page: { limit, offset, total } });
+    // The user's own diary, but for what a tasting brought along (services/tastingEntryOps saveNotes) and the registry's names.
+    return ok(`${data.length} of ${total} journal entr(ies)`, data, { page: { limit, offset, total }, ...writtenByOthers('title', 'pairings.wine', 'pairings.producer') });
   },
 });

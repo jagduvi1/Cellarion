@@ -169,7 +169,7 @@ describeWithMongo('erasing a host (real MongoDB)', () => {
     expect(String(stored.host)).toBe(String(HOST));
   });
 
-  test('a closed tasting whose close was cut short keeps the figures the table saw, the best buy with them', async () => {
+  test('a tasting that was closed without its figures keeps the ones the table saw, the best buy with them', async () => {
     const leaving = await leavingHost();
     const { id } = await hostedBy(leaving, { showPrices: true });
     await Tasting.updateOne({ _id: id }, { $set: { 'wines.1.answer.price': 900, 'wines.1.answer.currency': 'SEK' } });

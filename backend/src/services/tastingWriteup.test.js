@@ -150,6 +150,21 @@ describe('the page', () => {
     expect(pageOf(doc, named).wines.map((wine) => [wine.letter, wine.rank, wine.average])).toEqual([['C', 1, 1.5], ['A', 2, 1.75], ['B', null, null]]);
   });
 
+  test('and it leaves no gap that says where that person put it: the others are placed among themselves, flight by flight', () => {
+    const doc = closed({ method: 'rank' });
+    const lone = (place) => ({ average: place, count: 1, spread: null, low: place, high: place, rank: place });
+    // The late bottle C came first for the only one who placed it, so the table's best stands second in the figures.
+    const [c, a, b] = doc.wines;
+    Object.assign(c, { flight: 1, result: lone(1) });
+    Object.assign(a, { flight: 1, result: figures(1.25, 2) });
+    Object.assign(b, { flight: 1, result: figures(2.25, 3) });
+    expect(pageOf(selected(doc), named).wines.map((wine) => [wine.letter, wine.rank, wine.average, wine.count])).toEqual([['A', 1, 1.25, 4], ['B', 2, 2.25, 4], ['C', null, null, 1]]);
+    // Two that share a place still do, and another flight has places of its own.
+    b.result = figures(1.25, 2);
+    const other = { ...a, _id: 'bbbbbbbbbbbbbbbbbbbbbbb4', letter: 'D', flight: 2, result: figures(1.5, 1) };
+    expect(pageOf({ ...doc, wines: [c, a, b, other] }, named).wines.map((wine) => [wine.letter, wine.rank])).toEqual([['A', 1], ['B', 1], ['C', null], ['D', 1]]);
+  });
+
   test('a wine nobody may open is named from the label kept with the tasting, and gets no link', () => {
     const [best, , last] = pageOf(selected(closed()), named).wines;
     expect(best).toMatchObject({ name: 'Chablis Les Clos', producer: 'Dauvissat', vintage: '2016', wineId: REGISTRY[1] });

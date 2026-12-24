@@ -104,7 +104,7 @@ function tallyFlavours(entries) {
 /** Of a tally the words that are the group's, the first `max` of them. */
 const groupWords = ({ words }, max = FLAVOUR_GROUP.kept) => words.filter(({ count }) => count >= FLAVOUR_GROUP.minTasters).slice(0, max);
 
-/** What a closing keeps of a wine's words, in its `result` (tastingOps resultWrites). */
+/** What a closing keeps of a wine's words, in its `result` (tastingOps recordOf). */
 function flavourRecord(entriesOfWine) {
   const tally = tallyFlavours(entriesOfWine);
   return { flavours: groupWords(tally), flavourTasters: tally.tasters };

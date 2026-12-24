@@ -211,6 +211,17 @@ describeWithMongo('the cost of an evening (real MongoDB)', () => {
       expect([cost, tasters.length]).toEqual([{ total: 1000, gone: 3 }, 2]);
     });
 
+    test.each(['reveal', 'close'])('somebody who sits down in the moment the results come out had their seat before them, and shares it: %s', async (how) => {
+      const { id, code } = await evening();
+      await note(id, { total: 1000 });
+      const waylaid = beforeNextWrite('findOneAndUpdate', () => api('POST', '/join', OUTSIDER, { code }));
+      expect((await (how === 'reveal' ? results(id) : close(id))).status).toBe(200);
+      expect(waylaid.used).toBe(true);
+      expect(await people(id)).toMatchObject({ Olle: [true, false] });
+      expect(await splitOf(id)).toEqual([6, 167, 0]);
+      expect((await viewOf(id, OUTSIDER)).cost.share).toBe(167);
+    });
+
     test('somebody the host adds after the results is not in it until the host ticks them, and coming and going again adds nothing', async () => {
       const { runTastingRetention } = require('./tastingRetentionJob');
       const { id } = await evening();

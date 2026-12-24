@@ -97,9 +97,29 @@ test('a text that would be public at once, because the page is published, needs 
   // With the yes a refusal is what the service says.
   expect((await call({ text: 'New words', confirm: true })).error.code).toBe('conflict');
   expect(setWriteup).toHaveBeenLastCalledWith(expect.anything(), T, { text: 'New words', published: undefined, shown: { editedAt: null } });
-  // Taking a page down asks for nothing.
+});
+
+test('taking a page down ends its link for good, so it asks first, in what that means; where there is no page there is nothing to ask', async () => {
+  // What the service says of a page the caller did not know of, or did not say so.
+  setWriteup.mockResolvedValue({ ...REFUSE.changed(), why: 'published' });
+  for (const args of [{ publish: false }, { publish: false, text: 'New words' }]) {
+    const res = await call(args);
+    expect(res.error).toMatchObject({ code: 'invalid_input', message: expect.stringMatching(/link.*never work again.*confirm:true.*Nothing was changed/) });
+  }
+  expect(setWriteup).toHaveBeenLastCalledWith(expect.anything(), T, { text: 'New words', published: false, shown: { published: false, editedAt: null } });
   setWriteup.mockResolvedValue({ tasting: { _id: T }, changed: ['published'] });
+  expect((await call({ publish: false, confirm: true })).error).toBeUndefined();
+  expect(setWriteup).toHaveBeenLastCalledWith(expect.anything(), T, { text: undefined, published: false });
+  setWriteup.mockResolvedValue({ tasting: { _id: T }, changed: [] });
   expect((await call({ publish: false })).error).toBeUndefined();
+  const { description, inputSchema } = tool('publish_tasting_writeup');
+  expect(description).toMatch(/publish:false takes the page down[^.]*needs confirm:true/);
+  expect(inputSchema.confirm.description).toMatch(/publish:false while it is published/);
+  expect(instructionsNow()).toMatch(/publish_tasting_writeup[^.]*with confirm:true[^.]*\. Taking the page down needs confirm:true too/);
+});
+
+test('its description says that an evening of a group may be called after the group, since its name is on the page', () => {
+  expect(tool('publish_tasting_writeup').description).toMatch(/tasting's name[^.]*one started from a tasting group without a name of its own is called after the group/);
 });
 
 test('it answers with the link for the user to pass on, the page as it is public, and what changed', async () => {

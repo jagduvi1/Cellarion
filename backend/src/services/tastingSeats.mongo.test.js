@@ -341,6 +341,17 @@ describeWithMongo('the seats of a tasting and its waiting list (real MongoDB)', 
       expect(await seatedNames(id)).toEqual(['Hanna Host', 'Carl']);
     });
 
+    test('nor does it move where the first score lands in the moment a seat comes free: nobody could be put back in it', async () => {
+      const { id } = await fullTable();
+      await api('POST', `/${id}/start`, HOST);
+      const seatsSomebody = (filter) => (filter.$and || []).some((clause) => clause.tasters?.$elemMatch?.state === 'waiting');
+      const waylaid = beforeNextWrite('findOneAndUpdate', () => api('PUT', `/${id}/entries/A`, HOST, { score: 90 }), seatsSomebody);
+      expect((await api('DELETE', `/${id}/me`, ANNA)).status).toBe(200);
+      expect([waylaid.used, (await stored(id)).scoringBegun]).toEqual([true, true]);
+      expect(await seatedNames(id)).toEqual(['Hanna Host']);
+      expect(await lineOf(id)).toEqual(['Ben', 'Carla', 'Carl']);
+    });
+
     test('only the host gives a seat, once, and only to somebody who waits', async () => {
       const { id } = await fullTable();
       await invite(id, (await newMembers(1, 'asked'))[0]);

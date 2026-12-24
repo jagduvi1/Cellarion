@@ -36,6 +36,7 @@ const { tallyFor } = require('./tastingTally');
 const { headToHead, bestValue } = require('./tastingStats');
 const { notifyInvited, notifyResults } = require('./tastingNotify');
 const { parseGuessFields, parseAnswer } = require('./tastingGuess');
+const { guessTable } = require('./tastingGuessTable');
 const { levelsAsked, parseGridFields, referenceFrom, parseReference, countLevels } = require('./tastingGrid');
 const { flavourRecord } = require('./tastingFlavours');
 const { fitRevealStep, nextFlight, wholeFlights, openFlights } = require('./tastingRanking');
@@ -509,7 +510,7 @@ async function createTasting({ req, via }, body = {}) {
   audit(req, 'tasting.create', tasting, auditDetail(via, {
     mode: tasting.mode, wines: wines.length, ...(send ? { group: true, invited: invited.length } : {}), ...(seed.copied ? { copied: true } : {}),
   }));
-  notifyInvited(tasting, invited);
+  notifyInvited(tasting, invited, { byGroup: true });
   return { tasting, skipped, ...(send ? { invited: invited.length } : {}) };
 }
 
@@ -800,22 +801,30 @@ async function addWines({ req, via }, id, inputs, { shown } = {}) {
   return { tasting: updated, added: wines.length, skipped };
 }
 
+// "Not revealed", of a wine in an expression: '$$wine'.
+const isHidden = { $eq: [{ $ifNull: ['$$wine.revealedAt', null] }, null] };
+
 /**
- * The last hidden wine is out, revealed or taken away: the tasting as a
- * whole is revealed and its members are told. There is no seat to wait for any
- * more, so whoever still waits is taken off in the same step. A step of its own
- * after the update that caused it, so a wine added in between is still counted;
- * a flight left without any wine stays running.
- * → the revealed tasting, or null while a wine is still hidden.
+ * The last stage of every pipeline update that reveals a wine of a running
+ * tasting or takes one out of it: where that leaves none hidden the tasting as a
+ * whole is revealed by the same write, since a tasting that runs with nothing
+ * hidden would let people in to read what the whole table entered. There is no
+ * seat to wait for any more, so whoever still waits is taken off with it. It
+ * counts the flight as the write finds it, so a wine added in the same moment is
+ * still hidden; a flight left without any wine stays running. Whoever sat down
+ * before the write has had their seat before the results
+ * (services/tastingCost.inSplit), also where that was after `now`.
  */
-async function revealWhenNothingIsHidden(tastingId, now) {
-  const done = await Tasting.findOneAndUpdate(
-    { _id: tastingId, status: 'running', 'wines.0': { $exists: true }, wines: { $not: { $elemMatch: { revealedAt: null } } } },
-    [{ $set: { status: 'revealed', revealedAt: now, tasters: afterTheLine({ $ne: ['$$row.state', 'waiting'] }), version: { $add: ['$version', 1] } } }],
-    { new: true },
-  ).lean();
-  if (done) notifyResults(done);
-  return done;
+function resultsWhenNothingIsHidden(now) {
+  const over = { $and: [{ $gt: [{ $size: '$wines' }, 0] }, { $eq: [{ $size: { $filter: { input: '$wines', as: 'wine', cond: isHidden } } }, 0] }] };
+  const whenOver = (field, value) => ({ [field]: { $cond: [over, value, `$${field}`] } });
+  return {
+    $set: {
+      ...whenOver('status', 'revealed'),
+      ...whenOver('revealedAt', { $max: [now, { $max: '$tasters.joinedAt' }] }),
+      ...whenOver('tasters', afterTheLine({ $ne: ['$$row.state', 'waiting'] })),
+    },
+  };
 }
 
 /** For the activity log: how many people without a seat went when the results came out or the tasting closed. Left out where nobody did. */
@@ -852,13 +861,15 @@ async function removeWine({ req, via }, id, wineId) {
     return tasting.status === 'closed' ? REFUSE.closed() : REFUSE.notRunning();
   }
   const filter = { _id: tasting._id, status: tasting.status };
+  const running = tasting.status === 'running';
   let update = { $pull: { wines: { _id: wine._id }, entries: { wine: wine._id } }, $inc: { version: 1 } };
-  if (tasting.status === 'running') {
+  if (running) {
     const refusal = removalRefusal(tasting, wine);
     if (refusal) return refusal;
     // Still hidden and still without an entry when the write lands, not only when it was read.
     filter.wines = { $elemMatch: { _id: wine._id, revealedAt: null } };
     filter.entries = { $not: { $elemMatch: { wine: wine._id } } };
+    update = [{ $set: { version: { $add: ['$version', 1] }, wines: { $filter: { input: '$wines', as: 'wine', cond: { $ne: ['$$wine._id', wine._id] } } } } }];
     if (tasting.mode === 'semi_blind') {
       const row = rowsByWine(tasting.wines).get(String(wine._id));
       if (row.length > 1) {
@@ -871,8 +882,9 @@ async function removeWine({ req, via }, id, wineId) {
         filter.lettersDealt = tasting.lettersDealt ?? null;
       }
     }
+    update = [...update, resultsWhenNothingIsHidden(new Date())];
   }
-  let updated = await Tasting.findOneAndUpdate(filter, update, { new: true }).lean();
+  const updated = await Tasting.findOneAndUpdate(filter, update, { new: true }).lean();
   if (!updated) {
     // The guard said no: read once more and say which part of it.
     const again = await loadForHost(req.user.id, id);
@@ -880,11 +892,10 @@ async function removeWine({ req, via }, id, wineId) {
     const now = rowById(again.tasting.wines, String(wine._id));
     return (now && again.tasting.status === 'running' && removalRefusal(again.tasting, now)) || REFUSE.changed();
   }
-  const waited = waitingIn(updated).length;
-  const done = tasting.status === 'running' ? await revealWhenNothingIsHidden(tasting._id, new Date()) : null;
-  if (done) updated = done;
-  audit(req, 'tasting.wines.remove', updated, auditDetail(via, done ? { complete: true, ...unseatedDetail(waited) } : {}));
-  return { tasting: updated, ...(done ? { complete: true } : {}) };
+  const complete = running && updated.status === 'revealed';
+  if (complete) notifyResults(updated);
+  audit(req, 'tasting.wines.remove', updated, auditDetail(via, complete ? { complete, ...unseatedDetail(waitingIn(tasting).length) } : {}));
+  return { tasting: updated, ...(complete ? { complete } : {}) };
 }
 
 /**
@@ -1087,7 +1098,8 @@ function winesToReveal(tasting, what = {}) {
  * (the next hidden glass in letter order), { flight: n } or { all: true }.
  * Where the wines are ranked a reveal goes by whole flights: "next" is the
  * next flight, and letters that leave out a hidden wine of one are refused.
- * When the last wine is revealed the tasting is "revealed".
+ * When the last wine is revealed the tasting is "revealed", by the same write,
+ * and its members are told.
  * REST POST /api/tastings/:id/reveal and MCP reveal_tasting.
  * → { tasting, revealed: [letters], complete } | { error }
  */
@@ -1103,28 +1115,39 @@ async function revealWines({ req, via }, id, what) {
   if (whole && whole.error) return whole;
 
   const now = new Date();
-  let updated = await Tasting.findOneAndUpdate(
+  const isNamed = { $and: [{ $in: ['$$wine._id', target.wines.map((w) => w._id)] }, isHidden] };
+  const updated = await Tasting.findOneAndUpdate(
     { _id: tasting._id, status: 'running', ...(whole ? { wines: whole.filter } : {}) },
-    { $set: { 'wines.$[w].revealedAt': now }, $inc: { version: 1 } },
-    { new: true, arrayFilters: [{ 'w._id': { $in: target.wines.map((w) => w._id) }, 'w.revealedAt': null }] },
+    [
+      {
+        $set: {
+          version: { $add: ['$version', 1] },
+          wines: { $map: { input: '$wines', as: 'wine', in: { $cond: [isNamed, { $mergeObjects: ['$$wine', { revealedAt: now }] }, '$$wine'] } } },
+        },
+      },
+      resultsWhenNothingIsHidden(now),
+    ],
+    { new: true },
   ).lean();
   if (!updated) return REFUSE.changed();
-  const waited = waitingIn(updated).length;
-  const done = await revealWhenNothingIsHidden(tasting._id, now);
-  if (done) updated = done;
+  const complete = updated.status === 'revealed';
+  if (complete) notifyResults(updated);
   const revealed = target.wines.map((w) => w.letter);
-  audit(req, 'tasting.reveal', updated, auditDetail(via, { wines: revealed.length, complete: Boolean(done), ...(done ? unseatedDetail(waited) : {}) }));
-  return { tasting: updated, revealed, complete: Boolean(done) };
+  audit(req, 'tasting.reveal', updated, auditDetail(via, { wines: revealed.length, complete, ...(complete ? unseatedDetail(waitingIn(tasting).length) : {}) }));
+  return { tasting: updated, revealed, complete };
 }
 
 /**
  * What a closed tasting keeps of what the table entered, from the tasting as it
  * was read: each wine's figures and its place, how many placed it on each step
  * of the grid and the flavours the group gave it, the votes between the first
- * two, the best buy. → { results: [one for each wine, in order], headToHead, bestValue }
+ * two, the best buy, and what everybody earned in the guessing. An evening that
+ * is recorded has no wine hidden any more.
+ * → { results: [one for each wine, in order], headToHead, bestValue,
+ *     guessed: [{ taster, points, of }], for whoever entered anything where something is guessed }
  */
 function recordOf(tasting) {
-  const live = { ...tasting, wines: tasting.wines.map((w) => ({ ...w, result: null })) };
+  const live = { ...tasting, wines: tasting.wines.map((w) => ({ ...w, revealedAt: w.revealedAt || new Date(), result: null })) };
   const tally = tallyFor(live, live.wines);
   const levels = levelsAsked(tasting.gridFields);
   const entriesOf = (wine) => (tasting.entries || []).filter((e) => sameId(e.wine, wine._id));
@@ -1139,8 +1162,29 @@ function recordOf(tasting) {
     }),
     headToHead: headToHead(live),
     bestValue: bestValue(live),
+    guessed: (tasting.guessFields || []).length ? guessTable(live) : [],
   };
 }
+
+/**
+ * Rows of the tasting (its wines, its tasters; `rows` is an expression for a
+ * pipeline update), each with what is laid over it: `over` holds { id, fields }
+ * for the ones that get any.
+ */
+const laidOver = (rows, over) => (over.length ? {
+  $map: {
+    input: rows,
+    as: 'one',
+    in: {
+      $let: {
+        vars: { at: { $indexOfArray: [{ $literal: over.map(({ id }) => id) }, '$$one._id'] } },
+        in: { $cond: [{ $lt: ['$$at', 0] }, '$$one', { $mergeObjects: ['$$one', { $arrayElemAt: [{ $literal: over.map(({ fields }) => fields) }, '$$at'] }] }] },
+      },
+    },
+  },
+} : rows);
+/** What each taster gets of a record: their line of the guessing table. */
+const guessedOver = (guessed) => guessed.map(({ taster, points, of }) => ({ id: taster, fields: { guessed: { points, of } } }));
 
 /**
  * Write the group's figures on a closed tasting whose wines do not all carry
@@ -1151,11 +1195,18 @@ function recordOf(tasting) {
  */
 async function freezeResults(tasting) {
   if (tasting.status !== 'closed' || !tasting.wines.length || tasting.wines.every((w) => w.result)) return tasting;
-  const { results, ...evening } = recordOf(tasting);
+  const { results, guessed, ...evening } = recordOf(tasting);
   return Tasting.findOneAndUpdate(
     { _id: tasting._id, status: 'closed' },
-    { $set: { ...evening, ...Object.fromEntries(results.map((result, i) => [`wines.$[w${i}].result`, result])) } },
-    { new: true, arrayFilters: tasting.wines.map((wine, i) => ({ [`w${i}._id`]: wine._id })) },
+    [{
+      $set: {
+        wines: laidOver('$wines', tasting.wines.map((wine, i) => ({ id: wine._id, fields: { result: results[i] } }))),
+        tasters: laidOver('$tasters', guessedOver(guessed)),
+        headToHead: { $literal: evening.headToHead },
+        bestValue: { $literal: evening.bestValue },
+      },
+    }],
+    { new: true },
   ).lean();
 }
 
@@ -1206,7 +1257,8 @@ const entriesAsRead = (tasting) => ({
 /**
  * The one write that closes a tasting, whoever closes it: every wine is
  * revealed, the group's figures are frozen, only who had a seat stays, and
- * nothing says any more who waited or whom the host had taken out. The figures
+ * nothing says any more who waited, whom the host had taken out, or whose bottle
+ * a wine was that somebody who is not in it any more had poured. The figures
  * are worked out from the tasting as it was read, so the write asks that nothing
  * they rest on has moved since; where it has it is all done again. A closing
  * that does not land has changed nothing.
@@ -1220,9 +1272,21 @@ async function closeNow(tastingId, onlyIf = {}) {
     const before = await Tasting.findOne(open).lean();
     if (!before) break;
     const { wines, lettersDealt } = allLettered(before);
-    const { results, ...evening } = recordOf({ ...before, wines });
-    const kept = wines.map(({ letter, bag }, i) => ({ letter, bag, result: results[i] }));
+    const { results, guessed, ...evening } = recordOf({ ...before, wines });
     const now = new Date();
+    const hadASeat = { $eq: ['$$row.state', 'joined'] };
+    const whoStays = { $map: { input: { $filter: { input: '$tasters', as: 'row', cond: hadASeat } }, as: 'row', in: '$$row.user' } };
+    const asRecorded = {
+      $map: {
+        input: '$wines',
+        as: 'wine',
+        in: { $mergeObjects: [
+          '$$wine',
+          { revealedAt: { $ifNull: ['$$wine.revealedAt', now] } },
+          { $cond: [{ $in: ['$$wine.addedBy', whoStays] }, {}, { addedBy: null, bottle: null }] },
+        ] },
+      },
+    };
     const closed = await Tasting.findOneAndUpdate(
       { ...open, version: before.version, $and: [...open.$and, entriesAsRead(before)] },
       // A pipeline, because it rewrites the rows it keeps.
@@ -1232,20 +1296,10 @@ async function closeNow(tastingId, onlyIf = {}) {
           closedAt: now,
           joinOpen: false,
           lettersDealt,
-          wines: {
-            $map: {
-              input: '$wines',
-              as: 'wine',
-              in: { $mergeObjects: [
-                '$$wine',
-                { revealedAt: { $ifNull: ['$$wine.revealedAt', now] } },
-                { $arrayElemAt: [{ $literal: kept }, { $indexOfArray: [{ $literal: wines.map((wine) => wine._id) }, '$$wine._id'] }] },
-              ] },
-            },
-          },
+          wines: laidOver(asRecorded, wines.map(({ _id, letter, bag }, i) => ({ id: _id, fields: { letter, bag, result: results[i] } }))),
           headToHead: { $literal: evening.headToHead },
           bestValue: { $literal: evening.bestValue },
-          tasters: afterTheLine({ $eq: ['$$row.state', 'joined'] }),
+          tasters: laidOver(afterTheLine(hadASeat), guessedOver(guessed)),
           keptOut: [],
           version: { $add: ['$version', 1] },
         },

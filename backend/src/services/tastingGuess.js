@@ -26,7 +26,7 @@
  *
  * Pure but for the taxonomy lists handed in (services/tastingVocabulary).
  * Read by services/tastingEntryOps (a guess being saved), tastingOps (an
- * answer being set) and tastingView (points, once a wine is revealed).
+ * answer being set) and tastingGuessTable (points, once a wine is revealed).
  */
 const { normalizeString, normalizeAppellation, normalizeAppellationKey, normalizeProducerKey } = require('../utils/normalize');
 const { parseAndValidateVintage, isValidId, scalarOf } = require('../utils/validation');

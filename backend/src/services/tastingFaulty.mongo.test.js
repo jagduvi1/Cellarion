@@ -196,9 +196,13 @@ describeWithMongo('a glass from a faulty bottle (real MongoDB)', () => {
       expect(tasting.flight).toEqual(before.flight);
       expect(JSON.stringify(tasting.flight)).not.toContain('faulty');
       expect(tasting.glasses.map((g) => [g.letter, g.faulty, g.wine])).toEqual([['A', undefined, null], ['B', true, null], ['C', undefined, null]]);
+      const hidden = await stored(id);
       // Once that wine is out its row has the letter, and the mark with it.
       const out = (await api('POST', `/${id}/reveal`, HOST, { letters: ['B'] })).body.tasting;
       expect(out.flight.filter((row) => row.faulty).map((row) => row.letter)).toEqual(['B']);
+      // Nor does the export of what is kept about them: there too the mark stands beside a named wine only with its letter.
+      const markedInExport = (doc) => tastingExportRow(doc, String(HOST)).flight.filter((row) => 'faulty' in row).map((row) => [row.letter, row.faulty]);
+      expect([markedInExport(hidden), markedInExport(await stored(id))]).toEqual([[], [['B', true]]]);
     }
   });
 

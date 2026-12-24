@@ -29,8 +29,9 @@ const User = require('../models/User');
 const { isValidId } = require('../utils/validation');
 const { plainText } = require('../utils/plainText');
 const { logAudit, logger } = require('./audit');
-const { LIMITS, GROUP, COPIED_SETTINGS, HOSTS_OWN_SETTINGS } = require('../config/tastings');
+const { LIMITS, GROUP, COPIED_SETTINGS, HOSTS_OWN_SETTINGS, showsPrices } = require('../config/tastings');
 const { notifyGroupInvited } = require('./tastingNotify');
+const { hiddenFrom } = require('./tastingNames');
 const { reserveInvitations, releaseInvitations } = require('./tastingInviteBudget');
 const {
   REFUSE, DEMO_REFUSAL, invalid, loadForHost, loadGroupFor, loadJoinedGroup, loadGroupForOwner, memberIn, rowById, cutTo, nextTastingName, auditDetail,
@@ -209,11 +210,13 @@ async function deleteGroup({ req, via }, id) {
  * declined, the organiser themselves and an account that cannot be in a group
  * are skipped with the reason, and so are those past what is left of the
  * organiser's invitations for the day (reason invites_spent); with none left it
- * is refused.
+ * is refused. An id is nobody's (not_found) also where the organiser may not know
+ * whose it is (tastingNames.hiddenFrom), but for the ones in `byUsername`, whom
+ * they named by their username.
  * REST POST /api/tasting-groups/:id/invitations and MCP save_tasting_group.
  * → { group, invited, skipped: [{ id, reason }] } | { error }
  */
-async function inviteToGroup({ req, via }, id, userIds) {
+async function inviteToGroup({ req, via }, id, userIds, { byUsername = [] } = {}) {
   if (req.user.isDemo) return DEMO_REFUSAL();
   if (!Array.isArray(userIds) || !userIds.length || userIds.length > LIMITS.groupMembers || !userIds.every(isValidId)) {
     return invalid('userIds must be a list of member ids');
@@ -224,6 +227,7 @@ async function inviteToGroup({ req, via }, id, userIds) {
 
   const wanted = [...new Set(userIds.map((userId) => userId.toLowerCase()))];
   const possible = await canBeMembers(wanted);
+  for (const userId of await hiddenFrom(req.user.id, wanted.filter((one) => !byUsername.includes(one) && !memberIn(group, one)))) possible.delete(userId);
   const whyNot = (userId) => {
     if (sameId(userId, req.user.id)) return 'self';
     if (!possible.has(userId)) return 'not_found';
@@ -458,17 +462,24 @@ async function setTastingGroup({ req, via }, id, groupId) {
 
 // Did this member choose the settings of that tasting: do they host it, and not only since an account was erased?
 const choseIt = (tasting, userId) => sameId(tasting.host, userId) && !tasting.hostInherited;
-const pickSettings = (tasting, userId) => Object.fromEntries(COPIED_SETTINGS
-  .filter((key) => tasting[key] !== undefined && tasting[key] !== null)
-  // Whether the prices are shown and how many people sit down are this host's to choose, whatever another host did.
-  .filter((key) => !HOSTS_OWN_SETTINGS.includes(key) || choseIt(tasting, userId))
-  .map((key) => [key, key === 'guessFields' ? tasting.guessFields.map(({ field, points }) => ({ field, points })) : tasting[key]]));
+/** What is copied of a tasting for this member: of another host's nothing that is that host's own (config/tastings HOSTS_OWN_SETTINGS). */
+function pickSettings(tasting, userId) {
+  const mine = choseIt(tasting, userId);
+  const copied = {
+    ...tasting,
+    guessFields: (tasting.guessFields || []).filter(({ field }) => mine || field !== 'price').map(({ field, points }) => ({ field, points })),
+    currency: mine || showsPrices(tasting) ? tasting.currency : null,
+  };
+  return Object.fromEntries(COPIED_SETTINGS
+    .filter((key) => copied[key] !== undefined && copied[key] !== null && (mine || !HOSTS_OWN_SETTINGS.includes(key)))
+    .map((key) => [key, copied[key]]));
+}
 
 /**
  * What a tasting starts with that is made from another one: how that one runs
  * (config/tastings COPIED_SETTINGS), never its wines, date, place, theme,
- * people or cost; and that the prices are shown, and how many seats there are,
- * only where this member chose it. Everybody of the group is invited however
+ * people or cost, nor that there is one; and that prices are shown or guessed,
+ * and how many seats there are, only where this member chose it. Everybody of the group is invited however
  * few the seats are: an invitation holds none.
  * `copyFrom` names it: a tasting the member hosts, or with `group` one of that
  * group. With a group alone it is the group's newest; a group without a tasting

@@ -121,7 +121,7 @@ export default function TastingJoin() {
                 </label>
                 <button type="submit" className="btn btn-primary tasting-wide-btn" disabled={!name.trim() || joining}>{joinText}</button>
                 <p className="help-text">
-                  {t('tastings.join.privacy', 'No account needed. What you enter for a wine is shown to everyone in the tasting when the host reveals it. Your name and what you entered are kept with this tasting and deleted 30 days after it closes. You can leave at any time, which deletes them at once.')}
+                  {t('tastings.join.privacy', 'No account needed. What you enter for a wine is shown to everyone in the tasting when the host reveals it. Your name and what you entered are kept with this tasting and deleted 30 days after it closes. You can leave at any time, which deletes them at once. If you bring a bottle, what you write about it stays with the tasting, without your name.')}
                   {' '}<Link to="/privacy#tastings" target="_blank" rel="noopener">{t('tastings.join.privacyLink', 'Privacy Policy')}</Link>
                 </p>
               </form>

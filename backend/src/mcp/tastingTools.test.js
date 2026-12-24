@@ -530,7 +530,8 @@ describe('create_tasting and update_tasting', () => {
     people.inviteMembers.mockResolvedValue({ tasting: { _id: T }, invited: 0, skipped: [{ id: TASTER_ANNA, reason: 'declined' }, { id: TASTER_ME, reason: 'invites_spent' }] });
     views.viewOf.mockResolvedValue(view());
     const res = parse(await tool('update_tasting').handler({ tasting_id: T, invite_usernames: ['anna', 'ben'] }, CTX));
-    expect(people.inviteMembers).toHaveBeenCalledWith(expect.anything(), T, [TASTER_ANNA, TASTER_ME]);
+    // Said to have been named by their usernames, which the user knew before.
+    expect(people.inviteMembers).toHaveBeenCalledWith(expect.anything(), T, [TASTER_ANNA, TASTER_ME], { byUsername: [TASTER_ANNA, TASTER_ME] });
     expect(res.data.applied.invited).toEqual({ invited: 0, skipped: [{ username: 'anna', reason: 'declined' }, { username: 'ben', reason: 'invites_spent' }] });
   });
 
@@ -641,6 +642,26 @@ describe('score_wine and reveal_tasting', () => {
     expect(ops.revealWines).toHaveBeenCalledWith(expect.anything(), T, { letters: ['a'] });
     await tool('reveal_tasting').handler({ tasting_id: T, letters: [], flight: 2, confirm: true }, CTX);
     expect(ops.revealWines).toHaveBeenLastCalledWith(expect.anything(), T, { flight: 2 });
+  });
+
+  test('an assistant is told who reads what the user enters, before the first word of it', () => {
+    for (const name of ['score_wine', 'rank_wines']) {
+      expect([name, tool(name).description]).toEqual([name, expect.stringMatching(/At the reveal everything entered for [^.]* is shown to everyone in the tasting, guests included, with the user's name: say so before the first/)]);
+    }
+    expect(instructionsNow()).toMatch(/What is entered for a wine is shown to everyone in the tasting, with the user's name, when that wine is revealed: tell them so before the first note/);
+  });
+
+  test('the two steps that end the waiting say so: whoever still waits is taken off the list for good, and nobody tells them', () => {
+    for (const { description } of [tool('reveal_tasting'), tool('update_tasting')]) expect(description).toMatch(/whoever still waits for a seat is taken off the waiting list, and is not told/);
+    expect(tool('reveal_tasting').description).toMatch(/give them a seat first \(seat_taster_ids\) or tell the user/);
+  });
+
+  test('the descriptions say whom the host can take out of a closed tasting', () => {
+    expect(tool('update_tasting').inputSchema.remove_taster_ids.description).toMatch(/In a closed tasting only guests and people on paper: a member leaves that one by themselves/);
+  });
+
+  test('the descriptions say how often an invitation rings', () => {
+    expect(tool('update_tasting').inputSchema.invite_usernames.description).toMatch(/a notification at most once a day from the same host/);
   });
 
   test('reveal_tasting is not marked as safe to repeat: "next" reveals another glass on every call', () => {

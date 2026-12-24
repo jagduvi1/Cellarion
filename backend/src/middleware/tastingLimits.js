@@ -2,6 +2,7 @@ const rateLimit = require('express-rate-limit');
 const { rateLimitKey } = require('../utils/clientIp');
 const { coerceStringQuery } = require('../utils/validation');
 const { logAudit } = require('../services/audit');
+const { auditRequestOf } = require('../services/tastingShared');
 const { RATE, WRITEUP_REPORTS } = require('../config/tastings');
 
 // The limiters of the tasting routers. Two of them (routes/tastings.js,
@@ -13,6 +14,10 @@ const { RATE, WRITEUP_REPORTS } = require('../config/tastings');
 // write-up (routes/tastingWriteups.js), which anybody reads: there the address
 // is all that can be counted.
 
+// Whoever passes one is written down in the activity log. A guest without their
+// address and their browser, like every action of theirs; where nobody is known
+// yet, the address is all there is to say who it was.
+
 const TOO_MANY = 'Too many requests, please try again later';
 const limiter = (name, max, keyGenerator, skip, { windowMs = RATE.windowMs, error = TOO_MANY } = {}) => rateLimit({
   windowMs,
@@ -22,7 +27,7 @@ const limiter = (name, max, keyGenerator, skip, { windowMs = RATE.windowMs, erro
   standardHeaders: true,
   legacyHeaders: false,
   handler: (req, res) => {
-    logAudit(req, 'system.rate_limit_exceeded', {}, { limiter: name, limit: max });
+    logAudit(req.guest ? auditRequestOf(req, { user: null }) : req, 'system.rate_limit_exceeded', {}, { limiter: name, limit: max });
     res.status(429).json({ error });
   },
 });
@@ -61,7 +66,7 @@ const writeupReadLimiter = limiter('tastingWriteupReads', RATE.writeupReadsPerAd
 
 /** Reporting one, by address: a few in a day. */
 const writeupReportLimiter = limiter('tastingWriteupReports', WRITEUP_REPORTS.perAddress, (req) => rateLimitKey(req), undefined, {
-  windowMs: WRITEUP_REPORTS.windowMs, error: 'You have sent several reports today. Try again tomorrow.',
+  windowMs: WRITEUP_REPORTS.windowMs, error: 'You have sent several reports today. Try again tomorrow, or write to the address in the Privacy Policy.',
 });
 
 module.exports = { addressLimiter, joinLimiter, personLimiters, searchLimiter, writeupReadLimiter, writeupReportLimiter };

@@ -7638,7 +7638,7 @@
       "haveAccount": "Have a Cellarion account?",
       "join": "Join the tasting",
       "name": "Your name, as the others will see it",
-      "privacy": "No account needed. What you enter for a wine is shown to everyone in the tasting when the host reveals it. Your name and what you entered are kept with this tasting and deleted 30 days after it closes. You can leave at any time, which deletes them at once.",
+      "privacy": "No account needed. What you enter for a wine is shown to everyone in the tasting when the host reveals it. Your name and what you entered are kept with this tasting and deleted 30 days after it closes. You can leave at any time, which deletes them at once. If you bring a bottle, what you write about it stays with the tasting, without your name.",
       "privacyLink": "Privacy Policy",
       "signIn": "Sign in to join with it"
     },

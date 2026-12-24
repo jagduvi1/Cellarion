@@ -33,6 +33,7 @@ const { parsePagination } = require('../utils/pagination');
 const { closedRecords, registryOf, calledIn } = require('./tastingView');
 const { seatedIn, offerTo } = require('./tastingSeats');
 const { round2 } = require('./tastingTally');
+const { namesFor } = require('./tastingNames');
 const { loadGroupFor, memberIn, hasJoined, seatOpenTo, displayNames, nextTastingName, heldOn, LINK_STAGES, SAID_YES } = require('./tastingShared');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -232,7 +233,7 @@ async function contextFor(group, me, { page, limit }) {
   const shown = [...bestOf(records).map(({ row }) => row), ...closedOnPage.flatMap((tasting) => recordOf.get(String(tasting._id))?.winners || [])];
   const isOwner = sameId(group.owner, me.user);
   const [names, registry, candidates] = await Promise.all([
-    displayNames([group.owner, ...group.members.map((row) => row.user)]),
+    namesFor(me.user, group.members, [group.owner]),
     registryOf(shown),
     isOwner ? candidatesFor(group, tastings) : [],
   ]);

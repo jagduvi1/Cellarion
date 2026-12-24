@@ -224,6 +224,21 @@ describeWithMongo('a seat in an evening of a group, and who waits for one (real 
       expect(next.tasters.every((row) => !row.costPaid && row.waitingSince === null)).toBe(true);
       expect(JSON.stringify(await page(group, HOST))).not.toMatch(/7777|cost|paid/i);
     });
+
+    test('nor that there is a cost at all: a currency only the host reads goes to no other host\'s evening, however that is made', async () => {
+      const group = await newGroup();
+      const id = await newEvening(group, HOST, { mode: 'blind', wines: [{ name: 'One' }] });
+      await accept(id, ANNA);
+      const currencyOf = async (host, body) => (await stored(await newEvening(group, host, body))).currency;
+      await api('PATCH', `/${id}/cost`, HOST, { total: 8640, currency: 'SEK' });
+      expect([(await viewOf(id, ANNA)).currency, (await viewOf(id, HOST)).currency]).toEqual([null, 'SEK']);
+      // Anna sits at it, Ben has not even answered.
+      for (const user of [ANNA, BEN]) expect([user, await currencyOf(user, { copyFrom: id })]).toEqual([user, null]);
+      // The one who chose it has it again, and where the prices were shown everybody knew it.
+      expect(await currencyOf(HOST, { copyFrom: id })).toBe('SEK');
+      await api('PATCH', `/${id}`, HOST, { showPrices: true });
+      expect(await currencyOf(ANNA, { copyFrom: id })).toBe('SEK');
+    });
   });
 
   describe('somebody who waits', () => {

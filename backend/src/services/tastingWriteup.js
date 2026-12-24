@@ -5,7 +5,10 @@
  *
  * The page tells what the evening came to and never who was there: no taster,
  * host or bringer by name, nobody's own score, rank, note or guess, no price,
- * cost, place or theme, no grid, no flavour and no group. It is made of the
+ * cost, place or theme, no grid, no flavour, and not that it was a group's. What
+ * the tasting is called it says, and an evening started from a group without a
+ * name of its own is called after the group (services/tastingShared
+ * nextTastingName), which its host reads in the preview. It is made of the
  * fields in PAGE_FIELDS and of nothing else, so what a page must not say is not
  * even read for one. Only a closed tasting has a write-up, and in a closed one
  * no wine is hidden (services/tastingOps.closeNow reveals them in the write that
@@ -15,7 +18,7 @@
  * and hands in how a wine is named; services/tastingWriteupOps writes.
  */
 const { isRanked, byLetter } = require('../config/tastings');
-const { tallyFor, withoutALoneJudge } = require('./tastingTally');
+const { tallyForOthers } = require('./tastingTally');
 const { JOIN_CODE, heldOn } = require('./tastingShared');
 
 /** What a page is made of. The wines' ids are the tally's and go no further than pageOf. */
@@ -37,7 +40,7 @@ const awaitsNewText = ({ takenDownAt, editedAt } = {}) => Boolean(takenDownAt) &
  * of one anyone may open.
  *
  * A wine only one taster judged comes without what would be that taster's own
- * score or rank (tastingTally.withoutALoneJudge). One whose bottle was faulty
+ * score or rank, and leaves no gap (tastingTally.tallyForOthers). One whose bottle was faulty
  * (services/tastingFaulty) comes last, with `faulty: true` and no figure at all:
  * what a corked bottle was given does not belong beside a producer's name where
  * anyone can read it. Where the wines were ranked the average is an average
@@ -50,12 +53,12 @@ function pageOf(tasting, calledIn) {
   const ranked = isRanked(tasting);
   const wines = (tasting.wines || []).filter((wine) => wine.letter);
   const flights = ranked && new Set(wines.map((wine) => wine.flight)).size > 1;
-  const tally = tallyFor(tasting, wines);
+  const tally = tallyForOthers(tasting, wines);
   const rows = wines.map((wine) => {
     const { name, producer, vintage, wineId } = calledIn(wine);
     const row = { letter: wine.letter, flight: flights ? wine.flight : null, name, producer, vintage, wineId };
     if (wine.faulty) return { ...row, faulty: true, rank: null, average: null, count: null, mostDivisive: false };
-    const { average, count, rank, mostDivisive } = withoutALoneJudge(tasting, tally.get(String(wine._id)));
+    const { average, count, rank, mostDivisive } = tally.get(String(wine._id));
     return { ...row, rank, average, count, mostDivisive };
   });
   return {

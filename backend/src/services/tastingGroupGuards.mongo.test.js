@@ -48,7 +48,7 @@ if (!suite.uri) console.warn('services/tastingGroupGuards.mongo.test.js skipped:
 
 describeWithMongo('what a tasting group must not let happen (real MongoDB)', () => {
   const {
-    oid, api, guestApi, groupApi, raw, HOST, ANNA, BEN, CARL, OUTSIDER, BOTTLE, newTasting, openLink, joinGuest, settle, beforeNextWrite, clearTastings,
+    oid, api, guestApi, groupApi, raw, HOST, ANNA, BEN, CARL, OUTSIDER, BOTTLE, BAROLO, CHABLIS, newTasting, openLink, joinGuest, settle, beforeNextWrite, clearTastings,
   } = suite;
   const { stored, rowOf, memberId, page, newGroup, newEvening, crowd, rowsFor } = groupHelpers(suite);
 
@@ -170,7 +170,7 @@ describeWithMongo('what a tasting group must not let happen (real MongoDB)', () 
     const { guestKey } = await joinGuest(await openLink(annas, ANNA), 'Carla');
     await api('POST', `/${annas}/start`, ANNA);
     await api('POST', `/${annas}/reveal`, ANNA, { all: true });
-    expect(JSON.stringify((await guestApi('GET', `/${annas}`, guestKey)).body)).not.toContain('600');
+    expect(JSON.stringify((await guestApi('GET', `/${annas}`, guestKey)).body)).not.toMatch(/\b600\b/);
     // Nor is it where the evening it is made from is named, or came to its host with somebody's account.
     expect((await tasting(await newEvening(group, ANNA, { copyFrom: first }))).showPrices).toBe(false);
     const inherited = await newEvening(group, HOST, { copyFrom: first, wines: [{ bottleId: String(BOTTLE) }] });
@@ -179,6 +179,23 @@ describeWithMongo('what a tasting group must not let happen (real MongoDB)', () 
     expect((await tasting(await newEvening(group, HOST, { copyFrom: inherited }))).showPrices).toBe(false);
     // Asked for it is theirs.
     expect((await tasting(await newEvening(group, ANNA, { showPrices: true }))).showPrices).toBe(true);
+  });
+
+  test('nor because the host before them had the price guessed, which tells it at the reveal whatever the switch says', async () => {
+    const group = await newGroup();
+    const first = await newEvening(group, ANNA, { mode: 'open', guessFields: [{ field: 'country', points: 5 }, { field: 'price', points: 20 }], currency: 'SEK' });
+    const hannas = await newEvening(group, HOST, { wines: [{ bottleId: String(BOTTLE) }] });
+    expect((await tasting(hannas)).guessFields).toEqual([{ field: 'country', points: 5 }]);
+    const { guestKey } = await joinGuest(await openLink(hannas), 'Carla');
+    await api('POST', `/${hannas}/start`, HOST);
+    await api('POST', `/${hannas}/reveal`, HOST, { all: true });
+    const seen = (await guestApi('GET', `/${hannas}`, guestKey)).body.tasting;
+    expect([seen.glasses[0].answer, seen.currency]).toEqual([{ country: expect.objectContaining({ name: 'Italy' }) }, null]);
+    // The price as a word of its own: three digits like it stand in an id now and then.
+    expect(JSON.stringify(seen)).not.toMatch(/\b600\b/);
+    // The one who chose it has it again, and whoever asks for it.
+    expect((await tasting(await newEvening(group, ANNA, { copyFrom: first }))).guessFields.map((one) => one.field)).toEqual(['country', 'price']);
+    expect((await tasting(await newEvening(group, HOST, { copyFrom: first, guessFields: ['price'] }))).guessFields.map((one) => one.field)).toEqual(['price']);
   });
 
   describe('whom the organiser is offered to invite', () => {
@@ -292,12 +309,29 @@ describeWithMongo('what a tasting group must not let happen (real MongoDB)', () 
       expect(await seatOf(id, CARL)).toBeNull();
     });
 
-    test('whom the host took out is noted only where the seat could be had, and goes when the tasting closes or the account does', async () => {
+    test('is not there either for somebody the host took out before the tasting was put in the group', async () => {
+      const own = await newTasting({ place: 'Storgatan 5' });
+      await api('POST', '/join', ANNA, { code: await openLink(own) });
+      await api('DELETE', `/${own}/tasters/${(await seatOf(own, ANNA))._id}`, HOST);
+      const group = await newGroup();
+      expect((await api('PUT', `/${own}/group`, HOST, { group })).status).toBe(200);
+      expect(await rowOnPage(group, own, ANNA)).toMatchObject({ mine: null, canJoin: false });
+      const res = await api('POST', `/${own}/seat`, ANNA);
+      expect(res).toMatchObject({ status: 404, body: { code: 'tasting_not_found' } });
+      expect(JSON.stringify(res.body)).not.toContain('Storgatan');
+      expect(await seatOf(own, ANNA)).toBeNull();
+      // Who was never taken out of it comes in as from any evening of the group.
+      expect((await api('POST', `/${own}/seat`, BEN)).status).toBe(200);
+    });
+
+    test('whom the host took out is noted only while a seat could be had, and goes when the tasting closes or the account does', async () => {
       const [gone] = await crowd(1);
       const own = await newTasting();
       for (const user of [ANNA, gone]) await api('POST', '/join', user, { code: await openLink(own) });
+      await api('POST', `/${own}/start`, HOST);
+      await api('POST', `/${own}/reveal`, HOST, { all: true });
       await api('DELETE', `/${own}/tasters/${(await seatOf(own, ANNA))._id}`, HOST);
-      // No group, no seat to take back: nothing is kept about her.
+      // Nobody comes in any more, so there is no seat to take back: nothing is kept about her.
       expect(JSON.stringify(await tasting(own))).not.toContain(String(ANNA));
 
       const group = await newGroup({ joined: [ANNA, gone] });
@@ -396,6 +430,19 @@ describeWithMongo('what a tasting group must not let happen (real MongoDB)', () 
       expect((await tasting(id)).version).toBe(version + 1);
     });
 
+    test('a group handed to a member in the moment their account is erased passes on, and no group is left with an organiser there is none of', async () => {
+      const id = await newGroup({ joined: [ANNA, BEN] });
+      const theirs = await memberId(id, ANNA);
+      let handed;
+      const waylaid = beforeNextWrite('updateMany', async () => { handed = await groupApi('PUT', `/${id}/owner`, HOST, { memberId: theirs }); }, (filter) => 'members.user' in filter, TastingGroup);
+      expect(await require('./tastingGroupErasure').eraseMemberFromGroups(ANNA)).toEqual({ handedOver: 1, deleted: 0, left: 0 });
+      expect([waylaid.used, handed.status]).toEqual([true, 200]);
+      const left = await stored(id);
+      expect([String(left.owner), rowOf(left, HOST).state]).toEqual([String(HOST), 'joined']);
+      expect(JSON.stringify(left)).not.toContain(String(ANNA));
+      expect((await groupApi('PATCH', `/${id}`, HOST, { name: 'Still ours' })).status).toBe(200);
+    });
+
     test('a no given in the moment the organiser takes the invitation back stays: its row is what keeps them from being asked again', async () => {
       const id = await newGroup({ joined: [], invited: [BEN] });
       const waylaid = beforeNextWrite('findOneAndUpdate', () => groupApi('POST', `/${id}/respond`, BEN, { accept: false }), (filter) => 'owner' in filter && 'members' in filter, TastingGroup);
@@ -448,6 +495,16 @@ describeWithMongo('what a tasting group must not let happen (real MongoDB)', () 
       const { version } = await tasting(id);
       expect((await groupApi('PATCH', `/${group}`, HOST, { name: 'Wednesday Club' })).status).toBe(200);
       expect(await tasting(id)).toMatchObject({ version: version + 1, updatedAt: LONG_AGO });
+      expect(await runTastingRetention()).toMatchObject({ closed: 1 });
+    });
+
+    test('nor does a merge in the wine registry, whichever of its wines it is about', async () => {
+      const id = await newTasting();
+      await joinGuest(await openLink(id), 'Carla');
+      await lastChanged(id, LONG_AGO);
+      await require('./wineMergeOps').reassignWineRefs(CHABLIS, BAROLO);
+      const now = await tasting(id);
+      expect([now.updatedAt, now.wines.filter((wine) => String(wine.wineDefinition) === String(BAROLO)).length]).toEqual([LONG_AGO, 2]);
       expect(await runTastingRetention()).toMatchObject({ closed: 1 });
     });
 

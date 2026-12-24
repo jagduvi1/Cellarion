@@ -59,6 +59,8 @@ test('a visitor without an account sees what the tasting is, what is stored, and
   // In words that hold whether the wines are scored or ranked, which the link does not say.
   const told = screen.getByText(/What you enter for a wine is shown to everyone in the tasting when the host reveals it\. Your name and what you entered are kept with this tasting/);
   expect(told.textContent).not.toMatch(/scores?\b/i);
+  // Nor is it all deleted with them: a wine that was poured stays in the others' results.
+  expect(told.textContent).toContain('If you bring a bottle, what you write about it stays with the tasting, without your name.');
   // The part about tastings, in a tab of its own: the name already typed is still there.
   const policy = screen.getByRole('link', { name: 'Privacy Policy' });
   expect(policy.getAttribute('href')).toBe('/privacy#tastings');

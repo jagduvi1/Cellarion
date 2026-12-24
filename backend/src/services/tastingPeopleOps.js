@@ -28,6 +28,7 @@ const { freezeResults } = require('./tastingOps');
 const { notifyInvited, notifyDropout } = require('./tastingNotify');
 const { reserveInvitations, releaseInvitations } = require('./tastingInviteBudget');
 const { withoutTasters } = require('./tastingBringers');
+const { hiddenFrom } = require('./tastingNames');
 const { peopleIn, offerIn, noPlaceRefusal, takePlace, fillSeats } = require('./tastingSeats');
 const { sharesStay } = require('./tastingCost');
 const {
@@ -80,14 +81,17 @@ const saidYes = (tasting, me) => ({ tasting, waiting: me.state === 'waiting', al
  * hold no seat: more can be invited than there are seats.
  * One the host has taken out before is let in again by it (models/Tasting keptOut).
  * A member already in it, or one who declined, is skipped with the reason,
- * and so are those past what is left of the host's invitations for the day
+ * and so is an id that is nobody's or, for all the host may know, could be
+ * (tastingNames.hiddenFrom); `byUsername` holds the ids of those the host named by
+ * their username, who are not asked about. Skipped are also
+ * those past what is left of the host's invitations for the day
  * (LIMITS.invitesPerDay, reason invites_spent); with none left it is refused.
  * The day's budget is taken before the invitations are written
  * (services/tastingInviteBudget) and given back when they do not land.
  * REST POST /api/tastings/:id/invitations and MCP update_tasting.
  * → { tasting, invited, skipped: [{ id, reason }] } | { error }
  */
-async function inviteMembers({ req, via }, id, userIds) {
+async function inviteMembers({ req, via }, id, userIds, { byUsername = [] } = {}) {
   if (req.user.isDemo) return DEMO_REFUSAL();
   if (!Array.isArray(userIds) || !userIds.length || userIds.length > LIMITS.tasters || !userIds.every(isValidId)) {
     return invalid('userIds must be a list of member ids');
@@ -100,6 +104,7 @@ async function inviteMembers({ req, via }, id, userIds) {
   const wanted = [...new Set(userIds.map((u) => u.toLowerCase()))];
   const existing = new Map(tasting.tasters.filter((t) => t.user).map((t) => [String(t.user), t]));
   const known = new Set((await User.find({ _id: { $in: wanted } }).select('_id').lean()).map((u) => String(u._id)));
+  for (const userId of await hiddenFrom(req.user.id, wanted.filter((one) => !byUsername.includes(one) && !existing.has(one)))) known.delete(userId);
   const skipped = [];
   const fresh = [];
   for (const userId of wanted) {
@@ -255,7 +260,8 @@ async function setHelper({ req, via }, id, tasterId) {
 // Their share of the evening's cost stays as a count once the results are out,
 // whoever takes them out (services/tastingCost.sharesStay). One the host takes
 // out (`byHost`) is remembered as somebody the host does not want back
-// (keptOutWith). All of it is noted in the same write.
+// (keptOutWith), and that is no member of a closed tasting (removeTaster). All
+// of it is noted, and asked, in the same write.
 // What went is read off the tasting as the write found it: somebody who waited
 // may have been given a seat since they were read, and that one is free now.
 // → { tasting, row, detail }, or null where the write found no such row
@@ -267,7 +273,11 @@ async function pullTaster(tasting, tasterId, { byHost = false } = {}) {
   await freezeResults(tasting);
   const them = { $eq: ['$$row._id', tasterId] };
   const before = await Tasting.findOneAndUpdate(
-    { _id: tasting._id, tasters: { $elemMatch: { _id: tasterId, state: { $ne: 'declined' }, role: { $ne: 'host' } } } },
+    {
+      _id: tasting._id,
+      tasters: { $elemMatch: { _id: tasterId, state: { $ne: 'declined' }, role: { $ne: 'host' } } },
+      ...(byHost ? { $or: [{ status: { $ne: 'closed' } }, { tasters: { $elemMatch: { _id: tasterId, user: null } } }] } : {}),
+    },
     [...sharesStay(them), ...(byHost ? [{ $set: { keptOut: keptOutWith(them) } }] : []), ...withoutTasters(them)],
   ).lean();
   if (!before) return null;
@@ -277,14 +287,14 @@ async function pullTaster(tasting, tasterId, { byHost = false } = {}) {
   return { tasting: before, row, detail: { taster: String(row._id), guest: !row.user, seat: row.state === 'joined', wines } };
 }
 
-// The accounts the host has taken out, with this one. Noted only where being in
-// the group would let them sit down again (services/tastingGroupSeat): the
-// tasting has one, and still takes people in. The write decides, as it lands.
+// The accounts the host has taken out, with this one. Noted while the tasting
+// still takes people in: being in its group would let them sit down again
+// (services/tastingGroupSeat), also in a group it is put in later on. The write
+// decides, as it lands.
 function keptOutWith(them) {
   const before = { $ifNull: ['$keptOut', []] };
   const theirs = { $filter: { input: { $map: { input: { $filter: { input: '$tasters', as: 'row', cond: them } }, as: 'row', in: '$$row.user' } }, as: 'user', cond: { $gt: ['$$user', null] } } };
-  const couldComeBack = { $and: [{ $in: ['$status', LINK_STAGES] }, { $gt: ['$group', null] }] };
-  return { $cond: [couldComeBack, { $setUnion: [before, theirs] }, before] };
+  return { $cond: [{ $in: ['$status', LINK_STAGES] }, { $setUnion: [before, theirs] }, before] };
 }
 
 /**
@@ -296,7 +306,11 @@ function keptOutWith(them) {
  * A member of the tasting's group cannot come back through the group after that;
  * the host can invite them again.
  * Not a member who declined: their row is what keeps them from being invited
- * a second time, and they can still come in by the link.
+ * a second time, and they can still come in by the link. And no member once the
+ * tasting is closed: it is then the record of their evening too, with what they
+ * wrote, and leaving it is their own to do. A guest, who may have lost the page
+ * that lets them, and somebody on paper, who never had one, the host still takes
+ * out.
  * REST DELETE /api/tastings/:id/tasters/:tasterId and MCP update_tasting.
  */
 async function removeTaster({ req, via }, id, tasterId) {
@@ -307,6 +321,7 @@ async function removeTaster({ req, via }, id, tasterId) {
     if (!target) return REFUSE.changed();
     if (target.role === 'host') return invalid('The host cannot be removed; delete the tasting instead.');
     if (target.state === 'declined') return REFUSE.declinedStays();
+    if (target.user && loaded.tasting.status === 'closed') return REFUSE.closed();
     return { tasting: loaded.tasting, target };
   };
   const found = await read();
@@ -477,10 +492,19 @@ const takenOut = async (code) => ((await findByJoinCode(code)) ? REFUSE.changed(
  */
 const admittedBy = (tasting) => ({ status: { $in: LINK_STAGES }, joinOpen: true, joinCode: tasting.joinCode });
 
-/** A guest's name as it is kept: plain text, single spaces. '' when there is none, or it is too long. */
+// Characters that draw nothing, but where one holds an emoji together: a name of
+// them would be a row without a name, and one with some inside it a second
+// person who looks like the first.
+const UNSEEN = /(\p{Extended_Pictographic}[\p{Emoji_Modifier}\uFE0F\u200D]*)|\p{Default_Ignorable_Code_Point}/gu;
+// A blank that is no space to a program: an empty Braille cell.
+const BLANK = /\u2800/g;
+const CAN_BE_SEEN = /[\p{L}\p{N}\p{P}\p{S}]/u;
+
+/** A guest's name as it is kept: plain text that can be seen, single spaces. '' when there is none, or it is too long. */
 function guestNameOf(raw) {
-  const name = typeof raw === 'string' ? (plainText(raw) || '').replace(/\s+/g, ' ') : '';
-  return name.length <= LIMITS.guestName ? name : '';
+  const text = typeof raw === 'string' ? plainText(raw) || '' : '';
+  const name = text.replace(UNSEEN, (all, emoji) => emoji || '').replace(BLANK, ' ').replace(/\s+/g, ' ').trim();
+  return name.length <= LIMITS.guestName && CAN_BE_SEEN.test(name) ? name : '';
 }
 
 // Two guests called Anna at one table: the second is "Anna 2", so the tally

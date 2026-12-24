@@ -271,17 +271,34 @@ describeWithMongo('the tasting tools and the ledger (real MongoDB)', () => {
       expect((await rows()).map((row) => row.detail.did)).toEqual([['joined by its link']]);
     });
 
-    test('a tasting that was closed, and whose figures could not be written, is a row all the same', async () => {
+    test('a closing that failed, or never landed, is no row that says "closed": the tasting runs on, with none of its figures frozen', async () => {
       const id = await newTasting({ mode: 'open' });
       await api('POST', `/${id}/start`, HOST);
+      await McpActionLog.deleteMany({});
+      const closing = { tasting_id: id, close: true, confirm: true };
       const real = Tasting.findOneAndUpdate;
-      const away = jest.spyOn(Tasting, 'findOneAndUpdate').mockImplementation((...args) => {
-        if (args[1].$set && 'headToHead' in args[1].$set) throw new Error('the database is away');
-        return real.apply(Tasting, args);
+      const closes = (update) => Array.isArray(update) && update.some((stage) => stage.$set && 'headToHead' in stage.$set);
+      let hit = 0;
+      /** The write that closes ends like this; every other one is sent. */
+      const closingEnds = (how) => jest.spyOn(Tasting, 'findOneAndUpdate').mockImplementation((...args) => {
+        if (!closes(args[1])) return real.apply(Tasting, args);
+        hit++;
+        return how();
       });
-      const did = await wrote(HOST, 'update_tasting', { tasting_id: id, close: true, confirm: true });
+      const away = closingEnds(() => { throw new Error('the database is away'); });
+      await expect(send(HOST, 'update_tasting', closing)).rejects.toThrow('the database is away');
       away.mockRestore();
-      expect(did).toBe('closed');
+      expect(hit).toBe(1);
+      // Each time something else had moved, as often as it is tried.
+      const missed = closingEnds(() => ({ lean: async () => null }));
+      expect((await send(HOST, 'update_tasting', closing)).error.code).toBe('conflict');
+      missed.mockRestore();
+      expect(hit).toBeGreaterThan(2);
+      expect(await rows()).toEqual([]);
+      const left = await Tasting.findById(id).lean();
+      expect([left.status, left.headToHead, left.wines.map((wine) => wine.result)]).toEqual(['running', null, [null, null, null]]);
+
+      expect(await wrote(HOST, 'update_tasting', closing)).toBe('closed');
       expect((await viewed(id)).status).toBe('closed');
     });
   });

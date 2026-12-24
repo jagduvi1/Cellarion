@@ -524,13 +524,14 @@ registerTool({
     + 'who judged most like the user and least like them (mine; the same taster twice when there is only one to compare with) and the two who '
     + 'judged most alike (closest_pair, null when only one pair can be compared), by the mean difference over the wines both judged, four at the '
     + 'least. In a closed tasting that has lost tasters winner and value still read as they did when it closed, and palates '
-    + 'compares those who are left; where the price of the best value went with an erased account value is null, so name no other. '
+    + 'compares those who are left; where the price of the best value went with an erased account, or with a guest, value is null, so name no other. '
     + 'answer is there where something is guessed or the prices are shown: what the wine is for each field that is guessed (one with '
     + 'nothing on record is left out and earned nobody points) and, where the price is guessed or shown (show_prices), what '
     + 'it cost: of a wine another taster than the host brought, only what that taster said. currency is what the tasting counts in; a '
     + 'price on record in another one is given with its own and earned nobody points either. Where something is guessed there are also guess_fields, each '
     + 'taster\'s guess with its points (guess_points of guess_points_of; a lineup_id is a row of get_tasting → flight, or lineup) and '
-    + 'guess_leaderboard, everyone\'s points over the revealed wines, the host\'s too, all out of the same total (nobody is in it who entered nothing for one of these wines). '
+    + 'guess_leaderboard, everyone\'s points over the revealed wines, the host\'s too, all out of the same total (nobody is in it who entered nothing for one of these wines). In a closed tasting it stays what it was at the closing, also where a price has gone since and the '
+    + 'glasses add up to less. '
     + 'With a tasting grid (grid_fields) each taster\'s grid stands with their score, and each wine has structure: for every level that is asked how many '
     + 'placed it on each step (counts, step 1 first), how many did (answers), the average, and the user\'s own step (mine). The steps: ' + STEPS + '. tasting_profile is what '
     + 'they are compared with, from and to being the range where the exact step is not known; ' + STEP_SOURCES + '. Call it the tasting profile, never the right answer. my_calibration is how the user tends to place the wines, for each level: vs_group against the others at the table '
@@ -646,7 +647,8 @@ registerTool({
     + 'date, the place and the user\'s yes to inviting them first. It then runs like the group\'s newest tasting (mode, key_holder, bring, method, scale, own_scale, '
     + 'reveal_step, guess_fields, grid_fields, drill, flavour_mode, currency) wherever this call says nothing else. '
     + `A group can be invited to ${LIMITS.groupSendsPerDay} tastings a day. copy_from_tasting_id takes those settings from another tasting instead; alone it invites nobody. Wines, date, place, `
-    + 'theme and cost are never copied, and show_prices and seats only from a tasting the user hosted themselves: tell the user how it will run. With seats set '
+    + 'theme and cost are never copied, and show_prices and seats only from a tasting the user hosted themselves; nor is the price among what is guessed, from anybody else\'s tasting; its currency only '
+    + 'where that one told its prices. Tell the user how it will run. With seats set '
     + 'the whole group is invited all the same, and the yeses past them wait for a seat. '
     + `A member hosts at most ${LIMITS.openPerHost} tastings that are not closed, and ${LIMITS.perHost} in all.`,
   scope: 'write',
@@ -692,7 +694,8 @@ registerTool({
     + 'paid; while a wine is still hidden never state the cost where a taster could read it. '
     + 'start:true deals each wine one letter and lets the tasters score or rank (a double_blind tasting needs its helper to have joined first, unless '
     + 'bring is on, and one that asks for the price needs its currency). close:true '
-    + `ends it for good (every wine is revealed, the figures are frozen, the invitations nobody accepted are deleted, guests\' names and entries are deleted ${GUEST_RETENTION_DAYS} days later) and delete:true `
+    + 'ends it for good (every wine is revealed, the figures are frozen, the invitations nobody accepted are deleted, whoever still waits for a seat is taken off the waiting list, and is not told, '
+    + `and guests\' names and entries are deleted ${GUEST_RETENTION_DAYS} days later) and delete:true `
     + 'removes it with everything in it. '
     + 'These cannot be undone and need confirm:true, sent only after the user said yes to exactly '
     + 'that: start (it fixes the mode, the key holder, bring, the method, the scales, what is guessed, grid_fields, flavour_mode and the currency of a price guess); '
@@ -718,9 +721,9 @@ registerTool({
       .describe('What a wine IS, for the guessing, where the registry lacks it or a wine was typed in (get_tasting → flight → answer shows what is on record). Only the fields sent change (null, or [] for grapes, clears one); a price sent is stored in the tasting\'s currency, so set that first where it has none (in this call or before it), or the price is not counted; until that wine is revealed (a price that is not guessed: until the tasting is closed). Not for a wine somebody else brought: only they can say what it is'),
     order: z.array(z.object({ wine_entry_id: objectId, flight: z.number().int().min(1).max(LIMITS.flights).optional() })).max(LIMITS.wines).optional()
       .describe('Before the start: every wine of the flight once, in pouring order (the order the bags are numbered in), each with its flight. Where each taster brings a bottle and the mode is not open, the flights of the others\' bottles say how many of them go in each: the start deals which, so that no glass is anybody\'s by its flight'),
-    invite_usernames: z.array(z.string().min(1).max(60)).max(LIMITS.tasters).optional().describe(`Cellarion usernames to invite; each gets a notification and may accept or decline. A host has ${LIMITS.invitesPerDay} invitations in any 24 hours, over all their tastings and tasting groups (the ones past that come back skipped as invites_spent); the join link has no such limit. A member who declined is not invited a second time (skipped as declined): they can still join by the link`),
+    invite_usernames: z.array(z.string().min(1).max(60)).max(LIMITS.tasters).optional().describe(`Cellarion usernames to invite; each may accept or decline, and gets a notification at most once a day from the same host, whatever they are invited to (once a week where the last invitation was declined or taken back): the invitation is in their list all the same. A host has ${LIMITS.invitesPerDay} invitations in any 24 hours, over all their tastings and tasting groups (the ones past that come back skipped as invites_spent); the join link has no such limit. A member who declined is not invited a second time (skipped as declined): they can still join by the link`),
     add_paper_tasters: z.array(z.string().min(1).max(LIMITS.guestName)).max(LIMITS.guests).optional().describe('Names of people at the table without a phone, until the tasting is closed: all of them are added or none. They get no screen: the host types in what they wrote (score_wine and rank_wines, for_taster_id). In everything else they are guests, but they bring no bottle, cannot be the helper, and sit down at once, also where every seat is taken. A name another guest has gets a number. Their taster_id is in the answer\'s tasters (paper: true)'),
-    remove_taster_ids: z.array(objectId).max(LIMITS.tasters).optional().describe('taster_id values from get_tasting → tasters; their scores and notes go with them, so it needs confirm:true. Their share of the cost stays in the split as one of left_shares once the results are out. Not the host, and not a member who declined: that row stays. A seat that comes free goes to the first on the waiting list, until something is entered for a glass'),
+    remove_taster_ids: z.array(objectId).max(LIMITS.tasters).optional().describe('taster_id values from get_tasting → tasters; their scores and notes go with them, so it needs confirm:true. Their share of the cost stays in the split as one of left_shares once the results are out. Not the host, and not a member who declined: that row stays. In a closed tasting only guests and people on paper: a member leaves that one by themselves. A seat that comes free goes to the first on the waiting list, until something is entered for a glass'),
     seat_taster_ids: z.array(objectId).max(LIMITS.tasters).optional().describe('taster_id values with state waiting (get_tasting → tasters): gives each a seat while the tasting is planned or running, first on the waiting list or not; not bound by seats. It needs confirm:true: ask the user first, by name'),
     helper_taster_id: objectId.nullable().optional().describe('Before the start: the taster (not the host) who gets the key, or the card, in a double_blind tasting; null takes the role away, and so does a setting that leaves nothing for a helper to do (another mode, or bring on)'),
     join_link: z.enum(['open', 'closed', 'reset']).optional().describe('open gives a link (join_link.url) for the USER to pass on, never for you to post anywhere: members join with it, people without an account as guests with a name, while the tasting is planned or running. reset replaces it, cutting off for good whoever holds the old one and has not joined yet: it needs confirm:true'),
@@ -843,7 +846,7 @@ registerTool({
       if (ids.length) {
         // Who was skipped, by the username that was sent: an id says nothing to the caller.
         const skippedOut = (skipped) => skipped.map(({ id: userId, reason }) => ({ ...(usernames[userId] ? { username: usernames[userId] } : { id: userId }), reason }));
-        const failed = await step('invited', await inviteMembers(op(ctx), id, ids),
+        const failed = await step('invited', await inviteMembers(op(ctx), id, ids, { byUsername: ids }),
           (r) => ({ invited: r.invited, ...(r.skipped.length ? { skipped: skippedOut(r.skipped) } : {}), ...(unknown.length ? { unknown_usernames: unknown } : {}) }));
         if (failed) return failed;
       } else {
@@ -935,7 +938,8 @@ registerTool({
     + 'tasting has a grid (get_tasting → grid_fields): only the fields sent change, null clears one and grid null all of them, and only what the tasting asks for is kept. '
     + 'flavours is the words the user gives the glass, where the tasters name them (get_tasting → flavour_mode), sent whole: to add one send the ones there are along (my_flavours). An entry left with nothing in it is removed. The '
     + 'scale is the tasting\'s, or the user\'s own where the tasting allows it (own_scale). All of it can change until the host reveals that '
-    + 'wine, never after. Where the wines are ranked (method rank) a score is refused: rank_wines puts a flight in order, and '
+    + 'wine, never after. At the reveal everything entered for a wine is shown to everyone in the tasting, guests included, with the user\'s name: say so before the first note. '
+    + 'Where the wines are ranked (method rank) a score is refused: rank_wines puts a flight in order, and '
     + 'this tool still takes the rest. Send what the USER said: never a score, a note, a guess, a level or a flavour of your own making. With for_taster_id the same is saved '
     + 'for a taster on paper instead of the user, under the same rules: only the host may, and only for a person added without a phone '
     + '(add_paper_tasters; get_tasting → tasters with paper: true), never for the host themselves or for anyone who scores on a screen of '
@@ -996,7 +1000,7 @@ registerTool({
     'The user\'s own ranking of one flight, in a running tasting they have a seat in whose wines are ranked instead of scored (get_tasting → '
     + 'method rank). order is the letters of the whole flight, best first: every glass of it that is not revealed yet, once each, and no '
     + 'other. It replaces the ranking they had; an empty order clears it. Notes, guesses, grids and flavours stay, and are written with score_wine. It can '
-    + 'change until the host reveals that flight, never after. Send the order the USER gave: never fill in a wine they did not place, ask '
+    + 'change until the host reveals that flight, never after. At the reveal everything entered for the flight is shown to everyone in the tasting, guests included, with the user\'s name: say so before the first order. Send the order the USER gave: never fill in a wine they did not place, ask '
     + 'them where it goes. When a bottle joins the flight late, the orders given stand without it, and a new one has to place it too. '
     + 'A glass marked as faulty has to be placed too; once the flight is revealed the places of the others are counted without it. With for_taster_id the same is saved for a taster on paper instead of the user, under the same rules: only the host '
     + 'may, and only for a person added without a phone (add_paper_tasters), as with score_wine. Send the order that person wrote on their '
@@ -1097,7 +1101,8 @@ registerTool({
     + 'guesses, grids and flavours for good. Name what to reveal in ONE way: letters, next (the next hidden glass in letter order), flight (a flight number) or all. '
     + 'Where the wines are ranked (method rank) they are revealed by whole flights: next is the next flight with hidden glasses, and letters '
     + 'that leave out a hidden glass of a flight are refused. '
-    + 'When the last wine is revealed the tasting is "revealed", its members are told and the join link lets nobody in any more. Needs '
+    + 'When the last wine is revealed the tasting is "revealed", its members are told, the join link lets nobody in any more, and whoever still waits for a seat is taken off the waiting list, and is not told: '
+    + 'where people wait give them a seat first (seat_taster_ids) or tell the user. Needs '
     + 'confirm:true after the user said which wines: a reveal cannot be taken back. Check get_tasting → glasses → scored_by first and say who '
     + 'has not scored or ranked yet (where the wines are scored, a glass marked as faulty waits for nobody). Not safe to send twice: next reveals another glass on every call, so when an answer did not arrive read get_tasting '
     + 'before sending it again (letters, flight and all name their wines, so a repeat of those reveals nothing more).',

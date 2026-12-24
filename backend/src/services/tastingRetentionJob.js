@@ -13,7 +13,11 @@
  *     its last change and its date, whatever stage it stopped at. Never
  *     before its date: a tasting set up well ahead stands still until the
  *     evening, and closing it would reveal its wines for good
- * A tasting of members only that was left unfinished stays as its host left it.
+ * A tasting of members only that was left unfinished stays as its host left it,
+ * and keeps who has a seat at it. Whoever has none goes after the same 45 days:
+ * an invitation nobody answered, a no, a place on the waiting list, and that the
+ * host took somebody out. All of that is deleted when a tasting closes, and this
+ * one may never.
  *
  * A place on the waiting list goes sooner than any of it: when the results are
  * out or the tasting closes (services/tastingOps). And because a seat is given
@@ -41,6 +45,7 @@ const { fillSeats, lineIsDue } = require('./tastingSeats');
 const { notifyGuestSeated } = require('./tastingNotify');
 const { runGroupRetention } = require('./tastingGroupRetention');
 const { deleteHandledWriteupReports } = require('./tastingWriteupReports');
+const { LINK_STAGES } = require('./tastingShared');
 const { GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS } = require('../config/tastings');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -63,19 +68,19 @@ async function settleWaitingLists() {
   return seated;
 }
 
+/** The filter for a tasting that has stood still for AUTO_CLOSE_IDLE_DAYS. */
+function standsStill(now) {
+  const idleSince = new Date(now - AUTO_CLOSE_IDLE_DAYS * DAY_MS);
+  // And its date as long ago, where it has one: a date still ahead, or just past, keeps it as it is.
+  return { updatedAt: { $lt: idleSince }, $or: [{ date: null }, { date: { $lt: idleSince } }] };
+}
+
 /** Close the tastings nobody closed. → how many. */
 async function closeLeftOpen(now) {
-  const idleSince = new Date(now - AUTO_CLOSE_IDLE_DAYS * DAY_MS);
   const isDue = {
     $or: [
       { status: 'revealed', revealedAt: { $lt: new Date(now - AUTO_CLOSE_REVEALED_DAYS * DAY_MS) } },
-      {
-        status: { $in: ['planned', 'running', 'revealed'] },
-        tasters: HAS_GUEST,
-        updatedAt: { $lt: idleSince },
-        // And its date as long ago, where it has one: a date still ahead, or just past, keeps it open.
-        $or: [{ date: null }, { date: { $lt: idleSince } }],
-      },
+      { status: { $in: ['planned', 'running', 'revealed'] }, tasters: HAS_GUEST, ...standsStill(now) },
     ],
   };
   const due = await Tasting.find(isDue).select('_id').limit(BATCH).lean();
@@ -89,6 +94,39 @@ async function closeLeftOpen(now) {
     }
   }
   return closed;
+}
+
+/**
+ * Take out of the tastings that stand still whoever never had a seat, and that
+ * their host had taken somebody out (models/Tasting keptOut). Nothing else of
+ * the tasting changes, and the time of its last change stands. Whoever answers
+ * while the pass is at work has a seat by then, or keeps the tasting awake.
+ * → how many people
+ */
+async function forgetWhoNeverSat(now) {
+  const isDue = {
+    status: { $in: LINK_STAGES },
+    ...standsStill(now),
+    $and: [{ $or: [{ tasters: { $elemMatch: { state: { $ne: 'joined' } } } }, { 'keptOut.0': { $exists: true } }] }],
+  };
+  const due = await Tasting.find(isDue).select('_id').limit(BATCH).lean();
+  let unanswered = 0;
+  for (const { _id } of due) {
+    try {
+      const before = await Tasting.findOneAndUpdate(
+        { _id, ...isDue },
+        { $pull: { tasters: { state: { $ne: 'joined' } } }, $set: { keptOut: [] }, $inc: { version: 1 } },
+        { timestamps: false },
+      ).lean();
+      const rows = before ? before.tasters.filter((row) => row.state !== 'joined').length : 0;
+      if (!rows) continue;
+      unanswered += rows;
+      logAudit(null, 'tasting.invitations.expire', { type: 'tasting', id: _id }, { rows, via: 'retention' });
+    } catch (err) {
+      logger.warn({ err, tasting: String(_id) }, 'taking the people who never sat at a tasting out of it failed');
+    }
+  }
+  return unanswered;
 }
 
 /**
@@ -107,8 +145,7 @@ async function deleteOldGuests(now) {
   let guests = 0;
   for (const tasting of due) {
     try {
-      // A close that was cut short left no frozen figures: freeze them
-      // while the guests' scores are still there to count.
+      // One that was closed without its figures gets them while the guests' scores are still there to count.
       await freezeResults(tasting);
       let deleted = 0;
       for (const seat of tasting.tasters.filter((t) => !t.user)) {
@@ -146,18 +183,19 @@ async function deleteOldReports(now) {
   }
 }
 
-/** The whole daily pass. → { seated, closed, tastings, guests, groupInvitations, groupsForgetting, groupPointers, writeupReports } */
+/** The whole daily pass. → { seated, closed, unanswered, tastings, guests, groupInvitations, groupsForgetting, groupPointers, writeupReports } */
 async function runTastingRetention({ now = Date.now() } = {}) {
   const seated = await settleWaitingLists();
   const closed = await closeLeftOpen(now);
+  const unanswered = await forgetWhoNeverSat(now);
   const { tastings, guests } = await deleteOldGuests(now);
   const groups = await runGroupRetention(now);
   const writeupReports = await deleteOldReports(now);
-  if (closed || guests || groups.groupInvitations || groups.groupPointers || writeupReports) {
-    console.log(`[tasting-retention] closed ${closed} tasting(s) left open; deleted ${guests} guest(s) from ${tastings} closed tasting(s); `
+  if (closed || unanswered || guests || groups.groupInvitations || groups.groupPointers || writeupReports) {
+    console.log(`[tasting-retention] closed ${closed} tasting(s) left open; took ${unanswered} people who never sat at one out of tastings that stand still; deleted ${guests} guest(s) from ${tastings} closed tasting(s); `
       + `deleted ${groups.groupInvitations} old group invitation(s); took ${groups.groupPointers} tasting(s) out of groups that are gone; deleted ${writeupReports} old report(s) on write-ups`);
   }
-  return { seated, closed, tastings, guests, ...groups, writeupReports };
+  return { seated, closed, unanswered, tastings, guests, ...groups, writeupReports };
 }
 
 module.exports = { runTastingRetention };

@@ -34,15 +34,17 @@ jest.mock('./tastingNotify', () => jest.requireActual('../routes/tastings.mongo.
 
 const { tastingSuite } = require('../routes/tastings.mongo.fixtures');
 const { groupHelpers } = require('../routes/tastingGroups.mongo.fixtures');
+const { GUEST_RETENTION_DAYS } = require('../config/tastings');
 
 jest.setTimeout(120000);
 
 const suite = tastingSuite('cellarion_contract_tastings_club');
 const describeWithMongo = suite.uri ? describe : describe.skip;
+const DAY = 24 * 60 * 60 * 1000;
 if (!suite.uri) console.warn('services/tastingClub.mongo.test.js skipped: set CONTRACT_MONGO_URI to run it');
 
 describeWithMongo('an evening of a club, with seats, a cost and a write-up (real MongoDB)', () => {
-  const { api, HOST, ANNA, BEN, CARL, beforeNextWrite, clearTastings } = suite;
+  const { api, guestApi, HOST, ANNA, BEN, CARL, openLink, joinGuest, beforeNextWrite, clearTastings } = suite;
   const { page, newGroup, newEvening } = groupHelpers(suite);
 
   let Tasting; let TastingGroup;
@@ -57,6 +59,7 @@ describeWithMongo('an evening of a club, with seats, a cost and a write-up (real
   afterEach(clearTastings);
   afterEach(() => TastingGroup.deleteMany({}));
 
+  const ok = (res) => { if (res.status >= 300) throw new Error(`${res.status} ${JSON.stringify(res.body)}`); return res.body; };
   const stored = (id) => Tasting.findById(id).lean();
   const viewOf = async (id, as) => (await api('GET', `/${id}`, as)).body.tasting;
   const accept = (id, user) => api('POST', `/${id}/respond`, user, { accept: true });
@@ -123,6 +126,27 @@ describeWithMongo('an evening of a club, with seats, a cost and a write-up (real
     expect((await viewOf(id, HOST)).cost).toMatchObject({ heads: 2, share: 500, gone: 1 });
   });
 
+  test('out of a closed evening the host takes a guest or a sheet, and no member: that evening is the member\'s too, and leaving it their own to do', async () => {
+    const { id } = await clubEvening();
+    const { guestKey } = await joinGuest(await openLink(id), 'Carla');
+    ok(await api('POST', `/${id}/paper-tasters`, HOST, { names: ['Olga'] }));
+    ok(await api('POST', `/${id}/start`, HOST));
+    ok(await api('PUT', `/${id}/entries/A`, ANNA, { score: 91, note: 'hers' }));
+    const annas = (await rowOf(id, ANNA))._id;
+    // Closed in the very moment the host takes her out: she stays as well.
+    const waylaid = beforeNextWrite('findOneAndUpdate', () => api('POST', `/${id}/close`, HOST));
+    for (let twice = 0; twice < 2; twice++) {
+      expect(await api('DELETE', `/${id}/tasters/${annas}`, HOST)).toMatchObject({ status: 409, body: { code: 'tasting_closed' } });
+    }
+    expect(waylaid.used).toBe(true);
+    expect((await stored(id)).entries).toMatchObject([{ score: 91, note: 'hers' }]);
+    expect((await guestApi('GET', `/${id}`, guestKey)).status).toBe(404);
+    const olga = (await stored(id)).tasters.find((row) => row.paper);
+    expect((await api('DELETE', `/${id}/tasters/${olga._id}`, HOST)).status).toBe(200);
+    expect((await api('DELETE', `/${id}/me`, ANNA)).body).toEqual({ left: true });
+    expect((await stored(id)).tasters.map((row) => row.role)).toEqual(['host']);
+  });
+
   test('so does somebody the host takes off the waiting list', async () => {
     const { id } = await clubEvening();
     expect((await takeOut(id, BEN)).status).toBe(200);
@@ -158,6 +182,42 @@ describeWithMongo('an evening of a club, with seats, a cost and a write-up (real
       expect(await onPage(group, id, user)).toMatchObject({ status: 'closed', mine: null, canJoin: false, tasters: 2 });
       expect((await api('GET', `/${id}`, user)).status).toBe(404);
     }
+  });
+
+  test('who won the guessing stays who won it, on the evening and in the group\'s record, when a price goes with the one who paid it', async () => {
+    const group = await newGroup({ joined: [ANNA, BEN, CARL] });
+    const id = await newEvening(group, HOST, {
+      mode: 'blind', bring: true, currency: 'SEK', guessFields: [{ field: 'price', points: 10 }, { field: 'vintage', points: 6 }], wines: [{ name: 'The host\'s own' }],
+    });
+    for (const user of [ANNA, BEN]) await accept(id, user);
+    const { guestKey } = await joinGuest(await openLink(id), 'Carla');
+    ok(await guestApi('POST', `/${id}/my-wines`, guestKey, { wines: [{ name: 'Carlas own' }] }));
+    const [hosts, carlas] = (await stored(id)).wines.map((wine) => wine._id);
+    ok(await api('PATCH', `/${id}/wines/${hosts}`, HOST, { answer: { price: 600, vintage: '2016' } }));
+    ok(await guestApi('PATCH', `/${id}/my-wines/${carlas}`, guestKey, { answer: { price: 90 } }));
+    ok(await api('POST', `/${id}/start`, HOST));
+    const letterOf = async (wineId) => (await stored(id)).wines.find((wine) => String(wine._id) === String(wineId)).letter;
+    ok(await api('PUT', `/${id}/entries/${await letterOf(hosts)}`, ANNA, { guess: { price: 600 } }));
+    ok(await api('PUT', `/${id}/entries/${await letterOf(carlas)}`, ANNA, { guess: { price: 90 } }));
+    ok(await api('PUT', `/${id}/entries/${await letterOf(hosts)}`, BEN, { guess: { vintage: '2016' } }));
+    ok(await api('POST', `/${id}/close`, HOST));
+
+    const table = async () => {
+      const view = await viewOf(id, BEN);
+      return view.leaderboard.map((row) => [view.tasters.find((taster) => taster.id === row.taster).name, row.points, row.of]);
+    };
+    const record = async () => (await page(group, BEN)).guessers.map((row) => [row.name, row.points, row.of]);
+    const won = [['Anna', 20, 26], ['Ben', 6, 26]];
+    expect([await table(), await record()]).toEqual([won, won]);
+    // Their own line of it is in a member's export, and nobody else's.
+    const row = require('./tastingErasure').tastingExportRow(await stored(id), String(ANNA));
+    expect([row.myGuessing, JSON.stringify(row).includes('"points":6,"of":26')]).toEqual([{ points: 20, of: 26 }, false]);
+    await require('./tastingRetentionJob').runTastingRetention({ now: Date.now() + (GUEST_RETENTION_DAYS + 1) * DAY });
+    expect([await table(), await record()]).toEqual([won, won]);
+    await require('./tastingErasure').eraseMemberFromTastings(HOST);
+    // Neither price is known any more, and neither moves a point.
+    expect((await stored(id)).wines.map((wine) => wine.answer.price)).toEqual([null, null]);
+    expect([await table(), await record()]).toEqual([won, won]);
   });
 
   test('when its host\'s account is erased the next one gets the evening without what was the host\'s alone: the place, the cost and who paid, and the write-up', async () => {

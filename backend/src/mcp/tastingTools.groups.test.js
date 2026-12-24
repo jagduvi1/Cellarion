@@ -161,7 +161,8 @@ describe('save_tasting_group', () => {
     groups.inviteToGroup.mockResolvedValue({ group: { _id: G }, invited: 1, skipped: [{ id: 'u7', reason: 'declined' }] });
     const res = await call('save_tasting_group', { from_tasting_id: T, name: 'Tuesday Club', invite_usernames: ['dan', 'nobody'], invite_user_ids: [U_OLLE.toUpperCase()] });
     expect(groups.createGroup).toHaveBeenCalledWith({ req: CTX.req, via: 'mcp' }, { name: 'Tuesday Club', fromTasting: T });
-    expect(groups.inviteToGroup).toHaveBeenCalledWith(expect.anything(), G, ['u7', U_OLLE]);
+    // Of the two only Dan was named by his username.
+    expect(groups.inviteToGroup).toHaveBeenCalledWith(expect.anything(), G, ['u7', U_OLLE], { byUsername: ['u7'] });
     expect(res.data).toMatchObject({ group_id: G, applied: { created: true, invited: { invited: 5, skipped: [{ username: 'dan', reason: 'declined' }], unknown_usernames: ['nobody'] } } });
     expect((await call('save_tasting_group', {})).error.code).toBe('invalid_input');
   });
@@ -246,6 +247,7 @@ describe('the tasting tools and a group', () => {
     expect(tool('create_tasting').description).toMatch(/guess_fields, grid_fields, drill, flavour_mode, currency\) wherever this call says nothing else/);
     // What the host's own bottles cost, and how many their table seats, is no other host's to tell; what an evening cost nobody's.
     expect(tool('create_tasting').description).toMatch(/theme and cost are never copied, and show_prices and seats only from a tasting the user hosted themselves/);
+    expect(tool('create_tasting').description).toMatch(/nor is the price among what is guessed, from anybody else's tasting; its currency only where that one told its prices/);
     expect(tool('create_tasting').description).toMatch(/the whole group is invited all the same, and the yeses past them wait for a seat/);
   });
 

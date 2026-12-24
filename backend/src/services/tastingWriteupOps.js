@@ -41,11 +41,12 @@ function cleanWriteupText(raw) {
 
 /**
  * A text is known by when it was last changed: an ISO time, or null for one that
- * never was. → { at: a Date or null } | { error }
+ * never was. A body value of any other kind is no time. → { at: a Date or null } | { error }
  */
 function readVersion(editedAt) {
-  const at = editedAt ? new Date(editedAt) : null;
-  return at && Number.isNaN(at.getTime()) ? invalid('shown.editedAt must be the time the text was last changed, as it was shown') : { at };
+  if (editedAt === undefined || editedAt === null || editedAt === '') return { at: null };
+  const at = typeof editedAt === 'string' || editedAt instanceof Date ? new Date(editedAt) : null;
+  return at && !Number.isNaN(at.getTime()) ? { at } : invalid('shown.editedAt must be the time the text was last changed, as it was shown');
 }
 const sameVersion = (one, other) => (one ? new Date(one).getTime() : null) === (other ? new Date(other).getTime() : null);
 
@@ -127,15 +128,17 @@ async function storeWriteup(tasting, does, text) {
  * `shown` is what the person had before them: with { published } a text meant as a
  * draft is refused where the page has been published since, with { editedAt } a
  * text is refused that would replace another one than they read, and so is
- * publishing one unread.
+ * publishing one unread. And where it says that no page was there, one is not
+ * taken down by it: its link is dead for good after that.
  *
  * A demo account and a member who is banned from discussions may write and take
  * down, and put no words before the public. A page a moderator took down is
  * published again once its text has changed.
  * REST PUT /api/tastings/:id/writeup and MCP publish_tasting_writeup.
  * → { tasting, changed } | { error }: `changed` names what differs from before,
- * 'text' and 'published'; with neither nothing was written. `why: 'text'` beside
- * the error says that the text there is not the one they read
+ * 'text' and 'published'; with neither nothing was written. `why` beside the error
+ * says that what they had before them is not what is there: 'text', another text
+ * than the one they read, or 'published', a page they did not know of
  */
 async function setWriteup({ req, via }, id, { text: raw, published, shown } = {}) {
   if (raw === undefined && published === undefined) return invalid('Nothing to change');
@@ -156,11 +159,12 @@ async function setWriteup({ req, via }, id, { text: raw, published, shown } = {}
     if (!tasting.wines.length) return invalid('A tasting without wines has no write-up.');
     const does = changeOf(tasting, { text, published });
     if (!does.changed.length) return { tasting, changed: [] };
+    if (does.unpublishing && had.published === false) return { ...REFUSE.changed(), why: 'published' };
     const refusal = await publicRefusal(req, tasting, does, { published, shown: had });
     if (refusal) return refusal;
     if (isUnseen(tasting, does, text, had.seen)) return { ...REFUSE.changed(), why: 'text' };
     if (does.publishing) {
-      // The page reads the frozen figures alone: a close that was cut short left none.
+      // The page reads the frozen figures alone, and a tasting that was closed without them gets them now.
       const record = await freezeResults(tasting);
       if (!record || !record.wines.every((wine) => wine.result)) return REFUSE.changed();
     }

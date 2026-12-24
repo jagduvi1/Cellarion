@@ -18,8 +18,9 @@
  * blind one, whose host holds it. Its new host is marked as having inherited it
  * (hostInherited), so that no page credits them with an evening they did not
  * host (services/tastingGroupView). The figures frozen on a closed tasting are
- * the group's, not a person's, and stay as they are; one whose close was cut
- * short before that gets them first. The same goes for the share of the cost
+ * the group's, not a person's, and stay as they are, and so do the points the
+ * others earned in the guessing; one that was closed without its figures gets
+ * them first. The same goes for the share of the cost
  * somebody carried in another host's tasting: it stays as a count
  * (services/tastingCost). What an erased host had noted of the cost, and of who
  * had paid them, is theirs and goes: whoever gets the tasting starts anew. So
@@ -134,6 +135,11 @@ async function eraseMemberFromTastings(userId) {
     }
   }
 
+  // Wines they put in a flight that is somebody else's stay; what only they knew of them does not. Before their row
+  // goes, which in a closed tasting takes along that a wine was theirs (services/tastingBringers.withoutTasters).
+  const { $set, arrayFilters } = forgetWhatTheyBrought(uid);
+  await Tasting.updateMany({ 'wines.addedBy': uid }, { $set }, { arrayFilters, timestamps: false });
+
   // Their row and their entries, wherever they still sit, and their hold on
   // the wines they brought.
   const theirsIn = await Tasting.find({ 'tasters.user': uid }).select('_id').lean();
@@ -150,10 +156,6 @@ async function eraseMemberFromTastings(userId) {
 
   // And that a host took them out of a tasting, which only one that is not closed holds.
   await Tasting.updateMany({ status: { $ne: 'closed' }, keptOut: uid }, { $pull: { keptOut: uid } }, { timestamps: false });
-
-  // Wines they put in a flight that is somebody else's stay; what only they knew of them does not.
-  const { $set, arrayFilters } = forgetWhatTheyBrought(uid);
-  await Tasting.updateMany({ 'wines.addedBy': uid }, { $set }, { arrayFilters });
   return counts;
 }
 
@@ -189,6 +191,27 @@ function stepsSetIn(row) {
   return set.length ? { structure: Object.fromEntries(set) } : {};
 }
 
+/** A bottle the member brought, as their screen and their export have it: the wine, and what they said of it. */
+const broughtOut = (wine, answer, lineup) => ({ wine: wineOut(wine), answer: factsOut(answer, lineup) });
+
+/**
+ * What is kept of a member who has no part in a tasting: that they said no or
+ * were taken out, and the bottles they poured there before they left, which are
+ * known by their account until it closes (services/tastingBringers).
+ */
+function leftRow(tasting, me, userId) {
+  const takenOut = !me && (tasting.keptOut || []).some((user) => sameId(user, userId));
+  const poured = (tasting.wines || []).filter((wine) => wine.addedBy && sameId(wine.addedBy, userId));
+  const state = me ? me.state : takenOut ? 'removed' : poured.length ? 'left' : null;
+  return {
+    name: tasting.name,
+    date: tasting.date,
+    state,
+    invitedAt: me ? me.invitedAt : null,
+    ...(poured.length ? { myWines: poured.map(({ label, answer }) => broughtOut({ ...label, mine: true }, answer, new Map())) } : {}),
+  };
+}
+
 /**
  * One tasting as the member's export carries it (exportTastings). Built from the
  * view of that member: the tasting's settings, their own place in it, the flight
@@ -198,17 +221,14 @@ function stepsSetIn(row) {
  * notes, guesses and points, the group's figures) is left out, and so is every
  * id. A host gets what they wrote about the evening, without the link it is
  * published by: that is a key, not data to carry away. A member who declined gets
- * the invitation and nothing of the evening, and one its host took out that this
- * is remembered (models/Tasting keptOut). `group` is the group whose evening it
+ * the invitation and nothing of the evening, and one who has left it or was taken
+ * out what is remembered of them (leftRow). `group` is the group whose evening it
  * is, where there is one ({ name }): what it is called everybody in the tasting reads.
  * → a plain object
  */
 function tastingExportRow(tasting, userId, { group = null } = {}) {
   const me = (tasting.tasters || []).find((t) => t.user && sameId(t.user, userId));
-  if (!me || me.state === 'declined') {
-    const takenOut = !me && (tasting.keptOut || []).some((user) => sameId(user, userId));
-    return { name: tasting.name, date: tasting.date, state: me ? me.state : takenOut ? 'removed' : null, invitedAt: me ? me.invitedAt : null };
-  }
+  if (!me || me.state === 'declined') return leftRow(tasting, me, userId);
   const view = buildView(tasting, me, exportContext(group));
   // The rows a "which wine" guess can name, by the key the guess carries.
   const lineup = new Map((view.lineup || view.flight || []).filter((row) => row.id).map((row) => [String(row.id), row.wine]));
@@ -216,6 +236,7 @@ function tastingExportRow(tasting, userId, { group = null } = {}) {
   const poured = (row) => ({ ...(row.count ? { count: row.count } : {}), ...(row.letters ? { letters: row.letters } : {}) });
   const glasses = view.glasses || [];
   const { text, published, publishedAt, editedAt, takenDown } = view.writeup || {};
+  const guessed = (view.leaderboard || []).find((row) => sameId(row.taster, me._id));
   return {
     name: view.name,
     date: view.date,
@@ -288,8 +309,10 @@ function tastingExportRow(tasting, userId, { group = null } = {}) {
       ...(my.flavours !== undefined ? { flavours: my.flavours.map(({ name }) => name) } : {}),
       updatedAt: my.updatedAt,
     })),
+    // What they earned in the guessing over the revealed wines, and what there was to earn.
+    ...(guessed ? { myGuessing: { points: guessed.points, of: guessed.of } } : {}),
     // Where each taster brings a bottle: the member's own, with its letter.
-    ...(view.bring ? { myWines: view.myWines.map((mine) => ({ letter: mine.letter, wine: wineOut(mine.wine), answer: factsOut(mine.answer, lineup) })) } : {}),
+    ...(view.bring ? { myWines: view.myWines.map((mine) => ({ letter: mine.letter, ...broughtOut(mine.wine, mine.answer, lineup) })) } : {}),
     // What the evening cost and the member's own share of it, where their screen says so; of who else shares it or has paid, nothing.
     cost: view.cost && view.cost.total !== null
       ? {

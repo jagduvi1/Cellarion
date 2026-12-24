@@ -327,7 +327,7 @@ describeWithMongo('the write-up of a closed tasting (real MongoDB)', () => {
       expect((await api('GET', `/${id}`, HOST)).body.tasting).toMatchObject({ writeup: null, can: { writeup: false, publish: false } });
     });
 
-    test('the page of a tasting whose close was cut short has its figures all the same', async () => {
+    test('the page of a tasting that was closed without its figures has them all the same', async () => {
       const { id } = await evening();
       await Tasting.updateOne({ _id: id }, { $set: { 'wines.$[].result': null } });
       const res = await write(id, HOST, { text: 'Late', published: true });
@@ -388,7 +388,9 @@ describeWithMongo('the write-up of a closed tasting (real MongoDB)', () => {
       expect([one.status, one.headers.get('cache-control')]).toEqual([429, 'no-store']);
       expect(RATE.writeupReadsPerAddress).toBe(120);
       for (let sent = 0; sent < WRITEUP_REPORTS.perAddress; sent++) expect((await report(link)).status).toBe(201);
-      expect((await report(link)).status).toBe(429);
+      const tooMany = await report(link);
+      // Somebody a page has hurt is told the other way to reach us.
+      expect(tooMany).toMatchObject({ status: 429, body: { error: expect.stringMatching(/tomorrow.*Privacy Policy/) } });
     });
   });
 

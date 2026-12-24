@@ -206,9 +206,13 @@ const COPIED_SETTINGS = Object.freeze([
   'mode', 'keyHolder', 'bring', 'method', 'scale', 'ownScale', 'revealStep', 'guessFields', 'gridFields', 'drill', 'flavourMode',
   'currency', 'showPrices', 'seats',
 ]);
-// Of these, the ones that say something of the host and not of the evening: what
-// their own bottles cost is told to the table, and how many their table seats.
-// They are taken over only from a tasting the same member hosted.
+// Of these, the ones that say something of the host and not of the evening: that
+// what their own bottles cost is told to the table, and how many their table
+// seats. They are taken over only from a tasting the same member hosted. So is a
+// price among the things to guess, since the reveal then tells it as well; and
+// the currency, unless the evening told everybody its prices: a tasting may get
+// its first with the host's note of the cost, which nobody else is told of
+// (services/tastingGroupOps.pickSettings).
 const HOSTS_OWN_SETTINGS = Object.freeze(['showPrices', 'seats']);
 
 /** How long each line of a grid may be. */
@@ -229,14 +233,22 @@ const GUEST_RETENTION_DAYS = 30;
 
 // A tasting nobody closes still ends, so the guests' clock starts: this many
 // days after everything was revealed, or, for a tasting with guests in it
-// that never got that far, after the later of its last change and its date
+// that never got that far, after the later of its last change and its date. One
+// of members only stays open, and forgets by then who never had a seat at it
 // (services/tastingRetentionJob).
 const AUTO_CLOSE_REVEALED_DAYS = 7;
 const AUTO_CLOSE_IDLE_DAYS = 45;
 
 // A seat given up sooner than this after it was taken is no news to the host:
-// somebody tapped, and tapped back.
+// somebody tapped, and tapped back. Nor is a notification of one that says the
+// very same as another did less than this ago (services/tastingNotify).
 const SEAT_NOTICE_AFTER_MS = 10 * 60 * 1000;
+
+// How often one host's invitations to tastings ring the same member, over all
+// their tastings (services/tastingNotify): once in `everyMs`, and once in
+// `afterNoMs` where the last one came to nothing, by the member's no or by the
+// host's own hand. The invitation itself is there to answer every time.
+const INVITATION_RINGS = Object.freeze({ everyMs: 24 * 60 * 60 * 1000, afterNoMs: 7 * 24 * 60 * 60 * 1000 });
 
 // A report on a write-up is deleted this many days after a moderator has dealt
 // with it (services/tastingWriteupReports): a reader without an account has no
@@ -301,5 +313,5 @@ module.exports = {
   MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, keyHoldersFor, needsHelper, SCALES, METHODS, isRanked, REVEAL_STEPS, STATUSES, ROLES, TASTER_STATES,
   GUESS_FIELDS, GUESS_POINTS, asksForPrice, showsPrices, GRID_FIELDS, GRID_TEXTS, GRID_LEVELS, GRID_STEPS, GRID_TEXT_MAX, CALIBRATION_MIN_WINES, gridFieldDefs,
   FLAVOUR_MODES, asksForFlavours, FLAVOUR_WORDS, FLAVOUR_GROUP, LIMITS, GROUP, GROUP_INVITE_RETENTION_DAYS, COPIED_SETTINGS, HOSTS_OWN_SETTINGS, GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS,
-  SEAT_NOTICE_AFTER_MS, WRITEUP_REPORT_RETENTION_DAYS, WRITEUP_REPORTS, RATE, letterAt, byLetter,
+  SEAT_NOTICE_AFTER_MS, INVITATION_RINGS, WRITEUP_REPORT_RETENTION_DAYS, WRITEUP_REPORTS, RATE, letterAt, byLetter,
 };

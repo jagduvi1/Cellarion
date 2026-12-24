@@ -182,7 +182,10 @@ const wineSchema = new mongoose.Schema({
   bottle: { type: ObjectId, ref: 'Bottle', default: null },
   // The member who put the wine in the flight. They are the one asked, once,
   // whether their bottle should be marked as drunk. A guest who takes their
-  // seat along to an account takes the wines they brought with it.
+  // seat along to an account takes the wines they brought with it. Of somebody
+  // who has left it is kept, with their bottle, while the tasting is open, to
+  // count against the wines they may bring; a closed one ties no wine to anybody
+  // who is not in it.
   addedBy: { type: ObjectId, ref: 'User', default: null },
   // Where each taster brings a bottle: the _id of the taster row that brought
   // this one, a member's or a guest's. Null where nobody brings any (every
@@ -211,9 +214,10 @@ const tasterSchema = new mongoose.Schema({
   // link. What is kept about a guest is this row (a display name, the hash of
   // the key their browser holds, when they came, and what the host noted of the
   // evening's cost for them: whether they share it and whether they have paid)
-  // and their entries, and, on a wine they brought, whose it is; the activity
-  // log names the row and holds neither their address nor their browser
-  // (services/tastingShared.auditRequestOf).
+  // and their entries, and, on a wine they brought, whose it is. Their own
+  // actions are in the activity log by the row, without their address or their
+  // browser (services/tastingShared.auditRequestOf); only a flood of requests is
+  // written down by the address it came from (middleware/tastingLimits).
   user: { type: ObjectId, ref: 'User', default: null },
   guestName: { type: String, trim: true, maxlength: LIMITS.guestName, default: null },
   guestKeyHash: { type: String, default: null },
@@ -243,6 +247,14 @@ const tasterSchema = new mongoose.Schema({
   costParts: { type: Number, min: 0, default: null },
   // The host ticked this person's share as paid.
   costPaid: { type: Boolean, default: false },
+  // Where something is guessed: what they earned and what there was to earn,
+  // frozen when the tasting closes, since what a wine was can go later on: its
+  // price goes with whoever paid it. On their own row, so it goes with them.
+  // Not there for somebody who entered nothing (services/tastingGuessTable).
+  guessed: {
+    type: new mongoose.Schema({ points: { type: Number, required: true }, of: { type: Number, required: true } }, { _id: false }),
+    default: undefined,
+  },
 });
 
 const entrySchema = new mongoose.Schema({
@@ -375,10 +387,11 @@ const tastingSchema = new mongoose.Schema({
       message: `A tasting holds at most ${LIMITS.tasters} tasters`,
     },
   },
-  // The members of its group the host has taken out of it, from a seat or from
-  // the waiting list: they cannot come back through the group
-  // (services/tastingGroupSeat), only by an invitation or a link of the host's.
-  // Empty again when the tasting closes.
+  // The members the host has taken out of it, from a seat or from the waiting
+  // list, whether or not it is in a group: it can be put in one later. They
+  // cannot come back through its group (services/tastingGroupSeat), only by an
+  // invitation or a link of the host's. Empty again when the tasting closes, or
+  // has stood still for long enough (services/tastingRetentionJob).
   keptOut: { type: [{ type: ObjectId, ref: 'User' }], default: [] },
   entries: { type: [entrySchema], default: [] },
   // Something has been entered for a glass: set by every write that adds an

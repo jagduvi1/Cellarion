@@ -15,6 +15,11 @@
  * account of an actor takes the rows with it. Sending never fails the action that
  * caused it.
  *
+ * What one person can repeat without end does not ring each time: a host's
+ * invitations to the same member (notRungLately), those to a group
+ * (notToldToday), and a seat that people with the link pass back and forth
+ * (notSaidYet). What the notification is about is there to see all the same.
+ *
  * All go to the bell, and to a phone only where the member turned push on
  * for mentions (services/notifications PUSH_PREF_PATH): a tasting names them
  * the way a mention does, and a member who wants no push for those gets none.
@@ -23,9 +28,10 @@ const { createNotifications } = require('./notifications');
 const { tForUsers } = require('./recipientLanguage');
 const { displayNames } = require('./tastingShared');
 const { logger } = require('./audit');
-const { SEAT_NOTICE_AFTER_MS } = require('../config/tastings');
+const { SEAT_NOTICE_AFTER_MS, INVITATION_RINGS } = require('../config/tastings');
 const { isValidId } = require('../utils/validation');
 const Notification = require('../models/Notification');
+const Tasting = require('../models/Tasting');
 const TastingGroup = require('../models/TastingGroup');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -35,27 +41,87 @@ const PUSH_CATEGORY = 'communityMention';
 const ofTasting = (tasting, about = tasting.host) => ({ actor: about, link: `/tastings/${tasting._id}` });
 const ofGroup = (group) => ({ actor: group.owner, link: `/tastings/groups/${group._id}` });
 
-async function send({ actor, link }, userIds, type, text) {
+/** Of these notifications the ones that did not say the very same in the last `ms`. */
+async function notSaidYet(items, ms) {
+  const said = await Promise.all(items.map(({ userId, type, link, message }) => Notification.exists({
+    user: userId, type, link, message, createdAt: { $gt: new Date(Date.now() - ms) },
+  })));
+  return items.filter((item, i) => !said[i]);
+}
+
+// What is being sent for each of the keys below, the last of them.
+const sending = new Map();
+/**
+ * Run these sends one after the other for the same key. Whether something rings is
+ * read off the rows that are there, so of several sent in one moment each has to
+ * wait for the row of the one before it. (One server process sends them all.)
+ */
+function inTurn(key, run) {
+  const turn = (sending.get(key) || Promise.resolve()).then(run);
+  sending.set(key, turn);
+  return turn.finally(() => { if (sending.get(key) === turn) sending.delete(key); });
+}
+
+/** `onceIn`: for so long the same words about the same thing are not said again to the same person. Never rejects. */
+async function send({ actor, link }, userIds, type, text, { onceIn } = {}) {
   if (!userIds.length) return;
   try {
     const names = await displayNames([actor]);
     const tOf = await tForUsers(userIds);
-    await createNotifications(userIds.map((userId) => {
+    const items = userIds.map((userId) => {
       const t = tOf(userId);
       const who = names.get(String(actor)) || t('notifications.sharing.someone');
       return { userId, type, ...text(t, who), link, category: PUSH_CATEGORY, actor };
-    }));
+    });
+    const news = onceIn ? await notSaidYet(items, onceIn) : items;
+    if (news.length) await createNotifications(news);
   } catch (err) {
     logger.warn({ err, link, type }, 'tasting notification failed');
   }
 }
 
-/** Tell the members just invited. */
-function notifyInvited(tasting, userIds) {
-  return send(ofTasting(tasting), userIds, 'tasting_invitation', (t, who) => ({
-    title: t('notifications.tastings.invitation.title'),
-    message: t('notifications.tastings.invitation.message', { who, tasting: tasting.name }),
-  }));
+// The tasting or the group a notification leads to.
+const idIn = (row) => String(row.link).split('/').pop();
+
+/**
+ * Of these members, the ones this host's invitations may ring now (config/
+ * tastings INVITATION_RINGS): whom none of them, to whatever tasting, has rung in
+ * the last day, nor in the last week where it came to nothing. That is where the
+ * member said no, or the host took it back or deleted the tasting: nothing is left
+ * of the invitation there but the row in their bell. A host can invite, take back
+ * and rename as often as they like, and members cannot block one another.
+ */
+async function notRungLately(host, userIds) {
+  const { everyMs, afterNoMs } = INVITATION_RINGS;
+  const rung = await Notification.find({
+    user: { $in: userIds }, actor: host, type: 'tasting_invitation', createdAt: { $gt: new Date(Date.now() - afterNoMs) },
+  }).select('user link createdAt').lean();
+  if (!rung.length) return userIds;
+  const stands = await Tasting.find({ _id: { $in: rung.map(idIn).filter(isValidId) }, 'tasters.user': { $in: userIds } }).select('tasters.user tasters.state').lean();
+  const stillThere = new Set(stands.flatMap((tasting) => tasting.tasters.filter((row) => row.user && row.state !== 'declined').map((row) => `${tasting._id} ${row.user}`)));
+  const today = Date.now() - everyMs;
+  const quiet = new Set(rung.filter((row) => row.createdAt.getTime() > today || !stillThere.has(`${idIn(row)} ${row.user}`)).map((row) => String(row.user)));
+  return userIds.filter((userId) => !quiet.has(String(userId)));
+}
+
+/**
+ * Tell the members just invited, but for those this host has rung lately. An
+ * evening started from a group (`byGroup`) rings each time: its members said yes
+ * to being invited to them, and the group counts how many there are in a day.
+ */
+function notifyInvited(tasting, userIds, { byGroup = false } = {}) {
+  return inTurn(`host ${tasting.host}`, async () => {
+    let toRing = userIds;
+    try {
+      if (userIds.length && !byGroup) toRing = await notRungLately(tasting.host, userIds);
+    } catch (err) {
+      logger.warn({ err, tasting: String(tasting._id) }, 'whom a host has invited lately could not be read');
+    }
+    return send(ofTasting(tasting), toRing, 'tasting_invitation', (t, who) => ({
+      title: t('notifications.tastings.invitation.title'),
+      message: t('notifications.tastings.invitation.message', { who, tasting: tasting.name }),
+    }));
+  });
 }
 
 /** Tell the members who took part, other than the host, that the results are out. */
@@ -85,15 +151,17 @@ function notifySeated(tasting, rows, { quietFor } = {}) {
 // Nobody but the host tells a guest that a seat is theirs.
 const anyGuest = (rows) => rows.some((row) => !row.user);
 
-// The one text behind the two below, to the host; nothing where it is no `news`, nor once the results are out.
+// The one text behind the two below, to the host; nothing where it is no `news`, nor once the results are out. The same
+// words once in a while: nobody who left without an account is named in them, so two people with the join link who take
+// turns at a seat would send them without end. Who has a seat from the line the host's list says at any time.
 function tellHostOfDropout(tasting, news, wentToGuest, about) {
   const toHost = news && (tasting.status === 'planned' || tasting.status === 'running');
-  return send(ofTasting(tasting, about), toHost ? [String(tasting.host)] : [], 'tasting_dropout', (t, who) => ({
+  return inTurn(`tasting ${tasting._id}`, () => send(ofTasting(tasting, about), toHost ? [String(tasting.host)] : [], 'tasting_dropout', (t, who) => ({
     title: t('notifications.tastings.dropout.title'),
     message: wentToGuest
       ? t('notifications.tastings.dropout.messageGuest', { who, tasting: tasting.name })
       : t('notifications.tastings.dropout.message', { who, tasting: tasting.name }),
-  }));
+  }), { onceIn: SEAT_NOTICE_AFTER_MS }));
 }
 
 /**
@@ -136,24 +204,25 @@ async function notToldToday(group, userIds) {
   }).select('user link').lean();
   if (!told.length) return userIds;
   // Another group that is still there is another matter, and is told of.
-  const groupIn = (row) => String(row.link).split('/').pop();
-  const others = new Set(await TastingGroup.distinct('_id', { _id: { $in: told.map(groupIn).filter(isValidId), $ne: group._id } }).then((ids) => ids.map(String)));
-  const again = new Set(told.filter((row) => !others.has(groupIn(row))).map((row) => String(row.user)));
+  const others = new Set(await TastingGroup.distinct('_id', { _id: { $in: told.map(idIn).filter(isValidId), $ne: group._id } }).then((ids) => ids.map(String)));
+  const again = new Set(told.filter((row) => !others.has(idIn(row))).map((row) => String(row.user)));
   return userIds.filter((userId) => !again.has(String(userId)));
 }
 
 /** Tell the members just invited to a tasting group, but for those who were told today. */
-async function notifyGroupInvited(group, userIds) {
-  let untold = userIds;
-  try {
-    if (userIds.length) untold = await notToldToday(group, userIds);
-  } catch (err) {
-    logger.warn({ err, group: String(group._id) }, 'who was told of a tasting group today could not be read');
-  }
-  return send(ofGroup(group), untold, 'tasting_group_invitation', (t, who) => ({
-    title: t('notifications.tastings.groupInvitation.title'),
-    message: t('notifications.tastings.groupInvitation.message', { who, group: group.name }),
-  }));
+function notifyGroupInvited(group, userIds) {
+  return inTurn(`organiser ${group.owner}`, async () => {
+    let untold = userIds;
+    try {
+      if (userIds.length) untold = await notToldToday(group, userIds);
+    } catch (err) {
+      logger.warn({ err, group: String(group._id) }, 'who was told of a tasting group today could not be read');
+    }
+    return send(ofGroup(group), untold, 'tasting_group_invitation', (t, who) => ({
+      title: t('notifications.tastings.groupInvitation.title'),
+      message: t('notifications.tastings.groupInvitation.message', { who, group: group.name }),
+    }));
+  });
 }
 
 module.exports = { notifyInvited, notifyResults, notifySeated, notifyDropout, notifyGuestSeated, notifyGroupInvited };

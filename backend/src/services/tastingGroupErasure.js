@@ -51,19 +51,26 @@ async function passOnOrDelete(groupId, uid) {
 }
 
 /**
- * Take a member out of every group. Called by the registry's purge for the
- * TastingGroup model. → { handedOver, deleted, left }
+ * Take a member out of every group. A group can be handed to them, or they be
+ * asked into one, until their row is out of it, so it is looked again until
+ * nothing of theirs is found: an organiser there is no account of could never be
+ * replaced. Called by the registry's purge for the TastingGroup model.
+ * → { handedOver, deleted, left }
  */
 async function eraseMemberFromGroups(userId) {
   const uid = new mongoose.Types.ObjectId(String(userId));
   const counts = { handedOver: 0, deleted: 0, left: 0 };
-  const organised = await TastingGroup.find({ owner: uid }).select('_id').lean();
-  for (const { _id } of organised) {
-    const outcome = await passOnOrDelete(_id, uid);
-    if (outcome) counts[outcome]++;
+  // As many rounds as a member may organise groups: each miss is one that became theirs meanwhile.
+  for (let round = 0; round <= LIMITS.groupsPerOwner; round++) {
+    const theirs = await TastingGroup.find({ $or: [{ owner: uid }, { 'members.user': uid }] }).select('owner').lean();
+    if (!theirs.length) break;
+    for (const { _id } of theirs.filter((group) => sameId(group.owner, uid))) {
+      const outcome = await passOnOrDelete(_id, uid);
+      if (outcome) counts[outcome]++;
+    }
+    const { modifiedCount } = await TastingGroup.updateMany({ 'members.user': uid, owner: { $ne: uid } }, { $pull: { members: { user: uid } } });
+    counts.left += modifiedCount;
   }
-  const { modifiedCount } = await TastingGroup.updateMany({ 'members.user': uid, owner: { $ne: uid } }, { $pull: { members: { user: uid } } });
-  counts.left = modifiedCount;
   await TastingGroup.updateMany({ 'former.user': uid }, { $pull: { former: { user: uid } } }, { timestamps: false });
   return counts;
 }

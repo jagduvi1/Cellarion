@@ -270,9 +270,9 @@ module.exports = [
     model: Tasting, category: 'shared-content', userFields: ['host', 'tasters.user', 'wines.addedBy', 'keptOut'],
     purge: (ctx) => eraseMemberFromTastings(ctx.userId),
     exportFragment: async (ctx) => ({
-      // The second kind: only one that is not closed remembers whom its host took out.
+      // The last two kinds: one that is not closed remembers whom its host took out, and who poured a bottle there and left.
       tastings: await exportTastings(
-        markTrunc(ctx, 'tastings', await Tasting.find({ $or: [{ 'tasters.user': ctx.userId }, { status: { $ne: 'closed' }, keptOut: ctx.userId }] }).limit(EXPORT_MAX).lean()),
+        markTrunc(ctx, 'tastings', await Tasting.find({ $or: [{ 'tasters.user': ctx.userId }, { status: { $ne: 'closed' }, keptOut: ctx.userId }, { 'wines.addedBy': ctx.userId }] }).limit(EXPORT_MAX).lean()),
         ctx.userId,
       ),
     }),

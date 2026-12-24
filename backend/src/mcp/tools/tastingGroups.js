@@ -199,7 +199,7 @@ registerTool({
       const wanted = [...new Set([...ids, ...(args.invite_user_ids || []).map((userId) => userId.toLowerCase())])];
       const before = done.invited ? done.invited.invited : 0;
       if (wanted.length) {
-        const failed = step('invited', await inviteToGroup(op(ctx), id, wanted), (r) => invitedOut({ ...r, invited: before + r.invited }, usernames, unknown));
+        const failed = step('invited', await inviteToGroup(op(ctx), id, wanted, { byUsername: ids }), (r) => invitedOut({ ...r, invited: before + r.invited }, usernames, unknown));
         if (failed) return failed;
       } else {
         done.invited = { invited: before, unknown_usernames: unknown };

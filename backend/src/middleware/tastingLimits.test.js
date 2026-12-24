@@ -11,6 +11,8 @@ const express = require('express');
 const http = require('http');
 
 jest.mock('../services/audit', () => ({ logAudit: jest.fn(), logger: { warn: jest.fn() } }));
+const { logAudit } = require('../services/audit');
+const { getClientIp } = require('../utils/clientIp');
 const { personLimiters } = require('./tastingLimits');
 const { RATE } = require('../config/tastings');
 
@@ -22,6 +24,8 @@ beforeAll((done) => {
   const member = express.Router();
   member.use(personLimiters(who, { paper: true }));
   const guest = express.Router();
+  // As routes/tastingGuest.js does for a key that is a guest's.
+  guest.use((req, res, next) => { req.guest = { guestKeyHash: who(req) }; next(); });
   guest.use(personLimiters(who));
   for (const router of [member, guest]) router.use((req, res) => res.json({ ok: true }));
   app.use('/member', member);
@@ -63,6 +67,17 @@ test('the order of a flight typed in for a taster on paper comes out of the shee
 
 test('what is typed in for others has an end too', async () => {
   expect(await through(RATE.paperWritesPerHost + 5, 'flood', 'PUT', '/member/t1/entries/A?for=olga')).toBe(RATE.paperWritesPerHost);
+});
+
+test('a guest who sends too much is written down without the address and the browser they sent it from; a member with both', async () => {
+  const rowFor = async (person, path) => {
+    logAudit.mockClear();
+    await through(RATE.writesPerPerson + 1, person, 'POST', path);
+    const [[req, action, , detail]] = logAudit.mock.calls;
+    return [action, detail.limiter, Boolean(getClientIp(req)), Boolean(req.headers['user-agent'])];
+  };
+  expect(await rowFor('a stormy guest', '/guest/t1/entries/A')).toEqual(['system.rate_limit_exceeded', 'tastingWrites', false, false]);
+  expect(await rowFor('a stormy member', '/member/t1/reveal')).toEqual(['system.rate_limit_exceeded', 'tastingWrites', true, true]);
 });
 
 test('only such an entry comes out of that budget: no other request does, and none of a guest\'s', async () => {

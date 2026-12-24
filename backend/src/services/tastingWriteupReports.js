@@ -20,7 +20,7 @@ const { plainText } = require('../utils/plainText');
 const { logAudit } = require('./audit');
 const { LIMITS, WRITEUP_REPORT_RETENTION_DAYS } = require('../config/tastings');
 const { publishedWith } = require('./tastingWriteup');
-const { REFUSE, DEMO_REFUSAL, invalid } = require('./tastingShared');
+const { REFUSE, DEMO_REFUSAL, invalid, cutTo } = require('./tastingShared');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 // What MongoDB answers where a unique index says no.
@@ -30,11 +30,39 @@ const DETAILS_MAX = 1000;
 // Every report on a write-up, as the index of the model has them.
 const ON_A_WRITEUP = { $gt: new mongoose.Types.ObjectId('0'.repeat(24)) };
 
+// How often the words of a second report are added again: each miss is another one sent in the same moment.
+const ATTEMPTS = 5;
+
 /**
- * Report the page behind this link, as a member or as nobody in particular.
- * A member's second report while the first one waits is not stored, and neither
- * is one past LIMITS.writeupReports: a moderator has been called already. The
- * answer is the same, so nobody learns from it that others have complained.
+ * A member's second report while their first one waits: its words go into that
+ * one, ahead of the ones there and as far as there is room, with its reason. One
+ * without words, or with the same ones, says nothing new. → is there one that waits?
+ */
+async function addToTheirs(waiting, user, reason, words) {
+  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+    const theirs = await DiscussionReport.findOne({ ...waiting, user }).select('details').lean();
+    if (!theirs) return false;
+    const old = theirs.details || '';
+    if (!words || old.includes(words)) return true;
+    const { matchedCount } = await DiscussionReport.updateOne(
+      // As it was read, and no moderator has dealt with it since.
+      { _id: theirs._id, status: 'pending', details: theirs.details ?? null },
+      { $set: { reason, details: old ? cutTo(`${words}\n\n${old}`, DETAILS_MAX) : words } },
+    );
+    if (matchedCount) return true;
+  }
+  return true;
+}
+
+/**
+ * Report the page behind this link, as a member or as nobody in particular. A
+ * page has at most LIMITS.writeupReports waiting, and a member one of them: a
+ * moderator has been called already. What somebody wrote is not lost for that
+ * while it can be helped, since it may be the one thing that says who is hurt: a
+ * member's goes into the report they have there (addToTheirs), and past the limit
+ * a report with words takes the place of one that nobody signed and that has none.
+ * With words in all of them nothing more is stored. The answer is always the
+ * same, so nobody learns from it that others have complained.
  * REST POST /api/tasting-writeups/:token/report; an assistant reports a page with
  * create_support_ticket. → { reported: true } | { error }
  */
@@ -50,12 +78,17 @@ async function reportWriteup({ req }, token, { reason, details } = {}) {
 
   const user = req.user ? req.user.id : null;
   const waiting = { tasting: tasting._id, status: 'pending' };
-  const enough = await DiscussionReport.countDocuments(waiting) >= LIMITS.writeupReports
-    || Boolean(user && await DiscussionReport.exists({ ...waiting, user }));
-  if (enough) return { reported: true };
+  const written = (report) => { if (report) logAudit(req, 'discussion_report.create', { type: 'discussion_report', id: report._id }, { target: 'tasting_writeup' }); };
+  if (user && await addToTheirs(waiting, user, reason, words)) return { reported: true };
   try {
-    const report = await DiscussionReport.create({ user, tasting: tasting._id, reason, details: words || undefined });
-    logAudit(req, 'discussion_report.create', { type: 'discussion_report', id: report._id }, { target: 'tasting_writeup' });
+    if (await DiscussionReport.countDocuments(waiting) < LIMITS.writeupReports) {
+      written(await DiscussionReport.create({ user, tasting: tasting._id, reason, details: words || undefined }));
+    } else if (words) {
+      written(await DiscussionReport.findOneAndUpdate(
+        { ...waiting, user: null, details: { $in: [null, ''] } },
+        { $set: { user, reason, details: words, createdAt: new Date() } },
+      ).lean());
+    }
   } catch (err) {
     // The same member's report, sent twice in one moment: the index let one through.
     if (err?.code !== DUPLICATE_KEY) throw err;

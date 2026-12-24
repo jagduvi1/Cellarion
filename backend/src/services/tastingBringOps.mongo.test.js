@@ -860,6 +860,62 @@ describeWithMongo('each taster brings a bottle (real MongoDB)', () => {
       expect((await viewOf(id, BEN)).glasses.map((g) => [g.wine.name, g.broughtBy]).sort()).toEqual([['Barolo Cannubi', 'Anna'], ['Chablis Les Clos', 'Hanna Host'], ['Gran Reserva', null]]);
     });
 
+    test.each([
+      ['they leave', (id, guestKey) => guestApi('DELETE', `/${id}/me`, guestKey)],
+      ['the host takes them out', async (id) => api('DELETE', `/${id}/tasters/${seatOf(await stored(id), 'Carla')._id}`, HOST)],
+      ['the thirty days are over', async (id) => {
+        await api('POST', `/${id}/close`, HOST);
+        await require('./tastingRetentionJob').runTastingRetention({ now: Date.now() + (GUEST_RETENTION_DAYS + 1) * 86400000 });
+      }],
+    ])('what a guest said their poured bottle cost goes with them, and what it is called stays for the results: %s', async (_, goes) => {
+      const { id, guestKey } = await bottlesIn({ currency: 'SEK', showPrices: true });
+      const [, annas, carlas] = (await stored(id)).wines;
+      await guestApi('PATCH', `/${id}/my-wines/${carlas._id}`, guestKey, { answer: { price: 123, grapes: ['Tempranillo'] } });
+      await says(id, ANNA, { price: 456 });
+      await api('POST', `/${id}/start`, HOST);
+      await goes(id, guestKey);
+      const doc = await stored(id);
+      const [hers, theirs] = [annas, carlas].map(({ _id }) => doc.wines.find((wine) => String(wine._id) === String(_id)));
+      expect(theirs).toMatchObject({ broughtBy: null, byGuest: true, label: { name: 'Gran Reserva' }, answer: { price: null, currency: null, grapes: [{ name: 'Tempranillo' }] } });
+      expect(hers.answer).toMatchObject({ price: 456, currency: 'SEK' });
+      expect(JSON.stringify(doc)).not.toMatch(/Carla|\b123\b/);
+    });
+
+    test('a member who left stays tied to the bottle they poured only until the tasting closes, and reads it in their export till then', async () => {
+      const { REGISTRY } = require('./userDataRegistry');
+      const exportOf = async (user) => JSON.parse(JSON.stringify((await REGISTRY.find((entry) => entry.model === Tasting).exportFragment({ userId: String(user), truncated: {} })).tastings));
+      const { id } = await bottlesIn({ currency: 'SEK' });
+      const annas = (await stored(id)).wines[1]._id;
+      const hers = async () => (await stored(id)).wines.find((wine) => String(wine._id) === String(annas));
+      await says(id, ANNA, { price: 77 });
+      await api('POST', `/${id}/start`, HOST);
+      await api('DELETE', `/${id}/me`, ANNA);
+      expect((await exportOf(ANNA))).toEqual([{
+        name: 'Friday flight', date: null, state: 'left', invitedAt: null,
+        myWines: [{ wine: { name: 'Barolo Cannubi', producer: 'Brovia', vintage: '2016', type: 'red', addedByMe: true }, answer: expect.objectContaining({ price: 77, currency: 'SEK' }) }],
+      }]);
+      // Ben, who stays, is tied to his still.
+      await bring(id, BEN, [RIOJA]);
+      await api('POST', `/${id}/close`, HOST);
+      expect(await hers()).toMatchObject({ addedBy: null, bottle: null, broughtBy: null, label: { name: 'Barolo Cannubi' } });
+      expect((await stored(id)).wines.filter((wine) => wine.addedBy).map((wine) => String(wine.addedBy)).sort()).toEqual([HOST, BEN].map(String).sort());
+      expect(await exportOf(ANNA)).toEqual([]);
+    });
+
+    test('and one who came back is asked still whether that bottle was drunk; who leaves a closed one is tied to nothing in it', async () => {
+      const { id, code } = await bottlesIn();
+      const annas = (await stored(id)).wines[1]._id;
+      const hers = async () => (await stored(id)).wines.find((wine) => String(wine._id) === String(annas));
+      await api('POST', `/${id}/start`, HOST);
+      await api('DELETE', `/${id}/me`, ANNA);
+      await api('POST', '/join', ANNA, { code });
+      await api('POST', `/${id}/close`, HOST);
+      expect((await viewOf(id, ANNA)).glasses.filter((glass) => glass.askDrunk).map((glass) => glass.wine.name)).toEqual(['Barolo Cannubi']);
+      await api('DELETE', `/${id}/me`, ANNA);
+      expect(await hers()).toMatchObject({ addedBy: null, bottle: null });
+      expect(JSON.stringify(await stored(id))).not.toContain(String(ANNA));
+    });
+
     test('a guest who takes their seat to an account takes the bottle along', async () => {
       const { id, guestKey } = await bottlesIn();
       const claimed = (await api('POST', `/${id}/claim`, CARL, { guestKey })).body.tasting;
