@@ -31,6 +31,27 @@ const uniqueIds = (bottleIds) => [...new Set(bottleIds.map((id) => String(id).to
 
 const failed = (id, code, message) => ({ bottle_id: id, outcome: 'failed', error: { code, message } });
 
+// markArrived is what gives a bottle its arrival day, so a bottle that has one
+// and is no longer on order has arrived — whether it is still in the cellar or
+// was drunk since.
+const hasArrived = (bottle) => Boolean(bottle.arrivedAt) && bottle.status !== ORDERED_STATUS;
+
+const alreadyArrivedResult = (id, bottle) => ({ bottle_id: id, outcome: 'already_arrived', status: bottle.status, arrived_at: bottle.arrivedAt });
+
+// markArrived answers a lost save race (another request saved the bottle
+// first) with a 409 that has no code; every other refusal has one or is a 400.
+const lostRace = (error) => error.status === 409 && !error.code;
+
+// The same delivery sent twice at once races on each bottle: the call that
+// saves second gets the lost-race error. Read the bottle again and report what
+// the winner did, so a repeat says "already arrived" instead of failing.
+async function afterLostRace(id, error, ctx) {
+  const access = await resolveBottleAccess(ctx.user.id, id, 'editor');
+  if (!access) return failed(id, 'not_found', MSG_BOTTLE_NOT_FOUND);
+  if (hasArrived(access.bottle)) return alreadyArrivedResult(id, access.bottle);
+  return failed(id, 'conflict', error.message);
+}
+
 // What a failure is called in the summary. A conflict can only be "not on
 // order" (arriveErrorCode); anything else says what markArrived said.
 function reasonLabel(error) {
@@ -83,13 +104,7 @@ async function arriveMany(bottleIds, { arrivedOn, idempotencyKey }, ctx) {
       const access = await resolveBottleAccess(ctx.user.id, id, 'editor');
       if (!access) { results.push(failed(id, 'not_found', MSG_BOTTLE_NOT_FOUND)); continue; }
       const { bottle } = access;
-      // markArrived is what gives a bottle its arrival day, so one that has it
-      // and is no longer on order has arrived before — whether it is still in
-      // the cellar or was drunk since (a repeat of this call).
-      if (bottle.arrivedAt && bottle.status !== ORDERED_STATUS) {
-        results.push({ bottle_id: id, outcome: 'already_arrived', status: bottle.status, arrived_at: bottle.arrivedAt });
-        continue;
-      }
+      if (hasArrived(bottle)) { results.push(alreadyArrivedResult(id, bottle)); continue; }
       // What the undo puts back: the "added to cellar" date and whether the
       // "has it arrived?" reminder had already gone out.
       const prev = {
@@ -98,7 +113,12 @@ async function arriveMany(bottleIds, { arrivedOn, idempotencyKey }, ctx) {
         cellar: String(bottle.cellar),
       };
       const result = await markArrived(bottle, { arrivedAt: arrivedOn }, ctx.req);
-      if (result.error) { results.push(failed(id, arriveErrorCode(result.error), result.error.message)); continue; }
+      if (result.error) {
+        results.push(lostRace(result.error)
+          ? await afterLostRace(id, result.error, ctx)
+          : failed(id, arriveErrorCode(result.error), result.error.message));
+        continue;
+      }
       prevById[id] = prev;
       arrivedBottles.push(result.bottle);
       results.push({ bottle_id: id, outcome: 'arrived', status: result.bottle.status, arrived_at: result.bottle.arrivedAt });

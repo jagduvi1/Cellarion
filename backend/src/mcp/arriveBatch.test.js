@@ -167,6 +167,73 @@ describe('mark_arrived — sending the same delivery again', () => {
     expect(res.summary).toMatch(/^Arrived 2 of 3\. 1 repeated id\(s\) ignored\./);
   });
 
+  describe('the same delivery sent again while the first call is still running', () => {
+    const LOST_RACE = { error: { status: 409, message: 'This bottle was modified by another request. Please refresh and try again.' } };
+
+    // markArrived loses the save race on every bottle; the winner's state is what the re-read finds.
+    const lose = (afterRace) => {
+      world();
+      markArrived.mockResolvedValue(LOST_RACE);
+      const fresh = resolveBottleAccess.getMockImplementation();
+      const reads = new Map();
+      resolveBottleAccess.mockImplementation(async (user, id) => {
+        const n = (reads.get(id) || 0) + 1;
+        reads.set(id, n);
+        // First read: on order (this call's view). Later reads: after the other call saved.
+        const access = await fresh(user, id);
+        return n === 1 ? access : { ...access, bottle: { ...access.bottle, ...afterRace(id) } };
+      });
+    };
+
+    test('a bottle the other call arrived first is "already_arrived", not "invalid_input"', async () => {
+      lose(() => ({ status: 'active', arrivedAt }));
+      const res = parse(await tool('mark_arrived').handler({ bottle_ids: ids(2) }, CTX));
+      expect(res.data).toMatchObject({ requested: 2, arrived: 0, already_arrived: 2, failed: 0 });
+      expect(res.data.results.map((r) => r.outcome)).toEqual(['already_arrived', 'already_arrived']);
+      expect(res.summary).toMatch(/^Arrived 0 of 2\. 2 already arrived/);
+      // This call arrived nothing, so it leaves nothing for undo_last: the call that won owns the ledger row.
+      expect(logAction).not.toHaveBeenCalled();
+    });
+
+    test('a bottle that is still on order is a "conflict" with the reason, not "invalid_input"', async () => {
+      lose(() => ({}));
+      const res = parse(await tool('mark_arrived').handler({ bottle_ids: ids(2) }, CTX));
+      expect(res.data.results[0]).toEqual({
+        bottle_id: idOf(1), outcome: 'failed',
+        error: { code: 'conflict', message: LOST_RACE.error.message },
+      });
+      expect(res.data).toMatchObject({ arrived: 0, already_arrived: 0, failed: 2 });
+    });
+
+    test('a bottle deleted in the meantime is "not_found"', async () => {
+      lose(() => ({}));
+      const reread = resolveBottleAccess.getMockImplementation();
+      let calls = 0;
+      resolveBottleAccess.mockImplementation(async (...a) => (++calls === 1 ? reread(...a) : null));
+      const res = parse(await tool('mark_arrived').handler({ bottle_ids: [idOf(1)] }, CTX));
+      expect(res.data.results[0]).toMatchObject({ outcome: 'failed', error: { code: 'not_found' } });
+    });
+
+    test('the bottles this call did arrive keep their ledger row, with the lost ones left out of it', async () => {
+      world();
+      markArrived.mockImplementation(async (bottle) => (bottle._id === idOf(2)
+        ? LOST_RACE
+        : { bottle: { ...bottle, status: 'active', vintage: '2023', arrivedAt } }));
+      const fresh = resolveBottleAccess.getMockImplementation();
+      const seen = new Set();
+      resolveBottleAccess.mockImplementation(async (user, id) => {
+        const access = await fresh(user, id);
+        const again = seen.has(id);
+        seen.add(id);
+        return again ? { ...access, bottle: { ...access.bottle, status: 'active', arrivedAt } } : access;
+      });
+      const res = parse(await tool('mark_arrived').handler({ bottle_ids: ids(3) }, CTX));
+      expect(res.data).toMatchObject({ requested: 3, arrived: 2, already_arrived: 1, failed: 0 });
+      expect(res.data.results.map((r) => r.outcome)).toEqual(['arrived', 'already_arrived', 'arrived']);
+      expect(Object.keys(logAction.mock.calls[0][1].prev)).toEqual([idOf(1), idOf(3)]);
+    });
+  });
+
   test('an idempotency_key that already completed replays the first answer without touching a bottle', async () => {
     world();
     const first = { content: [{ type: 'text', text: JSON.stringify({ summary: 'Arrived 12 of 12.', data: { arrived: 12 } }) }] };
