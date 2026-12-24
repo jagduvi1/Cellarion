@@ -172,7 +172,7 @@ export default function PeoplePanel({ tasting, act, lookAgain }) {
       {removing && (
         <ConfirmModal
           title={t('tastings.people.removeTitle', 'Remove from the tasting?')}
-          message={t('tastings.people.removeConfirm', { name: removing.name, defaultValue: '{{name}} leaves the tasting, and what they entered in it is deleted. Before the start, a bottle they were bringing leaves the flight too.' })}
+          message={t('tastings.people.removeConfirm', { name: removing.name, defaultValue: '{{name}} leaves the tasting, and what they entered for each wine is deleted. Before the start, a bottle they were bringing leaves the flight too. Once it has started, the bottle and what they wrote about it stay, without their name.' })}
           confirmLabel={t('tastings.people.removeYes', 'Remove')}
           onConfirm={async () => { await act(removeTaster(apiFetch, tasting.id, removing.id)); setRemoving(null); }}
           onCancel={() => setRemoving(null)}

@@ -7660,7 +7660,7 @@
       "splitHint": "You number the bags in flight order. Your helper gets a card that turns each number into a letter, so nobody knows the whole key."
     },
     "leave": "Leave this tasting",
-    "leaveConfirm": "You are taken out of the tasting, and what you entered in it is deleted. Before the start, a bottle you were bringing leaves the flight too.",
+    "leaveConfirm": "You are taken out of the tasting, and what you entered for each wine is deleted. Before the start, a bottle you were bringing leaves the flight too. Once it has started, the bottle and what you wrote about it stay, without your name.",
     "leaveYes": "Leave",
     "list": {
       "create": "New tasting",
@@ -7731,7 +7731,7 @@
       "paper": "On paper",
       "qrAlt": "QR code of the join link",
       "remove": "Remove {{name}}",
-      "removeConfirm": "{{name}} leaves the tasting, and what they entered in it is deleted. Before the start, a bottle they were bringing leaves the flight too.",
+      "removeConfirm": "{{name}} leaves the tasting, and what they entered for each wine is deleted. Before the start, a bottle they were bringing leaves the flight too. Once it has started, the bottle and what they wrote about it stay, without their name.",
       "removeTitle": "Remove from the tasting?",
       "removeYes": "Remove",
       "share": "Share",

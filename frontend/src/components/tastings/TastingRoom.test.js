@@ -298,7 +298,7 @@ describe('each taster brings a bottle', () => {
     view = tastingView({ bring: true, keyHolder: 'bringers', status: 'planned', glasses: null, can: { ...canBring, score: false } });
     renderRoom();
     fireEvent.click(await screen.findByRole('button', { name: 'Leave this tasting' }));
-    expect(screen.getByText(/^You are taken out of the tasting, and what you entered in it is deleted\. Before the start, a bottle you were bringing/)).toBeTruthy();
+    expect(screen.getByText(/^You are taken out of the tasting, and what you entered for each wine is deleted\. Before the start, a bottle you were bringing/)).toBeTruthy();
   });
 });
 
