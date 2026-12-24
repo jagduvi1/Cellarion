@@ -1,4 +1,4 @@
-const { toolsForScopes, resourcesForScopes, promptsForScopes } = require('./registry');
+const { toolsForScopes, describedNow, resourcesForScopes, promptsForScopes } = require('./registry');
 const { instructionsNow, PUBLIC_INSTRUCTIONS } = require('./instructions');
 const pkg = require('../../package.json');
 require('./tools');     // register all tools (side-effect)
@@ -199,7 +199,7 @@ async function buildServer(ctx, opts = {}) {
       tool.name,
       {
         title: tool.title,
-        description: tool.description,
+        description: describedNow(tool),
         inputSchema: tool.inputSchema,
         annotations: tool.annotations,
       },
