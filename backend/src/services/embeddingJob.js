@@ -1,25 +1,26 @@
 /**
  * Background batch embedding job.
  *
- * Scans every unique (WineDefinition, vintage) pair that exists in the Bottle
- * collection and creates / refreshes its vector on its WineEmbedding row
- * (services/vectorStore searches them).
+ * Creates / refreshes the vector of a (WineDefinition, vintage) pair on its
+ * WineEmbedding row (services/vectorStore searches them).
  *
  * Only one job can run at a time. The job state is kept in memory and exposed
  * via getStatus() for the admin dashboard.
  *
  * Modes
  * ------
- * incremental (default) – skip pairs that already have an up-to-date vector
- *                         (same model, indexVersion, textHash and dimension)
- * full                  – re-embed everything in place, then delete the rows
- *                         this run didn't write (old models, pairs no longer
- *                         in any cellar). Search keeps working throughout:
- *                         each row keeps its old vector until its new one
- *                         is written.
+ * incremental (default) – every pair with an active bottle, and every pair
+ *                         that has a row already; skips those whose vector is
+ *                         up to date (same model, indexVersion, textHash and
+ *                         dimension)
+ * full                  – re-embed every pair with an active bottle in place,
+ *                         then delete the rows this run didn't write (old
+ *                         models, pairs no longer in any cellar). Search keeps
+ *                         working throughout: each row keeps its old vector
+ *                         until its new one is written.
  *
  * Either run ends by bringing the label sample up to date (services/wineFit
- * refreshLabelSample): one more call, and only when one of its texts changed.
+ * refreshLabelSample): one more call for each of its texts that changed.
  *
  * Throttle
  * ---------
@@ -86,6 +87,7 @@ function isCurrent(row, textHash) {
 
 /**
  * Gather every unique (wineDefinitionId, vintage) pair from active Bottle docs.
+ * The full run deletes the rows of every other pair.
  */
 async function collectPairs() {
   const rows = await Bottle.aggregate([
@@ -96,11 +98,25 @@ async function collectPairs() {
   return rows;
 }
 
+/**
+ * What an incremental run looks at: the active pairs, and the pairs that have a
+ * row. A wine that was drunk or is on order has a vector too, and searches and
+ * fits read it, so it must follow the wine's record like any other.
+ */
+async function collectPairsWithRows(index) {
+  const [active, stored] = await Promise.all([
+    collectPairs(),
+    WineEmbedding.find(index).select('wineDefinition vintage').lean(),
+  ]);
+  const pairs = new Map([...active, ...stored].map((pair) => [`${pair.wineDefinition}|${pair.vintage}`, pair]));
+  return [...pairs.values()];
+}
+
 // A failure here is shown with the run's other errors and does not undo the
-// run: the vectors are written, and the sample keeps the rows it had.
-async function updateLabelSample(index) {
+// run: the vectors are written, and the next run goes on with the sample.
+async function updateLabelSample(options) {
   try {
-    const { wines, embedded } = await refreshLabelSample(index);
+    const { wines, embedded } = await refreshLabelSample(options);
     console.log(`[embeddingJob] Label sample: ${wines} wines, ${embedded} embedded`);
   } catch (err) {
     job.errors++;
@@ -167,7 +183,9 @@ async function runJob(cfg) {
     const runStartedAt = new Date();
     const neverEmbedded = new Set(); // wines skipped as pending/canary/gone
 
-    const pairs = await collectPairs();
+    const pairs = job.mode === 'full'
+      ? await collectPairs()
+      : await collectPairsWithRows({ model, indexVersion: vectorIndex });
     job.total = pairs.length;
     console.log(`[embeddingJob] Starting ${job.mode} job: ${job.total} pairs, model=${model}, index=${vectorIndex}`);
 
@@ -282,7 +300,7 @@ async function runJob(cfg) {
       if (stale.length) console.log(`[embeddingJob] Full mode — removed ${stale.length} rows this run did not rewrite`);
     }
 
-    await updateLabelSample({ model, indexVersion: vectorIndex });
+    await updateLabelSample({ model, indexVersion: vectorIndex, delayMs: embeddingBatchDelayMs });
 
     job.status = 'done';
     job.finishedAt = new Date().toISOString();
@@ -361,20 +379,23 @@ async function embedSinglePair(wineDefId, vintage) {
 }
 
 /**
- * Re-embed every ACTIVE vintage of one wine — the follow-through for any
- * write that changes what buildEmbeddingText produces (curator profile
- * corrections; enrichment already inlines the same loop). Without it the
- * stored vector keeps matching on the OLD profile until someone manually
- * runs the batch job, so a wrong character the curator fixed would live on
- * in semantic search.
+ * Re-embed every ACTIVE vintage of one wine, and every other vintage that has
+ * a row (drunk, or on order) — the follow-through for any write that changes
+ * what buildEmbeddingText produces: a curator's correction, services/
+ * enrichmentJob, an undo. Without it the stored vector keeps matching on the
+ * OLD profile until the next batch run, so a wrong character the curator fixed
+ * would live on in semantic search.
  * Best-effort by design: embedding lag must never fail a curation write.
+ * Never throws.
  */
 async function reembedActiveVintages(wineDefId) {
   try {
-    const vintages = await Bottle.distinct('vintage', { wineDefinition: wineDefId, status: 'active' });
-    for (const v of vintages) {
-      await embedSinglePair(wineDefId, v).catch(() => {});
-    }
+    const { embeddingModel: model, vectorIndex } = aiConfig.get();
+    const [active, stored] = await Promise.all([
+      Bottle.distinct('vintage', { wineDefinition: wineDefId, status: 'active' }),
+      WineEmbedding.distinct('vintage', { wineDefinition: wineDefId, model, indexVersion: vectorIndex }),
+    ]);
+    for (const vintage of new Set([...active, ...stored])) await embedSinglePair(wineDefId, vintage);
   } catch (err) {
     console.warn(`[embeddingJob] re-embed after correction failed (${wineDefId}):`, err.message);
   }

@@ -27,10 +27,11 @@ const Cellar = require('../models/Cellar');
 const WineDefinition = require('../models/WineDefinition');
 const WineEmbedding = require('../models/WineEmbedding');
 const { bottleRating } = require('../utils/ratingUtils');
+const { sleep } = require('../utils/fetchRetry');
 const { utcDayKey } = require('../utils/utcDay');
 const { logger } = require('./audit');
 const { getDataVersion } = require('./dataVersion');
-const { embed, embedSingle, buildEmbeddingText, isEmbeddingConfigured, getEmbeddingDimension } = require('./embedding');
+const { embedSingle, buildEmbeddingText, isEmbeddingConfigured, getEmbeddingDimension } = require('./embedding');
 const vectorStore = require('./vectorStore');
 
 // The member's set.
@@ -50,7 +51,8 @@ const MEMBER_TTL_MS = 30 * MINUTE; // registry edits and new vectors do not move
 const MAX_MEMBERS = 200;
 const LABEL_TTL_MS = 60 * MINUTE;
 const MAX_LABELS = 300;
-const PAUSE_MS = MINUTE;           // after a failed embedding
+const PAUSE_MS = MINUTE;           // nothing is embedded for so long after the provider failed
+const REFUSED_TEXT = [400, 413, 422]; // the provider's answers about one text, not about itself
 const LABELS_PER_DAY = 100;        // new label texts embedded for one member in a UTC day
 
 const members = new Map();       // user id -> { stamp, at, wines, samples }
@@ -126,10 +128,16 @@ async function measureSample(member, kind, index) {
   return measured.map(({ score }) => score).filter((score) => score !== null);
 }
 
-/** The closeness of the sample's wines to the member's set. Kept as a promise, so that checks at once share one. */
-function sampleFor(member, kind, index) {
-  if (!member.samples[kind]) member.samples[kind] = measureSample(member, kind, index);
-  return member.samples[kind];
+/**
+ * The closeness of the sample's wines to the member's set. Kept as a promise,
+ * so that checks at once share one, and by how many of the member's wines had a
+ * vector: a vector that arrives moves no data version, and a wine compared with
+ * more of them than the sample was would rank far too close.
+ */
+function sampleFor(member, kind, withVector, index) {
+  const key = `${kind}|${withVector}`;
+  if (!member.samples[key]) member.samples[key] = measureSample(member, kind, index);
+  return member.samples[key];
 }
 
 // ── A wine without a stored vector ─────────────────────────────────────────
@@ -160,7 +168,7 @@ async function labelVector(userId, text, { model, indexVersion }) {
     return await vector;
   } catch (err) {
     labelVectors.delete(key);
-    pausedUntil = Date.now() + PAUSE_MS;
+    if (!REFUSED_TEXT.includes(err.status)) pausedUntil = Date.now() + PAUSE_MS;
     throw err;
   }
 }
@@ -179,12 +187,15 @@ async function measure(userId, wine) {
   const id = wine._id ? String(wine._id) : null;
 
   const member = memberOf(userId, index);
-  const others = (await member.wines).filter((own) => own !== id);
+  const own = await member.wines;
+  const others = own.filter((other) => other !== id);
   if (others.length < MIN_WINES) return notCompared('too_few_wines');
 
   const [stored] = await vectorStore.closeness([{ wine: id }], others, index);
   if (stored.compared < MIN_WINES) return notCompared('not_available');
-  const sample = await sampleFor(member, stored.score !== null && hasProfile(wine) ? 'profile' : 'label', index);
+  const kind = stored.score !== null && hasProfile(wine) ? 'profile' : 'label';
+  const withVector = stored.compared + (stored.score !== null && own.includes(id) ? 1 : 0);
+  const sample = await sampleFor(member, kind, withVector, index);
   if (sample.length < MIN_SAMPLE) return notCompared('not_available');
   if (stored.score !== null) return { percentile: percentileOf(stored.score, sample), missing: null };
 
@@ -242,14 +253,18 @@ async function pickSample(index) {
 
 /**
  * Bring the label sample up to date: pick its wines, embed the label texts
- * that are new or changed in one call, and delete the rows of wines no longer
- * picked. The rows are WineEmbedding rows under an index version of their own,
- * so no search meets them. Caller: services/embeddingJob, at the end of a run.
- * Throws when the embedding fails; the rows it has then stay as they are.
+ * that are new or changed, and delete the rows of wines no longer picked. One
+ * text a request, as the job does for every other: a self-hosted endpoint may
+ * take no more. The rows are WineEmbedding rows under an index version of their
+ * own, so no search meets them. Caller: services/embeddingJob, at the end of a
+ * run. Throws when an embedding fails; what is stored by then stays, and the
+ * next run goes on from there.
  *
+ * @param {{ model: string, indexVersion: string, delayMs?: number }} opts
+ *   `delayMs`: the wait after each embedding (aiConfig embeddingBatchDelayMs)
  * @returns {Promise<{ wines: number, embedded: number }>}
  */
-async function refreshLabelSample({ model, indexVersion }) {
+async function refreshLabelSample({ model, indexVersion, delayMs = 0 }) {
   const index = indexFor(model, indexVersion);
   const label = labelIndexFor(index);
   const sample = (await pickSample(index)).map((wine) => {
@@ -259,11 +274,10 @@ async function refreshLabelSample({ model, indexVersion }) {
   const stored = await WineEmbedding.find(label).select('wineDefinition textHash').lean();
   const storedHash = new Map(stored.map((row) => [String(row.wineDefinition), row.textHash]));
   const stale = sample.filter(({ wineDefId, textHash }) => storedHash.get(String(wineDefId)) !== textHash);
-  if (stale.length) {
-    const vectors = await embed(stale.map(({ text }) => text), { model });
-    for (const [i, { wineDefId, textHash }] of stale.entries()) {
-      await vectorStore.storeVector({ wineDefId, vintage: 'NV', model, indexVersion: label.indexVersion, textHash, values: vectors[i] });
-    }
+  for (const { wineDefId, text, textHash } of stale) {
+    const values = await embedSingle(text, { model });
+    await vectorStore.storeVector({ wineDefId, vintage: 'NV', model, indexVersion: label.indexVersion, textHash, values });
+    await sleep(delayMs);
   }
   await WineEmbedding.deleteMany({
     indexVersion: label.indexVersion,
@@ -281,4 +295,4 @@ function forget() {
   pausedUntil = 0;
 }
 
-module.exports = { fitFor, refreshLabelSample, forget, _internal: { chosenWines, pickSample, labelText, SAMPLE_SIZE } };
+module.exports = { fitFor, refreshLabelSample, forget, _internal: { chosenWines, labelText } };

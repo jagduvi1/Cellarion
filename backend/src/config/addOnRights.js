@@ -61,8 +61,8 @@ const ADDON_LIMITS = Object.freeze({
   // Members of an add-on that Cellarion has not checked. Nothing marks one as
   // checked, so this holds for every add-on.
   membersUnchecked: 25,
-  // A member counts among them while a key of theirs was issued or refreshed
-  // within this many days.
+  // A member counts among them for this many days after a key of theirs was
+  // last issued or refreshed, also when the connection has ended.
   memberIdleDays: 30,
   // Add-ons one member can have connected.
   connectionsPerMember: 20,

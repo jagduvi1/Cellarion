@@ -58,8 +58,6 @@ async function addApiWish(req, body) {
 
   const found = await resolveApiWine(input, req, {
     allowance: input.newWine ? await addOnNewWineAllowance(req, newWines) : null,
-    // A draft nobody finishes is deleted, and the wish would point at nothing.
-    noDrafts: true,
   });
   if (found.notFound) return { status: 404, body: errorBody('wine_not_found') };
   if (found.answer) return found.answer;

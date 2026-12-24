@@ -25,20 +25,21 @@ const countForAddOn = (req) => countNewWine(req)
  * `allowance` of new wines (newWineAllowance, read when not given; a wine this
  * call creates is taken off it, so a batch can share one). Check the rest of
  * what was sent BEFORE this: a refusal after it would leave a wine with nothing
- * in it, counted against the allowance. `noDrafts`: a private draft of the
- * member is not found by its id.
+ * in it, counted against the allowance. A private draft of the member is found
+ * by its id as it is by its description, for a wish as for a bottle: the id came
+ * from an answer that says to use it.
  *
  * @returns {Promise<{ wine, created: boolean } | { notFound: true } | { answer: object }>}
  *   `answer` ends the add: { status, body, freesKey?, retryAfterS? } for
  *   utils/apiAnswer. `freesKey`: nothing was applied, and the same request may
  *   come again. The words for `notFound` are the caller's.
  */
-async function resolveApiWine({ wineDefinition, newWine }, req, { allowance = null, noDrafts = false } = {}) {
+async function resolveApiWine({ wineDefinition, newWine }, req, { allowance = null } = {}) {
   if (wineDefinition) {
     if (!isValidId(wineDefinition)) return { answer: { status: 400, body: { error: 'Invalid wine definition ID' } } };
     // Visible to this caller (services/wineVisibility): their own wine that
     // waits for a check, yes; a stranger's, the same 404 a missing id gets.
-    const wine = await findVisibleWine(wineDefinition, { userId: req.user.id, roles: req.user.roles, noDrafts });
+    const wine = await findVisibleWine(wineDefinition, { userId: req.user.id, roles: req.user.roles });
     return wine ? { wine, created: false } : { notFound: true };
   }
 

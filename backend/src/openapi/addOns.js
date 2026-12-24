@@ -182,7 +182,7 @@ function schemasOf({ ref, OBJECT_ID, RATING_SCALE, candidate }) {
             'Why there is no `percentile`; null when there is one.',
             '- `too_few_wines`: the member has fewer than five other wines to compare it with.',
             '- `type_needed`: the registry does not know the wine, and you did not say its type. Ask again with `newWine.type`.',
-            '- `not_available`: this wine cannot be compared, or not at this moment.',
+            '- `not_available`: this wine cannot be compared, or not at this moment, or this server has too few wines of other members to compare with.',
             '',
             'Values may be added: take one you do not know as `not_available`.',
           ].join('\n'),

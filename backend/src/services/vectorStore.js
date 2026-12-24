@@ -324,14 +324,21 @@ function cosine({ vector: a, norm: normA }, { vector: b, norm: normB }) {
   return sum / (normA * normB);
 }
 
-const letOthersRun = () => new Promise((resolve) => { setImmediate(resolve); });
+// One turn for all callers: every setImmediate that is due runs in the same turn
+// of the event loop, so calls that each took their own would hold it together.
+let turn = Promise.resolve();
+const letOthersRun = () => {
+  turn = turn.then(() => new Promise((resolve) => { setImmediate(resolve); }));
+  return turn;
+};
 
 /**
  * How close each asked wine lies to a SET of wines: the mean cosine of its `k`
  * nearest wines of the set. One vector a wine (rowPerWine), and a wine is
  * never compared with itself, so a wine of the set can be asked about too.
  * Works in pieces of about SLICE_MS, because one call may compare 200 wines
- * with 400. Caller: services/wineFit.
+ * with 400; calls at the same time take turns, one piece at a time. Caller:
+ * services/wineFit.
  *
  * @param {Array<{ wine?: string, vector?: Int8Array|Buffer, norm?: number }>} asked
  *   `vector` and `norm` as encodeVector or rowsOf give them; without them the

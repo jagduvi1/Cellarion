@@ -54,6 +54,7 @@ const jwt = require('jsonwebtoken');
 const { ADDON_LIMITS } = require('../config/addOnRights');
 const featureFlags = require('../config/featureFlags');
 const rateLimitsConfig = require('../config/rateLimits');
+const { draftWineKey } = require('../utils/normalize');
 const { utcDayKey } = require('../utils/utcDay');
 const { seedContractData, assertContractDb, PASSWORD } = require('../openapi/contract.fixtures');
 
@@ -280,6 +281,33 @@ describeWithMongo('what an add-on can do with its key (real MongoDB)', () => {
       expect(logged.detail).toEqual({ wineName: 'Château Exemple', vintage: '2016', via: 'api', addOn: { clientId: planner.clientId, name: 'Shelf Planner' } });
     });
 
+    test('which add-on added it is in the member\'s export and stays through a deletion; nobody the cellar is shared with is told, and no token', async () => {
+      const { body: { bottle } } = await addBottle(plannerKey, { wineDefinition: red, vintage: '2009' });
+      const stored = () => models.Bottle.collection.findOne({ _id: oid(bottle._id) });
+      const share = (op) => models.Cellar.updateOne({ _id: home }, { [op]: { members: { user: world.users.bob._id, role: 'viewer' } } });
+      await share('$push');
+      const shared = [`/api/bottles/${bottle._id}`, `/api/cellars/${home}?limit=200`, `/api/cellars/${home}?limit=200&group=1`];
+      const readers = [
+        ['a viewer', sessions.bob, shared], ['a viewer\'s token', world.tokens.bobRead.raw, shared],
+        ['a read token', world.tokens.read.raw, [...shared, '/api/bottles?limit=200']], ['the app', sessions.alice, [...shared, '/api/bottles?limit=200']],
+      ];
+      for (const [who, key, paths] of readers) {
+        for (const path of paths) {
+          const res = await call('GET', path, { key });
+          expect([who, path, res.status, res.text.includes(bottle._id), res.text.includes(planner.clientId)]).toEqual([who, path, 200, true, false]);
+        }
+      }
+      await share('$pull');
+
+      const exported = await call('GET', '/api/users/me/export', { key: sessions.alice });
+      expect(exported.body.bottles.find((b) => b._id === bottle._id).addOn).toBe(planner.clientId);
+
+      const deleted = await call('POST', '/api/bottles/bulk-delete', { key: sessions.alice, json: { bottleIds: [bottle._id] } });
+      expect([deleted.status, await stored()]).toEqual([200, null]);
+      const back = await call('POST', '/api/bottles/trash/restore', { key: sessions.alice, json: { cellar: home, batchId: deleted.body.batchId } });
+      expect([back.body.restoredIds, (await stored()).addOn]).toEqual([[bottle._id], planner.clientId]);
+    });
+
     test('a cellar shared with the member, one that is deleted and one that never was are answered in the same words', async () => {
       const deleted = await models.Cellar.create({ name: 'Sold house', user: alice(), deletedAt: new Date() });
       const viewed = await models.Cellar.create({ name: 'Bob\'s', user: world.users.bob._id, members: [{ user: alice(), role: 'viewer' }] });
@@ -376,7 +404,7 @@ describeWithMongo('what an add-on can do with its key (real MongoDB)', () => {
       expect(await wishes()).toHaveLength(2);
     });
 
-    test('a wine by description is resolved as for a bottle; a private draft and a stranger\'s waiting wine are not there', async () => {
+    test('a wine by description is resolved as for a bottle; a stranger\'s waiting wine is not there', async () => {
       const fresh = await addWish(plannerKey, { newWine: newWine('Cuvée du Souhait') });
       expect([fresh.status, keysOf(fresh.body), keysOf(fresh.body.wine)]).toEqual([201, ['onWishlist', 'vintage', 'wine'], WINE_KEYS]);
       expect(fresh.body.wine).toMatchObject({ created: true, waitsForCheck: true, url: null });
@@ -387,13 +415,28 @@ describeWithMongo('what an add-on can do with its key (real MongoDB)', () => {
       expect(offered.body.candidates.map((c) => c.wine._id)).toEqual([String(world.wines.white._id)]);
       expect(await wishes()).toHaveLength(1);
 
-      const hidden = await models.WineDefinition.insertMany([
-        { name: 'Half Done', producer: 'Me', normalizedKey: 'a draft', draft: true, pendingIdentity: true, createdBy: alice(), country: world.wines.red.country },
+      const [hidden] = await models.WineDefinition.insertMany([
         { name: 'Bob\'s Find', producer: 'Him', normalizedKey: 'a find', pendingIdentity: true, uncheckedIdentity: true, createdBy: world.users.bob._id, country: world.wines.red.country },
       ]);
-      for (const id of [...hidden.map((w) => String(w._id)), NO_SUCH_ID]) {
+      for (const id of [String(hidden._id), NO_SUCH_ID]) {
         expect(answer(await addWish(plannerKey, { wineDefinition: id }))).toEqual([404, { error: 'Wine not found', code: 'wine_not_found' }]);
       }
+    });
+
+    // The reference says to use the id a check answered with.
+    test('the id a check gave can be wished for and added, also when the wine is the member\'s private draft', async () => {
+      const clos = { name: 'Clos Secret', producer: 'Maison Privée', country: 'France' };
+      const [draft] = await models.WineDefinition.insertMany([{
+        ...clos, country: world.wines.red.country, type: 'red', draft: true, pendingIdentity: true, createdBy: alice(), normalizedKey: draftWineKey(clos.name, clos.producer, String(alice()), ''),
+      }]);
+
+      const { body: { wine } } = await check(plannerKey, { newWine: clos });
+      expect(wine._id).toBe(String(draft._id));
+      const byId = await addWish(plannerKey, { wineDefinition: wine._id });
+      expect([byId.status, byId.body.wine]).toEqual([201, { _id: wine._id, name: 'Clos Secret', producer: 'Maison Privée', created: false, waitsForCheck: expect.any(Boolean), url: null }]);
+      expect(answer(await addWish(plannerKey, { newWine: clos }))).toEqual(answer(byId));
+      expect((await wishes()).map((w) => String(w.wineDefinition))).toEqual([wine._id]);
+      expect((await addBottle(plannerKey, { wineDefinition: wine._id })).status).toBe(201);
     });
 
     test('its own fields are checked before anything is created, and what is not documented is dropped', async () => {

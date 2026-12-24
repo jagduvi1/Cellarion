@@ -16,7 +16,7 @@
 jest.mock('../config/aiConfig', () => ({ get: jest.fn() }));
 jest.mock('./embedding', () => ({
   ...jest.requireActual('./embedding'),
-  embed: jest.fn(), embedSingle: jest.fn(), isEmbeddingConfigured: jest.fn(), getEmbeddingDimension: () => 1,
+  embedSingle: jest.fn(), isEmbeddingConfigured: jest.fn(), getEmbeddingDimension: () => 1,
 }));
 jest.mock('./vectorStore', () => ({ closeness: jest.fn(), rowsOf: jest.fn(), encodeVector: jest.fn(), storeVector: jest.fn() }));
 jest.mock('../models/Cellar', () => ({ find: jest.fn() }));
@@ -166,8 +166,10 @@ describe('what is paid for', () => {
     expect(embedSingle).toHaveBeenCalledTimes(2);
   });
 
-  test('after a failed embedding nothing is sent for a minute; a wine with a vector is still answered', async () => {
-    embedSingle.mockRejectedValueOnce(new Error('voyage down'));
+  test.each([
+    ['no answer at all', undefined], ['a wrong key', 401], ['too many requests', 429], ['a fault', 500], ['a timeout', 504],
+  ])('after a provider in trouble (%s) nothing is sent for a minute; a wine with a vector is still answered', async (_, status) => {
+    embedSingle.mockRejectedValueOnce(Object.assign(new Error('voyage down'), { status }));
     expect(await asks('Bandol')).toEqual({ percentile: null, missing: 'not_available' });
     expect(await asks('Cassis')).toEqual({ percentile: null, missing: 'not_available' });
     expect(embedSingle).toHaveBeenCalledTimes(1);
@@ -177,6 +179,14 @@ describe('what is paid for', () => {
 
     jest.advanceTimersByTime(61 * 1000);
     expect((await asks('Bandol')).percentile).toBe(80);
+    expect(embedSingle).toHaveBeenCalledTimes(2);
+  });
+
+  test.each([400, 413, 422])('a text the provider refuses (%i) fails that check and no other', async (status) => {
+    embedSingle.mockRejectedValueOnce(Object.assign(new Error('not this text'), { status }));
+    expect(await asks('Clos \ud800')).toEqual({ percentile: null, missing: 'not_available' });
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+    expect((await asks('Bandol', 'ben')).percentile).toBe(80);
     expect(embedSingle).toHaveBeenCalledTimes(2);
   });
 

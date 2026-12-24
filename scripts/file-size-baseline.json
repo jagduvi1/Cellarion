@@ -1,6 +1,6 @@
 {
   "backend/src/mcp/sommTools.test.js": 2455,
-  "backend/src/services/enrichmentJob.test.js": 1514,
+  "backend/src/services/enrichmentJob.test.js": 1511,
   "backend/src/services/findOrCreateWine.test.js": 1574,
   "frontend/src/pages/AddBottle.js": 1934,
   "frontend/src/pages/ImportBottles.js": 2738

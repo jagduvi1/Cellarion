@@ -5,7 +5,10 @@
  * WHY THIS TEST EXISTS:
  * Pinned: a fresh vector is stored encoded (int8 + norm + dim) with an
  * upsert; a row is skipped only when its text, status AND dimension are
- * current (a row without a vector — not yet migrated — is stale); a failed
+ * current (a row without a vector — not yet migrated — is stale); a row is
+ * kept current whatever became of the bottles it was made for, or a wine that
+ * was drunk before its tasting profile was written is found and ranked by a
+ * vector that knows nothing of it; a failed
  * embed marks the row but leaves any vector it had searchable; a FULL run
  * re-embeds in place and only afterwards deletes the rows it did not write
  * (the old drop-everything-first left chat empty until the rebuild ended);
@@ -22,7 +25,9 @@ jest.mock('./embedding', () => ({
   getEmbeddingDimension: () => 8,
 }));
 jest.mock('./wineFit', () => ({ refreshLabelSample: jest.fn() }));
-jest.mock('../models/WineEmbedding', () => ({ find: jest.fn(), findOne: jest.fn(), findOneAndUpdate: jest.fn(), deleteMany: jest.fn() }));
+jest.mock('../models/WineEmbedding', () => ({
+  find: jest.fn(), findOne: jest.fn(), findOneAndUpdate: jest.fn(), deleteMany: jest.fn(), distinct: jest.fn(),
+}));
 jest.mock('../models/Bottle', () => ({ aggregate: jest.fn(), distinct: jest.fn() }));
 jest.mock('../models/WineDefinition', () => ({ findById: jest.fn() }));
 
@@ -38,6 +43,7 @@ const hash = (name, vintage) => crypto.createHash('sha256').update(`Name: ${name
 const VEC = [0.5, -0.25, 0.1, 0, 0.3, -0.4, 0.2, 0.05];
 const wineChain = (wine) => { const c = { populate: () => c, lean: async () => wine }; return c; };
 const rowChain = (row) => ({ select: () => ({ lean: async () => row }) });
+const current = (name, vintage) => ({ textHash: hash(name, vintage), status: 'ok', dim: 8 });
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -49,6 +55,7 @@ beforeEach(() => {
   WineEmbedding.deleteMany.mockResolvedValue({ deletedCount: 3 });
   WineDefinition.findById.mockImplementation((id) => wineChain({ _id: id, name: `Wine ${id}` }));
   WineEmbedding.findOne.mockReturnValue(rowChain(null));
+  WineEmbedding.find.mockReturnValue(rowChain([]));
 });
 
 async function runToEnd(mode) {
@@ -94,6 +101,27 @@ describe('embedSinglePair', () => {
   });
 });
 
+describe('reembedActiveVintages', () => {
+  const texts = () => embedSingle.mock.calls.map(([text]) => text);
+
+  test('every vintage with an active bottle or a row of this index, each once', async () => {
+    Bottle.distinct.mockResolvedValue(['2016', '2019']);
+    WineEmbedding.distinct.mockResolvedValue(['2018', '2016']); // 2018 is drunk
+    await embeddingJob.reembedActiveVintages('w1');
+    expect(WineEmbedding.distinct).toHaveBeenCalledWith('vintage', { wineDefinition: 'w1', model: 'voyage-4-large', indexVersion: 'v1' });
+    expect(texts()).toEqual(['2016', '2019', '2018'].map((v) => `Name: Wine w1\nVintage: ${v}`));
+  });
+
+  test('never throws: a curation write must not fail over it', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    Bottle.distinct.mockRejectedValue(new Error('no database'));
+    WineEmbedding.distinct.mockResolvedValue([]);
+    await expect(embeddingJob.reembedActiveVintages('w1')).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+});
+
 describe('the batch job', () => {
   beforeEach(() => {
     Bottle.aggregate.mockResolvedValue([
@@ -109,6 +137,19 @@ describe('the batch job', () => {
     const status = await runToEnd('incremental');
     expect(status).toMatchObject({ status: 'done', total: 2, done: 2, skipped: 1, errors: 0 });
     expect(embedSingle).toHaveBeenCalledTimes(1);
+    expect(WineEmbedding.deleteMany).not.toHaveBeenCalled();
+  });
+
+  test('incremental: a pair with a row is looked at too, once, although nobody has the bottle any more', async () => {
+    WineEmbedding.find.mockReturnValue(rowChain([
+      { wineDefinition: 'w1', vintage: '2015' }, // active as well
+      { wineDefinition: 'w1', vintage: '2011' }, // drunk, and its text has changed
+      { wineDefinition: 'w9', vintage: '2001' }, // drunk, and up to date
+    ]));
+    WineEmbedding.findOne.mockImplementation((q) => rowChain(q.vintage === '2011' ? current('Before', '2011') : current(`Wine ${q.wineDefinition}`, q.vintage)));
+    expect(await runToEnd('incremental')).toMatchObject({ status: 'done', total: 4, done: 4, skipped: 3, errors: 0 });
+    expect(WineEmbedding.find.mock.calls).toEqual([[{ model: 'voyage-4-large', indexVersion: 'v1' }]]);
+    expect(embedSingle.mock.calls.map(([text]) => text)).toEqual(['Name: Wine w1\nVintage: 2011']);
     expect(WineEmbedding.deleteMany).not.toHaveBeenCalled();
   });
 
@@ -162,7 +203,7 @@ describe('the batch job', () => {
       jest.clearAllMocks();
       WineEmbedding.find.mockReturnValue({ select: () => ({ lean: async () => [{ _id: 'gone', wineDefinition: 'w9', vintage: '2001', model: 'voyage-4-large' }] }) });
       expect(await runToEnd(mode)).toMatchObject({ status: 'done', errors: 0 });
-      expect(refreshLabelSample.mock.calls).toEqual([[{ model: 'voyage-4-large', indexVersion: 'v1' }]]);
+      expect(refreshLabelSample.mock.calls).toEqual([[{ model: 'voyage-4-large', indexVersion: 'v1', delayMs: 0 }]]);
       const before = [...WineEmbedding.findOneAndUpdate.mock.invocationCallOrder, ...WineEmbedding.deleteMany.mock.invocationCallOrder];
       expect(refreshLabelSample.mock.invocationCallOrder[0]).toBeGreaterThan(Math.max(...before));
     }

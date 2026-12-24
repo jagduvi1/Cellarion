@@ -30,10 +30,10 @@ const allowance = (over) => ({ limit: 20, used: 0, left: 20, resetsInS: 3600, ..
 
 beforeEach(() => jest.clearAllMocks());
 
-test('by id: the wine the caller may see, and whether drafts count is the caller\'s to say', async () => {
+test('by id: the wine the caller may see, their own private draft too', async () => {
   findVisibleWine.mockResolvedValue({ _id: ID });
-  expect(await resolveApiWine({ wineDefinition: ID }, SCRIPT, { noDrafts: true })).toEqual({ wine: { _id: ID }, created: false });
-  expect(findVisibleWine).toHaveBeenCalledWith(ID, { userId: 'u1', roles: ['user'], noDrafts: true });
+  expect(await resolveApiWine({ wineDefinition: ID }, SCRIPT)).toEqual({ wine: { _id: ID }, created: false });
+  expect(findVisibleWine).toHaveBeenCalledWith(ID, { userId: 'u1', roles: ['user'] });
 
   findVisibleWine.mockResolvedValue(null);
   expect(await resolveApiWine({ wineDefinition: ID }, SCRIPT)).toEqual({ notFound: true });

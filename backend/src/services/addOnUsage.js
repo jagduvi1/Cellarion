@@ -68,8 +68,8 @@ const countNewWine = (req) => countOne(req, 'newWines');
  * Today's allowance of new registry wines for an add: the member's own
  * (services/apiNewWines newWineAllowance), or what is left of the add-on's when
  * that is less. `newWines` is what takeOne answered. Adds in flight together
- * read the same number and can pass this limit by a few; the limit on adds
- * holds for them all the same.
+ * read the same number, so a burst can pass this limit, up to the day's limit
+ * on adds, which holds for them all the same.
  */
 async function addOnNewWineAllowance(req, newWines) {
   const own = await newWineAllowance(req.user.id);

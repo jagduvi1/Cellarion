@@ -71,7 +71,8 @@ const utcDay = (d) => d.toISOString().slice(0, 10);
  *                  bulk add.
  *   wishlist_add — adding to the wishlist, never reading it.
  *   wine_match   — asking about one wine.
- * Every rule of theirs is exact-anchored and opens no AI money.
+ * Every rule of theirs is exact-anchored and opens no AI money but the one
+ * embedding a wine check may make (services/wineFit).
  */
 const SCOPE_ALLOWLIST = {
   read: [

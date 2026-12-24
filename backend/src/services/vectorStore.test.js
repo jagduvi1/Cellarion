@@ -276,6 +276,27 @@ describe('closeness', () => {
     await others;
   });
 
+  test('calls at the same moment take turns: one piece between two chances for other requests', async () => {
+    let looks = 0;
+    let clock = 0;
+    jest.spyOn(performance, 'now').mockImplementation(() => { looks += 1; clock += 10; return clock; }); // every wine is a piece
+    const members = 8;
+    let working = true;
+    const work = Promise.all(Array.from({ length: members }, () => (
+      vectorStore.closeness(Array.from({ length: 10 }, () => ({ wine: 'wineA' })), ['wineB', 'wineC'], index))))
+      .then(() => { working = false; });
+    const perTurn = [];
+    while (working) {
+      const before = looks;
+      await new Promise((r) => { setImmediate(r); });
+      perTurn.push(looks - before);
+    }
+    await work;
+    // The first piece of each call runs at once; from then on a piece looks at the clock twice.
+    expect(Math.max(...perTurn.slice(1))).toBeLessThanOrEqual(2);
+    expect(perTurn.length).toBeGreaterThan(members * 9);
+  });
+
   test('rowsOf reads a small index beside the shared copy, which stays as it is', async () => {
     await vectorStore.search(A, scope); // the copy is built
     const rows = await vectorStore.rowsOf({ model: MODEL, indexVersion: 'v1-label', dim: DIM });

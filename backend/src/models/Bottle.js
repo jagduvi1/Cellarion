@@ -320,8 +320,11 @@ const bottleSchema = new mongoose.Schema({
   cellarHistory: { type: [cellarHistorySchema], default: [] },
   // The add-on that added it (its OAuth client id), absent on every other row.
   // Kept here because the audit log forgets after its TTL: without it nobody
-  // could find what one add-on wrote. Never in an answer to an add-on.
-  addOn: { type: String },
+  // could find what one add-on wrote. Not loaded unless asked for ('+addOn'):
+  // which add-ons an owner has connected is not for the people who share the
+  // cellar, a token or another add-on to read. The owner's data export and the
+  // snapshot of a deleted bottle (services/bottleOps) ask for it.
+  addOn: { type: String, select: false },
   createdAt: {
     type: Date,
     default: Date.now

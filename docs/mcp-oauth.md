@@ -112,13 +112,15 @@ the add-on as a standard OAuth error. An unknown AI client gets the JSON answer.
 | Bottles and wishes one add-on adds for one member in a day, together | 100 | `429 addon_daily_limit` |
 | Registry wines created by those | 20, or the member's own allowance when that is less | `429 new_wine_limit` |
 
-A member counts among the 25 while a key of theirs was issued or refreshed in the
-last 30 days, so the place of someone who stopped using the add-on becomes free,
-and their key still works. Whoever is connected already is never refused. The
-first three limits are looked at before a key is stored, so connections made at
-the same moment can go a little past one. The daily ones are counted by the
-add-on and not by its key (`services/addOnUsage.js`): connecting again gives no new
-allowance.
+A member counts among the 25 for 30 days after their keys were last issued or
+refreshed, also when the connection has ended, whoever ended it. So an add-on
+cannot make room by ending its keys, and a member who comes back within that time
+still has their place. After it the place of someone who stopped using the add-on
+is free, and a key they still have works. Whoever is connected already is never
+refused. The first three limits are looked at before a key is stored, so
+connections made at the same moment can go a little past one. The daily ones are
+counted by the add-on and not by its key (`services/addOnUsage.js`): connecting
+again gives no new allowance.
 
 **Taking a right back.** A right that is asked for and not ticked is taken off
 every key the member has for the add-on, on all their devices. A right that is
@@ -138,9 +140,9 @@ connected, one entry for each, whatever the number of keys. `DELETE
 
 **For builders** everything is in one place, the chapter *Build an add-on* on
 [/developers](https://cellarion.app/developers#section/Build-an-add-on): how to
-connect a member, how to refresh, what each refusal means, and an add-on to copy.
-It is written in `backend/src/openapi/guide.js` and shown while the feature is
-open.
+connect a member, how to refresh, what each refusal means, how to use the
+connection as a login, and an add-on to copy. It is written in
+`backend/src/openapi/guide.js` and shown while the feature is open.
 
 ## Endpoints
 

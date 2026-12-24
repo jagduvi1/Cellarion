@@ -82,7 +82,7 @@ test('says what the user owns and how they rated it, vintage by vintage, and the
     fit: { percentile: 85 },
     fit_missing: null,
   });
-  expect(summary).toBe("Bandol Rouge — Domaine Tempier: 3 bottle(s) in the user's cellars, 6 on order, "
+  expect(summary).toBe('Bandol Rouge — Domaine Tempier: 3 bottle(s) in cellars the user owns, 6 on order, '
     + "the user rated 1 vintage(s) of it, closer to the user's wines than 85 % of the registry");
 });
 
@@ -93,7 +93,8 @@ test('a wine the user has nothing of, and a closeness that cannot be told', asyn
   });
   const { summary, data } = await ask({ wine_id: oid('f') });
   expect(data).toMatchObject({ wine: { public_url: null }, owned: { bottles: 0 }, fit: null, fit_missing: 'too_few_wines' });
-  expect(summary).toBe("Bandol Rouge: none in the user's cellars, never rated by the user, closeness not known");
+  // The bottle may stand in a cellar shared with them, and they may have rated the wine in a review.
+  expect(summary).toBe("Bandol Rouge: none in cellars the user owns, no rating on the user's own bottles of it, closeness not known");
 });
 
 test('the furthest place of all is a closeness, not a missing one', async () => {
@@ -128,6 +129,10 @@ test('a refusal of the service keeps its reason', async () => {
 test('its description keeps a closeness from being read out as a rating', () => {
   expect(tool.description).toMatch(/closeness, NOT a rating/);
   expect(tool.description).toMatch(/never as points or a predicted rating/);
+});
+
+test('its description says where the bottles of a shared cellar are, which it does not count', () => {
+  expect(tool.description).toMatch(/for a cellar shared with the user, which is not counted here, call it with that cellar's cellar_id/);
 });
 
 test('its input is what the schema takes', () => {

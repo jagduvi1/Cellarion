@@ -11,10 +11,11 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { guideMarkdown } = require('./guide');
-const { ADDON_BASE_SCOPE, REGISTRABLE_SCOPES } = require('../config/addOnRights');
+const { guideMarkdown, codeSamples } = require('./guide');
+const { ADDON_BASE_SCOPE, REGISTRABLE_SCOPES, ADDON_LIMITS } = require('../config/addOnRights');
 const { ERROR_CODES } = require('../config/errorCodes');
 const { SCOPE_ALLOWLIST } = require('../middleware/apiTokenAuth');
+const { authServerMetadata } = require('../services/mcpOAuth');
 
 const SERVER = 'https://cellar.example.org';
 const guide = (addOns, base = SERVER) => guideMarkdown(base, { addOns });
@@ -71,6 +72,47 @@ test('the table of rights names the calls each right opens, and every call', () 
     expect([right, named.length]).toEqual([right, rules.length]);
     for (const rule of rules) expect([right, named.some((c) => c.method === rule.method && rule.pattern.test(c.address))]).toEqual([right, true]);
   }
+});
+
+/** One section of the chapter, by its heading. */
+const section = (heading, state = 'beta') => chapterOf(state).split('\n### ').find((part) => part.startsWith(`${heading}\n`));
+
+test('the places in Settings are named as the app names them', () => {
+  const en = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../frontend/src/locales/en/translation.json'), 'utf8'));
+  const inConnections = (title) => `*Settings → ${en.settings.groups.connections.title} → ${title}*`;
+  expect(section('Register it')).toContain(inConnections(en.settings.addOns.title));
+  expect(section('Keep the connection')).toContain(inConnections(en.addOns.connected.title));
+});
+
+test('signing in is described for both open states, with the addresses a sign-in library asks for', () => {
+  const before = process.env.FRONTEND_URL;
+  try {
+    process.env.FRONTEND_URL = SERVER;
+    const { authorization_endpoint: authorize, token_endpoint: token } = authServerMetadata();
+    for (const state of ['beta', 'everyone']) {
+      const text = section('Sign in with Cellarion', state);
+      expect([...text.matchAll(/`(https:[^`]+)`/g)].map(([, address]) => address)).toEqual([authorize, token, `${SERVER}/api/add-ons/me`]);
+    }
+  } finally {
+    if (before === undefined) delete process.env.FRONTEND_URL;
+    else process.env.FRONTEND_URL = before;
+  }
+});
+
+test.each([
+  ['a right that is not on the add-on is left out without an error', 'Connect a member', /only the rights you have ticked in \*Settings\*/],
+  ['what to do when two refreshes meet', 'Keep the connection', /`invalid_grant` although the connection lives on: use the keys the other one got/],
+  ['there is no bulk add and no rack', 'Check a wine and add it', /no bulk add, and no call that places a bottle in a rack/],
+  ['how long a member takes a place', 'Limits and money', new RegExp(`counts for ${ADDON_LIMITS.memberIdleDays} days after their keys were last issued or refreshed, also when the connection has ended`)],
+])('the chapter says what a builder would not find out from an error: %s', (_what, heading, words) => {
+  expect(section(heading)).toMatch(words);
+});
+
+// WineCheck: "Read each key by itself, and do not conclude from one what another holds."
+test('the sample of a wine check reads no key that can be null without looking', () => {
+  const { source } = codeSamples(SERVER).checkWine.find(({ lang }) => lang === 'Python');
+  expect(source).toContain('answer["fit"] or {}');
+  expect(source).not.toMatch(/answer\["(?:wine|owned|rated|fit)"\]\[/);
 });
 
 test('every refusal the chapter names is one the server sends', () => {

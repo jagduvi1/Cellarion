@@ -90,6 +90,21 @@ describeWithMongo('the add-ons a member connects (real MongoDB)', () => {
     for (const user of [newcomer, members[0], String(idle)]) expect(await whyBlocked(user, client)).toBeNull();
   });
 
+  test('a member who removed a full add-on, or whose keys it ended itself, keeps their place for the 30 days', async () => {
+    const client = await anAddOn();
+    const members = Array.from({ length: 25 }, oid);
+    await Promise.all(members.map((user) => aKey(user, client)));
+    const [removed, signedOut] = members.map(String);
+    await disconnect({ req: { user: { id: removed, roles: ['user'] }, headers: {} } }, removed, client.clientId);
+    await ApiToken.updateMany({ user: signedOut }, { $set: { revokedAt: new Date() } });
+
+    const newcomer = String(oid());
+    expect(await whyBlocked(newcomer, client)).toMatchObject({ code: 'addon_full' });
+    for (const user of [removed, signedOut]) expect([await live(user, client), await whyBlocked(user, client)]).toEqual([[], null]);
+    await ApiToken.updateMany({ user: removed }, { $set: { expiresAt: daysAgo(31) } });
+    expect(await whyBlocked(newcomer, client)).toBeNull();
+  });
+
   test('20 add-ons fill a member, however many keys one of them has', async () => {
     const me = oid();
     const clients = await Promise.all(Array.from({ length: 21 }, anAddOn));
@@ -157,19 +172,22 @@ describeWithMongo('the add-ons a member connects (real MongoDB)', () => {
     let rows = [];
     for (let tries = 0; tries < 100 && !rows.length; tries += 1) {
       if (tries) await new Promise((r) => setTimeout(r, 50));
-      rows = await AuditLog.find({ action: 'addon.disconnected' }).lean();
+      rows = await AuditLog.find({ action: 'addon.disconnected', 'actor.userId': me }).lean();
     }
     expect(rows.map((row) => [String(row.resource.id), row.detail])).toEqual([[String(me), { clientId: client.clientId, name: client.clientName, keysEnded: 1 }]]);
   });
 
-  test('members are counted through the index of the add-on keys', async () => {
+  test('members are counted through an index, and not by reading every key the add-on ever had', async () => {
     const client = await anAddOn();
+    const member = oid();
+    await aKey(member, client);
+    await Promise.all(Array.from({ length: 30 }, () => aKey(member, client, { revokedAt: daysAgo(60), expiresAt: daysAgo(60) })));
     const asked = jest.spyOn(ApiToken, 'distinct');
     await whyBlocked(String(oid()), client);
     const [key, query] = asked.mock.calls.find(([field]) => field === 'user');
     asked.mockRestore();
-    const plan = JSON.stringify(await mongoose.connection.db.command({ explain: { distinct: ApiToken.collection.name, key, query }, verbosity: 'queryPlanner' }));
-    expect(plan).toContain('oauthClientId_1_revokedAt_1');
-    expect(plan).not.toContain('COLLSCAN');
+    const plan = await mongoose.connection.db.command({ explain: { distinct: ApiToken.collection.name, key, query }, verbosity: 'executionStats' });
+    expect(JSON.stringify(plan.queryPlanner.winningPlan)).toContain('oauthClientId_1_expiresAt_1');
+    expect(plan.executionStats.totalDocsExamined).toBe(1);
   });
 });

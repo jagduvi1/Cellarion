@@ -79,15 +79,15 @@ These steps are OAuth 2 with an authorization code and PKCE, so an OAuth library
 
 The answer has \`access_token\`, \`refresh_token\`, \`expires_in\` (3600 seconds) and \`scope\`. Send the access token with every call: \`Authorization: Bearer cel_…\`.
 
-**A member can allow less than you asked for:** \`scope\` says what you got. A call without its right answers \`403\` with \`code: addon_right_missing\`. To ask again, send the member to the same page with **all** the rights you need, because the new keys get only what that request names and the member ticks.
+**A member can allow less than you asked for:** \`scope\` says what you got. A call without its right answers \`403\` with \`code: addon_right_missing\`. To ask again, send the member to the same page with **all** the rights you need, because the new keys get only what that request names and the member ticks. The page offers only the rights you have ticked in *Settings*, and leaves any other out without an error.
 
 ### Keep the connection
 
 - **A call answers \`401\`:** refresh once, and send the call again. To refresh, post \`grant_type=refresh_token\` and the \`refresh_token\` to the same address as the code, with the same id and secret. You get two new keys and the old ones stop, so save the new ones before you use them.
-- **Refresh one at a time.** Of two refreshes at the same moment, one can answer \`invalid_grant\` although the connection lives on.
+- **Refresh one at a time.** Of two refreshes at the same moment, one can answer \`invalid_grant\` although the connection lives on: use the keys the other one got.
 - **No answer to a refresh?** Send the same refresh token once more, within a minute. Later than that, a used refresh token ends the connection.
 - **\`401\` with a new key too?** Stop, and try again the next day. The member may have asked to delete their account, and has a week to change their mind.
-- **Cellarion does not tell you when a member removes your add-on.** You see it at the next refresh, so refresh now and then for as long as you keep data about a member.
+- **Cellarion does not tell you when a member removes your add-on** (in *Settings → AI & connections → Connected add-ons*). You see it at the next refresh, so refresh now and then for as long as you keep data about a member.
 - **To disconnect,** post the refresh token as \`token\` to \`/api/mcp/oauth/revoke\`, with the same id and secret.
 
 | You get | It means | What to do |
@@ -95,6 +95,17 @@ The answer has \`access_token\`, \`refresh_token\`, \`expires_in\` (3600 seconds
 | \`400 invalid_grant\` on a refresh | These keys have ended. The member removed the add-on or changed their password, for example | Forget the keys. If you have no others for this member, delete what you hold about them |
 | \`401 invalid_client\` | The client id or the secret is wrong, or add-ons are closed on this server. It is not about one member | Delete nothing. Check the add-on in *Settings* |
 | A page of Cellarion that says the link is not complete | The client id or the return address is not known, or \`state\` is too long | Compare them with *Settings* |
+
+### Sign in with Cellarion
+
+An app can use the connection as its login. Register it with no right but \`identity\`, send \`scope=identity\`, and read \`GET /api/add-ons/me\`.
+
+- **Keep your own settings and data under its \`id\`,** never under the user name. The \`id\` stays the same for this member, and is another one in every other add-on.
+- **The member presses *Allow* at each sign-in.** How long they stay signed in with you is yours to decide.
+- **There is no email address.** Ask the member for it if you need one.
+- **When your app sends the access token to a server of yours,** that server asks \`/api/add-ons/me\` itself and trusts only that answer.
+- **A sign-in library needs PKCE switched on, and three addresses:** \`${base}/api/mcp/oauth/authorize\`, \`${base}/api/mcp/oauth/token\` and, as its user info address, \`${base}/api/add-ons/me\`. This is OAuth 2 and not OpenID Connect, so there is no \`id_token\`.
+- **When a member deletes their Cellarion account,** they cannot sign in any more.
 
 ### Check a wine and add it
 
@@ -106,17 +117,18 @@ Describe the wine in \`newWine\` as its label does: the name, the producer, the 
 
 \`fit.percentile: 85\` means that the wine is closer to the wines this member chooses than 85 of 100 wines are. It is not a rating and does not predict one, so do not show it as stars or points. When it is null, \`fit.missing\` says why: a wine the registry does not have needs a type (\`type_needed\`). \`owned\` and \`rated\` have a line for each vintage. Show them that way, because a rating of the 2015 says little about the 2020.
 
-\`POST /api/bottles\` and \`POST /api/wishlist\` work as in *Adding bottles*, with \`candidates\` and an \`Idempotency-Key\`. For an add-on, three things are different:
+\`POST /api/bottles\` and \`POST /api/wishlist\` work as in *Adding bottles*, with \`candidates\` and an \`Idempotency-Key\`. For an add-on, these things are different:
 
 - A bottle can only go into a cellar the member owns. Get the list from \`GET /api/add-ons/cellars\`, and let the member choose.
 - \`rating\`, \`ratingScale\`, \`drinkFrom\` and \`drinkTo\` are refused with \`code: addon_field_refused\`: they are the member's to decide.
+- There is no bulk add, and no call that places a bottle in a rack: send one request for each bottle.
 - The wishlist does not tell you whether the wine was on it already. Say "on your wishlist", not "added".
 
 ### Limits and money
 
 - For each member, your add-on can make ${ADDON_LIMITS.checksPerDay} wine checks and ${ADDON_LIMITS.addsPerDay} adds a day, and ${ADDON_LIMITS.newWinesPerDay} of the adds can create a new wine. An add that answers \`candidates\` counts too. Past a limit you get \`429\`, and \`Retry-After\` is the time to the next day (UTC).
 - The *Rate limits* above count for each address, so all members of an add-on on a server share them.
-- Your add-on can have ${ADDON_LIMITS.membersUnchecked} members until Cellarion has checked it, and you cannot ask for a check yet. Someone who has not used it for ${ADDON_LIMITS.memberIdleDays} days does not count.
+- Your add-on can have ${ADDON_LIMITS.membersUnchecked} members until Cellarion has checked it, and you cannot ask for a check yet. A member counts for ${ADDON_LIMITS.memberIdleDays} days after their keys were last issued or refreshed, also when the connection has ended. So refreshing for someone who has stopped using your add-on keeps their place taken.
 - One member can have ${ADDON_LIMITS.keysPerConnection} connections to it, such as a phone and a tablet. One more ends the oldest.
 - An add-on may cost money. Say what it costs when you register it. Payment is between you and your members.
 
@@ -503,7 +515,7 @@ with urllib.request.urlopen(req, timeout=90) as res:
     ],
     checkWine: [
       curl(`curl -X POST -H "Content-Type: application/json" \\\n  -d '{"newWine": {"name": "Château Exemple", "producer": "Château Exemple", "country": "France", "type": "red"}}' \\\n  ${A(base)}/api/wines/check"`),
-      python(`${PY_PLAIN(base, '/api/wines/check', { method: 'POST', body: '{"newWine": {"name": "Château Exemple", "producer": "Château Exemple", "country": "France", "type": "red"}}' })}\nif answer["candidates"]:\n    pass  # several come close: let the member choose\nelif answer["wine"]:\n    print("Bottles:", answer["owned"]["bottles"], "Fit:", answer["fit"]["percentile"])\nelse:\n    print("Not in Cellarion yet. Fit:", answer["fit"]["percentile"])`),
+      python(`${PY_PLAIN(base, '/api/wines/check', { method: 'POST', body: '{"newWine": {"name": "Château Exemple", "producer": "Château Exemple", "country": "France", "type": "red"}}' })}\nowned, fit = answer["owned"] or {}, answer["fit"] or {}\nif answer["candidates"]:\n    pass  # several come close: let the member choose\nelif answer["wine"]:\n    print("Bottles:", owned.get("bottles"))\nelse:\n    print("Not in Cellarion yet")\nif fit.get("percentile") is not None:\n    print("Closer to your wines than", fit["percentile"], "of 100 wines")`),
     ],
     revokeOwnToken: [
       curl(`curl -X DELETE ${H(base)}/api/tokens/self"`),

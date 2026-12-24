@@ -49,6 +49,7 @@ const same = (a, b) => String(a ?? null) === String(b ?? null);
 const matches = (row, filter) => Object.entries(filter).every(([key, wanted]) => {
   if (wanted?.$in) return wanted.$in.some((v) => same(v, row[key]));
   if (wanted?.$gt) return row[key] > wanted.$gt;
+  if (wanted?.$ne) return !same(wanted.$ne, row[key]);
   return same(wanted, row[key]);
 });
 
@@ -249,8 +250,18 @@ describe('an add-on that is not checked has places for 25 members', () => {
     expect(await whyBlocked(ME, client)).toBeNull();
   });
 
-  test('an ended key, another add-on\'s and an assistant\'s take none', async () => {
-    aKey(client.clientId, { user: OTHER, revokedAt: new Date() });
+  // An add-on that ended its keys after each use would otherwise never be full.
+  test('an ended key takes one for the same 30 days, and the member it was can come back to it', async () => {
+    const key = aKey(client.clientId, { user: OTHER, revokedAt: new Date() });
+    expect(await whyBlocked(ME, client)).toEqual(FULL);
+    expect(await whyBlocked(OTHER, client)).toBeNull();
+    key.expiresAt = daysAgo(31);
+    expect(await whyBlocked(ME, client)).toBeNull();
+    aKey(client.clientId);
+    expect(await whyBlocked(OTHER, client)).toEqual(FULL);
+  });
+
+  test('another add-on\'s key and an assistant\'s take none', async () => {
     aKey('addon_other', { user: OTHER });
     assistantsKey(client.clientId, { user: OTHER });
     expect(await whyBlocked(ME, client)).toBeNull();

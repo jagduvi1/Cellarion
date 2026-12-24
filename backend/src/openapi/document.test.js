@@ -234,6 +234,12 @@ describe('add-ons', () => {
     }
   });
 
+  // On such a server it is neither the wine nor the moment, and asking again never helps.
+  test('a missing closeness is explained for a server with few members too', () => {
+    const { missing } = build('beta').components.schemas.WineFit.properties;
+    expect(missing.description.match(/^- `not_available`: .*$/m)[0]).toMatch(/this server has too few wines of other members/);
+  });
+
   test('a code that is named to them is one the server knows', () => {
     const named = new Set(JSON.stringify({ paths: build('beta').paths, components: build('beta').components })
       .match(/\b(?:addon|cellar|wine|wishlist)_(?:\w+_)?(?:missing|refused|limit|found|invalid)\b/g));

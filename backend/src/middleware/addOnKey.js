@@ -22,4 +22,4 @@ const noStore = (req, res, next) => { res.set('Cache-Control', 'no-store'); next
  */
 const addOnCall = [requireFeatureOpen('addOns'), requireAuth, requireAddOnKey, noStore];
 
-module.exports = { addOnCall, requireAddOnKey };
+module.exports = { addOnCall };

@@ -33,11 +33,13 @@ const ownedOut = ({ bottles, onOrder, vintages }) => ({
 
 const ratedOut = ({ ratingScale, vintages }) => ({ rating_scale: ratingScale, vintages });
 
+// Only what was counted: a cellar shared with the user and a rating given in a
+// review are not (services/wineCheck), so never "you have none" or "never rated".
 function summaryOf({ wine, owned, rated, fit }) {
   const parts = [];
-  if (owned) parts.push(owned.bottles ? `${owned.bottles} bottle(s) in the user's cellars` : 'none in the user\'s cellars');
+  if (owned) parts.push(`${owned.bottles ? `${owned.bottles} bottle(s)` : 'none'} in cellars the user owns`);
   if (owned?.onOrder) parts.push(`${owned.onOrder} on order`);
-  if (rated) parts.push(rated.vintages.length ? `the user rated ${rated.vintages.length} vintage(s) of it` : 'never rated by the user');
+  if (rated) parts.push(rated.vintages.length ? `the user rated ${rated.vintages.length} vintage(s) of it` : "no rating on the user's own bottles of it");
   parts.push(fit.percentile === null ? 'closeness not known' : `closer to the user's wines than ${fit.percentile} % of the registry`);
   const label = wine ? [wine.name, wine.producer].filter(Boolean).join(' — ') : 'Not in the registry';
   return `${label}: ${parts.join(', ')}`;
@@ -56,7 +58,8 @@ registerTool({
     'vintages. fit.percentile is closeness, NOT a rating: 90 = closer to the user\'s wines than 90 % of the registry, ' +
     'about 50 = no closer than a wine picked at random. Say it in words, never as points or a predicted rating, and ' +
     'read rated first: a wine the user rated low can still lie close to their other wines. fit is null when it cannot ' +
-    'be told; fit_missing says why (too_few_wines | type_needed: call again with the type | not_available). For the bottles themselves use search_bottles.',
+    'be told; fit_missing says why (too_few_wines | type_needed: call again with the type | not_available). For the bottles themselves use search_bottles; ' +
+    'for a cellar shared with the user, which is not counted here, call it with that cellar\'s cellar_id.',
   scope: 'read',
   annotations: { readOnlyHint: true, openWorldHint: false },
   inputSchema: {
