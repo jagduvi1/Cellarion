@@ -29,7 +29,7 @@ export function addOnRightText(t, right) {
       };
     case 'bottles_add':
       return {
-        label: t('addOns.rights.bottles_add.label', 'See the names of your cellars, and add bottles to the one you choose'),
+        label: t('addOns.rights.bottles_add.label', 'See the names of your cellars, also shared ones you may change, and add bottles to the one you choose'),
         hint: t('addOns.rights.bottles_add.hint', 'This does not let it see, move, change or remove the bottles you have.'),
       };
     case 'wine_match':

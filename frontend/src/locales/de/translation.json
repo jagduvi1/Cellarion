@@ -6905,7 +6905,7 @@
         "hint": "Was schon auf der Liste steht, kann es weder sehen noch ändern noch entfernen."
       },
       "bottles_add": {
-        "label": "Die Namen deiner Keller sehen und Flaschen zu dem Keller hinzufügen, den du auswählst",
+        "label": "Die Namen deiner Keller sehen, auch der geteilten, die du ändern darfst, und Flaschen zu dem Keller hinzufügen, den du auswählst",
         "hint": "Deine vorhandenen Flaschen kann es damit nicht sehen, verschieben, ändern oder entfernen."
       },
       "wine_match": {

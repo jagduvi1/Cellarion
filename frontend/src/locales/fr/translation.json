@@ -7169,7 +7169,7 @@
         "hint": "Le module ne peut ni voir, ni modifier, ni retirer ce qui est déjà dans la liste."
       },
       "bottles_add": {
-        "label": "Voir les noms de vos caves et ajouter des bouteilles à celle que vous choisissez",
+        "label": "Voir les noms de vos caves, y compris les caves partagées que vous pouvez modifier, et ajouter des bouteilles à celle que vous choisissez",
         "hint": "Cela ne lui permet ni de voir, ni de déplacer, ni de modifier, ni de retirer les bouteilles que vous avez."
       },
       "wine_match": {

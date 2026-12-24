@@ -7925,7 +7925,7 @@
         "hint": "It cannot see, change or remove what is already on the list."
       },
       "bottles_add": {
-        "label": "See the names of your cellars, and add bottles to the one you choose",
+        "label": "See the names of your cellars, also shared ones you may change, and add bottles to the one you choose",
         "hint": "This does not let it see, move, change or remove the bottles you have."
       },
       "wine_match": {
