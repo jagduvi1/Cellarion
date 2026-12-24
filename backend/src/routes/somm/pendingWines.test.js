@@ -17,6 +17,7 @@ jest.mock('../../models/WineDefinition', () => ({
   findById: jest.fn(),
   findOne: jest.fn(),
   countDocuments: jest.fn(),
+  distinct: jest.fn(),
   aggregate: jest.fn(),
   populate: jest.fn(async (docs) => docs),
 }));
@@ -26,6 +27,8 @@ jest.mock('../../models/WineDefinition', () => ({
 jest.mock('../../services/wineMergeOps', () => ({ performWineMerge: jest.fn() }));
 jest.mock('../../models/BottleImage', () => ({ find: jest.fn() }));
 jest.mock('../../models/Bottle', () => ({ find: jest.fn(), distinct: jest.fn(), collection: { name: 'bottles' } }));
+jest.mock('../../models/Cellar', () => ({ distinct: jest.fn() }));
+jest.mock('../../models/DeletedBottle', () => ({ distinct: jest.fn() }));
 jest.mock('../../models/Country', () => ({ findOne: jest.fn() }));
 jest.mock('../../services/audit', () => ({ logAudit: jest.fn() }));
 jest.mock('../../services/search', () => ({
@@ -67,6 +70,8 @@ const jwt = require('jsonwebtoken');
 const WineDefinition = require('../../models/WineDefinition');
 const BottleImage = require('../../models/BottleImage');
 const Bottle = require('../../models/Bottle');
+const Cellar = require('../../models/Cellar');
+const DeletedBottle = require('../../models/DeletedBottle');
 const Country = require('../../models/Country');
 const { logAudit } = require('../../services/audit');
 const searchService = require('../../services/search');
@@ -153,6 +158,9 @@ beforeEach(() => {
   WineDefinition.countDocuments.mockResolvedValue(1);
   Bottle.find.mockReturnValue(leanChain([{ _id: BOTTLE, wineDefinition: W1 }]));
   Bottle.distinct.mockResolvedValue(['2019']);
+  // No deleted cellar and no recently deleted bottle: nothing is left out.
+  Cellar.distinct.mockResolvedValue([]);
+  DeletedBottle.distinct.mockResolvedValue([]);
   BottleImage.find.mockImplementation((q) => {
     // Two different queries: the bottle-photo lookup ($or) and the scan lookup.
     if (q && q.$or) return leanChain([{ _id: IMG, bottle: BOTTLE, originalUrl: '/api/uploads/originals/x.jpg' }]);
@@ -236,6 +244,27 @@ describe('GET — projection and anonymisation', () => {
     WineDefinition.countDocuments.mockResolvedValue(0);
     await get(tokenFor(['somm']), '?includeUnavailable=1');
     expect(WineDefinition.find).toHaveBeenCalledWith({ pendingIdentity: true, draft: { $ne: true }, nonWine: { $ne: true } });
+  });
+});
+
+describe('GET — wines nobody holds while their bottles can be restored', () => {
+  test('they are left out of the page and every figure, and notHeldTotal counts them', async () => {
+    const LEFT_OUT = oid('b');
+    Cellar.distinct.mockResolvedValue([oid('c')]);
+    WineDefinition.distinct.mockResolvedValue([LEFT_OUT]);
+    // First the wines in the deleted cellar, then the ones held elsewhere: none.
+    Bottle.distinct.mockResolvedValueOnce([LEFT_OUT]).mockResolvedValueOnce([]);
+
+    const body = await (await get(tokenFor(['somm']))).json();
+
+    expect(body.notHeldTotal).toBe(1);
+    const filters = [WineDefinition.find, WineDefinition.countDocuments].flatMap((fn) => fn.mock.calls.map(([q]) => q));
+    expect(filters).toHaveLength(6);
+    for (const q of filters) expect(q).toMatchObject({ pendingIdentity: true, _id: { $nin: [LEFT_OUT] } });
+  });
+
+  test('with nothing left out the figure is 0', async () => {
+    expect((await (await get(tokenFor(['somm']))).json()).notHeldTotal).toBe(0);
   });
 });
 

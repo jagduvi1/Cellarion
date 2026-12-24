@@ -202,6 +202,22 @@ describe('list_pending_wines', () => {
     await tool('list_pending_wines').handler({ created_via: 'import', limit: 5, offset: 0 }, SOMM_CTX);
     expect(queryPendingWines).toHaveBeenCalledWith(expect.objectContaining({ createdVia: 'import' }));
   });
+
+  test('the wines left out while their bottles can be restored are counted, in the summary only when there are any', async () => {
+    queryPendingWines.mockResolvedValue({ rows: [ROW], total: 1, pendingTotal: 7, notHeldTotal: 12 });
+    const some = parse(await tool('list_pending_wines').handler({ limit: 20, offset: 0 }, SOMM_CTX));
+    expect(some.not_held_total).toBe(12);
+    expect(some.summary).toMatch(/; 12 more left out while their bottles sit in a deleted cellar or in Recently deleted$/);
+
+    queryPendingWines.mockResolvedValue({ rows: [ROW], total: 1, pendingTotal: 7, notHeldTotal: 0 });
+    const none = parse(await tool('list_pending_wines').handler({ limit: 20, offset: 0 }, SOMM_CTX));
+    expect(none.not_held_total).toBe(0);
+    expect(none.summary).not.toMatch(/left out/);
+  });
+
+  test('the description says such wines are not listed and need no action', () => {
+    expect(tool('list_pending_wines').description).toMatch(/deleted cellar or in Recently deleted is not listed and needs no action/);
+  });
 });
 
 /**

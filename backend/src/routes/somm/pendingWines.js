@@ -11,7 +11,10 @@
  *                       curator's check, oldest first; ?kind=needs_identity
  *                       only the incomplete ones. Envelope: { wines, total,
  *                       page, pages, pendingTotal, unavailableTotal,
- *                       uncheckedTotal }.
+ *                       uncheckedTotal, notHeldTotal }. A wine nobody holds
+ *                       while its bottles can still be restored (a deleted
+ *                       cellar, "Recently deleted") is not listed and in no
+ *                       figure but notHeldTotal; PATCH and merge still take it.
  *                       ANONYMISED: no creator id, username or email — a
  *                       curator fixes a record, not a person.
  *   PATCH /:id        — { producer?, name?, appellation?, regionName?,
@@ -66,7 +69,7 @@ router.use(requireAuth, requireSommOrAdmin);
 router.get('/', async (req, res) => {
   try {
     const { limit, offset, page } = parsePagination(req.query, { limit: 20, maxLimit: 100 });
-    const { rows, total, pendingTotal, unavailableTotal, uncheckedTotal } = await queryPendingWines({
+    const { rows, total, pendingTotal, unavailableTotal, uncheckedTotal, notHeldTotal } = await queryPendingWines({
       limit,
       offset,
       createdVia: req.query.createdVia,
@@ -81,6 +84,7 @@ router.get('/', async (req, res) => {
       pendingTotal,
       unavailableTotal,
       uncheckedTotal,
+      notHeldTotal,
       // So the UI can build the filter without a second copy of the list.
       createdViaOptions: CREATED_VIA_FILTERS,
       fixableFields: FIXABLE_FIELDS,
