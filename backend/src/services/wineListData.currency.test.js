@@ -13,7 +13,7 @@
  *    keeps its plain average, several have none.
  */
 jest.mock('../models/WineDefinition', () => ({ find: jest.fn() }));
-jest.mock('../models/Bottle', () => ({ aggregate: jest.fn(), distinct: jest.fn() }));
+jest.mock('../models/Bottle', () => ({ aggregate: jest.fn(), distinct: jest.fn(), find: jest.fn() }));
 jest.mock('../models/Cellar', () => ({ find: jest.fn() }));
 jest.mock('../utils/exchangeRates', () => ({
   ...jest.requireActual('../utils/exchangeRates'),
@@ -188,9 +188,10 @@ describe('loadCellarWines — the editor picker has no list currency', () => {
       group('USD', { stock: 1, priceSum: 10 }),
       { _id: { wine: OTHER, vintage: 'NV', bottleSize: '750ml', currency: 'SEK' }, stock: 2, priced: 2, priceSum: 500 },
     ]);
+    Bottle.find.mockReturnValue({ select: () => ({ lean: () => ({ cursor: () => [] }) }) }); // the bottle notes: none
     WineDefinition.find.mockReturnValue(chain([{ _id: WINE, name: 'Barolo' }, { _id: OTHER, name: 'Cava' }]));
 
-    const rows = await loadCellarWines(CELLAR);
+    const rows = await loadCellarWines(CELLAR, OWNER);
     const byWine = new Map(rows.map((r) => [String(r.wine._id), r]));
 
     expect(byWine.get(WINE)).toMatchObject({ stock: 2, avgPrice: null });

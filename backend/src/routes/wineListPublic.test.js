@@ -3,7 +3,8 @@
  *
  * WHY THIS TEST EXISTS: the endpoint needs no login, so whatever it sends is
  * public. A bottle count reaches it only when the owner chose to show counts
- * (layout.showStock); a list that does not show them sends none.
+ * (layout.showStock), and a bottle note only when they chose to show notes
+ * (layout.showNotes); a list that does not show them sends none.
  */
 jest.mock('../models/WineList', () => ({ findOne: jest.fn() }));
 jest.mock('../models/Cellar', () => ({ findById: jest.fn() }));
@@ -65,4 +66,17 @@ test('a list that does not show counts sends none, and never the raw stock', asy
   expect(wine.name).toBe('Barolo');
   expect(wine).not.toHaveProperty('bottleCount');
   expect(wine).not.toHaveProperty('stock');
+});
+
+test('a note is sent only as a printed text under its wine, and only by a list that shows notes', async () => {
+  loadWineMap.mockResolvedValue(new Map([['w1|2016|750ml', { wine: BAROLO, stock: 3, avgPrice: 40, note: 'Lovely with lamb' }]]));
+  WineList.findOne.mockReturnValue(lean(list({ showNotes: true })));
+  const wine = await wineOf();
+  expect(wine.fieldsBelow).toEqual(['Lovely with lamb']);
+  expect(wine).not.toHaveProperty('note');
+
+  for (const layout of [{}, { showNotes: false }]) {
+    WineList.findOne.mockReturnValue(lean(list(layout)));
+    expect(JSON.stringify(await wineOf())).not.toMatch(/lamb|fields|note/i);
+  }
 });

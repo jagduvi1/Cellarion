@@ -116,12 +116,14 @@ function valuesText(key, values, lang) {
 }
 
 /**
- * The fields a list shows on one wine (layout.wineFields), as printed:
+ * The owner's own texts on one wine, as printed: the fields the list shows
+ * (layout.wineFields) and, last under the wine and without a label, `note`:
+ * the note on its bottles, given only when the list shows notes.
  * `{ fieldsBefore: [String], fieldsBelow: [String] }`, each present only when
  * it has something. A yes/no says nothing without its field's name; under the
  * wine a number or a date does not either.
  */
-export function shownFields(wineFields, keys, values, lang) {
+export function shownFields(wineFields, keys, values, lang, note) {
   const before = [];
   const below = [];
   for (const { field, place } of wineFields || []) {
@@ -131,6 +133,7 @@ export function shownFields(wineFields, keys, values, lang) {
     const named = place === 'before' ? key.type === 'boolean' : !['text', 'enum'].includes(key.type);
     (place === 'before' ? before : below).push(named ? withName(key, text) : text);
   }
+  if (note) below.push(note);
   return {
     ...(before.length ? { fieldsBefore: before } : {}),
     ...(below.length ? { fieldsBelow: below } : {}),

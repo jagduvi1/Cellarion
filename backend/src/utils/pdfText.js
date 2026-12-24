@@ -15,8 +15,8 @@ function standIn(ch) {
 /**
  * `text` as the PDF can print it: a letter with an accent the fonts lack loses
  * the accent ("ő" → "o"), any other character they lack is a "?", which the
- * owner sees in the PDF preview. Caller: services/wineListPdf, for what a list
- * owner wrote in their own data fields.
+ * owner sees in the PDF preview. Caller: services/wineListPdf, for a list
+ * owner's own data fields and the notes on their bottles.
  */
 const pdfText = (text) => String(text).normalize('NFC').replace(NOT_IN_FONTS, standIn);
 

@@ -8,7 +8,8 @@
  * sit only under the deepest heading of their branch.
  *
  * `ownKeys` (reference → key, utils/wineListFields) are the list owner's own
- * data fields. Both renderers are held to
+ * data fields. The note under a wine (layout.showNotes) comes with the wine's
+ * row, chosen and cut by the server. Both renderers are held to
  * backend/src/services/wineListSections.fixture.json.
  */
 import { NO_OWN_KEYS, isFieldRef, isHeadingKey, keyIdOf, shownFields, fieldGroups, compareByField } from './wineListFields';
@@ -147,9 +148,8 @@ function resolveEntry(entry, winesByKey, layout, lang, ownKeys) {
     bottleCount: layout.showStock ? item.stock : null,
     sortOrder: entry.sortOrder || 0,
     // Raw values for grouping and sorting; only the two texts are for showing.
-    ...(item.fieldValues
-      ? { fieldValues: item.fieldValues, ...shownFields(layout.wineFields, ownKeys, item.fieldValues, lang) }
-      : {}),
+    ...(item.fieldValues ? { fieldValues: item.fieldValues } : {}),
+    ...shownFields(layout.wineFields, ownKeys, item.fieldValues, lang, layout.showNotes ? item.note : null),
   };
 }
 
@@ -306,10 +306,11 @@ function buildAutoSections(wineList, winesByKey, ownKeys) {
  *
  * @param {Object} wineList - wine list state (entries in wine+vintage+size form)
  * @param {Map<string, Object>} winesByKey - Map of entry key → picker item
- *   ({ wine, vintage, bottleSize, stock, avgPrice, fieldValues })
+ *   ({ wine, vintage, bottleSize, stock, avgPrice, fieldValues, note })
  * @param {Map<string, Object>} [ownKeys] - the owner's own fields, reference → key.
  *   A wine then has `fieldsBefore` / `fieldsBelow`, the printed texts of the
- *   fields the list shows on it, each only when there is one.
+ *   fields the list shows on it, each only when there is one. Its note is the
+ *   last text in `fieldsBelow` when the list shows notes.
  */
 export function buildSections(wineList, winesByKey, ownKeys = NO_OWN_KEYS) {
   const sections = wineList.structureMode === 'custom'

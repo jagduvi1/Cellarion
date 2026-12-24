@@ -1,5 +1,5 @@
 {
-  "about": "The sections a wine list renders to when it uses its owner's own data fields. Asserted by backend/src/services/wineListFields.test.js against services/wineListPdf (the public menu and the PDF) and by frontend/src/utils/wineListFields.test.js against utils/wineListSections (the editor's preview), so the two cannot drift apart. keys: rows of GET /api/personal-data/keys. lines: rows of GET /api/wine-lists/cellar-wines. cases: a stored list and the headings and wines it must give; the lines of a case are added to the shared ones, in place of one with the same wine. Every wine is made up.",
+  "about": "The sections a wine list renders to when it uses its owner's own data fields or shows their notes. Asserted by backend/src/services/wineListFields.test.js against services/wineListPdf (the public menu and the PDF) and by frontend/src/utils/wineListFields.test.js against utils/wineListSections (the editor's preview), so the two cannot drift apart. keys: rows of GET /api/personal-data/keys. lines: rows of GET /api/wine-lists/cellar-wines. cases: a stored list and the headings and wines it must give; the lines of a case are added to the shared ones, in place of one with the same wine. Some lines have a note: a case that does not ask for notes shows none. Every wine is made up.",
   "keys": [
     {"_id": "a00000000000000000000001", "name": "Shelf", "type": "text", "unit": null, "enumOptions": null},
     {"_id": "a00000000000000000000002", "name": "Bin", "type": "integer", "unit": null, "enumOptions": null},
@@ -13,10 +13,10 @@
     {"_id": "a00000000000000000000010", "name": "Weight", "type": "enum", "unit": null, "enumOptions": ["Light", "Medium  to\nfull"]}
   ],
   "lines": [
-    {"wine": {"_id": "b00000000000000000000001", "name": "Alder White", "producer": "Fern Hill", "type": "white", "country": {"name": "France", "translations": {"sv": "Frankrike"}}, "region": {"name": "Loire"}, "grapes": []}, "vintage": "2021", "bottleSize": "750ml", "stock": 3, "avgPrice": null, "fieldValues": {"a00000000000000000000001": [{"value": "Shelf 10", "count": 3}], "a00000000000000000000002": [{"value": 1203, "count": 3}], "a00000000000000000000003": [{"value": 13.5, "count": 3}], "a00000000000000000000004": [{"value": true, "count": 3}], "a00000000000000000000005": [{"value": "2026-12-24", "count": 3}], "a00000000000000000000006": [{"value": "Crisp", "count": 3}], "a00000000000000000000007": [{"value": "Oysters, and anything else out of the sea", "count": 3}]}},
-    {"wine": {"_id": "b00000000000000000000002", "name": "Birch Red", "producer": "Stone Yard", "type": "red", "country": {"name": "Italy"}, "region": {"name": "Piedmont"}, "grapes": []}, "vintage": "2019", "bottleSize": "750ml", "stock": 4, "avgPrice": null, "fieldValues": {"a00000000000000000000001": [{"value": "Shelf 2", "count": 1}, {"value": "Shelf 10", "count": 3}], "a00000000000000000000002": [{"value": 20, "count": 1}, {"value": 3, "count": 3}], "a00000000000000000000003": [{"value": 14, "count": 2}, {"value": 13.5, "count": 2}], "a00000000000000000000004": [{"value": false, "count": 2}, {"value": true, "count": 2}], "a00000000000000000000005": [{"value": "2026-01-02", "count": 4}], "a00000000000000000000006": [{"value": "Bold", "count": 2}, {"value": "Round", "count": 2}]}},
+    {"wine": {"_id": "b00000000000000000000001", "name": "Alder White", "producer": "Fern Hill", "type": "white", "country": {"name": "France", "translations": {"sv": "Frankrike"}}, "region": {"name": "Loire"}, "grapes": []}, "vintage": "2021", "bottleSize": "750ml", "stock": 3, "avgPrice": null, "fieldValues": {"a00000000000000000000001": [{"value": "Shelf 10", "count": 3}], "a00000000000000000000002": [{"value": 1203, "count": 3}], "a00000000000000000000003": [{"value": 13.5, "count": 3}], "a00000000000000000000004": [{"value": true, "count": 3}], "a00000000000000000000005": [{"value": "2026-12-24", "count": 3}], "a00000000000000000000006": [{"value": "Crisp", "count": 3}], "a00000000000000000000007": [{"value": "Oysters, and anything else out of the sea", "count": 3}]}, "note": "Salt and green apple. Made for oysters."},
+    {"wine": {"_id": "b00000000000000000000002", "name": "Birch Red", "producer": "Stone Yard", "type": "red", "country": {"name": "Italy"}, "region": {"name": "Piedmont"}, "grapes": []}, "vintage": "2019", "bottleSize": "750ml", "stock": 4, "avgPrice": null, "fieldValues": {"a00000000000000000000001": [{"value": "Shelf 2", "count": 1}, {"value": "Shelf 10", "count": 3}], "a00000000000000000000002": [{"value": 20, "count": 1}, {"value": 3, "count": 3}], "a00000000000000000000003": [{"value": 14, "count": 2}, {"value": 13.5, "count": 2}], "a00000000000000000000004": [{"value": false, "count": 2}, {"value": true, "count": 2}], "a00000000000000000000005": [{"value": "2026-01-02", "count": 4}], "a00000000000000000000006": [{"value": "Bold", "count": 2}, {"value": "Round", "count": 2}]}, "note": "Tar and roses: needs an hour in the glass."},
     {"wine": {"_id": "b00000000000000000000003", "name": "Cedar Red", "producer": "Stone Yard", "type": "red", "country": {"name": "Italy"}, "region": {"name": "Tuscany"}, "grapes": []}, "vintage": "2020", "bottleSize": "750ml", "stock": 0, "avgPrice": null, "fieldValues": {"a00000000000000000000001": [{"value": "Shelf 2", "count": 0}], "a00000000000000000000002": [{"value": 10, "count": 0}], "a00000000000000000000004": [{"value": false, "count": 0}], "a00000000000000000000005": [{"value": "2024-03-01", "count": 0}], "a00000000000000000000006": [{"value": "Bold", "count": 0}]}},
-    {"wine": {"_id": "b00000000000000000000004", "name": "Dogwood Rosé", "producer": "Fern Hill", "type": "rosé", "country": {"name": "France", "translations": {"sv": "Frankrike"}}, "region": {"name": "Provence"}, "grapes": []}, "vintage": "NV", "bottleSize": "750ml", "stock": 1, "avgPrice": null},
+    {"wine": {"_id": "b00000000000000000000004", "name": "Dogwood Rosé", "producer": "Fern Hill", "type": "rosé", "country": {"name": "France", "translations": {"sv": "Frankrike"}}, "region": {"name": "Provence"}, "grapes": []}, "vintage": "NV", "bottleSize": "750ml", "stock": 1, "avgPrice": null, "note": "The terrace, in one bottle."},
     {"wine": {"_id": "b00000000000000000000005", "name": "Elm Sparkling", "producer": "Low Tide", "type": "sparkling", "country": {"name": "Spain"}, "region": {"name": "Penedès"}, "grapes": []}, "vintage": "NV", "bottleSize": "1.5L", "stock": 4, "avgPrice": null, "fieldValues": {"a00000000000000000000001": [{"value": "Other", "count": 4}], "a00000000000000000000002": [{"value": 5, "count": 1}, {"value": 1, "count": 1}, {"value": 4, "count": 1}, {"value": 2, "count": 1}], "a00000000000000000000005": [{"value": "2026-05-09", "count": 4}], "a00000000000000000000006": [{"value": "Crisp", "count": 4}]}},
     {"wine": {"_id": "b00000000000000000000006", "name": "Aspen Red", "producer": "Low Tide", "type": "red", "country": {"name": "Italy"}, "region": {"name": "Piedmont"}, "grapes": []}, "vintage": "2018", "bottleSize": "750ml", "stock": 2, "avgPrice": null, "fieldValues": {"a00000000000000000000001": [{"value": "Shelf 10", "count": 2}], "a00000000000000000000002": [{"value": 10, "count": 2}], "a00000000000000000000004": [{"value": false, "count": 2}], "a00000000000000000000005": [{"value": "2025-01-31", "count": 2}]}},
     {"wine": {"_id": "b00000000000000000000007", "name": "Fir Red", "producer": "Low Tide", "type": "red", "country": {"name": "Spain"}, "region": {"name": "Rioja"}, "grapes": []}, "vintage": "2017", "bottleSize": "750ml", "stock": 2, "avgPrice": null}
@@ -551,6 +551,65 @@
         {"title": "White Wines", "level": 0, "wines": [{"name": "Alder White"}]},
         {"title": "Rosé Wines", "level": 0, "wines": [{"name": "Dogwood Rosé"}]},
         {"title": "Red Wines", "level": 0, "wines": [{"name": "Birch Red"}]}
+      ]
+    },
+    {
+      "name": "a list that shows notes: the last text under a wine, after the fields placed there and without a label; a wine without a note has nothing there",
+      "list": {
+        "structureMode": "auto",
+        "language": "en",
+        "autoGrouping": {"levels": ["type"]},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000001", "vintage": "2021", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000002", "vintage": "2019", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000003", "vintage": "2020", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000004", "vintage": "NV", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000006", "vintage": "2018", "bottleSize": "750ml"}
+        ],
+        "layout": {"showNotes": true, "wineFields": [{"field": "personal.a00000000000000000000006", "place": "below"}, {"field": "personal.a00000000000000000000002", "place": "before"}, {"field": "personal.a00000000000000000000003", "place": "below"}]}
+      },
+      "expected": [
+        {"title": "White Wines", "level": 0, "wines": [{"name": "Alder White", "fieldsBefore": ["1203"], "fieldsBelow": ["Crisp", "ABV: 13.5 %", "Salt and green apple. Made for oysters."]}]},
+        {"title": "Rosé Wines", "level": 0, "wines": [{"name": "Dogwood Rosé", "fieldsBelow": ["The terrace, in one bottle."]}]},
+        {"title": "Red Wines", "level": 0, "wines": [
+          {"name": "Aspen Red", "fieldsBefore": ["10"]},
+          {"name": "Birch Red", "fieldsBefore": ["3, 20"], "fieldsBelow": ["Round, Bold", "ABV: 13.5 %, 14 %", "Tar and roses: needs an hour in the glass."]},
+          {"name": "Cedar Red", "fieldsBefore": ["10"], "fieldsBelow": ["Bold"]}
+        ]}
+      ]
+    },
+    {
+      "name": "notes on a list that uses no own field, in sections made by hand and in the one for wines by the glass",
+      "list": {
+        "structureMode": "custom",
+        "language": "sv",
+        "sections": [
+          {"title": "Till förrätten", "sortOrder": 0, "entries": [{"wine": "b00000000000000000000001", "vintage": "2021", "bottleSize": "750ml", "byGlass": true, "glassPrice": 9, "sortOrder": 0}]},
+          {"title": "Till maten", "sortOrder": 1, "entries": [{"wine": "b00000000000000000000003", "vintage": "2020", "bottleSize": "750ml", "sortOrder": 1}, {"wine": "b00000000000000000000002", "vintage": "2019", "bottleSize": "750ml", "sortOrder": 0}]}
+        ],
+        "layout": {"glassSectionFirst": true, "showNotes": true}
+      },
+      "expected": [
+        {"title": "Viner på glas", "level": 0, "wines": [{"name": "Alder White", "fieldsBelow": ["Salt and green apple. Made for oysters."]}]},
+        {"title": "Till förrätten", "level": 0, "wines": [{"name": "Alder White", "fieldsBelow": ["Salt and green apple. Made for oysters."]}]},
+        {"title": "Till maten", "level": 0, "wines": [{"name": "Birch Red", "fieldsBelow": ["Tar and roses: needs an hour in the glass."]}, {"name": "Cedar Red"}]}
+      ]
+    },
+    {
+      "name": "a list that says it shows no notes shows none, though its wines have some",
+      "list": {
+        "structureMode": "auto",
+        "language": "en",
+        "autoGrouping": {"levels": ["type"]},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000001", "vintage": "2021", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000004", "vintage": "NV", "bottleSize": "750ml"}
+        ],
+        "layout": {"showNotes": false, "wineFields": [{"field": "personal.a00000000000000000000003", "place": "below"}]}
+      },
+      "expected": [
+        {"title": "White Wines", "level": 0, "wines": [{"name": "Alder White", "fieldsBelow": ["ABV: 13.5 %"]}]},
+        {"title": "Rosé Wines", "level": 0, "wines": [{"name": "Dogwood Rosé"}]}
       ]
     },
     {

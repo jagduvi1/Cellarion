@@ -158,6 +158,30 @@ describe('list_wine_lists / get_wine_list', () => {
     expect(data.hide_prices).toBe(true);
     expect(data.mark_last_bottle).toBe(true);
     expect(data.show_stock).toBe(true);
+    expect(data.show_notes).toBe(false);
+  });
+
+  test('get_wine_list gives the note under a wine only when the menu prints it', async () => {
+    const { loadWineMap } = require('../services/wineListData');
+    const W2 = oid('f');
+    const entries = [{ wine: WINE, vintage: '2019' }, { wine: W2, vintage: '2020' }];
+    const read = async (layout) => {
+      loadWineMap.mockResolvedValueOnce(new Map([
+        [`${WINE}|2019|750ml`, { wine: { _id: WINE, name: 'Alder', type: 'red' }, stock: 2, avgPrice: null, note: 'Lovely with lamb' }],
+        [`${W2}|2020|750ml`, { wine: { _id: W2, name: 'Birch', type: 'red' }, stock: 2, avgPrice: null }],
+      ]));
+      WineList.findOne.mockReturnValue(chain(makeList({ structureMode: 'custom', sections: [{ title: 'Reds', entries }], layout })));
+      return parse(await tool('get_wine_list').handler({ list_id: LIST }, CTX)).data;
+    };
+    const shown = await read({ showNotes: true });
+    expect(shown.show_notes).toBe(true);
+    expect(shown.sections[0].entries[0].note).toBe('Lovely with lamb');
+    expect(shown.sections[0].entries[1]).not.toHaveProperty('note');
+    for (const layout of [{}, { showNotes: false }]) {
+      const hidden = await read(layout);
+      expect(hidden.show_notes).toBe(false);
+      expect(JSON.stringify(hidden)).not.toContain('lamb');
+    }
   });
 });
 

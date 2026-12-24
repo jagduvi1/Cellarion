@@ -345,6 +345,11 @@ p.wle-auto-options-wide {
   cursor: pointer;
 }
 
+/* What a choice means, in line with its label. */
+p.wle-checkbox-hint {
+  margin: 0 0 0.25rem 1.75rem;
+}
+
 /* Glass price calculation, and the own data fields on each wine */
 .wle-glass-calc,
 .wle-own-fields {
