@@ -42,6 +42,8 @@ KEEP_DAILY="${KEEP_DAILY:-7}"
 KEEP_WEEKLY="${KEEP_WEEKLY:-4}"
 KEEP_MONTHLY="${KEEP_MONTHLY:-6}"
 HEALTHCHECK_URL="${HEALTHCHECK_URL:-}"
+# The longest one call on the off-provider copy may take (see copy_off_provider).
+B2_TIMEOUT="${B2_TIMEOUT:-30m}"
 
 # Configuration files that make a snapshot self-sufficient. Defaults cover the
 # checkout this script lives in; EXTRA_CONFIG_PATHS (backup.env) adds anything
@@ -112,14 +114,20 @@ record_status() {
     ' >/dev/null 2>&1 || log "warning: could not record backup status to Mongo"
 }
 
+# What a failure report says went wrong; a step whose failure leaves tonight's
+# snapshot whole says so.
+FAILED_AT="backup.sh failed — check the backup log"
 on_err() {
-  trap - ERR   # prevent re-entry if a call below also fails
-  record_status failed "backup.sh failed — check the backup log"
+  trap - ERR TERM INT   # prevent re-entry if a call below also fails
+  record_status failed "$FAILED_AT"
   ping_fail
 }
 
 STAGE="$(mktemp -d)"
 trap 'on_err' ERR
+# systemd ends a run that takes too long with TERM, which is no ERR: without this
+# the last status would go on saying "ok".
+trap 'on_err; exit 143' TERM INT
 trap 'rm -rf "$STAGE"' EXIT
 
 log "dumping MongoDB '$MONGO_DB' from $MONGO_CONTAINER…"
@@ -196,6 +204,10 @@ log "writing manifest…"
 
 log "ensuring restic repository exists…"
 restic snapshots >/dev/null 2>&1 || restic init
+# A run that was cut off leaves its lock behind, and that blocks the pruning of
+# every later run. `unlock` removes only locks whose process is gone or that are
+# older than 30 minutes, never one in use.
+restic unlock
 
 log "uploading encrypted snapshot to $RESTIC_REPOSITORY…"
 restic backup --tag cellarion --host cellarion "$STAGE"
@@ -223,12 +235,25 @@ if [ -n "${B2_RESTIC_REPOSITORY:-}" ]; then
   # share one passphrase. (Found 2026-09-02, the first time this branch ever ran
   # — B2 had been left unconfigured since the script was written.)
   export RESTIC_FROM_PASSWORD="$RESTIC_PASSWORD"
+  # A provider that stops answering must not hold the run until systemd ends it:
+  # each call has a time limit. INT, because restic removes its lock on that one.
+  off_provider() { timeout -s INT -k 60 "$B2_TIMEOUT" restic -r "$B2_RESTIC_REPOSITORY" "$@" </dev/null; }
+  # Chained with &&: `set -e` does not hold inside a function called with ||.
+  copy_off_provider() {
+    # Both repositories: a copy that was cut off leaves a lock in each. This one
+    # may not exist yet.
+    off_provider unlock >/dev/null 2>&1 || true
+    restic unlock >/dev/null \
+      && { off_provider snapshots >/dev/null 2>&1 \
+        || off_provider init --copy-chunker-params --from-repo "$RESTIC_REPOSITORY"; } \
+      && off_provider copy --from-repo "$RESTIC_REPOSITORY" --tag cellarion \
+      && off_provider forget --tag cellarion --group-by host,tags --keep-daily "$KEEP_DAILY" --keep-weekly "$KEEP_WEEKLY" --keep-monthly "$KEEP_MONTHLY" --prune
+    # (--group-by as for the primary repo above: without it nothing is pruned.)
+  }
+  FAILED_AT="The off-provider copy failed; the snapshot in the main repository is complete. Check the backup log."
   log "copying snapshots to off-provider repo $B2_RESTIC_REPOSITORY…"
-  restic -r "$B2_RESTIC_REPOSITORY" snapshots >/dev/null 2>&1 \
-    || restic -r "$B2_RESTIC_REPOSITORY" init --copy-chunker-params --from-repo "$RESTIC_REPOSITORY"
-  restic -r "$B2_RESTIC_REPOSITORY" copy --from-repo "$RESTIC_REPOSITORY" --tag cellarion
-  # same grouping fix as the primary repo above — without it nothing is pruned
-  restic -r "$B2_RESTIC_REPOSITORY" forget --tag cellarion --group-by host,tags --keep-daily "$KEEP_DAILY" --keep-weekly "$KEEP_WEEKLY" --keep-monthly "$KEEP_MONTHLY" --prune
+  copy_off_provider || { log "the off-provider copy failed or took longer than $B2_TIMEOUT; trying once more…"; copy_off_provider; }
+  FAILED_AT="backup.sh failed — check the backup log"
 fi
 
 log "recording status for SuperAdmin…"
