@@ -447,6 +447,10 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => { if (!loading) sweepUnsent(userIdRef.current); }, [loading]);
 
   const fetchUserProfile = async (authToken) => {
+    // Signed out while this was on its way, here or in another tab: the answer
+    // belongs to a session that is gone and must not bring it back.
+    const generation = sessionGenRef.current;
+    const isOver = () => sessionGenRef.current !== generation;
     // The session was just refreshed, so a profile request that still fails —
     // the server can't answer, the signal dropped — is not a dead session.
     // With a kept profile, carry on offline (as the start would have) instead
@@ -460,7 +464,7 @@ export const AuthProvider = ({ children }) => {
       return true;
     };
     const endSession = () => {
-      if (stayOffline()) return;
+      if (isOver() || stayOffline()) return;
       clearToken();
       setUser(null);
     };
@@ -477,10 +481,11 @@ export const AuthProvider = ({ children }) => {
         await wait(delay);
         response = await getMe();
       }
+      if (isOver()) return;
 
       if (response.ok) {
         const data = await response.json();
-        applySession(authToken, data.user);
+        if (!isOver()) applySession(authToken, data.user);
       } else if (response.status === 401) {
         // Access token may have expired — try refresh before giving up
         const newToken = await handleRefresh();
@@ -491,7 +496,7 @@ export const AuthProvider = ({ children }) => {
           });
           if (retry.ok) {
             const data = await retry.json();
-            applySession(newToken, data.user);
+            if (!isOver()) applySession(newToken, data.user);
             return;
           }
         }

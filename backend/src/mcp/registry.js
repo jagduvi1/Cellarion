@@ -68,6 +68,7 @@ function applyDeprecation(def) {
  * @param {object}   [def.annotations] MCP hints (readOnlyHint, destructiveHint, …)
  * @param {string}   [def.deprecated]  migration message — see docs/mcp-versioning.md
  * @param {string}   [def.feature]     feature flag key; while that flag is off the tool is not listed and does not run
+ * @param {object}   [def.featureText] { [flag key]: sentences } added to the description while that flag is on (describedNow)
  * @param {Function} def.handler       async (args, ctx) => ({ content: [...] })
  */
 function registerTool(def) {
@@ -94,6 +95,11 @@ function registerTool(def) {
   // tool for good, or (read as "no flag") show it before its feature is on.
   if ('feature' in def && !featureFlags.FEATURE_KEYS.includes(def.feature)) {
     throw new Error(`registerTool(${def.name}): feature "${def.feature}" is not a flag in config/featureFlags`);
+  }
+  for (const key of Object.keys(def.featureText || {})) {
+    if (!featureFlags.FEATURE_KEYS.includes(key)) {
+      throw new Error(`registerTool(${def.name}): featureText "${key}" is not a flag in config/featureFlags`);
+    }
   }
   if (tools.some((t) => t.name === def.name)) {
     throw new Error(`registerTool: duplicate tool name "${def.name}"`);
@@ -136,6 +142,15 @@ function toolsForScopes(tokenScopes, roles = []) {
     if (t.feature && !featureOpen(t.feature)) return false;
     return true;
   });
+}
+
+/**
+ * What a client is told about a tool now: its description, and what it has to
+ * say about a flagged feature only while that is on. For mcp/server.js.
+ */
+function describedNow(tool) {
+  const more = Object.entries(tool.featureText || {}).filter(([key]) => featureOpen(key)).map(([, text]) => text);
+  return [tool.description, ...more].join(' ');
 }
 
 /** All registered tools (for tests / introspection). */
@@ -236,7 +251,7 @@ function allPrompts() {
 }
 
 module.exports = {
-  registerTool, toolsForScopes, scopeSatisfies, allTools,
+  registerTool, toolsForScopes, describedNow, scopeSatisfies, allTools,
   registerResource, resourcesForScopes, allResources,
   registerPrompt, promptsForScopes, allPrompts,
 };
