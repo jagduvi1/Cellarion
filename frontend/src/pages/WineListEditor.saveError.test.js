@@ -2,9 +2,9 @@
  * What the member sees when a save does not go through: why, never a generic
  * "check your connection" for a save the server refused.
  *
- *   - the server refused it → its reason, under the header
- *   - the server could not answer → that, under the header
- *   - the request never got through → "check your connection", no banner
+ *   - the server refused it → its reason, wherever on the page they are
+ *   - the server could not answer → that, in the same place
+ *   - the request never got through → "check your connection", no notice
  *
  * A save the server refuses because the list or the member's access to it
  * changed is WineListEditor.shared.test.js.

@@ -10,6 +10,16 @@ export const LIST_CHANGED = 'wine_list_changed';
 // The refusals no later save gets past.
 const ENDS_SAVING = [LIST_CHANGED, 'wine_list_read_only', 'wine_list_not_found'];
 const endsSaving = (failure) => ENDS_SAVING.includes(failure?.body?.code);
+// Refusals of what a save holds: the server has read it, and did not write it.
+const refusesText = (failure) => failure?.status === 400 || failure?.status === 413;
+
+const closing = new Map(); // list id → the saving of an editor that has closed, as a promise
+/**
+ * Settles once an editor of this list that has closed is done saving. For the one
+ * that opens next (utils/loadWineListEditor): a list read before that is an old
+ * one, and the first save made on it would read as somebody else's change.
+ */
+export const savedOnClosing = (listId) => closing.get(listId);
 
 /**
  * Saves a wine list as it is edited, a moment after the last change and when the
@@ -23,9 +33,9 @@ const endsSaving = (failure) => ENDS_SAVING.includes(failure?.body?.code);
  * was typed stays on the page until the list is loaded anew.
  *
  * A save without an answer may have been carried out all the same. It is sent
- * once more before anything newer: the server answers a save that changes
- * nothing with the version the list has now, while a newer one on the old
- * version would read as somebody else's change.
+ * once more before anything newer, until an answer says what became of it: the
+ * server answers a save that changes nothing with the version the list has now,
+ * while a newer one on the old version would read as somebody else's change.
  *
  * @param {string} listId
  * @param {string|null} payload  what PUT /api/wine-lists/:id takes, as text; null until the list is loaded
@@ -68,6 +78,7 @@ export default function useWineListAutosave(listId, payload, onLost) {
     }
     // A 5xx may come from in between: it does not say what the server did either.
     if (!failed.status || failed.status >= 500) now.unanswered = text;
+    else if (refusesText(failed)) now.unanswered = null;
     return failed;
   }, [apiFetch, listId]);
 
@@ -80,8 +91,9 @@ export default function useWineListAutosave(listId, payload, onLost) {
     running.current = (async () => {
       const again = now.unanswered;
       let failed = again && again !== text ? await put(again) : null;
-      // A refusal of the older text says nothing about the newer one.
-      if (!failed || (failed.status && !endsSaving(failed))) failed = await put(text);
+      // Refused for what it holds, the older text was never written: the newer one
+      // can go. After any other answer it may have been.
+      if (!failed || refusesText(failed)) failed = await put(text);
       if (failed) now.refused = text;
       now.ended = endsSaving(failed);
       running.current = null;
@@ -127,22 +139,25 @@ export default function useWineListAutosave(listId, payload, onLost) {
 
   // On the way to another page of the app: beforeunload does not fire then, and
   // the timer is gone, so what was typed last is saved here, also when the save
-  // before it got no answer. It waits for the save on its way, whose answer has
-  // the version this one is made on.
+  // before it was refused or got no answer: a busy server or a sign-in that ran
+  // out may be over, and if not, it is said. It waits for the save on its way,
+  // whose answer has the version this one is made on.
   useEffect(() => () => {
     const { payload: last } = newest.current;
     const now = known.current;
     const before = running.current;
     if (!last) return;
-    (async () => {
+    const saving = (async () => {
       let failed = await before;
-      if (now.unanswered || (last !== now.saved && last !== now.refused)) {
-        const closing = save(last);
-        if (closing) failed = await closing;
+      const refusedJustNow = failed && last === now.refused;
+      if (now.unanswered || (last !== now.saved && !refusedJustNow)) {
+        const lastSave = save(last);
+        if (lastSave) failed = await lastSave;
       }
       if (failed) newest.current.onLost(failed);
-    })();
-  }, [save]);
+    })().finally(() => { if (closing.get(listId) === saving) closing.delete(listId); });
+    closing.set(listId, saving);
+  }, [listId, save]);
 
   return { saveState, failure, ended: endsSaving(failure), save, loaded };
 }

@@ -3194,7 +3194,7 @@
   "personalData": {
     "title": "Vos données sur le vin",
     "add": "+ Ajouter",
-    "intro": "Des notes sur vos propres bouteilles — provenance, lieu d'achat, état du bouchon. Visibles par toutes les personnes qui partagent cette cave. Elles ne sont publiées que si une personne autorisée à modifier cette cave ajoute le champ à une liste de vins et la publie. Les faits sur le vin lui-même, comme le degré d'alcool, ont leur place dans la fiche du vin, où tous les propriétaires les voient.",
+    "intro": "Des notes sur vos propres bouteilles — provenance, lieu d'achat, état du bouchon. Visibles par toutes les personnes qui partagent cette cave. Elles ne sont publiées que si une personne autorisée à modifier une cave à laquelle vous avez accès y ajoute le champ à une liste de vins et la publie. Les faits sur le vin lui-même, comme le degré d'alcool, ont leur place dans la fiche du vin, où tous les propriétaires les voient.",
     "empty": "Rien d'enregistré pour l'instant.",
     "bottleSection": "Cette bouteille",
     "wineSection": "Ce vin (toutes ses bouteilles)",
@@ -4259,7 +4259,7 @@
       "wineLists": {
         "title": "Listes de vins",
         "summary": "Transformez les bouteilles d'une cave en carte des vins : un PDF imprimable et une page web.",
-        "d1": "Ouvrez une cave et appuyez sur ⋮ → Listes de vins, ou sur Listes de vins dans l'onglet Aperçu. Seul le propriétaire de la cave peut en créer.",
+        "d1": "Ouvrez une cave et appuyez sur ⋮ → Listes de vins, ou sur Listes de vins dans l'onglet Aperçu. Le propriétaire de la cave et les éditeurs peuvent en créer, les modifier et les publier.",
         "d2": "Appuyez sur « Nouvelle liste de vins » et donnez-lui un nom. Commencez avec tous les vins de la cave, au prix que vous avez payé, ou choisissez vous-même les vins.",
         "d3": "Les onglets de l'éditeur : Vins (quels vins, leurs sections et leurs prix), Aperçu, Identité (nom, slogan, logo), Mise en page (style, police, format de page et options d'affichage), Tableau de bord (stock, chiffre d'affaires et marge) et Partage.",
         "d4": "« Aperçu du PDF » affiche la carte imprimable. Les modifications sont enregistrées au fur et à mesure.",

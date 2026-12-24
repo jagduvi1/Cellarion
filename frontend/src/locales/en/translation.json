@@ -3528,7 +3528,7 @@
   "personalData": {
     "title": "Your wine data",
     "add": "+ Add",
-    "intro": "Notes about your own bottles — provenance, where you bought it, cork condition. Visible to everyone who shares this cellar. Never published, unless somebody who can edit this cellar puts the field on a wine list and publishes it. Facts about the wine itself, like ABV, belong in the wine record, where every owner sees them.",
+    "intro": "Notes about your own bottles — provenance, where you bought it, cork condition. Visible to everyone who shares this cellar. Never published, unless somebody who can edit a cellar you have access to puts the field on a wine list there and publishes it. Facts about the wine itself, like ABV, belong in the wine record, where every owner sees them.",
     "empty": "Nothing recorded yet.",
     "bottleSection": "This bottle",
     "wineSection": "This wine (all bottles of it)",
@@ -5478,14 +5478,17 @@
     "autosaveFailed": "Autosave failed — check your connection",
     "saveRefused": "Not saved: {{reason}}",
     "notSavedOnLeaving": "Your last changes to \"{{name}}\" were not saved. {{reason}}",
-    "changedElsewhere": "This list was changed somewhere else after you opened it, so your latest changes are not saved. They stay on this page until you load the newer list.",
+    "changedElsewhere": "This list was changed somewhere else after you opened it, so your latest changes are not saved. They stay here only until you load the newer list or leave this page.",
     "loadNewer": "Load the newer list",
+    "othersDraft_one": "\"{{wines}}\" is still a private draft of another member, so only they can put it on a wine list. Take it off this list, and the rest is saved.",
+    "othersDraft_other": "These wines are still private drafts of other members, so only they can put them on a wine list: {{wines}}. Take them off this list, and the rest is saved.",
     "duplicate": "Duplicate",
     "duplicating": "Duplicating...",
     "saveFailed": "Failed to save",
     "uploadFailed": "Upload failed",
     "publishFailed": "Failed to publish",
     "pdfFailed": "Failed to generate PDF preview",
+    "tabBlocked": "Your browser did not let Cellarion open a new tab. Allow pop-ups for this site, then try again.",
     "networkError": "Network error"
   },
   "unsubscribed": {

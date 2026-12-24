@@ -75,20 +75,50 @@ describe('a viewer', () => {
     expect(controls(card('By the glass'))).toEqual(['Preview PDF']);
   });
 
-  test('opens the PDF, and reads why when it cannot be made', async () => {
+  describe('the printable menu', () => {
     const pdf = new Blob(['%PDF']);
-    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:pdf') }));
-    await show('viewer');
-    api.previewWineListPdf.mockResolvedValue(res(pdf));
-    await press(card('By the glass'), 'Preview PDF');
-    expect(api.previewWineListPdf).toHaveBeenCalledWith(authState.apiFetch, 'l2');
-    expect(URL.createObjectURL).toHaveBeenCalledWith(pdf);
-    expect(open).toHaveBeenCalledWith('blob:pdf', '_blank');
+    const newTab = () => ({ document: { body: {} }, location: { replace: vi.fn() }, close: vi.fn() });
+    beforeEach(() => vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:pdf') })));
 
-    api.previewWineListPdf.mockResolvedValue(res({ error: 'x', code: 'wine_list_not_found' }, 404));
-    await press(card('By the glass'), 'Preview PDF');
-    expect(alert).toHaveBeenCalledWith('This wine list is not here any more, or you no longer have access to it.');
-    expect(open).toHaveBeenCalledTimes(1);
+    test('opens in a tab made in the tap itself, before the menu is there', async () => {
+      const tab = newTab();
+      open.mockReturnValue(tab);
+      await show('viewer');
+      let made;
+      api.previewWineListPdf.mockReturnValue(new Promise((resolve) => { made = () => resolve(res(pdf)); }));
+      await press(card('By the glass'), 'Preview PDF');
+      expect(api.previewWineListPdf).toHaveBeenCalledWith(authState.apiFetch, 'l2');
+      expect(open).toHaveBeenCalledWith('', '_blank');
+      expect(tab.document.body.textContent).toBe('Loading...');
+
+      await act(async () => { made(); });
+      expect(URL.createObjectURL).toHaveBeenCalledWith(pdf);
+      expect(tab.location.replace).toHaveBeenCalledWith('blob:pdf');
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(alert).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      ['refused', () => Promise.resolve(res({ error: 'x', code: 'wine_list_not_found' }, 404)), 'This wine list is not here any more, or you no longer have access to it.'],
+      ['not reached', () => Promise.reject(new TypeError('Failed to fetch')), 'Failed to generate PDF preview'],
+    ])('that cannot be made (%s) leaves no empty tab, and they read why', async (_what, answer, words) => {
+      const tab = newTab();
+      open.mockReturnValue(tab);
+      await show('viewer');
+      api.previewWineListPdf.mockImplementation(answer);
+      await press(card('By the glass'), 'Preview PDF');
+      expect(tab.close).toHaveBeenCalled();
+      expect(alert).toHaveBeenCalledWith(words);
+    });
+
+    test('that the browser gives no tab is said too', async () => {
+      open.mockReturnValue(null);
+      await show('viewer');
+      api.previewWineListPdf.mockResolvedValue(res(pdf));
+      await press(card('By the glass'), 'Preview PDF');
+      expect(open).toHaveBeenLastCalledWith('blob:pdf', '_blank');
+      expect(alert).toHaveBeenCalledWith('Your browser did not let Cellarion open a new tab. Allow pop-ups for this site, then try again.');
+    });
   });
 
   test('is not told to create a list when there is none', async () => {

@@ -3354,7 +3354,7 @@
   "personalData": {
     "title": "Dina vinuppgifter",
     "add": "+ Lägg till",
-    "intro": "Anteckningar om dina egna flaskor – proveniens, var du köpte dem, korkens skick. Synligt för alla som delar den här källaren. Publiceras bara om någon som får redigera den här källaren tar med fältet på en vinlista och publicerar den. Fakta om själva vinet, som alkoholhalt, hör hemma i vinposten, där alla ägare ser dem.",
+    "intro": "Anteckningar om dina egna flaskor – proveniens, var du köpte dem, korkens skick. Synligt för alla som delar den här källaren. Publiceras bara om någon som får redigera en källare du har tillgång till tar med fältet på en vinlista där och publicerar den. Fakta om själva vinet, som alkoholhalt, hör hemma i vinposten, där alla ägare ser dem.",
     "empty": "Inget registrerat ännu.",
     "bottleSection": "Den här flaskan",
     "wineSection": "Det här vinet (alla dess flaskor)",
@@ -4386,7 +4386,7 @@
       "wineLists": {
         "title": "Vinlistor",
         "summary": "Gör om en källares flaskor till en vinmeny: en utskrivbar PDF och en webbsida.",
-        "d1": "Öppna en källare och tryck på ⋮ → Vinlistor, eller på Vinlistor i fliken Översikt. Bara källarens ägare kan skapa dem.",
+        "d1": "Öppna en källare och tryck på ⋮ → Vinlistor, eller på Vinlistor i fliken Översikt. Källarens ägare och redigerare kan skapa, ändra och publicera dem.",
         "d2": "Tryck på ”Ny vinlista” och ge den ett namn. Börja med alla viner i källaren, prissatta utifrån vad du betalade, eller välj vinerna själv.",
         "d3": "Redigerarens flikar: Viner (vilka viner, deras avsnitt och priser), Förhandsgranska, Varumärke (namn, slogan, logotyp), Layout (stil, typsnitt, sidstorlek och visningsalternativ), Översikt (lager, intäkter och marginal) och Dela.",
         "d4": "”Förhandsgranska PDF” visar den utskrivbara menyn. Ändringarna sparas medan du arbetar.",

@@ -1,4 +1,5 @@
 import { getCellarWines, getWineList } from '../api/wineLists';
+import { savedOnClosing } from '../hooks/useWineListAutosave';
 import { apiJson } from './apiJson';
 import { loadOwnKeys, usesOwnFields } from './wineListFieldChoices';
 import { NO_OWN_KEYS } from './wineListFields';
@@ -13,6 +14,7 @@ import { keyOf } from './wineListSections';
  * @throws {Error} when one of them cannot be read, for utils/friendlyError
  */
 export async function loadWineListEditor(apiFetch, cellarId, listId) {
+  await savedOnClosing(listId);
   const [{ resolvedWines, ...list }, inCellar, firstKeys] = await Promise.all([
     apiJson(getWineList(apiFetch, listId)),
     apiJson(getCellarWines(apiFetch, cellarId)),

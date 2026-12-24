@@ -66,18 +66,20 @@ test('renders the empty state and fetches this bottle’s data', async () => {
 });
 
 // A note becomes public only when somebody puts its field on a wine list, and
-// that can be anybody who may edit the cellar. This is where the member reads it
-// while they type: no language may promise more than is true.
+// that can be anybody who may edit the cellar. A note on a wine is on its bottles
+// in every cellar the member has access to, so it need not be this cellar. This is
+// where the member reads it while they type: no language may promise more than is
+// true.
 test('says who can publish a note, on a wine list, in every language with a text of its own', async () => {
   renderCard();
-  expect(await screen.findByText(/Never published, unless somebody who can edit this cellar puts the field on a wine list and publishes it\./)).toBeInTheDocument();
+  expect(await screen.findByText(/Never published, unless somebody who can edit a cellar you have access to puts the field on a wine list there and publishes it\./)).toBeInTheDocument();
   const bundles = import.meta.glob('../../locales/{en,sv,de,fr,nb}/translation.json', { eager: true, import: 'default' });
   const wineList = {
-    en: /somebody who can edit this cellar puts the field on a wine list/,
-    sv: /någon som får redigera den här källaren tar med fältet på en vinlista/,
-    de: /jemand, der diesen Keller bearbeiten darf, das Feld in eine Weinliste/,
-    fr: /une personne autorisée à modifier cette cave ajoute le champ à une liste de vins/,
-    nb: /noen som kan redigere denne kjelleren, tar med feltet på en vinliste/,
+    en: /somebody who can edit a cellar you have access to puts the field on a wine list there/,
+    sv: /någon som får redigera en källare du har tillgång till tar med fältet på en vinlista där/,
+    de: /jemand, der einen Keller bearbeiten darf, auf den du Zugriff hast, das Feld dort in eine Weinliste/,
+    fr: /une personne autorisée à modifier une cave à laquelle vous avez accès y ajoute le champ à une liste de vins/,
+    nb: /noen som kan redigere en kjeller du har tilgang til, tar med feltet på en vinliste der/,
   };
   expect(Object.keys(bundles)).toHaveLength(Object.keys(wineList).length);
   for (const [path, { personalData }] of Object.entries(bundles)) {

@@ -10,10 +10,11 @@ import { loadWineListEditor } from '../utils/loadWineListEditor';
 import { openWineListPdf } from '../utils/openWineListPdf';
 import { canEditCellar } from '../utils/cellarRole';
 import { friendlyError, messageForCode, messageForResponse, responseError } from '../utils/friendlyError';
+import { reasonNotSaved } from '../utils/wineListNotSaved';
 import useWineListAutosave from '../hooks/useWineListAutosave';
 import HeadingOrder from '../components/wineList/HeadingOrder';
+import NotSaved from '../components/wineList/NotSaved';
 import OwnFieldOptions from '../components/wineList/OwnFieldOptions';
-import SavingEnded from '../components/wineList/SavingEnded';
 import WineFieldRows from '../components/wineList/WineFieldRows';
 import WineListMenu from '../components/WineListMenu';
 import IntegerField from '../components/IntegerField';
@@ -98,7 +99,7 @@ function WineListEditor({ cellarId, listId }) {
 
   const payload = useMemo(() => (wineList ? payloadOf(wineList) : null), [wineList]);
   const { saveState, failure, ended, save, loaded } = useWineListAutosave(listId, payload,
-    (lost) => alert(t('wineLists.notSavedOnLeaving', { name: wineList.name, reason: friendlyError(lost, t) })));
+    (lost) => alert(t('wineLists.notSavedOnLeaving', { name: wineList.name, reason: reasonNotSaved(lost, wines, t) })));
 
   const open = useCallback(({ list, wines: offered, ownKeys: keys }) => {
     setWineList(list);
@@ -116,6 +117,13 @@ function WineListEditor({ cellarId, listId }) {
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
   }, [apiFetch, cellarId, listId, open]);
+
+  /** The list as it is now, in place of what is on the page (NotSaved). */
+  const loadNewer = async () => {
+    open(await loadWineListEditor(apiFetch, cellarId, listId));
+    // The button that was pressed is gone: on from the start of the list.
+    activeTabRef.current?.focus();
+  };
 
   // Load stats when dashboard tab is opened
   const loadStats = useCallback(async () => {
@@ -445,7 +453,7 @@ function WineListEditor({ cellarId, listId }) {
     unsaved: t('wineLists.unsavedChanges'),
     saving: t('wineLists.saving'),
     // "check your connection" only when the request never got through; what a
-    // server that answered said is shown under the header, or by SavingEnded.
+    // server that answered said is in NotSaved.
     error: failure?.status ? t('wineLists.saveFailed') : t('wineLists.autosaveFailed'),
   }[saveState];
 
@@ -474,12 +482,9 @@ function WineListEditor({ cellarId, listId }) {
             </button>
           </div>
         </div>
-        {saveState === 'error' && failure?.status && !ended && (
-          <div className="alert alert-error" role="alert">{t('wineLists.saveRefused', { reason: friendlyError(failure, t) })}</div>
-        )}
       </div>
-      {ended && (
-        <SavingEnded failure={failure} onLoadNewer={async () => open(await loadWineListEditor(apiFetch, cellarId, listId))} />
+      {saveState === 'error' && failure?.status && (
+        <NotSaved failure={failure} wines={wines} onLoadNewer={loadNewer} />
       )}
 
       {/* Quick-start banner for empty lists */}

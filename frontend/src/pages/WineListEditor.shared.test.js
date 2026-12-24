@@ -44,7 +44,7 @@ const LIST = {
   sections: [], branding: { logoUrl: 'wine-list-logos/old.png' }, layout: { wineFields: [] }, isPublished: false,
 };
 
-const CHANGED = 'This list was changed somewhere else after you opened it, so your latest changes are not saved. They stay on this page until you load the newer list.';
+const CHANGED = 'This list was changed somewhere else after you opened it, so your latest changes are not saved. They stay here only until you load the newer list or leave this page.';
 const NOT_FOUND = 'This wine list is not here any more, or you no longer have access to it.';
 const READ_ONLY = "You can look at this cellar's wine lists, but only its owner and editors can change them.";
 
@@ -134,6 +134,8 @@ describe('somebody else changed the list', () => {
     expect(screen.getByPlaceholderText('Bottle price')).toHaveValue(75);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByText('Saved')).toBeInTheDocument();
+    // Its button is gone: who works by keyboard goes on from the start of the list.
+    expect(screen.getByRole('button', { name: /^Wines/ })).toHaveFocus();
 
     api.updateWineList.mockResolvedValue(res({ __v: 10 }));
     type('Winter menu, late');
@@ -169,6 +171,68 @@ describe('somebody else changed the list', () => {
     expect(alert).toHaveBeenCalledWith('Your last changes to "Summer menu" were not saved. '
       + 'This wine list was changed somewhere else in the meantime. Open it again, then make your change once more.');
   });
+});
+
+describe('another member’s private draft', () => {
+  const DRAFT = { wine: { _id: 'w9', name: 'Edda is still writing', type: 'red', grapes: [] }, key: 'w9|2020|750ml', vintage: '2020', bottleSize: '750ml', stock: 1, avgPrice: null };
+  const DRAFT_ENTRY = { wine: 'w9', vintage: '2020', bottleSize: '750ml', sortOrder: 1 };
+  const NAMED = '"Edda is still writing" is still a private draft of another member, so only they can put it on a wine list. Take it off this list, and the rest is saved.';
+  /** The list has the draft on it; the server takes no save that puts it back. */
+  const open = async () => {
+    api.getWineList.mockResolvedValue(res({ ...LIST, autoGroupEntries: [...LIST.autoGroupEntries, DRAFT_ENTRY], resolvedWines: [DRAFT] }));
+    let stored = ['w1', 'w9'];
+    api.updateWineList.mockImplementation(async (_fetch, _id, { autoGroupEntries }) => {
+      const wines = autoGroupEntries.map((e) => e.wine);
+      if (wines.includes('w9') && !stored.includes('w9')) return res({ error: 'x', code: 'wine_list_private_wine', wineIds: ['w9'] }, 400);
+      stored = wines;
+      return res({ __v: 8 });
+    });
+    const view = render(<WineListEditor />);
+    await screen.findByDisplayValue('Spring menu');
+    return { ...view, stored: () => stored };
+  };
+
+  test('taken off and put back is named as what keeps the list from being saved; without it the rest is saved', async () => {
+    const { stored } = await open();
+    await press('Deselect all');
+    await later();
+    await press('Select all');
+    await later();
+    expect(screen.getByRole('alert')).toHaveTextContent(`Not saved: ${NAMED}`);
+    expect(stored()).toEqual([]);
+
+    await act(async () => { fireEvent.click(screen.getByRole('checkbox', { name: /Edda is still writing/ })); });
+    await later();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(stored()).toEqual(['w1']);
+  });
+
+  test('is named on leaving too, when the last changes are lost over it', async () => {
+    const { unmount } = await open();
+    await press('Deselect all');
+    await later();
+    await press('Select all');
+    await later();
+    await act(async () => { unmount(); });
+    expect(alert).toHaveBeenCalledWith(`Your last changes to "Spring menu" were not saved. ${NAMED}`);
+  });
+});
+
+test('a list opened again right after leaving it is read once the last save is through', async () => {
+  const first = show();
+  await screen.findByDisplayValue('Spring menu');
+  let answerSave;
+  api.updateWineList.mockImplementationOnce(() => new Promise((resolve) => { answerSave = () => resolve(res({ __v: 8 })); }));
+  type('Summer menu');
+  await act(async () => { first.unmount(); });
+
+  render(<WineListEditor />);
+  await later();
+  expect(api.getWineList).toHaveBeenCalledTimes(1);
+  api.getWineList.mockResolvedValue(res({ ...LIST, __v: 8, name: 'Summer menu', resolvedWines: [] }));
+  await act(async () => { answerSave(); });
+  expect(await screen.findByDisplayValue('Summer menu')).toBeInTheDocument();
+  expect(api.getWineList).toHaveBeenCalledTimes(2);
 });
 
 describe('access taken away while the list is open', () => {

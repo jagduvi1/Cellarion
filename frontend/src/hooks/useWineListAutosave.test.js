@@ -10,7 +10,7 @@ const { apiFetch, updateWineList } = vi.hoisted(() => ({ apiFetch: () => {}, upd
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ apiFetch }) }));
 vi.mock('../api/wineLists', () => ({ updateWineList }));
 
-const { default: useWineListAutosave, AUTOSAVE_DELAY } = await import('./useWineListAutosave');
+const { default: useWineListAutosave, AUTOSAVE_DELAY, savedOnClosing } = await import('./useWineListAutosave');
 
 const answer = (status, body) => ({ ok: status < 400, status, json: async () => body });
 const text = (name) => JSON.stringify({ name });
@@ -187,15 +187,36 @@ describe('a save without an answer', () => {
     }
   });
 
-  test('while the connection is gone, the newer text is not sent either', async () => {
+  test.each([
+    ['no answer again', () => { throw new TypeError('Failed to fetch'); }],
+    ['a server that is still starting', () => answer(502, null)],
+    ['too many requests', () => answer(429, { error: 'Too many requests' })],
+    ['a sign-in that ran out', () => answer(401, { error: 'Token expired' })],
+  ])('as long as the repeat does not say what became of it (%s), the newer text waits', async (_what, repeat) => {
     const { type, now } = open();
-    updateWineList.mockRejectedValue(new TypeError('Failed to fetch'));
+    updateWineList.mockImplementationOnce(loseAnswer).mockImplementationOnce(async () => repeat());
     type('Summer');
     await wait();
     type('Autumn');
+    await wait(10 * AUTOSAVE_DELAY);
+    expect(sent()).toEqual([['l1', 'Summer', 4], ['l1', 'Summer', 4]]);
+    expect(now()).toMatchObject({ saveState: 'error', ended: false });
+
+    act(() => { now().save(text('Autumn')); });
+    await wait(0);
+    expect(sent().slice(2)).toEqual([['l1', 'Summer', 4], ['l1', 'Autumn', 5]]);
+    expect(now()).toMatchObject({ saveState: 'saved', failure: null });
+  });
+
+  test('a repeat that is refused for what it holds was never written, and the newer text goes', async () => {
+    const { type, now } = open();
+    updateWineList.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValueOnce(answer(400, { error: 'Invalid wine list data' }));
+    type('');
     await wait();
-    expect(sent().map(([, name]) => name)).toEqual(['Summer', 'Summer']);
-    expect(now().saveState).toBe('error');
+    type('Autumn');
+    await wait();
+    expect(sent()).toEqual([['l1', '', 4], ['l1', '', 4], ['l1', 'Autumn', 4]]);
+    expect(now()).toMatchObject({ saveState: 'saved', ended: false });
   });
 });
 
@@ -257,6 +278,39 @@ describe('leaving the editor', () => {
     await leave(unmount);
     expect(server.name).toBe('Summer');
     expect(onLost).not.toHaveBeenCalled();
+  });
+
+  test.each([[429, 'Too many requests'], [401, 'Token expired'], [400, 'Invalid wine list data']])('tries a save that was refused (%i) once more, and says so when it is refused again', async (status, error) => {
+    const over = open();
+    updateWineList.mockResolvedValueOnce(answer(status, { error }));
+    over.type('Summer');
+    await wait();
+    await leave(over.unmount);
+    expect(server.name).toBe('Summer');
+    expect(onLost).not.toHaveBeenCalled();
+
+    const still = open();
+    updateWineList.mockResolvedValue(answer(status, { error }));
+    still.type('Autumn');
+    await wait();
+    await leave(still.unmount);
+    expect(sent().slice(2)).toEqual([['l1', 'Autumn', 4], ['l1', 'Autumn', 4]]);
+    expect(onLost).toHaveBeenCalledTimes(1);
+    expect(onLost.mock.calls[0][0].status).toBe(status);
+  });
+
+  test('is over for the next editor of the list once the last save is, and not before', async () => {
+    const { type, unmount } = open();
+    const go = held();
+    type('Summer');
+    await leave(unmount);
+    const over = vi.fn();
+    savedOnClosing('l1').then(over);
+    await wait();
+    expect(over).not.toHaveBeenCalled();
+    await go();
+    expect(over).toHaveBeenCalled();
+    expect(savedOnClosing('l1')).toBeUndefined();
   });
 
   test('says and sends nothing more when the member already read that saving ended', async () => {

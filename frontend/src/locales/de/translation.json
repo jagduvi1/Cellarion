@@ -3093,7 +3093,7 @@
   "personalData": {
     "title": "Deine Weindaten",
     "add": "+ Hinzufügen",
-    "intro": "Notizen zu deinen eigenen Flaschen – Herkunft, wo du sie gekauft hast, Zustand des Korkens. Sichtbar für alle, die diesen Keller teilen. Veröffentlicht werden sie nur, wenn jemand, der diesen Keller bearbeiten darf, das Feld in eine Weinliste aufnimmt und sie veröffentlicht. Fakten zum Wein selbst, etwa der Alkoholgehalt, gehören in den Weineintrag, wo jeder Besitzer sie sieht.",
+    "intro": "Notizen zu deinen eigenen Flaschen – Herkunft, wo du sie gekauft hast, Zustand des Korkens. Sichtbar für alle, die diesen Keller teilen. Veröffentlicht werden sie nur, wenn jemand, der einen Keller bearbeiten darf, auf den du Zugriff hast, das Feld dort in eine Weinliste aufnimmt und sie veröffentlicht. Fakten zum Wein selbst, etwa der Alkoholgehalt, gehören in den Weineintrag, wo jeder Besitzer sie sieht.",
     "empty": "Noch nichts erfasst.",
     "bottleSection": "Diese Flasche",
     "wineSection": "Dieser Wein (alle Flaschen davon)",
@@ -4125,7 +4125,7 @@
       "wineLists": {
         "title": "Weinlisten",
         "summary": "Mach aus den Flaschen eines Kellers eine Weinkarte: ein druckbares PDF und eine Webseite.",
-        "d1": "Öffne einen Keller und tippe auf ⋮ → „Weinlisten“ oder im Tab „Übersicht“ auf „Weinlisten“. Nur der Besitzer des Kellers kann sie erstellen.",
+        "d1": "Öffne einen Keller und tippe auf ⋮ → „Weinlisten“ oder im Tab „Übersicht“ auf „Weinlisten“. Der Besitzer des Kellers und die Bearbeiter können sie erstellen, ändern und veröffentlichen.",
         "d2": "Tippe auf „Neue Weinliste“ und gib ihr einen Namen. Starte mit jedem Wein im Keller, mit Preisen nach deinem Einkaufspreis, oder wähle die Weine selbst aus.",
         "d3": "Die Tabs des Editors: Weine (welche Weine, ihre Abschnitte und Preise), Vorschau, Branding (Name, Slogan, Logo), Layout (Stil, Schrift, Seitengröße und Anzeigeoptionen), Dashboard (Bestand, Umsatz und Marge) und Teilen.",
         "d4": "„PDF-Vorschau“ zeigt die druckbare Karte. Änderungen werden laufend gespeichert.",
