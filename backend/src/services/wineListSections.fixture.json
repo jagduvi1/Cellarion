@@ -1,0 +1,554 @@
+{
+  "about": "The sections a wine list renders to when it uses its owner's own data fields. Asserted by backend/src/services/wineListFields.test.js against services/wineListPdf (the public menu and the PDF) and by frontend/src/utils/wineListFields.test.js against utils/wineListSections (the editor's preview), so the two cannot drift apart. keys: rows of GET /api/personal-data/keys. lines: rows of GET /api/wine-lists/cellar-wines. cases: a stored list and the headings and wines it must give. Every wine is made up.",
+  "keys": [
+    {"_id": "a00000000000000000000001", "name": "Shelf", "type": "text", "unit": null, "enumOptions": null},
+    {"_id": "a00000000000000000000002", "name": "Bin", "type": "integer", "unit": null, "enumOptions": null},
+    {"_id": "a00000000000000000000003", "name": "ABV", "type": "decimal", "unit": "%", "enumOptions": null},
+    {"_id": "a00000000000000000000004", "name": "Organic", "type": "boolean", "unit": null, "enumOptions": null},
+    {"_id": "a00000000000000000000005", "name": "Last tasted", "type": "date", "unit": null, "enumOptions": null},
+    {"_id": "a00000000000000000000006", "name": "Style", "type": "enum", "unit": null, "enumOptions": ["Crisp", "Round", "Bold"]},
+    {"_id": "a00000000000000000000007", "name": "Serve with", "type": "text", "unit": null, "enumOptions": null}
+  ],
+  "lines": [
+    {"wine": {"_id": "b00000000000000000000001", "name": "Alder White", "producer": "Fern Hill", "type": "white", "country": {"name": "France", "translations": {"sv": "Frankrike"}}, "region": {"name": "Loire"}, "grapes": []}, "vintage": "2021", "bottleSize": "750ml", "stock": 3, "avgPrice": null, "fieldValues": {"a00000000000000000000001": [{"value": "Shelf 10", "count": 3}], "a00000000000000000000002": [{"value": 1203, "count": 3}], "a00000000000000000000003": [{"value": 13.5, "count": 3}], "a00000000000000000000004": [{"value": true, "count": 3}], "a00000000000000000000005": [{"value": "2026-12-24", "count": 3}], "a00000000000000000000006": [{"value": "Crisp", "count": 3}], "a00000000000000000000007": [{"value": "Oysters, and anything else out of the sea", "count": 3}]}},
+    {"wine": {"_id": "b00000000000000000000002", "name": "Birch Red", "producer": "Stone Yard", "type": "red", "country": {"name": "Italy"}, "region": {"name": "Piedmont"}, "grapes": []}, "vintage": "2019", "bottleSize": "750ml", "stock": 4, "avgPrice": null, "fieldValues": {"a00000000000000000000001": [{"value": "Shelf 2", "count": 1}, {"value": "Shelf 10", "count": 3}], "a00000000000000000000002": [{"value": 20, "count": 1}, {"value": 3, "count": 3}], "a00000000000000000000003": [{"value": 14, "count": 2}, {"value": 13.5, "count": 2}], "a00000000000000000000004": [{"value": false, "count": 2}, {"value": true, "count": 2}], "a00000000000000000000005": [{"value": "2026-01-02", "count": 4}], "a00000000000000000000006": [{"value": "Bold", "count": 2}, {"value": "Round", "count": 2}]}},
+    {"wine": {"_id": "b00000000000000000000003", "name": "Cedar Red", "producer": "Stone Yard", "type": "red", "country": {"name": "Italy"}, "region": {"name": "Tuscany"}, "grapes": []}, "vintage": "2020", "bottleSize": "750ml", "stock": 0, "avgPrice": null, "fieldValues": {"a00000000000000000000001": [{"value": "Shelf 2", "count": 0}], "a00000000000000000000002": [{"value": 10, "count": 0}], "a00000000000000000000004": [{"value": false, "count": 0}], "a00000000000000000000005": [{"value": "2024-03-01", "count": 0}], "a00000000000000000000006": [{"value": "Bold", "count": 0}]}},
+    {"wine": {"_id": "b00000000000000000000004", "name": "Dogwood Rosé", "producer": "Fern Hill", "type": "rosé", "country": {"name": "France", "translations": {"sv": "Frankrike"}}, "region": {"name": "Provence"}, "grapes": []}, "vintage": "NV", "bottleSize": "750ml", "stock": 1, "avgPrice": null},
+    {"wine": {"_id": "b00000000000000000000005", "name": "Elm Sparkling", "producer": "Low Tide", "type": "sparkling", "country": {"name": "Spain"}, "region": {"name": "Penedès"}, "grapes": []}, "vintage": "NV", "bottleSize": "1.5L", "stock": 4, "avgPrice": null, "fieldValues": {"a00000000000000000000001": [{"value": "Other", "count": 4}], "a00000000000000000000002": [{"value": 5, "count": 1}, {"value": 1, "count": 1}, {"value": 4, "count": 1}, {"value": 2, "count": 1}], "a00000000000000000000005": [{"value": "2026-05-09", "count": 4}], "a00000000000000000000006": [{"value": "Crisp", "count": 4}]}},
+    {"wine": {"_id": "b00000000000000000000006", "name": "Aspen Red", "producer": "Low Tide", "type": "red", "country": {"name": "Italy"}, "region": {"name": "Piedmont"}, "grapes": []}, "vintage": "2018", "bottleSize": "750ml", "stock": 2, "avgPrice": null, "fieldValues": {"a00000000000000000000001": [{"value": "Shelf 10", "count": 2}], "a00000000000000000000002": [{"value": 10, "count": 2}], "a00000000000000000000004": [{"value": false, "count": 2}], "a00000000000000000000005": [{"value": "2025-01-31", "count": 2}]}},
+    {"wine": {"_id": "b00000000000000000000007", "name": "Fir Red", "producer": "Low Tide", "type": "red", "country": {"name": "Spain"}, "region": {"name": "Rioja"}, "grapes": []}, "vintage": "2017", "bottleSize": "750ml", "stock": 2, "avgPrice": null}
+  ],
+  "cases": [
+    {
+      "name": "a text field as headings: A–Z with the numbers in it by size, a mixed line under its most common value, Other last",
+      "list": {
+        "structureMode": "auto",
+        "language": "en",
+        "autoGrouping": {"levels": ["personal.a00000000000000000000001"]},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000001", "vintage": "2021", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000002", "vintage": "2019", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000003", "vintage": "2020", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000004", "vintage": "NV", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000006", "vintage": "2018", "bottleSize": "750ml"}
+        ],
+        "layout": {}
+      },
+      "expected": [
+        {"title": "Shelf 2", "level": 0, "wines": [{"name": "Cedar Red"}]},
+        {"title": "Shelf 10", "level": 0, "wines": [{"name": "Alder White"}, {"name": "Aspen Red"}, {"name": "Birch Red"}]},
+        {"title": "Other", "level": 0, "wines": [{"name": "Dogwood Rosé"}]}
+      ]
+    },
+    {
+      "name": "the heading for wines without a value is in the language of the list",
+      "list": {
+        "structureMode": "auto",
+        "language": "sv",
+        "autoGrouping": {"levels": ["personal.a00000000000000000000001"]},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000001", "vintage": "2021", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000004", "vintage": "NV", "bottleSize": "750ml"}
+        ],
+        "layout": {}
+      },
+      "expected": [
+        {"title": "Shelf 10", "level": 0, "wines": [{"name": "Alder White"}]},
+        {"title": "Övrigt", "level": 0, "wines": [{"name": "Dogwood Rosé"}]}
+      ]
+    },
+    {
+      "name": "a value that reads like the heading for wines without one shares it, at the end",
+      "list": {
+        "structureMode": "auto",
+        "language": "en",
+        "autoGrouping": {"levels": ["personal.a00000000000000000000001"]},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000005", "vintage": "NV", "bottleSize": "1.5L"},
+          {"wine": "b00000000000000000000004", "vintage": "NV", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000003", "vintage": "2020", "bottleSize": "750ml"}
+        ],
+        "layout": {}
+      },
+      "expected": [
+        {"title": "Shelf 2", "level": 0, "wines": [{"name": "Cedar Red"}]},
+        {"title": "Other", "level": 0, "wines": [{"name": "Dogwood Rosé"}, {"name": "Elm Sparkling"}]}
+      ]
+    },
+    {
+      "name": "and stands where the owner placed it",
+      "list": {
+        "structureMode": "auto",
+        "language": "en",
+        "autoGrouping": {"levels": ["personal.a00000000000000000000001"], "headingOrder": [{"field": "personal.a00000000000000000000001", "values": ["Other"]}]},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000005", "vintage": "NV", "bottleSize": "1.5L"},
+          {"wine": "b00000000000000000000004", "vintage": "NV", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000003", "vintage": "2020", "bottleSize": "750ml"}
+        ],
+        "layout": {}
+      },
+      "expected": [
+        {"title": "Other", "level": 0, "wines": [{"name": "Dogwood Rosé"}, {"name": "Elm Sparkling"}]},
+        {"title": "Shelf 2", "level": 0, "wines": [{"name": "Cedar Red"}]}
+      ]
+    },
+    {
+      "name": "an owner cannot place the heading for wines without a value: it is no value of the field",
+      "list": {
+        "structureMode": "auto",
+        "language": "en",
+        "autoGrouping": {"levels": ["personal.a00000000000000000000001"], "headingOrder": [{"field": "personal.a00000000000000000000001", "values": ["Other"]}]},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000004", "vintage": "NV", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000003", "vintage": "2020", "bottleSize": "750ml"}
+        ],
+        "layout": {}
+      },
+      "expected": [
+        {"title": "Shelf 2", "level": 0, "wines": [{"name": "Cedar Red"}]},
+        {"title": "Other", "level": 0, "wines": [{"name": "Dogwood Rosé"}]}
+      ]
+    },
+    {
+      "name": "the owner's own order of a text field, the rest after it A–Z",
+      "list": {
+        "structureMode": "auto",
+        "language": "en",
+        "autoGrouping": {"levels": ["personal.a00000000000000000000001"], "headingOrder": [{"field": "personal.a00000000000000000000001", "values": ["Shelf 10"]}]},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000001", "vintage": "2021", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000002", "vintage": "2019", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000003", "vintage": "2020", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000005", "vintage": "NV", "bottleSize": "1.5L"}
+        ],
+        "layout": {}
+      },
+      "expected": [
+        {"title": "Shelf 10", "level": 0, "wines": [{"name": "Alder White"}, {"name": "Birch Red"}]},
+        {"title": "Other", "level": 0, "wines": [{"name": "Elm Sparkling"}]},
+        {"title": "Shelf 2", "level": 0, "wines": [{"name": "Cedar Red"}]}
+      ]
+    },
+    {
+      "name": "an enum field in the order of its choices; a tie goes to the heading that comes first",
+      "list": {
+        "structureMode": "auto",
+        "language": "en",
+        "autoGrouping": {"levels": ["personal.a00000000000000000000006"]},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000001", "vintage": "2021", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000002", "vintage": "2019", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000003", "vintage": "2020", "bottleSize": "750ml"}
+        ],
+        "layout": {}
+      },
+      "expected": [
+        {"title": "Crisp", "level": 0, "wines": [{"name": "Alder White"}]},
+        {"title": "Round", "level": 0, "wines": [{"name": "Birch Red"}]},
+        {"title": "Bold", "level": 0, "wines": [{"name": "Cedar Red"}]}
+      ]
+    },
+    {
+      "name": "the owner's order also decides a tie; a value the list does not have is skipped",
+      "list": {
+        "structureMode": "auto",
+        "language": "en",
+        "autoGrouping": {"levels": ["personal.a00000000000000000000006"], "headingOrder": [{"field": "personal.a00000000000000000000006", "values": ["Bold", "Velvet"]}]},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000001", "vintage": "2021", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000002", "vintage": "2019", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000003", "vintage": "2020", "bottleSize": "750ml"}
+        ],
+        "layout": {}
+      },
+      "expected": [
+        {"title": "Bold", "level": 0, "wines": [{"name": "Birch Red"}, {"name": "Cedar Red"}]},
+        {"title": "Crisp", "level": 0, "wines": [{"name": "Alder White"}]}
+      ]
+    },
+    {
+      "name": "a yes/no field: yes before no, with the name of the field",
+      "list": {
+        "structureMode": "auto",
+        "language": "en",
+        "autoGrouping": {"levels": ["personal.a00000000000000000000004"]},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000003", "vintage": "2020", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000004", "vintage": "NV", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000002", "vintage": "2019", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000001", "vintage": "2021", "bottleSize": "750ml"}
+        ],
+        "layout": {}
+      },
+      "expected": [
+        {"title": "Organic: yes", "level": 0, "wines": [{"name": "Alder White"}, {"name": "Birch Red"}]},
+        {"title": "Organic: no", "level": 0, "wines": [{"name": "Cedar Red"}]},
+        {"title": "Other", "level": 0, "wines": [{"name": "Dogwood Rosé"}]}
+      ]
+    },
+    {
+      "name": "the order of a yes/no field is written as \"true\" and \"false\"",
+      "list": {
+        "structureMode": "auto",
+        "language": "fr",
+        "autoGrouping": {"levels": ["personal.a00000000000000000000004"], "headingOrder": [{"field": "personal.a00000000000000000000004", "values": ["false", "true"]}]},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000003", "vintage": "2020", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000002", "vintage": "2019", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000001", "vintage": "2021", "bottleSize": "750ml"}
+        ],
+        "layout": {}
+      },
+      "expected": [
+        {"title": "Organic: non", "level": 0, "wines": [{"name": "Birch Red"}, {"name": "Cedar Red"}]},
+        {"title": "Organic: oui", "level": 0, "wines": [{"name": "Alder White"}]}
+      ]
+    },
+    {
+      "name": "a number and a date are no headings, and neither is a field that is gone",
+      "list": {
+        "structureMode": "auto",
+        "language": "en",
+        "autoGrouping": {"levels": ["personal.a00000000000000000000002", "personal.afffffffffffffffffffffff", "country"]},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000001", "vintage": "2021", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000002", "vintage": "2019", "bottleSize": "750ml"}
+        ],
+        "layout": {}
+      },
+      "expected": [
+        {"title": "France", "level": 0, "wines": [{"name": "Alder White"}]},
+        {"title": "Italy", "level": 0, "wines": [{"name": "Birch Red"}]}
+      ]
+    },
+    {
+      "name": "a list left without a level groups by type",
+      "list": {
+        "structureMode": "auto",
+        "language": "en",
+        "autoGrouping": {"levels": ["personal.a00000000000000000000005"]},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000001", "vintage": "2021", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000002", "vintage": "2019", "bottleSize": "750ml"}
+        ],
+        "layout": {}
+      },
+      "expected": [
+        {"title": "White Wines", "level": 0, "wines": [{"name": "Alder White"}]},
+        {"title": "Red Wines", "level": 0, "wines": [{"name": "Birch Red"}]}
+      ]
+    },
+    {
+      "name": "an own field between two built-in levels; a heading that would hold one group is skipped",
+      "list": {
+        "structureMode": "auto",
+        "language": "en",
+        "autoGrouping": {"levels": ["type", "personal.a00000000000000000000001", "country"]},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000001", "vintage": "2021", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000002", "vintage": "2019", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000003", "vintage": "2020", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000006", "vintage": "2018", "bottleSize": "750ml"}
+        ],
+        "layout": {}
+      },
+      "expected": [
+        {"title": "White Wines", "level": 0, "wines": [{"name": "Alder White"}]},
+        {"title": "Red Wines", "level": 0, "wines": []},
+        {"title": "Shelf 2", "level": 1, "wines": [{"name": "Cedar Red"}]},
+        {"title": "Shelf 10", "level": 1, "wines": [{"name": "Aspen Red"}, {"name": "Birch Red"}]}
+      ]
+    },
+    {
+      "name": "every heading kept when the list asks for it",
+      "list": {
+        "structureMode": "auto",
+        "language": "en",
+        "autoGrouping": {"levels": ["personal.a00000000000000000000001", "country"], "collapseSingle": false},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000001", "vintage": "2021", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000004", "vintage": "NV", "bottleSize": "750ml"}
+        ],
+        "layout": {}
+      },
+      "expected": [
+        {"title": "Shelf 10", "level": 0, "wines": []},
+        {"title": "France", "level": 1, "wines": [{"name": "Alder White"}]},
+        {"title": "Other", "level": 0, "wines": []},
+        {"title": "France", "level": 1, "wines": [{"name": "Dogwood Rosé"}]}
+      ]
+    },
+    {
+      "name": "sorted by a number, by size and by the lowest value of a mixed line; equals in the default order, no value last",
+      "list": {
+        "structureMode": "auto",
+        "language": "en",
+        "autoGrouping": {"levels": ["type"], "withinGroup": "personal.a00000000000000000000002"},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000007", "vintage": "2017", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000003", "vintage": "2020", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000002", "vintage": "2019", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000006", "vintage": "2018", "bottleSize": "750ml"}
+        ],
+        "layout": {}
+      },
+      "expected": [
+        {"title": "Red Wines", "level": 0, "wines": [{"name": "Birch Red"}, {"name": "Aspen Red"}, {"name": "Cedar Red"}, {"name": "Fir Red"}]}
+      ]
+    },
+    {
+      "name": "sorted by a text, with the numbers in it by size",
+      "list": {
+        "structureMode": "auto",
+        "language": "en",
+        "autoGrouping": {"levels": ["type"], "withinGroup": "personal.a00000000000000000000001"},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000007", "vintage": "2017", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000003", "vintage": "2020", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000002", "vintage": "2019", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000006", "vintage": "2018", "bottleSize": "750ml"}
+        ],
+        "layout": {}
+      },
+      "expected": [
+        {"title": "Red Wines", "level": 0, "wines": [{"name": "Birch Red"}, {"name": "Cedar Red"}, {"name": "Aspen Red"}, {"name": "Fir Red"}]}
+      ]
+    },
+    {
+      "name": "sorted by an enum, in the order of its choices",
+      "list": {
+        "structureMode": "auto",
+        "language": "en",
+        "autoGrouping": {"levels": ["type"], "withinGroup": "personal.a00000000000000000000006"},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000007", "vintage": "2017", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000003", "vintage": "2020", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000002", "vintage": "2019", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000006", "vintage": "2018", "bottleSize": "750ml"}
+        ],
+        "layout": {}
+      },
+      "expected": [
+        {"title": "Red Wines", "level": 0, "wines": [{"name": "Birch Red"}, {"name": "Cedar Red"}, {"name": "Aspen Red"}, {"name": "Fir Red"}]}
+      ]
+    },
+    {
+      "name": "sorted by a yes/no, yes first",
+      "list": {
+        "structureMode": "auto",
+        "language": "en",
+        "autoGrouping": {"levels": ["type"], "withinGroup": "personal.a00000000000000000000004"},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000007", "vintage": "2017", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000003", "vintage": "2020", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000002", "vintage": "2019", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000006", "vintage": "2018", "bottleSize": "750ml"}
+        ],
+        "layout": {}
+      },
+      "expected": [
+        {"title": "Red Wines", "level": 0, "wines": [{"name": "Birch Red"}, {"name": "Aspen Red"}, {"name": "Cedar Red"}, {"name": "Fir Red"}]}
+      ]
+    },
+    {
+      "name": "sorted by a date",
+      "list": {
+        "structureMode": "auto",
+        "language": "en",
+        "autoGrouping": {"levels": ["type"], "withinGroup": "personal.a00000000000000000000005"},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000007", "vintage": "2017", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000003", "vintage": "2020", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000002", "vintage": "2019", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000006", "vintage": "2018", "bottleSize": "750ml"}
+        ],
+        "layout": {}
+      },
+      "expected": [
+        {"title": "Red Wines", "level": 0, "wines": [{"name": "Cedar Red"}, {"name": "Aspen Red"}, {"name": "Birch Red"}, {"name": "Fir Red"}]}
+      ]
+    },
+    {
+      "name": "a sort by a field that is gone is the default sort, and a shown field that is gone shows nothing",
+      "list": {
+        "structureMode": "auto",
+        "language": "en",
+        "autoGrouping": {"levels": ["type"], "withinGroup": "personal.afffffffffffffffffffffff"},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000007", "vintage": "2017", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000003", "vintage": "2020", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000002", "vintage": "2019", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000006", "vintage": "2018", "bottleSize": "750ml"}
+        ],
+        "layout": {"wineFields": [{"field": "personal.afffffffffffffffffffffff", "place": "below"}]}
+      },
+      "expected": [
+        {"title": "Red Wines", "level": 0, "wines": [{"name": "Aspen Red"}, {"name": "Birch Red"}, {"name": "Cedar Red"}, {"name": "Fir Red"}]}
+      ]
+    },
+    {
+      "name": "fields shown on a wine: a number bare before the name and named under it, a text alone, nothing without a value",
+      "list": {
+        "structureMode": "auto",
+        "language": "en",
+        "autoGrouping": {"levels": ["type"]},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000001", "vintage": "2021", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000002", "vintage": "2019", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000004", "vintage": "NV", "bottleSize": "750ml"}
+        ],
+        "layout": {"wineFields": [{"field": "personal.a00000000000000000000002", "place": "before"}, {"field": "personal.a00000000000000000000003", "place": "below"}, {"field": "personal.a00000000000000000000007", "place": "below"}]}
+      },
+      "expected": [
+        {"title": "White Wines", "level": 0, "wines": [{"name": "Alder White", "fieldsBefore": ["1203"], "fieldsBelow": ["ABV: 13.5 %", "Oysters, and anything else out of the sea"]}]},
+        {"title": "Rosé Wines", "level": 0, "wines": [{"name": "Dogwood Rosé"}]},
+        {"title": "Red Wines", "level": 0, "wines": [{"name": "Birch Red", "fieldsBefore": ["3, 20"], "fieldsBelow": ["ABV: 13.5 %, 14 %"]}]}
+      ]
+    },
+    {
+      "name": "at most three values of a mixed line, then \"…\"; an enum stands alone",
+      "list": {
+        "structureMode": "auto",
+        "language": "en",
+        "autoGrouping": {"levels": ["type"]},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000005", "vintage": "NV", "bottleSize": "1.5L"},
+          {"wine": "b00000000000000000000002", "vintage": "2019", "bottleSize": "750ml"}
+        ],
+        "layout": {"wineFields": [{"field": "personal.a00000000000000000000002", "place": "before"}, {"field": "personal.a00000000000000000000001", "place": "before"}, {"field": "personal.a00000000000000000000006", "place": "below"}]}
+      },
+      "expected": [
+        {"title": "Sparkling Wines", "level": 0, "wines": [{"name": "Elm Sparkling", "fieldsBefore": ["1, 2, 4, …", "Other"], "fieldsBelow": ["Crisp"]}]},
+        {"title": "Red Wines", "level": 0, "wines": [{"name": "Birch Red", "fieldsBefore": ["3, 20", "Shelf 2, Shelf 10"], "fieldsBelow": ["Round, Bold"]}]}
+      ]
+    },
+    {
+      "name": "printed in the language of the list: en",
+      "list": {
+        "structureMode": "auto",
+        "language": "en",
+        "autoGrouping": {"levels": ["type"]},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000001", "vintage": "2021", "bottleSize": "750ml"}
+        ],
+        "layout": {"wineFields": [{"field": "personal.a00000000000000000000004", "place": "before"}, {"field": "personal.a00000000000000000000003", "place": "below"}, {"field": "personal.a00000000000000000000005", "place": "below"}]}
+      },
+      "expected": [
+        {"title": "White Wines", "level": 0, "wines": [{"name": "Alder White", "fieldsBefore": ["Organic: yes"], "fieldsBelow": ["ABV: 13.5 %", "Last tasted: Dec 24, 2026"]}]}
+      ]
+    },
+    {
+      "name": "printed in the language of the list: sv",
+      "list": {
+        "structureMode": "auto",
+        "language": "sv",
+        "autoGrouping": {"levels": ["type"]},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000001", "vintage": "2021", "bottleSize": "750ml"}
+        ],
+        "layout": {"wineFields": [{"field": "personal.a00000000000000000000004", "place": "before"}, {"field": "personal.a00000000000000000000003", "place": "below"}, {"field": "personal.a00000000000000000000005", "place": "below"}]}
+      },
+      "expected": [
+        {"title": "Vita Viner", "level": 0, "wines": [{"name": "Alder White", "fieldsBefore": ["Organic: ja"], "fieldsBelow": ["ABV: 13,5 %", "Last tasted: 24 dec. 2026"]}]}
+      ]
+    },
+    {
+      "name": "printed in the language of the list: fr",
+      "list": {
+        "structureMode": "auto",
+        "language": "fr",
+        "autoGrouping": {"levels": ["type"]},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000001", "vintage": "2021", "bottleSize": "750ml"}
+        ],
+        "layout": {"wineFields": [{"field": "personal.a00000000000000000000004", "place": "before"}, {"field": "personal.a00000000000000000000003", "place": "below"}, {"field": "personal.a00000000000000000000005", "place": "below"}]}
+      },
+      "expected": [
+        {"title": "Vins Blancs", "level": 0, "wines": [{"name": "Alder White", "fieldsBefore": ["Organic: oui"], "fieldsBelow": ["ABV: 13,5 %", "Last tasted: 24 déc. 2026"]}]}
+      ]
+    },
+    {
+      "name": "printed in the language of the list: de",
+      "list": {
+        "structureMode": "auto",
+        "language": "de",
+        "autoGrouping": {"levels": ["type"]},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000001", "vintage": "2021", "bottleSize": "750ml"}
+        ],
+        "layout": {"wineFields": [{"field": "personal.a00000000000000000000004", "place": "before"}, {"field": "personal.a00000000000000000000003", "place": "below"}, {"field": "personal.a00000000000000000000005", "place": "below"}]}
+      },
+      "expected": [
+        {"title": "Weißweine", "level": 0, "wines": [{"name": "Alder White", "fieldsBefore": ["Organic: ja"], "fieldsBelow": ["ABV: 13,5 %", "Last tasted: 24.12.2026"]}]}
+      ]
+    },
+    {
+      "name": "printed in the language of the list: es",
+      "list": {
+        "structureMode": "auto",
+        "language": "es",
+        "autoGrouping": {"levels": ["type"]},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000001", "vintage": "2021", "bottleSize": "750ml"}
+        ],
+        "layout": {"wineFields": [{"field": "personal.a00000000000000000000004", "place": "before"}, {"field": "personal.a00000000000000000000003", "place": "below"}, {"field": "personal.a00000000000000000000005", "place": "below"}]}
+      },
+      "expected": [
+        {"title": "Vinos Blancos", "level": 0, "wines": [{"name": "Alder White", "fieldsBefore": ["Organic: sí"], "fieldsBelow": ["ABV: 13,5 %", "Last tasted: 24 dic 2026"]}]}
+      ]
+    },
+    {
+      "name": "printed in the language of the list: it",
+      "list": {
+        "structureMode": "auto",
+        "language": "it",
+        "autoGrouping": {"levels": ["type"]},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000001", "vintage": "2021", "bottleSize": "750ml"}
+        ],
+        "layout": {"wineFields": [{"field": "personal.a00000000000000000000004", "place": "before"}, {"field": "personal.a00000000000000000000003", "place": "below"}, {"field": "personal.a00000000000000000000005", "place": "below"}]}
+      },
+      "expected": [
+        {"title": "Vini Bianchi", "level": 0, "wines": [{"name": "Alder White", "fieldsBefore": ["Organic: sì"], "fieldsBelow": ["ABV: 13,5 %", "Last tasted: 24 dic 2026"]}]}
+      ]
+    },
+    {
+      "name": "sections made by hand show the fields too, and the owner's levels and sort are not used there",
+      "list": {
+        "structureMode": "custom",
+        "language": "en",
+        "autoGrouping": {"levels": ["personal.a00000000000000000000001"], "withinGroup": "personal.a00000000000000000000002"},
+        "sections": [
+          {"title": "To start", "sortOrder": 0, "entries": [{"wine": "b00000000000000000000001", "vintage": "2021", "bottleSize": "750ml", "byGlass": true, "glassPrice": 9, "sortOrder": 0}]},
+          {"title": "With dinner", "sortOrder": 1, "entries": [{"wine": "b00000000000000000000003", "vintage": "2020", "bottleSize": "750ml", "sortOrder": 1}, {"wine": "b00000000000000000000002", "vintage": "2019", "bottleSize": "750ml", "sortOrder": 0}]}
+        ],
+        "layout": {"glassSectionFirst": true, "wineFields": [{"field": "personal.a00000000000000000000002", "place": "before"}]}
+      },
+      "expected": [
+        {"title": "Wines by the Glass", "level": 0, "wines": [{"name": "Alder White", "fieldsBefore": ["1203"]}]},
+        {"title": "To start", "level": 0, "wines": [{"name": "Alder White", "fieldsBefore": ["1203"]}]},
+        {"title": "With dinner", "level": 0, "wines": [{"name": "Birch Red", "fieldsBefore": ["3, 20"]}, {"name": "Cedar Red", "fieldsBefore": ["10"]}]}
+      ]
+    },
+    {
+      "name": "a list that uses no own field shows none, whatever its wines hold",
+      "list": {
+        "structureMode": "auto",
+        "language": "en",
+        "autoGrouping": {"levels": ["type", "country"]},
+        "autoGroupEntries": [
+          {"wine": "b00000000000000000000001", "vintage": "2021", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000002", "vintage": "2019", "bottleSize": "750ml"},
+          {"wine": "b00000000000000000000004", "vintage": "NV", "bottleSize": "750ml"}
+        ],
+        "layout": {}
+      },
+      "expected": [
+        {"title": "White Wines", "level": 0, "wines": [{"name": "Alder White"}]},
+        {"title": "Rosé Wines", "level": 0, "wines": [{"name": "Dogwood Rosé"}]},
+        {"title": "Red Wines", "level": 0, "wines": [{"name": "Birch Red"}]}
+      ]
+    }
+  ]
+}

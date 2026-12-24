@@ -28,6 +28,8 @@ const { suggestGlassPrice } = require('../../utils/glassPrice');
 // grouping of the menu it is reading.
 const { loadWineMap, entryKey, ownerWineFilter } = require('../../services/wineListData');
 const { buildSections, groupingLevels } = require('../../services/wineListPdf');
+const { loadOwnFields } = require('../../services/wineListFieldValues');
+const { isFieldRef, keyIdOf, valuesText } = require('../../utils/wineListFields');
 
 // The active entry container for writes; [{ section, entries }] for reads.
 function activeContainers(list) {
@@ -41,6 +43,21 @@ function countEntries(list) {
   return list.structureMode === 'custom'
     ? (list.sections || []).reduce((n, s) => n + (s.entries?.length || 0), 0)
     : (list.autoGroupEntries || []).length;
+}
+
+// The grouping of an auto-mode list, as stored: one of the user's own fields
+// reads `personal.<key id>` and own_fields says what it is called, null when the
+// field is gone (the menu then leaves it out).
+function groupingOut(grouping, keys) {
+  const levels = grouping.levels?.length ? grouping.levels : groupingLevels(grouping);
+  const within = grouping.withinGroup || 'country-region-name';
+  const refs = [...new Set([...levels, within].filter(isFieldRef))];
+  return {
+    levels,
+    collapse_single_group: grouping.collapseSingle !== false,
+    within_group: within,
+    ...(refs.length ? { own_fields: Object.fromEntries(refs.map((ref) => [ref, keys.get(ref)?.name ?? null])) } : {}),
+  };
 }
 
 const entryOut = (e) => ({
@@ -117,7 +134,8 @@ registerTool({
     'One wine list in full: entries (wine, vintage, bottle size, bottle price, by-glass price, live cellar stock ' +
     'and last_bottle) grouped exactly as the menu renders them — custom-mode sections by title, auto-mode ' +
     'headings by their path (e.g. "Red Wines › Italy › Piedmont", from the list\'s grouping levels) — plus the ' +
-    'grouping, the glass-pricing rule, currency and whether prices are hidden on the shared menu. Publishing, ' +
+    'grouping, the glass-pricing rule, currency and whether prices are hidden on the shared menu. A list that uses ' +
+    'the user\'s own data fields has their values per entry in own_fields. Publishing, ' +
     'share links, branding, grouping and PDF layout are managed in the app, not over MCP.',
   scope: 'read',
   annotations: { readOnlyHint: true, openWorldHint: false },
@@ -128,7 +146,14 @@ registerTool({
 
     // Wine names and stock come from the list's cellar, keyed like the
     // renderer; an entry whose wine is gone keeps its bare wine_id.
-    const wineMap = await loadWineMap(list);
+    const [wineMap, ownFields] = await Promise.all([loadWineMap(list), loadOwnFields(list)]);
+    const lang = list.language || 'en';
+    // { "<field name>": the value(s) as the menu prints them }, for the fields the list uses.
+    const ownFieldsOf = (key) => {
+      const values = ownFields.values.get(key);
+      const texts = [...ownFields.keys].map(([ref, k]) => [k.name, valuesText(k, values?.[keyIdOf(ref)], lang)]).filter(([, text]) => text);
+      return texts.length ? { own_fields: Object.fromEntries(texts) } : {};
+    };
     const liveEntry = (e) => {
       const info = wineMap.get(entryKey(e));
       const out = entryOut(info
@@ -137,6 +162,7 @@ registerTool({
       if (info) {
         out.stock = info.stock;
         out.last_bottle = info.stock === 1;
+        Object.assign(out, ownFieldsOf(entryKey(e)));
       }
       return out;
     };
@@ -154,7 +180,8 @@ registerTool({
       // curator's: every entry is listed here, with its stock alongside.
       const rendered = buildSections(
         { ...list, layout: { ...(list.layout || {}), hideOutOfStock: false, glassSectionFirst: false } },
-        wineMap
+        wineMap,
+        ownFields
       );
       // First entry wins on a duplicated key, matching what the renderer shows first
       const byKey = new Map();
@@ -176,11 +203,7 @@ registerTool({
       }
       const unresolved = (list.autoGroupEntries || []).filter((e) => !seen.has(entryKey(e)));
       if (unresolved.length) groups.push({ section: null, entries: unresolved.map(liveEntry) });
-      grouping = {
-        levels: groupingLevels(list.autoGrouping || {}),
-        collapse_single_group: list.autoGrouping?.collapseSingle !== false,
-        within_group: list.autoGrouping?.withinGroup || 'country-region-name',
-      };
+      grouping = groupingOut(list.autoGrouping || {}, ownFields.keys);
     }
 
     const data = {

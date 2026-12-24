@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { entryKey } = require('./wineListData');
 const { localizedName } = require('../utils/localizedName');
+const { NO_OWN_FIELDS, isFieldRef, isHeadingKey, shownFields, fieldGroups, compareByField } = require('../utils/wineListFields');
 
 // Page dimensions (points, 72pt = 1 inch)
 const PAGE_SIZES = {
@@ -102,17 +103,27 @@ const DEFAULT_TYPE_ORDER = ['sparkling', 'white', 'rosé', 'red', 'dessert', 'fo
 /**
  * The grouping levels in force for an auto-mode list: the explicit `levels`
  * (unknown fields and repeats dropped, capped at three) or, for lists saved
- * before nested grouping existed, the single legacy `groupBy`.
+ * before nested grouping existed, the single legacy `groupBy`. One of the
+ * list owner's own fields counts when `ownKeys` (reference → key) has it and
+ * its type can be a heading; without `ownKeys` none does.
  */
-function groupingLevels(grouping = {}) {
+function groupingLevels(grouping = {}, ownKeys = NO_OWN_FIELDS.keys) {
   const wanted = Array.isArray(grouping.levels) && grouping.levels.length
     ? grouping.levels
     : [grouping.groupBy || 'type'];
   const out = [];
   for (const level of wanted) {
-    if (LEVEL_FIELDS.includes(level) && !out.includes(level)) out.push(level);
+    const known = LEVEL_FIELDS.includes(level) || isHeadingKey(ownKeys.get(level));
+    if (known && !out.includes(level)) out.push(level);
   }
   return out.length ? out.slice(0, MAX_LEVELS) : ['type'];
+}
+
+const DEFAULT_SORT = 'country-region-name';
+
+/** The sort in force under the deepest heading: an own field the owner no longer has falls back to the default. */
+function sortInForce(withinGroup, ownKeys) {
+  return isFieldRef(withinGroup) && !ownKeys.has(withinGroup) ? DEFAULT_SORT : withinGroup;
 }
 
 // A wine missing the field of a nested level falls back up the geography —
@@ -159,11 +170,19 @@ function orderedGroups(wines, level, typeOrder, parentKey) {
  * wines sit only under the deepest heading of their branch — a heading that
  * only introduces deeper headings has an empty `wines`. Custom-mode sections
  * and the by-the-glass lead section are always level 0.
+ *
+ * `ownFields` ({ keys, values }, wineListFieldValues.loadOwnFields) carries the
+ * list owner's own data fields the list uses; without it they are left out. A
+ * wine then has `fieldsBefore` / `fieldsBelow`, the printed texts of the
+ * fields the list shows on it, each only when there is one.
+ *
+ * Twin: buildSections in frontend/src/utils/wineListSections.js. Both are held
+ * to wineListSections.fixture.json.
  */
-function buildSections(wineList, wineMap) {
+function buildSections(wineList, wineMap, ownFields = NO_OWN_FIELDS) {
   const sections = wineList.structureMode === 'custom'
-    ? buildCustomSections(wineList, wineMap)
-    : buildAutoSections(wineList, wineMap);
+    ? buildCustomSections(wineList, wineMap, ownFields)
+    : buildAutoSections(wineList, wineMap, ownFields);
 
   // Optional lead section gathering everything served by the glass — the
   // standard format on restaurant lists. Wines stay in their regular
@@ -195,13 +214,14 @@ function buildSections(wineList, wineMap) {
 // `lang` is the LIST's language: country and region print in it where the
 // taxonomy row carries that name, else the canonical name (Toskana, but
 // Bordeaux stays Bordeaux).
-function resolveEntry(entry, wineMap, layout = {}, lang = 'en') {
+function resolveEntry(entry, wineMap, layout = {}, lang = 'en', ownFields = NO_OWN_FIELDS) {
   const key = entryKey(entry);
   const info = wineMap.get(key);
   if (!info) return null; // wine no longer in the registry
   if (layout.hideOutOfStock && info.stock === 0) return null;
 
   const wine = info.wine;
+  const fieldValues = ownFields.values.get(key);
   return {
     key,
     name: wine.name || 'Unknown Wine',
@@ -228,16 +248,18 @@ function resolveEntry(entry, wineMap, layout = {}, lang = 'en') {
     sortOrder: entry.sortOrder || 0,
     stock: info.stock,
     wineDefinitionId: wine._id?.toString(),
+    // Raw values for grouping and sorting; only the two texts are for showing.
+    ...(fieldValues ? { fieldValues, ...shownFields(layout.wineFields, ownFields.keys, fieldValues, lang) } : {}),
   };
 }
 
-function buildCustomSections(wineList, wineMap) {
+function buildCustomSections(wineList, wineMap, ownFields) {
   const layout = wineList.layout || {};
   const sorted = [...(wineList.sections || [])].sort((a, b) => a.sortOrder - b.sortOrder);
 
   return sorted.map(section => {
     const wines = (section.entries || [])
-      .map(e => resolveEntry(e, wineMap, layout, wineList.language || 'en'))
+      .map(e => resolveEntry(e, wineMap, layout, wineList.language || 'en', ownFields))
       .filter(Boolean)
       .sort((a, b) => a.sortOrder - b.sortOrder);
 
@@ -253,18 +275,27 @@ function buildCustomSections(wineList, wineMap) {
  * `collapseSingle` off. The top level is never skipped: a list of only reds
  * still says "Red Wines".
  */
-function buildAutoSections(wineList, wineMap) {
+function buildAutoSections(wineList, wineMap, ownFields) {
   const layout = wineList.layout || {};
   const grouping = wineList.autoGrouping || {};
-  const levels = groupingLevels(grouping);
+  const levels = groupingLevels(grouping, ownFields.keys);
   const typeOrder = grouping.typeOrder || DEFAULT_TYPE_ORDER;
   const collapse = grouping.collapseSingle !== false;
-  const sortFn = getSortFn(grouping.withinGroup || 'country-region-name');
   const lang = wineList.language || 'en';
+  const sort = sortInForce(grouping.withinGroup || DEFAULT_SORT, ownFields.keys);
+  const sortFn = isFieldRef(sort)
+    ? compareByField(sort, ownFields.keys.get(sort), lang, getSortFn(DEFAULT_SORT))
+    : getSortFn(sort);
 
   const wines = (wineList.autoGroupEntries || [])
-    .map(e => resolveEntry(e, wineMap, layout, wineList.language || 'en'))
+    .map(e => resolveEntry(e, wineMap, layout, lang, ownFields))
     .filter(Boolean);
+
+  const groupsOf = (subset, level, parentKey) => {
+    if (!isFieldRef(level)) return orderedGroups(subset, level, typeOrder, parentKey);
+    const order = (grouping.headingOrder || []).find(o => o.field === level)?.values;
+    return fieldGroups(subset, level, ownFields.keys.get(level), order, lang, formatTypeTitle('other', lang));
+  };
 
   const out = [];
   // `depth` indexes `levels`; `level` is the rendered heading depth, which
@@ -274,14 +305,14 @@ function buildAutoSections(wineList, wineMap) {
       parent.wines = [...subset].sort(sortFn);
       return;
     }
-    const groups = orderedGroups(subset, levels[depth], typeOrder, parentKey);
+    const groups = groupsOf(subset, levels[depth], parentKey);
     if (collapse && depth > 0 && groups.length === 1) {
       walk(subset, depth + 1, level, parent, parentKey);
       return;
     }
     for (const group of groups) {
       const section = {
-        title: levels[depth] === 'type' ? formatTypeTitle(group.key, lang) : group.key,
+        title: group.title ?? (levels[depth] === 'type' ? formatTypeTitle(group.key, lang) : group.key),
         level,
         wines: [],
       };
@@ -330,7 +361,7 @@ function formatTypeTitle(type, lang = 'en') {
  *
  * @param {Object} wineList - WineList document
  * @param {Map<string, Object>} wineMap - Map from wineListData.loadWineMap
- * @param {Object} [opts] - Optional: { publicUrl } for QR code
+ * @param {Object} [opts] - Optional: { publicUrl } for QR code, { ownFields } as buildSections
  * @returns {Promise<PDFDocument>} - A PDFKit document (readable stream)
  */
 async function generateWineListPdf(wineList, wineMap, opts = {}) {
@@ -371,33 +402,37 @@ async function generateWineListPdf(wineList, wineMap, opts = {}) {
     bufferPages: true,
   });
 
-  const sections = buildSections(wineList, wineMap);
+  const ownFields = opts.ownFields || NO_OWN_FIELDS;
+  const sections = buildSections(wineList, wineMap, ownFields);
   const hidePrices = !!layout.hidePrices;
   const newPageEachSection = !!layout.newPageEachSection;
   const continuedLabel = CONTINUED_LABEL[lang] || CONTINUED_LABEL.en;
   // The legacy single-level "type, then country — region" run-in sub-headers
   // only make sense when there is no nested heading doing that job.
-  const levelsInForce = wineList.structureMode === 'auto' ? groupingLevels(wineList.autoGrouping || {}) : [];
+  const levelsInForce = wineList.structureMode === 'auto' ? groupingLevels(wineList.autoGrouping || {}, ownFields.keys) : [];
   const legacySubHeaders = levelsInForce.length === 1 && levelsInForce[0] === 'type' &&
-    wineList.autoGrouping?.withinGroup === 'country-region-name';
+    sortInForce(wineList.autoGrouping?.withinGroup, ownFields.keys) === DEFAULT_SORT;
   let anyLastBottle = false;
   // A heading stack (type › country › region) breaks the page as ONE unit
   // so no heading is ever orphaned at the foot of a page. Heading heights
   // are measured with the font renderHeading uses plus its spacing; the
-  // first entry is renderWineEntry's tallest advance.
+  // first entry gets the room of an entry with two lines, or its own height
+  // when the owner's fields make it taller.
   const FIRST_ENTRY_HEIGHT = 26;
-  const headingHeight = (section) => {
+  const headingTitle = (section, continued) => (continued ? `${section.title} (${continuedLabel})` : section.title);
+  const headingHeight = (section, { continued = false } = {}) => {
     const level = section.level || 0;
+    const title = String(headingTitle(section, continued));
     if (level === 0) {
       doc.font(fontBold).fontSize(13);
-      return doc.heightOfString(String(section.title).toUpperCase(), { width: contentWidth }) + 30;
+      return doc.heightOfString(title.toUpperCase(), { width: contentWidth }) + 30;
     }
     if (level === 1) {
       doc.font(fontBold).fontSize(10.5);
-      return doc.heightOfString(String(section.title), { width: contentWidth - 10 }) + 12;
+      return doc.heightOfString(title, { width: contentWidth - 10 }) + 12;
     }
     doc.font(fontItalic).fontSize(9);
-    return doc.heightOfString(String(section.title), { width: contentWidth - 20 }) + 8;
+    return doc.heightOfString(title, { width: contentWidth - 20 }) + 8;
   };
   // Content must stay above this line: everything written below the bottom
   // margin makes PDFKit open a new page by itself.
@@ -405,7 +440,7 @@ async function generateWineListPdf(wineList, wineMap, opts = {}) {
 
   const renderHeading = (section, { first = false, continued = false } = {}) => {
     const level = section.level || 0;
-    const title = continued ? `${section.title} (${continuedLabel})` : section.title;
+    const title = headingTitle(section, continued);
     if (level === 0) {
       doc.moveDown(first ? 0.5 : 1.2);
       doc.font(fontBold).fontSize(13).fillColor(scheme.accent);
@@ -437,6 +472,11 @@ async function generateWineListPdf(wineList, wineMap, opts = {}) {
     stack.forEach((s, idx) => renderHeading(s, { first: idx === 0, continued: true }));
   };
 
+  const entryStyle = {
+    margin, contentWidth, font, fontBold, fontItalic,
+    scheme, currencySymbol, glassLabel, hidePrices, lang,
+  };
+
   // --- Header ---
   renderHeader(doc, branding, scheme, fontBold, fontItalic, contentWidth, margin, qrBuffer);
 
@@ -455,11 +495,16 @@ async function generateWineListPdf(wineList, wineMap, opts = {}) {
       // Room for this heading, the deeper headings that follow it before the
       // first wine, and that wine — else start a new page here. Heights are
       // MEASURED (a long title wraps), not guessed.
-      let need = headingHeight(section) + FIRST_ENTRY_HEIGHT;
-      for (let k = i + 1; k < sections.length && (sections[k].level || 0) > level && !section.wines.length; k++) {
-        need += headingHeight(sections[k]);
-        if (sections[k].wines.length) break;
-      }
+      let last = i;
+      while (!sections[last].wines.length && (sections[last + 1]?.level || 0) > level) last++;
+      const [firstWine] = sections[last].wines;
+      // The wine before the headings: renderHeading's spacing goes by the font
+      // that was measured with last.
+      let need = Math.max(FIRST_ENTRY_HEIGHT, firstWine ? entryLayout(doc, firstWine, entryStyle).height : 0);
+      for (let k = i; k <= last; k++) need += headingHeight(sections[k]);
+      // Headings and a wine that together need more than a page has cannot be
+      // kept whole; they start on an empty page without asking for another.
+      need = Math.min(need, bottomLimit - margin);
       if (doc.y > bottomLimit - Math.max(need, level === 0 ? 80 : 0)) {
         breakPage({ repeatHeadings: level > 0 });
       }
@@ -479,12 +524,16 @@ async function generateWineListPdf(wineList, wineMap, opts = {}) {
         if (sub === lastSubHeader) sub = null;
       }
 
-      // An entry is never split: name + price line, and the producer/grape
-      // line under it, move to the next page together (with a pending
-      // run-in sub-header, which would otherwise be orphaned).
-      const need = entryHeight(wine, lang) + (sub ? 20 : 0);
+      // An entry is never split: name + price line, and the lines under it,
+      // move to the next page together (with a pending run-in sub-header,
+      // which would otherwise be orphaned). The headings are repeated above
+      // it unless they leave it too little room there.
+      const box = entryLayout(doc, wine, entryStyle);
+      const need = box.height + (sub ? 20 : 0);
       if (doc.y + need > bottomLimit) {
-        breakPage({ repeatHeadings: true });
+        const repeatHeadings = box.height <= FIRST_ENTRY_HEIGHT ||
+          margin + stack.reduce((sum, s) => sum + headingHeight(s, { continued: true }), 0) + 20 + need <= bottomLimit;
+        breakPage({ repeatHeadings });
         lastSubHeader = null;
         if (legacySubHeaders && !section.isGlassSection) {
           sub = wine.region ? `${wine.country} — ${wine.region}` : wine.country;
@@ -499,10 +548,7 @@ async function generateWineListPdf(wineList, wineMap, opts = {}) {
         doc.moveDown(0.2);
       }
 
-      renderWineEntry(doc, wine, {
-        margin, contentWidth, font, fontBold, fontItalic,
-        scheme, currencySymbol, glassLabel, hidePrices, lang,
-      });
+      renderWineEntry(doc, wine, box, entryStyle);
     }
   }
 
@@ -545,8 +591,7 @@ async function generateWineListPdf(wineList, wineMap, opts = {}) {
 
 /**
  * The smaller second line of an entry: producer — region · grapes · bottle
- * count. One helper for the renderer and for entryHeight, so the page-break
- * check measures exactly what is printed.
+ * count.
  */
 function entryDetails(wine, lang = 'en') {
   const grapes = (wine.grapes || []).slice(0, 3).join(', ');
@@ -555,9 +600,108 @@ function entryDetails(wine, lang = 'en') {
   return [producerRegion, grapes, count].filter(Boolean).join(' · ');
 }
 
-/** Height renderWineEntry will use for a wine (see its final `doc.y` line). */
-function entryHeight(wine, lang = 'en') {
-  return entryDetails(wine, lang) ? 26 : 15;
+/** The first line of an entry: name, vintage and a bottle size that is not the usual one. */
+function entryName(wine) {
+  const vintage = wine.vintage && wine.vintage !== 'NV' ? wine.vintage : 'NV';
+  const sizeSuffix = wine.bottleSize && wine.bottleSize !== '750ml' ? ` (${wine.bottleSize})` : '';
+  // The last-bottle asterisk is explained by a legend under the last section
+  return `${wine.name}, ${vintage}${sizeSuffix}${wine.lastBottle ? ' *' : ''}`;
+}
+
+const ENTRY_INDENT = 20;
+const PRICE_COLUMN = 100;
+// What the owner's fields may take of a page. One value of the longest text a
+// field holds fits; several long values joined are cut with "…", so that an
+// entry always fits on a page of its own.
+const MAX_BEFORE_LINES = 4;
+const MAX_BELOW_LINES = 12;
+
+/**
+ * Break a text without line breaks into lines of at most `width` in the
+ * current font; past `maxLines` the last line ends in "…". The lines are
+ * printed as they are, so they are measured once: PDFKit's own wrapping would
+ * do the work twice, on a public page, for up to 500 wines with long texts.
+ */
+function wrapLines(doc, text, width, maxLines) {
+  const space = doc.widthOfString(' ');
+  const lines = [];
+  let line = '';
+  let used = 0;
+  for (let word of text.split(' ')) {
+    let wordWidth = doc.widthOfString(word);
+    if (line && used + space + wordWidth <= width) {
+      line += ` ${word}`;
+      used += space + wordWidth;
+      continue;
+    }
+    if (line) lines.push(line);
+    // A word wider than a line is cut where the line ends.
+    while (wordWidth > width) {
+      let n = Math.max(1, Math.floor((word.length * width) / wordWidth));
+      while (n > 1 && doc.widthOfString(word.slice(0, n)) > width) n--;
+      lines.push(word.slice(0, n));
+      word = word.slice(n);
+      wordWidth = doc.widthOfString(word);
+    }
+    line = word;
+    used = wordWidth;
+    if (lines.length > maxLines) break;
+  }
+  if (line) lines.push(line);
+  if (lines.length > maxLines) {
+    let last = lines[maxLines - 1];
+    while (last && doc.widthOfString(`${last}…`) > width) last = last.slice(0, -1).trimEnd();
+    lines.splice(maxLines - 1, lines.length, `${last}…`);
+  }
+  return lines;
+}
+
+/**
+ * Where the parts of an entry go, from its top left corner, and how tall it
+ * is. Both the page-break check and renderWineEntry use this one answer, so
+ * what is measured is what is printed.
+ *
+ * An entry without own fields has fixed positions. With them every line is
+ * measured: `before` stands left of the name, or above it when it is too long
+ * for that, and each text in `below` follows the producer line, wrapped.
+ * `before` and `below` are lines to print: [{ text, y }].
+ */
+function entryLayout(doc, wine, { contentWidth, fontBold, fontItalic, lang }) {
+  const details = entryDetails(wine, lang);
+  const width = contentWidth - ENTRY_INDENT;
+  const nameColumn = width - PRICE_COLUMN;
+  const box = { details, width, nameX: 0, nameY: 0, nameWidth: nameColumn, detailsY: 13, before: [], below: [], height: details ? 26 : 15 };
+  if (!wine.fieldsBefore && !wine.fieldsBelow) return box;
+
+  doc.font(fontBold).fontSize(9.5);
+  if (wine.fieldsBefore) {
+    const text = wine.fieldsBefore.join(' · ');
+    const textWidth = doc.widthOfString(text);
+    if (textWidth <= nameColumn * 0.4) {
+      box.before.push({ text, y: 0 });
+      box.nameX = textWidth + 8;
+      box.nameWidth = nameColumn - box.nameX;
+    } else {
+      const lineHeight = doc.currentLineHeight(true);
+      box.before = wrapLines(doc, text, nameColumn, MAX_BEFORE_LINES).map((line, i) => ({ text: line, y: i * lineHeight }));
+      box.nameY = box.before.length * lineHeight;
+    }
+  }
+  let y = box.nameY + doc.heightOfString(entryName(wine), { width: box.nameWidth }) + 2;
+
+  doc.font(fontItalic).fontSize(8);
+  box.detailsY = y;
+  if (details) y += doc.heightOfString(details, { width }) + 1;
+  const lineHeight = doc.currentLineHeight(true);
+  for (const text of wine.fieldsBelow || []) {
+    for (const line of wrapLines(doc, text, width, MAX_BELOW_LINES)) {
+      box.below.push({ text: line, y });
+      y += lineHeight;
+    }
+    y += 1;
+  }
+  box.height = y + 3;
+  return box;
 }
 
 /** "CHF 16", "zł 160", "Fr. 16" but "$16": a space after a symbol ending in a letter (any script) or a dot, none after a sign. */
@@ -614,22 +758,21 @@ function renderHeader(doc, branding, scheme, fontBold, fontItalic, contentWidth,
   doc.moveDown(0.3);
 }
 
-function renderWineEntry(doc, wine, opts) {
-  const { margin, contentWidth, font, fontBold, fontItalic, scheme, currencySymbol, glassLabel, hidePrices, lang } = opts;
-  const indent = margin + 20;
-  const priceColWidth = 100;
-  const nameColWidth = contentWidth - 20 - priceColWidth;
+/** Print one entry at doc.y and move past it. `box` is entryLayout's answer for the same wine and style. */
+function renderWineEntry(doc, wine, box, style) {
+  const { margin, contentWidth, font, fontBold, fontItalic, scheme, currencySymbol, glassLabel, hidePrices } = style;
+  const indent = margin + ENTRY_INDENT;
+  const priceColWidth = PRICE_COLUMN;
+  const displayName = entryName(wine);
 
-  const vintage = wine.vintage && wine.vintage !== 'NV' ? wine.vintage : 'NV';
-  // Non-standard formats (magnums, halves) are listed explicitly
-  const sizeSuffix = wine.bottleSize && wine.bottleSize !== '750ml' ? ` (${wine.bottleSize})` : '';
-  // The last-bottle asterisk is explained by a legend under the last section
-  const displayName = `${wine.name}, ${vintage}${sizeSuffix}${wine.lastBottle ? ' *' : ''}`;
+  const top = doc.y;
+  const y = top + box.nameY;
 
-  const y = doc.y;
+  if (box.before.length) doc.font(fontBold).fontSize(9.5).fillColor(scheme.accent);
+  for (const line of box.before) doc.text(line.text, indent, top + line.y, { lineBreak: false });
 
   doc.font(fontBold).fontSize(9.5).fillColor(scheme.text);
-  doc.text(displayName, indent, y, { width: nameColWidth, lineBreak: false });
+  doc.text(displayName, indent + box.nameX, y, { width: box.nameWidth, lineBreak: false });
 
   // A wine can be glass-only (no bottle price known) — render whichever
   // prices exist rather than gating the glass price on the bottle price.
@@ -648,8 +791,8 @@ function renderWineEntry(doc, wine, opts) {
       width: priceColWidth, align: 'right', lineBreak: false,
     });
 
-    const nameW = Math.min(doc.widthOfString(displayName, { font: fontBold, fontSize: 9.5 }), nameColWidth);
-    const dotsStart = indent + nameW + 4;
+    const nameW = Math.min(doc.widthOfString(displayName, { font: fontBold, fontSize: 9.5 }), box.nameWidth);
+    const dotsStart = indent + box.nameX + nameW + 4;
     const dotsEnd = margin + contentWidth - priceColWidth - 4;
     if (dotsEnd > dotsStart + 8) {
       doc.font(font).fontSize(7).fillColor(scheme.line);
@@ -662,13 +805,11 @@ function renderWineEntry(doc, wine, opts) {
     }
   }
 
-  const details = entryDetails(wine, lang);
-  if (details) {
-    doc.font(fontItalic).fontSize(8).fillColor(scheme.subheading);
-    doc.text(details, indent, y + 13, { width: nameColWidth + priceColWidth, lineBreak: false });
-  }
+  if (box.details || box.below.length) doc.font(fontItalic).fontSize(8).fillColor(scheme.subheading);
+  if (box.details) doc.text(box.details, indent, top + box.detailsY, { width: box.width, lineBreak: false });
+  for (const line of box.below) doc.text(line.text, indent, top + line.y, { lineBreak: false });
 
-  doc.y = y + (details ? 26 : 15);
+  doc.y = top + box.height;
 }
 
 module.exports = {

@@ -69,3 +69,55 @@ describe('layout and grouping text is bounded', () => {
     expect(Object.keys(tooMany.errors)).toEqual(['autoGrouping.typeOrder']);
   });
 });
+
+// The owner's own data fields: only the form of a reference is checked here. A
+// field that is gone, or is someone else's, is left out when a list is rendered.
+describe('references to the owner\'s own fields', () => {
+  const [A, B, C, D] = ['a', 'b', 'c', 'd'].map((x) => `personal.${x.repeat(24)}`);
+  const list = (over = {}) => new WineList({ cellar: '5a'.repeat(12), user: '5b'.repeat(12), name: 'Menu', ...over });
+  const errorsOf = (over) => Object.keys(list(over).validateSync()?.errors || {});
+
+  test('a level, the sort, a heading order and a field on the wine take one, beside the built-in values', () => {
+    expect(errorsOf({
+      autoGrouping: { levels: ['type', A, 'country'], withinGroup: B, headingOrder: [{ field: A, values: ['One', 'Two'] }] },
+      layout: { wineFields: [{ field: A, place: 'before' }, { field: B, place: 'below' }] },
+    })).toEqual([]);
+    expect(errorsOf({ autoGrouping: { levels: ['appellation'], withinGroup: 'price-desc' } })).toEqual([]);
+  });
+
+  test('anything else is refused, in each of the four places', () => {
+    for (const bad of ['personal.', `personal.${'g'.repeat(24)}`, `personal.${'A'.repeat(24)}`, `${A}0`, 'a'.repeat(24), `registry.${'a'.repeat(24)}`, 'colour']) {
+      expect(errorsOf({ autoGrouping: { levels: [bad] } })).toEqual(['autoGrouping.levels.0']);
+      expect(errorsOf({ autoGrouping: { withinGroup: bad } })).toEqual(['autoGrouping.withinGroup']);
+      expect(errorsOf({ autoGrouping: { headingOrder: [{ field: bad }] } })).toContain('autoGrouping.headingOrder.0.field');
+      expect(errorsOf({ layout: { wineFields: [{ field: bad, place: 'below' }] } })).toContain('layout.wineFields.0.field');
+    }
+    // A built-in level has no heading order of its own and is no field to show.
+    expect(errorsOf({ autoGrouping: { headingOrder: [{ field: 'country' }] } })).toContain('autoGrouping.headingOrder.0.field');
+    expect(errorsOf({ layout: { wineFields: [{ field: 'country', place: 'below' }] } })).toContain('layout.wineFields.0.field');
+    expect(errorsOf({ layout: { wineFields: [{ field: A, place: 'above' }] } })).toContain('layout.wineFields.0.place');
+  });
+
+  test('at most three of each, no field twice; a heading order is bounded', () => {
+    const show = (...fields) => ({ layout: { wineFields: fields.map((field) => ({ field, place: 'below' })) } });
+    const order = (...fields) => ({ autoGrouping: { headingOrder: fields.map((field) => ({ field, values: [] })) } });
+    expect(errorsOf(show(A, B, C))).toEqual([]);
+    expect(errorsOf(show(A, B, C, D))).toEqual(['layout.wineFields']);
+    expect(errorsOf(show(A, A))).toEqual(['layout.wineFields']);
+    expect(errorsOf(order(A, B, C))).toEqual([]);
+    expect(errorsOf(order(A, B, C, D))).toEqual(['autoGrouping.headingOrder']);
+    expect(errorsOf(order(A, A))).toEqual(['autoGrouping.headingOrder']);
+    expect(errorsOf({ autoGrouping: { levels: [A, A] } })).toEqual(['autoGrouping.levels']);
+
+    const values = (n, text = 'x') => ({ autoGrouping: { headingOrder: [{ field: A, values: Array.from({ length: n }, () => text) }] } });
+    expect(errorsOf(values(200, 'x'.repeat(500)))).toEqual([]);
+    expect(errorsOf(values(201))).toContain('autoGrouping.headingOrder.0.values');
+    expect(errorsOf(values(1, 'x'.repeat(501)))).toContain('autoGrouping.headingOrder.0.values.0');
+  });
+
+  test('a list saved without them reads as one that uses none', () => {
+    const doc = list({ autoGrouping: { groupBy: 'country' } });
+    expect(doc.validateSync()).toBeUndefined();
+    expect(doc.toObject()).toMatchObject({ autoGrouping: { headingOrder: [] }, layout: { wineFields: [] } });
+  });
+});
