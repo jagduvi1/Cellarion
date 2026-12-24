@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { render, screen, within, fireEvent, waitFor, act } from '@testing-library/react';
 
 // Settings → Build an add-on. Registering, editing, a new secret and removing
@@ -97,6 +100,18 @@ describe('the gate', () => {
     expect(container).toBeEmptyDOMElement();
     expect(apiFetch).not.toHaveBeenCalled();
   });
+});
+
+test('the card leads to the chapter for builders, in a tab beside the form', async () => {
+  renderWith({ 'GET /api/add-ons': () => listOf() });
+  await screen.findByText('You have no add-ons yet.');
+  const link = screen.getByRole('link', { name: 'Read how to build an add-on' });
+  expect(link).toHaveAttribute('target', '_blank');
+  const [page, anchor] = link.getAttribute('href').split('#section/');
+  expect(page).toBe('/developers');
+  // The viewer names a section after its heading, with a - for each space.
+  const guide = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../backend/src/openapi/guide.js'), 'utf8');
+  expect(guide.match(/^## .+$/gm).map((heading) => heading.slice(3).replaceAll(' ', '-'))).toContain(anchor);
 });
 
 describe('the list', () => {

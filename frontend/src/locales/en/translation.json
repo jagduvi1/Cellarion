@@ -673,6 +673,7 @@
     "addOns": {
       "title": "Build an add-on",
       "hint": "Do you build an app or a service that does something extra with Cellarion? Register it here as an add-on. Members see what it may do and choose for themselves whether to connect it.",
+      "guideLink": "Read how to build an add-on",
       "empty": "You have no add-ons yet.",
       "registerBtn": "Register add-on",
       "registering": "Registering…",
