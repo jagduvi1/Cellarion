@@ -196,6 +196,7 @@ const sections = [
       'Share a cellar: open the cellar and tap ⋮ → Share. Invite someone by email as Viewer (can browse bottles and racks) or Editor (can also add and remove bottles). Only the cellar owner can share.',
       'Share a bottle: on any bottle page, tap the share icon to send a direct link to someone.',
       '"Make owner" hands the whole cellar, with its bottles and racks, to someone you share it with. You stay on as an editor, but you cannot take it back.',
+      'A wine list you published stays online when you hand its cellar over: unpublish it first, or the new owner can do it on the cellar\'s Wine Lists page.',
     ],
     tourId: 'share-cellar',
   },

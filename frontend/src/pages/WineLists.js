@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { getWineLists, createWineList, deleteWineList, duplicateWineList } from '../api/wineLists';
 import { getCurrencySymbol } from '../config/currencies';
 import Modal from '../components/Modal';
+import FormerOwnerLists from '../components/wineList/FormerOwnerLists';
 import './WineLists.css';
 import { formatDate } from '../utils/appLocale';
 
@@ -190,6 +191,8 @@ function WineLists() {
           ))}
         </div>
       )}
+
+      <FormerOwnerLists cellarId={cellarId} />
 
       {deleteTarget && (
         <Modal title={t('wineLists.deleteTitle')} onClose={() => setDeleteTarget(null)}>

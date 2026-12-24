@@ -1,4 +1,5 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import en from '../locales/en/translation.json';
 
 // Every visible string goes through t(): the mock returns the key (plus any
 // variables), so English left in the markup would show up as itself.
@@ -39,6 +40,19 @@ describe('ShareCellarModal in the person\'s language', () => {
     expect(screen.getByLabelText('shareCellar.removeLabel:{"name":"kari"}').textContent.trim()).toBe('shareCellar.remove');
     expect(screen.getByLabelText('shareCellar.transferLabel:{"name":"kari"}')).toBeTruthy();
     expect(screen.queryByText(/^(Viewer|Editor|Remove|Shared with)$/)).toBeNull();
+  });
+
+  it('says, before a cellar is given away, that published wine lists stay online', async () => {
+    apiFetch.mockResolvedValueOnce(json(200, { members: MEMBERS }));
+    render(<ShareCellarModal cellarId="c1" cellarName="Home" onClose={() => {}} />);
+    fireEvent.click(await screen.findByLabelText('shareCellar.transferLabel:{"name":"kari"}'));
+
+    const warning = screen.getByText(/shareCellar\.transferWarning/);
+    const wineLists = screen.getByText('shareCellar.transferWineLists');
+    const confirm = screen.getByRole('button', { name: 'shareCellar.transferConfirm' });
+    expect(warning.compareDocumentPosition(wineLists)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(wineLists.compareDocumentPosition(confirm)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(en.shareCellar.transferWineLists).toBe('Wine lists you published for it stay online: unpublish them first if you do not want that. Afterwards only the new owner can take them down in the app.');
   });
 
   it('says the cellar is not shared yet with a key', async () => {

@@ -203,6 +203,10 @@ function ShareCellarModal({ cellarId, cellarName, onClose }) {
                             {t('shareCellar.transferExportLink', 'Export this cellar')}
                           </a>
                         </p>
+                        <p className="share-transfer-warning">
+                          {t('shareCellar.transferWineLists',
+                            'Wine lists you published for it stay online: unpublish them first if you do not want that. Afterwards only the new owner can take them down in the app.')}
+                        </p>
                         <div className="share-transfer-actions">
                           <button
                             className="btn-transfer-owner btn-transfer-owner--confirm"

@@ -83,6 +83,19 @@
   flex-shrink: 0;
 }
 
+.former-owner-lists {
+  margin-top: 2rem;
+}
+
+.former-owner-lists h2 {
+  margin-bottom: 0.25rem;
+}
+
+/* No line under the name here, so it sits level with the buttons. */
+.former-owner-lists h3 {
+  margin-bottom: 0;
+}
+
 .create-form {
   margin-bottom: 1.5rem;
   padding: 1.25rem;

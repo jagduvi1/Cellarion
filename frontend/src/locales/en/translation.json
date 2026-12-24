@@ -4529,7 +4529,8 @@
         "summary": "Share cellars with friends or send a link to a specific bottle.",
         "d1": "Share a cellar: open the cellar and tap ⋮ → Share. Invite someone by email as Viewer (can browse bottles and racks) or Editor (can also add and remove bottles). Only the cellar owner can share.",
         "d2": "Share a bottle: on any bottle detail page, click the share icon to send a direct link to someone.",
-        "d3": "\"Make owner\" hands the whole cellar, with its bottles and racks, to someone you share it with. You stay on as an editor, but you cannot take it back."
+        "d3": "\"Make owner\" hands the whole cellar, with its bottles and racks, to someone you share it with. You stay on as an editor, but you cannot take it back.",
+        "d4": "A wine list you published stays online when you hand its cellar over: unpublish it first, or the new owner can do it on the cellar's Wine Lists page."
       },
       "racks": {
         "title": "Racks",
@@ -5441,6 +5442,10 @@
     "pdfUrlLabel": "PDF link",
     "copy": "Copy",
     "unpublish": "Unpublish",
+    "formerOwnerTitle": "Published by the former owner",
+    "formerOwnerDesc": "These lists still show the wines in this cellar to everyone who has the link.",
+    "formerOwnerOpen": "Open",
+    "formerOwnerConfirm": "Take \"{{name}}\" offline? Its link and any printed QR code stop working. Only the person who made the list can change it, and they cannot publish it again while you own the cellar.",
     "tabWines": "Wines",
     "tabPreview": "Preview",
     "tabBranding": "Branding",
@@ -6829,6 +6834,7 @@
     "transferHint": "You can also hand a cellar over entirely: \"Make owner\" transfers it, along with its bottles and racks, to that person. You stay on as an editor — but you cannot take it back.",
     "transferWarning": "You cannot undo this yourself — afterwards only the new owner can transfer it back. Export a copy first if you want your own record of this cellar.",
     "transferExportLink": "Export this cellar",
+    "transferWineLists": "Wine lists you published for it stay online: unpublish them first if you do not want that. Afterwards only the new owner can take them down in the app.",
     "transferCancel": "Cancel"
   },
   "offline": {

@@ -3,6 +3,10 @@ import { JSON_HEADERS } from './apiConstants';
 export const getWineLists = (apiFetch, cellarId) =>
   apiFetch(`/api/wine-lists?cellar=${cellarId}`);
 
+// The published lists somebody else wrote on a cellar the caller owns.
+export const getFormerOwnerWineLists = (apiFetch, cellarId) =>
+  apiFetch(`/api/wine-lists/former-owner?cellar=${cellarId}`);
+
 export const createWineList = (apiFetch, data) =>
   apiFetch('/api/wine-lists', {
     method: 'POST',
