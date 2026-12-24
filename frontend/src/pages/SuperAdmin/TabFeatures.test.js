@@ -2,11 +2,13 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 // SuperAdmin → Feature flags: each flagged feature's state moves between off,
-// beta and everyone without a deploy; the forum thread link is saved on its
+// only me, beta and everyone without a deploy; the forum thread link is saved on its
 // own; the notices the server sent are reported back.
 
 const apiFetch = vi.fn();
-vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ apiFetch }) }));
+const setUser = vi.fn();
+let user;
+vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ apiFetch, user, setUser }) }));
 const getFeatures = vi.fn();
 const saveFeature = vi.fn();
 vi.mock('../../api/admin', () => ({
@@ -24,6 +26,7 @@ const FLAG = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  user = { username: 'root', isSuperAdmin: true, superAdminFeatures: ['otherThing'] };
   getFeatures.mockResolvedValue(json({ optedIn: 4, features: [FLAG] }));
 });
 
@@ -45,6 +48,28 @@ test('moving a flag saves its state and reports who was told', async () => {
   await waitFor(() => expect(saveFeature).toHaveBeenCalledWith(apiFetch, 'vintagePage', { state: 'everyone' }));
   expect(await screen.findByText(/thanked 2 feedback senders/)).toBeInTheDocument();
   expect(getFeatures).toHaveBeenCalledTimes(2); // reloaded after the save
+});
+
+test('"Only me" shows the feature in this app at once, tells nobody, and every other state takes it out again', async () => {
+  const moveTo = async (state) => {
+    saveFeature.mockResolvedValue(json({ feature: { ...FLAG, state }, notified: { announced: 0, thanked: 0 } }));
+    fireEvent.change(screen.getByLabelText('State of One page per wine and vintage'), { target: { value: state } });
+    await waitFor(() => expect(saveFeature).toHaveBeenLastCalledWith(apiFetch, 'vintagePage', { state }));
+    await waitFor(() => expect(setUser).toHaveBeenCalled());
+    return setUser.mock.calls.pop()[0];
+  };
+  const { unmount } = renderTab();
+  await screen.findByText('One page per wine and vintage');
+  expect(screen.getByRole('option', { name: /^Only me/ })).toHaveValue('superadmin');
+  expect(await moveTo('superadmin')).toEqual({ ...user, superAdminFeatures: ['otherThing', 'vintagePage'] });
+  expect(await screen.findByText(/^Saved — One page per wine and vintage is now superadmin$/)).toBeInTheDocument();
+  unmount();
+
+  user = { ...user, superAdminFeatures: ['otherThing', 'vintagePage'] };
+  setUser.mockClear();
+  renderTab();
+  await screen.findByText('One page per wine and vintage');
+  expect(await moveTo('off')).toEqual({ ...user, superAdminFeatures: ['otherThing'] });
 });
 
 test('a forum link typed on one row survives a save on another row', async () => {

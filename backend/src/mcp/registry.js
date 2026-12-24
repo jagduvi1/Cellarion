@@ -12,6 +12,7 @@
 // the tool surface a caller sees is exactly the powers they granted.
 
 const featureFlags = require('../config/featureFlags');
+const { isOpenFor } = require('../services/featureAccess');
 
 const tools = [];
 
@@ -20,7 +21,8 @@ const tools = [];
 // caller is given (toolsForScopes), like a tool the token's scopes do not
 // reach, and its handler refuses to run (whileOpen). From beta on it is there
 // for every caller; who sees the feature's screens is the app's question, and
-// an assistant acts for the member either way.
+// an assistant acts for the member either way. While only the super admin has
+// the feature, that account alone is given its tools (services/featureAccess).
 //
 // The set is built once for each server, so a stateful session keeps the list
 // it was given at initialize until it ends, as it keeps its roles. A flag
@@ -28,19 +30,17 @@ const tools = [];
 // that session too, while the tools of a flag that turns on are listed only
 // to sessions that start after it: a session opened before needs to be
 // opened again.
-const featureOpen = (key) => {
-  const feature = featureFlags.get(key);
-  return Boolean(feature && feature.state !== 'off');
-};
-
-// The handler of a flagged tool: it asks the flag on every call, and while
-// the flag is off answers `unavailable` (mcp/toolUtil fail) without running.
-const whileOpen = (key, handler) => (args, ctx) => {
-  if (featureOpen(key)) return handler(args, ctx);
+const switchedOff = (key) => {
   const message = `The feature "${featureFlags.get(key).title}" is switched off on this server, so this tool does not run. `
     + 'Tell the user; calling it again does not help until the server\'s administrator switches the feature on.';
   return { isError: true, content: [{ type: 'text', text: JSON.stringify({ error: { code: 'unavailable', message } }) }] };
 };
+
+// The handler of a flagged tool: it asks on every call whether the feature is
+// open to the caller, and where it is not answers `unavailable` (mcp/toolUtil
+// fail) without running.
+const whileOpen = (key, handler) => async (args, ctx) => (
+  await isOpenFor(key, ctx?.user?.id) ? handler(args, ctx) : switchedOff(key));
 
 /**
  * Deprecation marker (docs/mcp-versioning.md): a deprecated tool/resource/
@@ -134,22 +134,27 @@ function scopeSatisfies(tokenScopes, required) {
  * initialize — which is why the admin role-change route calls
  * eventBus.dropUser to tear live sessions down; without that event a role
  * change would only apply at the session's TTL (≤2h).
+ *
+ * `isOpen` says which flagged features are open to the caller: mcp/server passes
+ * what it learned about them (services/featureAccess openFeaturesFor). Left out,
+ * it is what is open to anybody.
  */
-function toolsForScopes(tokenScopes, roles = []) {
+function toolsForScopes(tokenScopes, roles = [], isOpen = featureFlags.isOpen) {
   return tools.filter((t) => {
     if (!scopeSatisfies(tokenScopes, t.scope)) return false;
     if (t.requireRole && !t.requireRole.some((r) => roles.includes(r))) return false;
-    if (t.feature && !featureOpen(t.feature)) return false;
+    if (t.feature && !isOpen(t.feature)) return false;
     return true;
   });
 }
 
 /**
  * What a client is told about a tool now: its description, and what it has to
- * say about a flagged feature only while that is on. For mcp/server.js.
+ * say about a flagged feature only while that is open to the caller (`isOpen`
+ * as in toolsForScopes). For mcp/server.js.
  */
-function describedNow(tool) {
-  const more = Object.entries(tool.featureText || {}).filter(([key]) => featureOpen(key)).map(([, text]) => text);
+function describedNow(tool, isOpen = featureFlags.isOpen) {
+  const more = Object.entries(tool.featureText || {}).filter(([key]) => isOpen(key)).map(([, text]) => text);
   return [tool.description, ...more].join(' ');
 }
 

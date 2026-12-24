@@ -288,7 +288,7 @@ router.get('/developers', ogLimiter, (req, res) => {
     const { version } = require('../../../package.json');
     res.set('Content-Type', 'text/html; charset=utf-8');
     res.set('Cache-Control', 'public, max-age=3600');
-    res.send(developersPageHtml({ siteUrl: siteBaseUrl(), version, addOns: featureFlags.get('addOns').state }));
+    res.send(developersPageHtml({ siteUrl: siteBaseUrl(), version, addOns: featureFlags.publicState('addOns') }));
   } catch (err) {
     console.error('[og] developers page error:', err.message);
     res.status(500).send('Error generating page');

@@ -15,6 +15,7 @@ const INPUT_STYLE = {
 
 const STATES = [
   { value: 'off', label: 'Off — nobody' },
+  { value: 'superadmin', label: 'Only me — the super admin' },
   { value: 'beta', label: 'Beta — early-access members' },
   { value: 'everyone', label: 'Everyone' },
 ];
@@ -23,13 +24,13 @@ const day = (iso) => (iso ? formatDate(iso, { year: 'numeric', month: 'short', d
 
 /**
  * SuperAdmin → Feature flags (backend config/featureFlags): every flagged
- * feature with its state, which can move between off / beta / everyone
- * without a deploy, the forum thread its testers are pointed to, and the
+ * feature with its state, which can move between off / only me / beta /
+ * everyone without a deploy, the forum thread its testers are pointed to, and the
  * beta feedback that came in. Entering beta notifies the early-access members
  * and going out to everyone thanks whoever sent feedback — once each.
  */
 export default function TabFeatures() {
-  const { apiFetch } = useAuth();
+  const { apiFetch, user, setUser } = useAuth();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [forum, setForum] = useState({});
@@ -69,6 +70,12 @@ export default function TabFeatures() {
         if (d.notified?.announced) sent.push(`announced to ${d.notified.announced} early-access member${d.notified.announced === 1 ? '' : 's'}`);
         if (d.notified?.thanked) sent.push(`thanked ${d.notified.thanked} feedback sender${d.notified.thanked === 1 ? '' : 's'}`);
         setMsg({ ok: true, text: `Saved — ${label}${sent.length ? ` (${sent.join(', ')})` : ''}` });
+        // What only this account has is in no list the app can re-read: the
+        // screens of a feature follow its new state from here (utils/featureFlags).
+        if (patch.state) {
+          const others = (user.superAdminFeatures || []).filter(k => k !== key);
+          setUser({ ...user, superAdminFeatures: patch.state === 'superadmin' ? [...others, key] : others });
+        }
         load();
       }
     } catch { setMsg({ ok: false, text: 'Network error' }); }
@@ -89,6 +96,7 @@ export default function TabFeatures() {
       <div className="sa-panel-body">
         <div style={{ fontSize: 11, color: 'var(--sa-text-dim)', marginBottom: 12 }}>
           A flagged feature is <strong>off</strong> (nobody sees it — unfinished work can ship dark),
+          on for <strong>only you</strong> (this account on any device, to try it on the live site; for everybody else it is off, and nobody is told),
           in <strong>beta</strong> (members who turned on “Try new features early” in Settings) or
           out for <strong>everyone</strong>. Changes apply without a deploy; an open app re-reads them within five minutes or when it comes back into view, a fresh load within a minute.
           Moving a feature into beta notifies the early-access members, and releasing it to everyone thanks

@@ -11,7 +11,8 @@ jest.mock('../utils/clientIp', () => ({
 const User = require('../models/User');
 const { logAudit } = require('../services/audit');
 const { getClientIp } = require('../utils/clientIp');
-const { requireSuperAdmin, checkIsSuperAdmin } = require('./superAdmin');
+const featureFlags = require('../config/featureFlags');
+const { requireSuperAdmin, checkIsSuperAdmin, superAdminStamp } = require('./superAdmin');
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -259,5 +260,29 @@ describe('checkIsSuperAdmin', () => {
     process.env.SUPER_ADMIN_IPS = '10.0.0.1,10.0.0.2';
     getClientIp.mockReturnValue('10.0.0.1');
     expect(checkIsSuperAdmin(makeReq(), 'root@cellarion.app')).toBe(true);
+  });
+});
+
+// ─── superAdminStamp ─────────────────────────────────────────────────────────
+
+describe('superAdminStamp', () => {
+  beforeEach(() => {
+    process.env.SUPER_ADMIN_EMAIL = 'root@cellarion.app';
+    featureFlags.set({ addOns: { state: 'superadmin' }, tastings: { state: 'beta' } });
+  });
+  afterEach(() => featureFlags.set({}));
+
+  test("names the features only this account has, in this account's JSON alone", () => {
+    expect(superAdminStamp(makeReq(), 'root@cellarion.app')).toEqual({ isSuperAdmin: true, superAdminFeatures: ['addOns'] });
+    expect(superAdminStamp(makeReq(), 'other@cellarion.app')).toStrictEqual({ isSuperAdmin: false });
+    delete process.env.SUPER_ADMIN_EMAIL;
+    expect(superAdminStamp(makeReq(), 'root@cellarion.app')).toStrictEqual({ isSuperAdmin: false });
+    expect(superAdminStamp(makeReq(), '')).toStrictEqual({ isSuperAdmin: false });
+  });
+
+  test('from an address the panel is closed to, the features are there and the panel is not', () => {
+    process.env.SUPER_ADMIN_IPS = '10.0.0.1';
+    getClientIp.mockReturnValue('192.168.1.99');
+    expect(superAdminStamp(makeReq(), 'root@cellarion.app')).toEqual({ isSuperAdmin: false, superAdminFeatures: ['addOns'] });
   });
 });

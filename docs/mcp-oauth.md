@@ -72,11 +72,24 @@ in this paragraph applies to an AI connection.
 - `/api/add-ons` answers `404`, except `/api/add-ons/connected`: a member can
   always see what they connected, and remove it. `/api/wines/check` answers `404`
   too;
-- `/authorize`, `/approve` and `/token` answer an add-on as they answer an add-on
-  they do not know;
+- `/authorize` sends the browser of anybody who asks for an add-on, known or not,
+  on to `/add-ons/connect` with the request as it came. The page asks its reader to
+  sign in, asks the server, and says that the link leads to no add-on;
+- `/approve` and `/token` answer an add-on as they answer an add-on they do not
+  know;
 - an add-on's key counts as one without rights, so it can only end itself;
 - `/revoke` works as always;
 - the API document and the guide on `/developers` do not mention add-ons.
+
+In the state *Only me* (`superadmin`) all of this stays true for everybody but
+the account with the address `SUPER_ADMIN_EMAIL`, so add-ons can be tried on a live
+server. Nothing says that it is so: every answer is the one of the state off,
+headers included. For that one account the pages, the approval and its own keys
+work, from any address: `SUPER_ADMIN_IPS` guards the SuperAdmin panel only, and the
+phone an add-on runs on has another one. That is why `/authorize`, which knows
+nobody, does not judge the request in either state. The API document and
+`/developers` are the same for every reader, so they do not mention add-ons to
+that account either (`services/featureAccess.js`).
 
 AI connections, personal tokens and device tokens are the same in every state of
 the flag.
@@ -100,7 +113,7 @@ account on the way, and has to confirm their email address first, does not come
 back to the request: they press Connect in the add-on again.
 
 **The error page.** When the client id is an add-on's (`addon_…`) and `/authorize`
-does not know it, or its return address is not one of the registered ones, the
+does not know it while add-ons are open to members, or its return address is not one of the registered ones, the
 browser goes to `/add-ons/connect?error=invalid_client` or `?error=redirect_uri`:
 Cellarion's own page, never the address in the request. So does a request that
 would make the address of the page longer than 2500 characters

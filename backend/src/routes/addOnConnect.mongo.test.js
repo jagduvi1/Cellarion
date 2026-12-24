@@ -334,9 +334,14 @@ describeWithMongo('connecting an add-on on the real app (real MongoDB)', () => {
     for (const address of [...addresses.slice(1), `${REDIRECT}/`, `${REDIRECT}?next=${EVIL}`, REDIRECT.toUpperCase()]) {
       expect([address, ...await sentTo(addOn, address)]).toEqual([address, ...ownPage('redirect_uri')]);
     }
+    // Switched off it is our page as well, with the request in its address: it
+    // asks the server, and shows nobody an add-on (featureWall.mongo.test.js).
     setAddOns('off');
     try {
-      for (const address of addresses) expect([address, ...await sentTo(addOn, address)]).toEqual([address, ...ownPage('invalid_client')]);
+      for (const address of addresses) {
+        const [status, location] = await sentTo(addOn, address);
+        expect([address, status, location.startsWith(`${SITE}/add-ons/connect?client_id=${addOn.clientId}&`)]).toEqual([address, 302, true]);
+      }
     } finally {
       setAddOns('beta');
     }

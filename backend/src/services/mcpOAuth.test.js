@@ -145,13 +145,16 @@ describe('scopesLeft — what a client still has of what a member approved', () 
   });
 });
 
-describe('isSwitchedOffAddOn — the switch reaches add-ons only', () => {
+describe('isAddOnClosedTo — the switch reaches add-ons only', () => {
   afterAll(() => featureFlags.set({}));
 
-  test.each([['off', true], ['beta', false], ['everyone', false]])('add-ons %s', (state, switchedOff) => {
+  // Who the super admin is, and what `superadmin` means for them: services/featureAccess.test.js.
+  test.each([['off', true], ['superadmin', true], ['beta', false], ['everyone', false]])('add-ons %s, for nobody in particular', async (state, closed) => {
     featureFlags.set({ addOns: { state } });
-    expect(oauth.isSwitchedOffAddOn({ audience: 'api' })).toBe(switchedOff);
-    for (const client of [{}, { audience: null }, { audience: 'mcp' }]) expect(oauth.isSwitchedOffAddOn(client)).toBe(false);
+    expect(await oauth.isAddOnClosedTo({ audience: 'api' }, null)).toBe(closed);
+    const whose = jest.fn();
+    for (const client of [{}, { audience: null }, { audience: 'mcp' }]) expect(await oauth.isAddOnClosedTo(client, whose)).toBe(false);
+    expect(whose).not.toHaveBeenCalled();
   });
 });
 

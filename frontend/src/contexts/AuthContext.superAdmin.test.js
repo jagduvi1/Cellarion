@@ -1,8 +1,9 @@
 import { render, screen, act } from '@testing-library/react';
 import { AuthProvider, useAuth } from './AuthContext';
 
-// Only GET /api/auth/me stamps isSuperAdmin (email AND address). A preference
-// save echoes the user without it, and replacing the signed-in user with that
+// Only a sign-in and GET /api/auth/me stamp isSuperAdmin (email AND address) and
+// the features only the super admin has. A preference save echoes the user without
+// them, and replacing the signed-in user with that
 // echo hid the SuperAdmin link until the next reload. The cellar page now
 // saves the sort on every pick, so this would happen all the time.
 // `t` answers the inline English, as a failed sign-in words its message with it.
@@ -52,10 +53,10 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-async function signedInAs(isSuperAdmin) {
+async function signedInAs(isSuperAdmin, stamp = {}) {
   stubFetch({
     '/api/auth/refresh': answer(200, { token: 'T1' }),
-    '/api/auth/me': answer(200, { user: { ...SERVER_USER, isSuperAdmin } }),
+    '/api/auth/me': answer(200, { user: { ...SERVER_USER, isSuperAdmin, ...stamp } }),
     // The echo carries the saved preference but, like the real route, no stamp.
     '/api/users/preferences': answer(200, { user: { ...SERVER_USER, preferences: { currency: 'SEK', cellarSort: 'maturity' } } }),
   });
@@ -89,4 +90,20 @@ it('and a page-side replace grants it to nobody', async () => {
   await signedInAs(false);
   act(() => { ctx.setUser({ ...SERVER_USER, displayName: 'Anna B' }); });
   expect(ctx.user.isSuperAdmin).toBe(false);
+});
+
+// Those features come with the account alone: from an address the panel is
+// closed to, isSuperAdmin is false and they are there.
+it.each([true, false])('the features only this account has stay through both kinds of replace (panel open: %s)', async (panelOpen) => {
+  await signedInAs(panelOpen, { superAdminFeatures: ['addOns'] });
+  await act(async () => { await ctx.updatePreferences({ cellarSort: 'maturity' }); });
+  expect(ctx.user.superAdminFeatures).toEqual(['addOns']);
+  act(() => { ctx.setUser({ ...SERVER_USER, displayName: 'Anna B' }); });
+  expect([ctx.user.displayName, ctx.user.superAdminFeatures]).toEqual(['Anna B', ['addOns']]);
+});
+
+it('nobody else gets the field', async () => {
+  await signedInAs(false);
+  await act(async () => { await ctx.updatePreferences({ cellarSort: 'maturity' }); });
+  expect(ctx.user).not.toHaveProperty('superAdminFeatures');
 });

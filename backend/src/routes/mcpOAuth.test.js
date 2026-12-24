@@ -1038,7 +1038,7 @@ describe('a client whose row has no audience gets keys for the MCP endpoint only
 // Exactly what an assistant is answered, and what is stored for it. Its code
 // here names scopes out of order and an address the client does not list, so
 // that a rule meant for add-ons would show.
-describe.each(['off', 'beta', 'everyone'])('an AI connection is answered the same with add-ons %s', (state) => {
+describe.each(featureFlags.STATES)('an AI connection is answered the same with add-ons %s', (state) => {
   beforeAll(() => featureFlags.set({ addOns: { state } }));
   afterAll(() => featureFlags.set({}));
 

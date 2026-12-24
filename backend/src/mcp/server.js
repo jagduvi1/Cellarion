@@ -1,5 +1,6 @@
 const { toolsForScopes, describedNow, resourcesForScopes, promptsForScopes } = require('./registry');
 const { instructionsNow, PUBLIC_INSTRUCTIONS } = require('./instructions');
+const { openFeaturesFor } = require('../services/featureAccess');
 const pkg = require('../../package.json');
 require('./tools');     // register all tools (side-effect)
 require('./resources'); // register all resources (side-effect)
@@ -180,12 +181,13 @@ function budgetedHandler(tool, ctx, state) {
 // long-lived session must budget per REQUEST, not per lifetime).
 async function buildServer(ctx, opts = {}) {
   const { McpServer, ResourceTemplate } = await loadSdk();
+  const isOpen = await openFeaturesFor(ctx.user?.id);
   const server = new McpServer(
     // The anonymous surface announces itself distinctly — different name and
     // instructions, so a client connected to both never confuses the two.
     { name: ctx.anonymous ? 'cellarion-public' : 'cellarion', version: pkg.version },
     {
-      instructions: ctx.anonymous ? PUBLIC_INSTRUCTIONS : instructionsNow(),
+      instructions: ctx.anonymous ? PUBLIC_INSTRUCTIONS : instructionsNow(isOpen),
       ...(opts.session ? { capabilities: { resources: { subscribe: true, listChanged: false } } } : {}),
     }
   );
@@ -194,12 +196,12 @@ async function buildServer(ctx, opts = {}) {
   // read_guide calls at the 30k cap would be ~600KB from one unauthenticated
   // 10KB request. Authenticated callers keep the full cap.
   if (ctx.anonymous) state.max = 10;
-  for (const tool of toolsForScopes(ctx.scopes, ctx.user?.roles || [])) {
+  for (const tool of toolsForScopes(ctx.scopes, ctx.user?.roles || [], isOpen)) {
     server.registerTool(
       tool.name,
       {
         title: tool.title,
-        description: describedNow(tool),
+        description: describedNow(tool, isOpen),
         inputSchema: tool.inputSchema,
         annotations: tool.annotations,
       },
