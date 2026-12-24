@@ -414,7 +414,7 @@ describeWithMongo('tasting groups (real MongoDB)', () => {
       const id = await newGroup();
       const evening = await newEvening(id);
       await Tasting.updateOne({ _id: evening }, { $pull: { tasters: { user: ANNA } } });
-      const waylaid = beforeNextWrite('findOneAndUpdate', () => api('PUT', `/${evening}/group`, HOST, { group: null }), (filter) => 'group' in filter && 'tasters.user' in filter);
+      const waylaid = beforeNextWrite('findOneAndUpdate', () => api('PUT', `/${evening}/group`, HOST, { group: null }), (filter) => (filter.$and || []).some((clause) => 'group' in clause));
       expect((await api('POST', `/${evening}/seat`, ANNA)).body.code).toBe('tasting_not_found');
       expect(waylaid.used).toBe(true);
       expect((await Tasting.findById(evening).lean()).tasters.map((taster) => String(taster.user))).not.toContain(String(ANNA));

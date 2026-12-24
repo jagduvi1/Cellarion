@@ -3,7 +3,8 @@
  * asks for them (config/tastings FLAVOUR_MODES).
  *
  * Until its reveal a taster's words are theirs alone: nobody is sent another
- * one's, how many there are, or that there are any. From then on everyone reads
+ * one's, how many there are, or that there are any, but for the host what they
+ * typed in for a taster on paper. From then on everyone reads
  * everybody's beside their notes, and the group's: the words at least two of
  * them chose, so that one person's free text is never shown, or kept, as the
  * group's. That is also what a closing freezes, as a count with nobody by it.

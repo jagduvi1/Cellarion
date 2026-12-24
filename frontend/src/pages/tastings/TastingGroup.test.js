@@ -201,8 +201,27 @@ describe('the evenings', () => {
     expect(figure('Evening 4')).toBeNull();
   });
 
+  test('an evening to come says whether they have a seat or wait for one, and before a tap on Join what it gets them', async () => {
+    now = groupView({ history: { page: 1, pages: 1, rows: [
+      row(1, { status: 'planned' }), row(2, { status: 'running', mine: 'waiting' }), row(3, { status: 'planned', mine: 'invited', canJoin: true, offer: 'seat' }),
+      row(4, { status: 'planned', mine: null, canJoin: true, offer: 'waiting' }), row(5, { status: 'planned', mine: null }), row(6),
+    ] } });
+    renderPage();
+    await screen.findByText('Evening 1');
+    const line = (n) => screen.getByText(`Evening ${n}`).closest('li');
+    expect(line(1).textContent).toMatch(/You have a seatPlanned$/);
+    expect(line(2).querySelector('.tasting-status').textContent).toBe('Waiting list');
+    expect(line(3).textContent).toMatch(/InvitedPlannedJoin$/);
+    // The words of a join link and of an invitation, before the tap.
+    expect(line(4).textContent).toMatch(/PlannedEvery seat is taken\. If you join, you wait in line for a seat\.Join the waiting list$/);
+    for (const n of [5, 6]) expect(line(n).textContent).not.toMatch(/seat|Waiting|Invited|Join/);
+    fireEvent.click(within(line(4)).getByRole('button', { name: 'Join the waiting list' }));
+    await waitFor(() => expect(at()).toBe('/tastings/t4'));
+    expect(sent()).toEqual([['POST', '/api/tastings/t4/seat', undefined]]);
+  });
+
   test('Join takes the seat and goes to the table; where it cannot be had the reader is told and the list is read again', async () => {
-    now = groupView({ history: { page: 1, pages: 1, rows: [row(1, { status: 'running', mine: null, canJoin: true })] } });
+    now = groupView({ history: { page: 1, pages: 1, rows: [row(1, { status: 'running', mine: null, canJoin: true, offer: 'seat' })] } });
     const { unmount } = renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Join' }));
     await waitFor(() => expect(at()).toBe('/tastings/t1'));

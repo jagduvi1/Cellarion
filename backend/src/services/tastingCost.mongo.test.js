@@ -229,13 +229,19 @@ describeWithMongo('the cost of an evening (real MongoDB)', () => {
       expect(await splitOf(id)).toEqual([6, 167, 3]);
     });
 
-    test('whom the host takes out of the tasting takes their share away', async () => {
+    test('whom the host takes out once the results are out leaves their share too: what the others owe does not grow for it, and the host drops the share by itself', async () => {
       const { id } = await evening();
       await note(id, { total: 1000 });
       await results(id);
       await close(id);
       await api('DELETE', `/${id}/tasters/${await idOf(id, 'Carla')}`, HOST);
-      expect(await splitOf(id)).toEqual([4, 250, 0]);
+      expect(await splitOf(id)).toEqual([5, 200, 1]);
+      // Somebody the host had taken out of the split leaves none.
+      await note(id, { people: [{ id: await idOf(id, 'Dina'), inSplit: false }] });
+      await api('DELETE', `/${id}/tasters/${await idOf(id, 'Dina')}`, HOST);
+      expect(await splitOf(id)).toEqual([4, 250, 1]);
+      expect((await note(id, { gone: 0, shown: { gone: 1 } })).body.changed).toEqual(['gone']);
+      expect(await splitOf(id)).toEqual([3, 334, 0]);
     });
 
     test('the shares left behind go when the host takes them out, and not one that was left since they looked', async () => {

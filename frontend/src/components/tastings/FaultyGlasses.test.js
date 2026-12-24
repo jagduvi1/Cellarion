@@ -259,6 +259,50 @@ describe('the results', () => {
     expect(beside).toEqual({ ...drawn(), A: null });
   });
 
+  describe('where the wines were ranked', () => {
+    const FIGURES = { A: [null, null, 0], B: [2, 1.5, 2], C: [1, 1.5, 2] };
+    const RANKS = { A: [null, null], B: [2, 1], C: [1, 2] };
+    /** A, the Barolo, was corked, and the two who ranked the flight have places of the other two. */
+    const ranked = (over = {}) => finished({
+      method: 'rank',
+      glasses: ['A', 'B', 'C'].map((letter) => revealed(letter, FIGURES[letter][0], FIGURES[letter][1], {
+        ...(letter === 'A' ? { faulty: true } : {}), my: { score: null, scale: '100', rank: RANKS[letter][0], note: '' },
+        result: { average: FIGURES[letter][1], low: 1, high: 2, spread: null, count: FIGURES[letter][2], rank: FIGURES[letter][0], mostDivisive: false, myDelta: letter === 'A' ? null : 0.5 },
+        scores: ['t-me', 't-ben'].map((taster, i) => ({ taster, score: null, scale: '100', rank: RANKS[letter][i], note: '' })),
+      })),
+      ...over,
+    });
+    const rowOf = (letter) => [...document.querySelectorAll('.tasting-ranked')].find((row) => row.querySelector('.tasting-ranked-letter').textContent === letter);
+
+    test('the others are "1 of 2" and "2 of 2", on a line from 1 to 2, and the faulty one has the reason and no figure', async () => {
+      view = ranked();
+      renderRoom();
+      await screen.findByText('Barolo');
+      expect(rowsShown()).toEqual([['C', '1', false], ['B', '2', false], ['A', '–', true]]);
+      for (const [letter, places] of [['C', ['1 of 2', '2 of 2']], ['B', ['2 of 2', '1 of 2']], ['A', ['–', '–']]]) {
+        expect([letter, [...rowOf(letter).querySelectorAll('.tasting-ranked-score')].map((one) => one.textContent)]).toEqual([letter, places]);
+        const ends = rowOf(letter).querySelector('.tasting-score-ends');
+        expect([letter, ends && ends.textContent]).toEqual([letter, letter === 'A' ? null : '12']);
+      }
+      expect(rowOf('A').querySelector('.tasting-ranked-average').textContent).toBe('–');
+      // Not "Ranked by 0 of 2", nor an empty line where a figure would be.
+      expect(rowOf('A').textContent).not.toMatch(/Ranked by|you/);
+      expect(rowOf('A').querySelector('.tasting-ranked-mine')).toBeNull();
+      expect(rowOf('B').querySelector('.tasting-ranked-mine').textContent).toMatch(/^you 2/);
+    });
+
+    test('on paper it is last with a dash for each, and nobody is counted for it', async () => {
+      vi.stubGlobal('print', vi.fn());
+      view = ranked();
+      renderRoom();
+      fireEvent.click(await screen.findByRole('button', { name: 'Print the results' }));
+      const cells = (table) => within(table).getAllByRole('row').map((row) => [...row.children].map((cell) => cell.textContent));
+      const [ranking, places] = document.querySelectorAll('.tasting-print table');
+      expect(cells(ranking)).toEqual([['1', 'CRioja', 'Average rank 1.5'], ['2', 'BChablis', 'Average rank 1.5'], ['–', `ABarolo${LABEL}`, '–']]);
+      expect(cells(places)).toEqual([['', 'A', 'B', 'C'], ['Me', '–', '2', '1'], ['Ben', '–', '1', '2']]);
+    });
+  });
+
   test('show what was guessed for it without points, which there were none of', async () => {
     const italy = { country: { id: null, name: 'Italy' }, grapes: [] };
     const guessed = (points, of) => [{ taster: 't-ben', score: 90, scale: '100', note: '', guess: italy, points: { points, of, fields: {} } }, { taster: 't-me', score: 88, scale: '100', note: '', guess: null, points: { points: 0, of, fields: {} } }];

@@ -20,6 +20,8 @@ let pairingSeq = 0;
 const withKey = (p) => ({ ...p, _key: p._key || p._id || `p${++pairingSeq}` });
 
 // A saved row has its wine and its bottle in full, one picked here their ids.
+// Only an id is kept of either, so that is what is sent: sent in full the row
+// would lose its wine, and the grid what it is about.
 const idOf = (ref) => (ref && (ref._id || ref)) || null;
 const wineOf = (p) => idOf(p.wine) || idOf(p.bottle?.wineDefinition);
 const vintageOf = (p) => p.bottle?.vintage || p.vintage || '';
@@ -129,8 +131,8 @@ export default function JournalEntryForm({ existing, onClose, onSaved, prefilled
         // Named fields only: the client-only `_key` stays out of the request.
         pairings: pairings.filter(p => p.dish || p.wineName || p.bottle || p.notes).map(p => ({
           dish: p.dish,
-          bottle: p.bottle,
-          wine: p.wine,
+          bottle: idOf(p.bottle),
+          wine: idOf(p.wine),
           wineName: p.wineName,
           vintage: p.vintage || '',
           notes: p.notes,

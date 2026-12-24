@@ -20,7 +20,7 @@
  */
 const { toNormalized } = require('../utils/ratingUtils');
 const { isRanked, showsPrices, byLetter } = require('../config/tastings');
-const { round2, scoreOn, tallyFor } = require('./tastingTally');
+const { round2, scoreOn, soundPlaces, tallyFor } = require('./tastingTally');
 const { sameCurrency } = require('./tastingGuess');
 
 // Fewer who judged both wines cannot make a winner a clear one.
@@ -28,16 +28,22 @@ const JUDGES_FOR_A_CLEAR_WINNER = 3;
 // Two people who agree about two or three wines may do so by chance.
 const WINES_TO_COMPARE_PALATES = 4;
 
-/** Who judged what: Map(taster id → Map(wine id → their entry)), of the entries with a score, or a rank where the wines are ranked, for a wine whose bottle was sound. */
+/**
+ * Who judged what: Map(taster id → Map(wine id → their entry)), of the entries
+ * for a wine whose bottle was sound that have a score or, where the wines are
+ * ranked, a rank: there each with its place among the sound wines of its flight
+ * (tastingTally soundPlaces) as its `rank`.
+ */
 function judgementsOf(tasting) {
-  const judged = (e) => (isRanked(tasting) ? e.rank : e.score);
+  const placeOf = isRanked(tasting) ? soundPlaces(tasting) : null;
   const faulty = new Set((tasting.wines || []).filter((wine) => wine.faulty).map((wine) => String(wine._id)));
   const byTaster = new Map();
   for (const e of tasting.entries || []) {
-    if ((judged(e) ?? null) === null || faulty.has(String(e.wine))) continue;
+    const judged = placeOf ? placeOf(e) : e.score;
+    if ((judged ?? null) === null || faulty.has(String(e.wine))) continue;
     const taster = String(e.taster);
     if (!byTaster.has(taster)) byTaster.set(taster, new Map());
-    byTaster.get(taster).set(String(e.wine), e);
+    byTaster.get(taster).set(String(e.wine), placeOf ? { ...e, rank: judged } : e);
   }
   return byTaster;
 }

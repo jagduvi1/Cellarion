@@ -6,8 +6,8 @@
  * A group (models/TastingGroup) is a name and who is in it. Its evenings are the
  * tastings that name it (models/Tasting `group`), and any member starts the next
  * one (seedFrom and reserveSend below, called by services/tastingOps.
- * createTasting). Being in a group opens no tasting and changes none: a seat is
- * taken on its own (services/tastingGroupSeat), and leaving the group, being
+ * createTasting). Being in a group opens no tasting and changes none: whoever
+ * comes to one says so for it (services/tastingGroupSeat), and leaving the group, being
  * removed from it or deleting it leaves every seat, score and result as it is.
  *
  * Nobody is in a group before they said yes themselves. One who said no is not
@@ -27,9 +27,9 @@ const TastingGroup = require('../models/TastingGroup');
 const Tasting = require('../models/Tasting');
 const User = require('../models/User');
 const { isValidId } = require('../utils/validation');
-const { stripHtml } = require('../utils/sanitize');
+const { plainText } = require('../utils/plainText');
 const { logAudit, logger } = require('./audit');
-const { LIMITS, GROUP, COPIED_SETTINGS } = require('../config/tastings');
+const { LIMITS, GROUP, COPIED_SETTINGS, HOSTS_OWN_SETTINGS } = require('../config/tastings');
 const { notifyGroupInvited } = require('./tastingNotify');
 const { reserveInvitations, releaseInvitations } = require('./tastingInviteBudget');
 const {
@@ -42,9 +42,9 @@ const audit = (req, action, group, detail) => logAudit(req, action, { type: 'tas
 const auditTasting = (req, action, tasting, detail) => logAudit(req, action, { type: 'tasting', id: tasting._id }, detail);
 
 function parseName(raw) {
-  const name = typeof raw === 'string' ? stripHtml(raw).trim() : '';
+  const name = typeof raw === 'string' ? plainText(raw, LIMITS.groupName) : '';
+  if (name === null) return invalid(`Group name too long (max ${LIMITS.groupName} characters)`);
   if (!name) return invalid('A group needs a name');
-  if (name.length > LIMITS.groupName) return invalid(`Group name too long (max ${LIMITS.groupName} characters)`);
   return { name };
 }
 
@@ -423,7 +423,8 @@ async function removeTastingFromGroup({ req, via }, id, tastingId) {
 /**
  * The host puts a tasting of theirs in a group they are in, at whatever stage it
  * is, or with null takes it out of the one it is in. Nobody is invited by it: a
- * member of the group takes a seat themselves while there is one to take.
+ * member of the group comes in by themselves (services/tastingGroupSeat), to a
+ * seat or to the waiting list.
  * REST PUT /api/tastings/:id/group and MCP update_tasting.
  * → { tasting } | { error }, with `already: true` where it was there before
  */
@@ -459,14 +460,16 @@ async function setTastingGroup({ req, via }, id, groupId) {
 const choseIt = (tasting, userId) => sameId(tasting.host, userId) && !tasting.hostInherited;
 const pickSettings = (tasting, userId) => Object.fromEntries(COPIED_SETTINGS
   .filter((key) => tasting[key] !== undefined && tasting[key] !== null)
-  // Showing the prices tells what this host's own bottles cost: theirs to choose, whatever another host did.
-  .filter((key) => key !== 'showPrices' || choseIt(tasting, userId))
+  // Whether the prices are shown and how many people sit down are this host's to choose, whatever another host did.
+  .filter((key) => !HOSTS_OWN_SETTINGS.includes(key) || choseIt(tasting, userId))
   .map((key) => [key, key === 'guessFields' ? tasting.guessFields.map(({ field, points }) => ({ field, points })) : tasting[key]]));
 
 /**
  * What a tasting starts with that is made from another one: how that one runs
- * (config/tastings COPIED_SETTINGS), never its wines, date, place, theme or
- * people, and that the prices are shown only where this member chose it.
+ * (config/tastings COPIED_SETTINGS), never its wines, date, place, theme,
+ * people or cost; and that the prices are shown, and how many seats there are,
+ * only where this member chose it. Everybody of the group is invited however
+ * few the seats are: an invitation holds none.
  * `copyFrom` names it: a tasting the member hosts, or with `group` one of that
  * group. With a group alone it is the group's newest; a group without a tasting
  * copies nothing. For services/tastingOps.createTasting, which checks the

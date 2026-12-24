@@ -31,7 +31,7 @@ const { GROUP, GROUP_INVITE_RETENTION_DAYS } = require('../config/tastings');
 const { toNormalized } = require('../utils/ratingUtils');
 const { parsePagination } = require('../utils/pagination');
 const { closedRecords, registryOf, calledIn } = require('./tastingView');
-const { seatedIn } = require('./tastingSeats');
+const { seatedIn, offerTo } = require('./tastingSeats');
 const { loadGroupFor, memberIn, hasJoined, seatOpenTo, displayNames, nextTastingName, heldOn, LINK_STAGES, SAID_YES } = require('./tastingShared');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -129,6 +129,8 @@ function buildGroupView(group, me, ctx) {
     const host = hasJoined(group, tasting.host) && !tasting.hostInherited;
     const lets = LINK_STAGES.includes(tasting.status);
     const record = ctx.recordOf.get(String(tasting._id));
+    // What a yes through the group gets them now, where they may say one.
+    const offer = lets && !SAID_YES.includes(mine?.state) && seatOpenTo(group, tasting, me.user) ? offerTo(tasting, mine) : 'none';
     return {
       id: tasting._id,
       name: tasting.name,
@@ -140,9 +142,10 @@ function buildGroupView(group, me, ctx) {
       wines: (tasting.wines || []).length,
       tasters: seatedIn(tasting),
       // The asker's own seat in it, or their place on the waiting list, either of which opens it, or an invitation
-      // they can still say yes to.
+      // they can still say yes to. How anybody else stands is not said.
       mine: mine && (mine.state === 'joined' || (lets && mine.state !== 'declined')) ? mine.state : null,
-      canJoin: lets && !SAID_YES.includes(mine?.state) && seatOpenTo(group, tasting, me.user),
+      canJoin: offer !== 'none',
+      ...(offer === 'none' ? {} : { offer }),
       winners: record ? record.winners.map((row) => wineOut(row, ctx.registry)) : [],
     };
   };
@@ -213,7 +216,7 @@ async function contextFor(group, me, { page, limit }) {
   }
   // Nothing here says what a wine is or what anybody entered.
   const tastings = await Tasting.find({ group: group._id })
-    .select('name date status mode method host hostInherited startedAt createdAt keptOut wines._id tasters._id tasters.user tasters.state')
+    .select('name date status mode method host hostInherited startedAt createdAt seats keptOut wines._id tasters._id tasters.user tasters.state')
     .sort({ createdAt: -1 }).limit(GROUP.maxTastings).lean();
   tastings.sort((a, b) => sortDay(b) - sortDay(a));
   const held = tastings.length < GROUP.maxTastings ? tastings.length : await Tasting.countDocuments({ group: group._id });

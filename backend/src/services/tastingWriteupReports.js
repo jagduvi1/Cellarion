@@ -16,11 +16,11 @@
 const mongoose = require('mongoose');
 const Tasting = require('../models/Tasting');
 const DiscussionReport = require('../models/DiscussionReport');
-const { stripHtml } = require('../utils/sanitize');
+const { plainText } = require('../utils/plainText');
 const { logAudit } = require('./audit');
 const { LIMITS, WRITEUP_REPORT_RETENTION_DAYS } = require('../config/tastings');
 const { publishedWith } = require('./tastingWriteup');
-const { REFUSE, DEMO_REFUSAL, invalid, cutTo } = require('./tastingShared');
+const { REFUSE, DEMO_REFUSAL, invalid } = require('./tastingShared');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 // What MongoDB answers where a unique index says no.
@@ -45,6 +45,8 @@ async function reportWriteup({ req }, token, { reason, details } = {}) {
   if (req.user?.isDemo) return DEMO_REFUSAL();
   if (!REASONS.includes(reason)) return invalid(`reason must be one of: ${REASONS.join(', ')}`);
   if (details !== undefined && details !== null && typeof details !== 'string') return invalid('details must be text');
+  const words = plainText(details || '', DETAILS_MAX);
+  if (words === null) return invalid(`details too long (max ${DETAILS_MAX} characters)`);
 
   const user = req.user ? req.user.id : null;
   const waiting = { tasting: tasting._id, status: 'pending' };
@@ -52,7 +54,7 @@ async function reportWriteup({ req }, token, { reason, details } = {}) {
     || Boolean(user && await DiscussionReport.exists({ ...waiting, user }));
   if (enough) return { reported: true };
   try {
-    const report = await DiscussionReport.create({ user, tasting: tasting._id, reason, details: cutTo(stripHtml(details || ''), DETAILS_MAX) || undefined });
+    const report = await DiscussionReport.create({ user, tasting: tasting._id, reason, details: words || undefined });
     logAudit(req, 'discussion_report.create', { type: 'discussion_report', id: report._id }, { target: 'tasting_writeup' });
   } catch (err) {
     // The same member's report, sent twice in one moment: the index let one through.

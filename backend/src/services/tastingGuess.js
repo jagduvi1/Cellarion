@@ -30,15 +30,15 @@
  */
 const { normalizeString, normalizeAppellation, normalizeAppellationKey, normalizeProducerKey } = require('../utils/normalize');
 const { parseAndValidateVintage, isValidId, scalarOf } = require('../utils/validation');
-const { stripHtml } = require('../utils/sanitize');
+const { plainText } = require('../utils/plainText');
 const { GUESS_FIELDS, GUESS_POINTS, LIMITS } = require('../config/tastings');
 
 const fail = (message) => ({ error: message });
 const text = (raw, what) => {
   if (raw === undefined || raw === null) return { value: '' };
   if (typeof raw !== 'string') return fail(`${what} must be text`);
-  const value = stripHtml(raw).trim();
-  return value.length > LIMITS.labelText ? fail(`${what} too long (max ${LIMITS.labelText} characters)`) : { value };
+  const value = plainText(raw, LIMITS.labelText);
+  return value === null ? fail(`${what} too long (max ${LIMITS.labelText} characters)`) : { value };
 };
 // A year or a price arrives as text or as a number (scalarOf); a body value of
 // any other kind is refused before anything is made of it.

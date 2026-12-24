@@ -5,6 +5,7 @@
  * audit logging can never drift between the UI and an AI caller. Same pattern
  * as services/bottleOps.js / services/rackOps.js.
  */
+const mongoose = require('mongoose');
 const JournalEntry = require('../models/JournalEntry');
 const Bottle = require('../models/Bottle');
 const User = require('../models/User');
@@ -30,6 +31,17 @@ const OCCASIONS = ['dinner', 'tasting', 'celebration', 'casual', 'gift', 'travel
 function gridOf(raw) {
   const { patch } = readGridPatch(raw ?? null, GRID_FIELDS);
   return patch ? mergeGrid(null, patch, GRID_FIELDS) : null;
+}
+
+/**
+ * The id a pairing names its bottle or its wine by, or null. An entry is sent
+ * out with the two in full, so an entry that comes back as it was sent has them
+ * so: their id is what is kept, or an edit of its text would cut the line off
+ * from its bottle and its wine.
+ */
+function refOf(raw) {
+  const id = raw?._id ?? raw;
+  return isValidId(id) || id instanceof mongoose.Types.ObjectId ? id : null;
 }
 
 /**
@@ -74,8 +86,8 @@ function sanitizeEntry(body) {
   if (Array.isArray(pairings)) {
     clean.pairings = pairings.slice(0, MAX_PAIRINGS).map(p => ({
       dish: stripHtml(String(p.dish || '')).slice(0, 200),
-      bottle: p.bottle && isValidId(String(p.bottle)) ? p.bottle : null,
-      wine: p.wine && isValidId(String(p.wine)) ? p.wine : null,
+      bottle: refOf(p.bottle),
+      wine: refOf(p.wine),
       wineName: stripHtml(String(p.wineName || '')).slice(0, 200),
       vintage: stripHtml(String(p.vintage || '')).slice(0, 12),
       notes: stripHtml(String(p.notes || '')).slice(0, PAIRING_NOTES_MAX),

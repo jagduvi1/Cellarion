@@ -88,7 +88,7 @@ export const getTastingJoinQr = (apiFetch, id) => apiFetch(`/api/tastings/${id}/
 
 export const joinTasting = (apiFetch, code) => apiFetch('/api/tastings/join', json('POST', { code }));
 
-/** A member of the tasting's group takes a seat in it. */
+/** A member of the tasting's group comes to it: a seat, or a place on the waiting list where every one is taken. → { tasting, waiting } */
 export const takeTastingSeat = (apiFetch, id) => apiFetch(`/api/tastings/${id}/seat`, { method: 'POST' });
 
 /** A guest who signed in takes their seat, and what they scored, along. */

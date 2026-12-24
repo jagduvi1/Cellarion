@@ -17,7 +17,7 @@ const crypto = require('crypto');
 const Tasting = require('../models/Tasting');
 const User = require('../models/User');
 const { isValidId } = require('../utils/validation');
-const { stripHtml } = require('../utils/sanitize');
+const { plainText } = require('../utils/plainText');
 const { logAudit, logger } = require('./audit');
 const { LIMITS } = require('../config/tastings');
 const { freezeResults } = require('./tastingOps');
@@ -27,46 +27,16 @@ const { REFUSE, DEMO_REFUSAL, invalid, refuse, loadForHost, auditDetail } = requ
 
 // What MongoDB answers where a unique index says no.
 const DUPLICATE_KEY = 11000;
-// As much raw text as utils/sanitize stripHtml reads; it drops the rest without a word.
-const RAW_MAX = 10000;
 
 // 22 characters, the shape services/tastingShared JOIN_CODE reads.
 const mintToken = () => crypto.randomBytes(16).toString('base64url');
 
-// Is this, between a '<' and its '>', a tag somebody pasted: its name in small letters, and at most attributes with a value?
-const isTag = (inside) => /^\/?[a-z][a-z0-9-]*\s*\/?$/.test(inside) || (/^[a-z]/.test(inside) && /\s[a-z][a-z-]*=\S/.test(inside));
-
-/**
- * Glasses go by letters, so a host writes "A<B". utils/sanitize stripHtml takes
- * that for a tag, as a browser would, and drops what follows it. A '<' that
- * opens no tag gets the space on either side that a written comparison has, and
- * nothing is lost. What looks like a tag is left to stripHtml.
- */
-const spaceComparisons = (text) => text.replace(/<([^<>]*)(>?)/g, (all, inside, end, at) => {
-  if (!/^[a-z/!?]/i.test(inside) || (end && isTag(inside))) return all;
-  return `${at > 0 && /\S/.test(text[at - 1]) ? ' ' : ''}< ${inside}${end}`;
-});
-
-/**
- * What the host typed, as it is kept: plain text with its line breaks. A tab is
- * a space. Other control characters go, and with them the marks that turn the
- * direction of writing around, which can make a line read as another one: all of
- * them before the markup, or a '<' and a name they stood between would become a tag.
- * → { text } | { error }
- */
+/** What the host typed, as it is kept: plain text with its line breaks (utils/plainText). → { text } | { error } */
 function cleanWriteupText(raw) {
   if (raw === null) return { text: '' };
   if (typeof raw !== 'string') return invalid('text must be text');
-  const tooLong = () => invalid(`text too long (max ${LIMITS.writeup} characters)`);
-  if (raw.length > RAW_MAX) return tooLong();
-  const typed = spaceComparisons(raw
-    .replace(/\r\n?/g, '\n')
-    .replace(/\t/g, ' ')
-    .replace(/(?!\n)\p{Cc}/gu, '')
-    .replace(/[\u202A-\u202E\u2066-\u2069]/g, ''));
-  if (typed.length > RAW_MAX) return tooLong();
-  const text = stripHtml(typed).replace(/\n{3,}/g, '\n\n').trim();
-  return text.length > LIMITS.writeup ? tooLong() : { text };
+  const text = plainText(raw, LIMITS.writeup);
+  return text === null ? invalid(`text too long (max ${LIMITS.writeup} characters)`) : { text };
 }
 
 /**

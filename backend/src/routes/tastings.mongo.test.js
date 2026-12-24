@@ -954,9 +954,9 @@ describeWithMongo('tastings (real MongoDB)', () => {
       const stored = await Tasting.findById(id).lean();
       expect(stored.lettersDealt).toBe(2);
       expect(stored.wines.map((w) => [w.bag, w.letter])).toEqual([[1, 'A'], [2, 'B']]);
-      // A screen that polled between the close and the letters is sent the glasses next time.
+      // One write closes it and deals the letters: no screen polls a closed tasting whose wines have none.
       expect(stored.version).toBe(closed.version);
-      expect(stored.version).toBe(created.body.tasting.version + 2);
+      expect(stored.version).toBe(created.body.tasting.version + 1);
 
       // Answering the question that was never asked changes nothing in the cellar.
       expect(await api('POST', `/${id}/bottles/A`, HOST, { drunk: true })).toMatchObject({ status: 409, body: { code: 'tasting_not_your_bottle' } });
@@ -1034,7 +1034,7 @@ describeWithMongo('tastings (real MongoDB)', () => {
       // (Their scores are not looked for as bare digits: a timestamp can hold any two.)
       expect(JSON.stringify(row)).not.toMatch(/hers|Anna|Temp Host/);
       expect(Object.keys(row).sort()).toEqual([
-        'bring', 'closedAt', 'cost', 'createdAt', 'currency', 'date', 'drill', 'flavourMode', 'flight', 'glasses', 'gridFields', 'guessFields', 'hostedByMe', 'invitedAt', 'joinedAt', 'keyHolder', 'method', 'mode',
+        'bring', 'closedAt', 'cost', 'createdAt', 'currency', 'date', 'drill', 'flavourMode', 'flight', 'glasses', 'gridFields', 'group', 'guessFields', 'hostedByMe', 'invitedAt', 'joinedAt', 'keyHolder', 'method', 'mode',
         'myEntries', 'myScale', 'name', 'notesSaved', 'ownScale', 'place', 'placeInLine', 'revealStep', 'revealedAt', 'role', 'scale', 'seats', 'showPrices', 'startedAt', 'state', 'status',
         'theme', 'waitingSince',
       ]);

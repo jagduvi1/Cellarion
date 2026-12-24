@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { keepUnsent, readUnsent } from '../utils/tastingStore';
-import { isWholeOrder, rankable, storedOrder } from '../utils/tastingRanking';
+import { isWholeOrder, placeHeld, rankable, storedOrder } from '../utils/tastingRanking';
 
 // Where the wines are ranked, a sheet holds places: 1, 2, 3 … in each flight.
 // The host types them in one at a time, but an order is saved whole
@@ -110,7 +110,7 @@ export default function usePaperPlaces(cells, kept, by) {
         const glass = glasses.find((one) => one.letter === cell);
         if (glass && !glass.revealed) {
           if (!newer) still[cell] = text;
-        } else if (!glass || placeIn(text) !== (glass.my?.rank ?? null)) lost.push({ letter: cell, why: glass ? 'late' : 'gone' });
+        } else if (!glass || placeIn(text) !== placeHeld(glasses, flight, cell, from.map((order) => order.split(',')))) lost.push({ letter: cell, why: glass ? 'late' : 'gone' });
       }
       const open = Object.keys(still).length;
       if (open) next[flight] = open === Object.keys(places).length ? typing : { from, places: still };

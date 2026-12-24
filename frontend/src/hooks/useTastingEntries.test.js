@@ -165,6 +165,25 @@ describe('what a taster types is never replaced under their hands', () => {
     expect(result.current.entryOf('C').note).toBe('Great nose. ');
   });
 
+  test('a comparison of two glasses stays as it was typed, in a note as in a line of the grid, and is not named as lost when the reveal comes before the answer', async () => {
+    const view = tastingView({ gridFields: ['nose'] });
+    const { result, rerender, unmount } = setup(view);
+    act(() => { result.current.edit('B', { note: 'A<B, and more', grid: { nose: 'flint<smoke' } }); });
+    await tick(900);
+    const kept = { score: 87, scale: '100', note: 'A < B, and more', grid: { nose: 'flint < smoke' } };
+    rerender({ view: withMy(view, 'B', kept) });
+    expect(result.current.entryOf('B')).toMatchObject({ note: 'A<B, and more', grid: { nose: 'flint<smoke' } });
+    unmount();
+
+    saveEntry.mockImplementationOnce(() => { throw new TypeError('Failed to fetch'); });
+    const again = setup(view);
+    act(() => { again.result.current.edit('B', { note: 'A<B, and more', grid: { nose: 'flint<smoke' } }); });
+    await tick(900);
+    again.rerender({ view: withGlass(view, 'B', { my: kept, revealed: true }) });
+    expect(again.result.current.refused).toEqual([]);
+    expect(stored()).toEqual({});
+  });
+
   test('a note the server truly holds otherwise is shown as the server has it', async () => {
     saveEntry = vi.fn(async (id, letter, fields) => answer({ entry: { letter, score: null, scale: '100', note: fields.note.trim(), guess: null }, version: 5 }));
     const view = tastingView();

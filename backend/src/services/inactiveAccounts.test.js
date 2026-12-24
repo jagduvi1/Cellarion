@@ -26,6 +26,7 @@ jest.mock('../models/Bottle', () => ({ exists: jest.fn(), countDocuments: jest.f
 jest.mock('../models/WishlistItem', () => ({ exists: jest.fn(), distinct: jest.fn() }));
 jest.mock('../models/JournalEntry', () => ({ exists: jest.fn(), distinct: jest.fn() }));
 jest.mock('../models/Tasting', () => ({ aggregate: jest.fn() }));
+jest.mock('../models/TastingGroup', () => ({ aggregate: jest.fn() }));
 jest.mock('../models/SiteConfig', () => ({ findOne: jest.fn(), updateOne: jest.fn() }));
 jest.mock('../utils/siteConfig', () => ({ updateSiteConfig: jest.fn() }));
 jest.mock('./mailgun', () => ({ sendInactivityNoticeEmail: jest.fn(), EMAIL_VERIFICATION_ENABLED: true }));
@@ -39,6 +40,7 @@ const Bottle = require('../models/Bottle');
 const WishlistItem = require('../models/WishlistItem');
 const JournalEntry = require('../models/JournalEntry');
 const Tasting = require('../models/Tasting');
+const TastingGroup = require('../models/TastingGroup');
 const SiteConfig = require('../models/SiteConfig');
 const { updateSiteConfig } = require('../utils/siteConfig');
 const { sendInactivityNoticeEmail } = require('./mailgun');
@@ -86,6 +88,7 @@ beforeEach(() => {
   JournalEntry.exists.mockResolvedValue(null);
   JournalEntry.distinct.mockResolvedValue([]);
   Tasting.aggregate.mockResolvedValue([]);
+  TastingGroup.aggregate.mockResolvedValue([]);
   Cellar.find.mockReturnValue(chain([]));
   sendInactivityNoticeEmail.mockResolvedValue(undefined);
   eraseAccount.mockResolvedValue(undefined);
@@ -460,7 +463,7 @@ describe('candidates: only accounts with a step due today', () => {
   });
 
   test('the 12-month band keeps only accounts that never held anything, narrowed in bulk', async () => {
-    const band = [{ _id: 'full' }, { _id: 'taster' }, { _id: 'empty' }];
+    const band = [{ _id: 'full' }, { _id: 'taster' }, { _id: 'clubber' }, { _id: 'empty' }];
     User.find
       .mockReturnValueOnce(chain([]))                    // timelines due
       .mockReturnValueOnce(chain([]))                    // 24-month first notices
@@ -468,12 +471,13 @@ describe('candidates: only accounts with a step due today', () => {
       .mockReturnValueOnce(chain([account({ _id: 'empty' })]));
     Bottle.distinct.mockResolvedValue(['full']);
     Tasting.aggregate.mockResolvedValue([{ _id: 'taster' }]);
+    TastingGroup.aggregate.mockResolvedValue([{ _id: 'clubber' }]);
 
     const rows = await ia.candidates(NOW, day('2026-01-01'));
 
     expect(rows.map((r) => r._id)).toEqual(['empty']);
     expect(User.find.mock.calls[3][0]).toEqual({ _id: { $in: ['empty'] } });
-    expect(Bottle.distinct).toHaveBeenCalledWith('user', { user: { $in: ['full', 'taster', 'empty'] } });
+    expect(Bottle.distinct).toHaveBeenCalledWith('user', { user: { $in: ['full', 'taster', 'clubber', 'empty'] } });
   });
 
   test('timelines are read by their next step, exempt or not, so an exempt one is ended rather than frozen', async () => {
@@ -509,6 +513,7 @@ describe('factsFor', () => {
     ['a wishlist entry', () => WishlistItem.exists.mockResolvedValue({ _id: 'w1' })],
     ['a journal entry', () => JournalEntry.exists.mockResolvedValue({ _id: 'j1' })],
     ['a seat in a tasting', () => Tasting.aggregate.mockResolvedValue([{ _id: 'u1' }])],
+    ['a tasting group they are in', () => TastingGroup.aggregate.mockResolvedValue([{ _id: 'u1' }])],
   ])('content is %s; without any there is none', async (_, hold) => {
     Bottle.exists.mockResolvedValue(null);
     expect((await ia.factsFor(account(), NOW)).hasContent).toBe(false);

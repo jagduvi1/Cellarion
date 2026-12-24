@@ -29,7 +29,7 @@ const WineDefinition = require('../models/WineDefinition');
 const WineRequest = require('../models/WineRequest');
 const { getCellarRole } = require('../utils/cellarAccess');
 const { isValidId, parseAndValidateVintage, scalarOf } = require('../utils/validation');
-const { stripHtml } = require('../utils/sanitize');
+const { plainText } = require('../utils/plainText');
 const { findVisibleWine } = require('./wineVisibility');
 const { logAudit, logger } = require('./audit');
 const { tallyFor } = require('./tastingTally');
@@ -68,16 +68,16 @@ const ENUM_FIELDS = [['mode', MODES], ['keyHolder', KEY_HOLDERS], ['method', MET
 function parseSettings(body = {}, { creating = false } = {}) {
   const settings = {};
   if (creating || body.name !== undefined) {
-    const name = typeof body.name === 'string' ? stripHtml(body.name).trim() : '';
+    const name = typeof body.name === 'string' ? plainText(body.name, LIMITS.name) : '';
+    if (name === null) return invalid(`Tasting name too long (max ${LIMITS.name} characters)`);
     if (!name) return invalid('A tasting needs a name');
-    if (name.length > LIMITS.name) return invalid(`Tasting name too long (max ${LIMITS.name} characters)`);
     settings.name = name;
   }
   for (const [key, max] of TEXT_FIELDS) {
     if (body[key] === undefined) continue;
     if (body[key] !== null && typeof body[key] !== 'string') return invalid(`${key} must be text`);
-    const text = body[key] === null ? '' : stripHtml(body[key]).trim();
-    if (text.length > max) return invalid(`${key} too long (max ${max} characters)`);
+    const text = body[key] === null ? '' : plainText(body[key], max);
+    if (text === null) return invalid(`${key} too long (max ${max} characters)`);
     settings[key] = text;
   }
   if (body.date !== undefined) {
@@ -215,8 +215,8 @@ function parseVintage(raw) {
 function labelText(raw, what) {
   if (raw === undefined || raw === null) return { text: '' };
   if (typeof raw !== 'string') return invalid(`${what} must be text`);
-  const text = stripHtml(raw).trim();
-  if (text.length > LIMITS.labelText) return invalid(`${what} too long (max ${LIMITS.labelText} characters)`);
+  const text = plainText(raw, LIMITS.labelText);
+  if (text === null) return invalid(`${what} too long (max ${LIMITS.labelText} characters)`);
   return { text };
 }
 
@@ -1117,36 +1117,46 @@ async function revealWines({ req, via }, id, what) {
   return { tasting: updated, revealed, complete: Boolean(done) };
 }
 
-/** The $set and arrayFilters that write what a closed tasting keeps: each wine's figures, how many placed it on each step and the flavours the group gave it, the votes between the first two, the best buy. */
-function resultWrites(tasting) {
-  const unfrozen = { ...tasting, wines: tasting.wines.map((w) => ({ ...w, result: null })) };
-  const tally = tallyFor(unfrozen, unfrozen.wines);
-  const $set = { headToHead: headToHead(unfrozen), bestValue: bestValue(unfrozen) };
-  const arrayFilters = [];
+/**
+ * What a closed tasting keeps of what the table entered, from the tasting as it
+ * was read: each wine's figures and its place, how many placed it on each step
+ * of the grid and the flavours the group gave it, the votes between the first
+ * two, the best buy. → { results: [one for each wine, in order], headToHead, bestValue }
+ */
+function recordOf(tasting) {
+  const live = { ...tasting, wines: tasting.wines.map((w) => ({ ...w, result: null })) };
+  const tally = tallyFor(live, live.wines);
   const levels = levelsAsked(tasting.gridFields);
   const entriesOf = (wine) => (tasting.entries || []).filter((e) => sameId(e.wine, wine._id));
-  tasting.wines.forEach((wine, i) => {
-    const { average, count, spread, low, high, rank } = tally.get(String(wine._id));
-    $set[`wines.$[w${i}].result`] = {
-      average, count, spread, low, high, rank,
-      ...(levels.length ? { levels: countLevels(entriesOf(wine), levels) } : {}),
-      ...(asksForFlavours(tasting) ? flavourRecord(entriesOf(wine)) : {}),
-    };
-    arrayFilters.push({ [`w${i}._id`]: wine._id });
-  });
-  return { $set, arrayFilters };
+  return {
+    results: live.wines.map((wine) => {
+      const { average, count, spread, low, high, rank } = tally.get(String(wine._id));
+      return {
+        average, count, spread, low, high, rank,
+        ...(levels.length ? { levels: countLevels(entriesOf(wine), levels) } : {}),
+        ...(asksForFlavours(tasting) ? flavourRecord(entriesOf(wine)) : {}),
+      };
+    }),
+    headToHead: headToHead(live),
+    bestValue: bestValue(live),
+  };
 }
 
 /**
- * Freeze the group's figures on a closed tasting whose wines do not all
- * carry them yet. closeTasting calls it; for a tasting whose close was cut
- * short so does whatever takes a taster out of it, while their entries are
- * still there to count: the retention job, tastingPeopleOps and tastingErasure.
+ * Write the group's figures on a closed tasting whose wines do not all carry
+ * them. A closing writes them itself (closeNow); this is for a tasting that was
+ * closed without, and is asked before anybody is taken out of one, while their
+ * entries are still there to count: the retention job, tastingPeopleOps and
+ * tastingErasure, and services/tastingWriteupOps before it publishes a page.
  */
 async function freezeResults(tasting) {
   if (tasting.status !== 'closed' || !tasting.wines.length || tasting.wines.every((w) => w.result)) return tasting;
-  const { $set, arrayFilters } = resultWrites(tasting);
-  return Tasting.findOneAndUpdate({ _id: tasting._id, status: 'closed' }, { $set }, { new: true, arrayFilters }).lean();
+  const { results, ...evening } = recordOf(tasting);
+  return Tasting.findOneAndUpdate(
+    { _id: tasting._id, status: 'closed' },
+    { $set: { ...evening, ...Object.fromEntries(results.map((result, i) => [`wines.$[w${i}].result`, result])) } },
+    { new: true, arrayFilters: tasting.wines.map((wine, i) => ({ [`w${i}._id`]: wine._id })) },
+  ).lean();
 }
 
 /**
@@ -1164,74 +1174,104 @@ async function closeTasting({ req, via }, id) {
   const loaded = await loadForHost(req.user.id, id);
   if (loaded.error) return loaded;
   if (loaded.tasting.status === 'closed') return REFUSE.closed();
-  const { closed, unseated } = await closeNow(loaded.tasting._id);
-  if (!closed) return REFUSE.changed();
+  // Theirs still when it lands: an erased account may have passed it on.
+  const { closed, before } = await closeNow(loaded.tasting._id, { host: req.user.id });
+  if (!closed) {
+    const again = await loadForHost(req.user.id, id);
+    if (again.error) return again;
+    return again.tasting.status === 'closed' ? REFUSE.closed() : REFUSE.changed();
+  }
   // Closed with wines still hidden: this is when the tasters get the results.
-  if (loaded.tasting.status === 'running') notifyResults(closed);
-  audit(req, 'tasting.close', closed, auditDetail(via, unseatedDetail(unseated)));
+  if (before.status === 'running') notifyResults(closed);
+  audit(req, 'tasting.close', closed, auditDetail(via, unseatedDetail(before.tasters.length - closed.tasters.length)));
   return { tasting: closed };
 }
 
-// `onlyIf` is a filter the tasting still has to match when the close lands.
-// Once it has landed the tasting is closed for good, so a failure in what
-// follows is no failure to close: whoever closed it is answered, and the tasters
-// are told. Figures that were not frozen are, before anybody goes (freezeResults).
-// → { closed, unseated }: the closed tasting, or null where it did not land, and
-// how many people without a seat went with it
+// How often a closing is worked out again. Each miss is something that was
+// entered or changed since it was read, in the few milliseconds that takes.
+const CLOSE_ATTEMPTS = 20;
+
+// The Mongo clause for "what the table entered is what was read". A save that
+// changes nothing for the others' screens leaves the version alone, and each
+// entry has a new time with every save (services/tastingEntryOps).
+const entriesAsRead = (tasting) => ({
+  $expr: {
+    $eq: [
+      { $map: { input: { $ifNull: ['$entries', []] }, as: 'entry', in: ['$$entry.taster', '$$entry.wine', '$$entry.updatedAt'] } },
+      { $literal: (tasting.entries || []).map((entry) => [entry.taster, entry.wine, entry.updatedAt ?? null]) },
+    ],
+  },
+});
+
+/**
+ * The one write that closes a tasting, whoever closes it: every wine is
+ * revealed, the group's figures are frozen, only who had a seat stays, and
+ * nothing says any more who waited or whom the host had taken out. The figures
+ * are worked out from the tasting as it was read, so the write asks that nothing
+ * they rest on has moved since; where it has it is all done again. A closing
+ * that does not land has changed nothing.
+ * `onlyIf` is a filter the tasting still has to match when it lands.
+ * → { closed, before }: the closed tasting, and as it was read; `closed` is null
+ *   where it did not land
+ */
 async function closeNow(tastingId, onlyIf = {}) {
-  const now = new Date();
-  const before = await Tasting.findById(tastingId).select('tasters.state').lean();
-  // First the status, in one step with the reveal of what was still hidden:
-  // from here no score can land (tastingEntryOps asks for a running tasting),
-  // so the figures frozen next are final.
-  const closed = await Tasting.findOneAndUpdate(
-    { _id: tastingId, $and: [{ status: { $ne: 'closed' } }, onlyIf] },
-    // A pipeline, because it rewrites the rows it keeps: that somebody once waited for their seat goes with the line.
-    [{
-      $set: {
-        status: 'closed',
-        closedAt: now,
-        joinOpen: false,
-        wines: { $map: { input: '$wines', as: 'wine', in: { $mergeObjects: ['$$wine', { revealedAt: { $ifNull: ['$$wine.revealedAt', now] } }] } } },
-        tasters: afterTheLine({ $eq: ['$$row.state', 'joined'] }),
-        keptOut: [],
-        version: { $add: ['$version', 1] },
-      },
-    }],
-    { new: true },
-  ).lean();
-  if (!closed) return { closed: null, unseated: 0 };
-  let record = closed;
-  try {
-    record = (await ensureLetters(record)) || record;
-    record = (await freezeResults(record)) || record;
-  } catch (err) {
-    logger.warn({ err, tasting: String(tastingId) }, 'a tasting was closed, and its letters or its figures could not be written');
+  const open = { _id: tastingId, $and: [{ status: { $ne: 'closed' } }, onlyIf] };
+  for (let attempt = 0; attempt < CLOSE_ATTEMPTS; attempt++) {
+    const before = await Tasting.findOne(open).lean();
+    if (!before) break;
+    const { wines, lettersDealt } = allLettered(before);
+    const { results, ...evening } = recordOf({ ...before, wines });
+    const kept = wines.map(({ letter, bag }, i) => ({ letter, bag, result: results[i] }));
+    const now = new Date();
+    const closed = await Tasting.findOneAndUpdate(
+      { ...open, version: before.version, $and: [...open.$and, entriesAsRead(before)] },
+      // A pipeline, because it rewrites the rows it keeps.
+      [{
+        $set: {
+          status: 'closed',
+          closedAt: now,
+          joinOpen: false,
+          lettersDealt,
+          wines: {
+            $map: {
+              input: '$wines',
+              as: 'wine',
+              in: { $mergeObjects: [
+                '$$wine',
+                { revealedAt: { $ifNull: ['$$wine.revealedAt', now] } },
+                { $arrayElemAt: [{ $literal: kept }, { $indexOfArray: [{ $literal: wines.map((wine) => wine._id) }, '$$wine._id'] }] },
+              ] },
+            },
+          },
+          headToHead: { $literal: evening.headToHead },
+          bestValue: { $literal: evening.bestValue },
+          tasters: afterTheLine({ $eq: ['$$row.state', 'joined'] }),
+          keptOut: [],
+          version: { $add: ['$version', 1] },
+        },
+      }],
+      { new: true },
+    ).lean();
+    if (closed) return { closed, before };
   }
-  return { closed: record, unseated: Math.max(0, (before?.tasters || []).length - closed.tasters.length) };
+  return { closed: null, before: null };
 }
 
-// A tasting closed before it ever started has wines without letters; a
-// record still needs something to call each one. Dealt as a start deals
-// them, in the flight's order and once; the screens that saw it close get
-// the glasses with their next poll.
-async function ensureLetters(tasting) {
-  const unlettered = tasting.wines.filter((w) => !w.letter);
-  if (!unlettered.length) return tasting;
+/**
+ * The wines of a tasting that closes, each with a letter: one that never
+ * started has dealt none, and a record still needs something to call each wine.
+ * Dealt as a start deals them, in the flight's order and once.
+ * → { wines, lettersDealt }
+ */
+function allLettered(tasting) {
   const dealt = lettersDealtIn(tasting);
+  const unlettered = tasting.wines.filter((w) => !w.letter);
   const letters = dealLetters(unlettered, 'open', dealt);
-  const $set = { lettersDealt: dealt + unlettered.length };
-  const arrayFilters = [];
-  unlettered.forEach((wine, i) => {
-    $set[`wines.$[w${i}].letter`] = letters.get(String(wine._id));
-    $set[`wines.$[w${i}].bag`] = dealt + i + 1;
-    arrayFilters.push({ [`w${i}._id`]: wine._id });
-  });
-  return Tasting.findOneAndUpdate(
-    { _id: tasting._id, lettersDealt: tasting.lettersDealt ?? null },
-    { $set, $inc: { version: 1 } },
-    { new: true, arrayFilters },
-  ).lean();
+  const bagOf = new Map(unlettered.map((w, i) => [String(w._id), dealt + i + 1]));
+  return {
+    wines: tasting.wines.map((w) => (w.letter ? w : { ...w, letter: letters.get(String(w._id)), bag: bagOf.get(String(w._id)) })),
+    lettersDealt: dealt + unlettered.length,
+  };
 }
 
 /**
@@ -1241,8 +1281,8 @@ async function ensureLetters(tasting) {
  * → the closed tasting, or null when it was left alone
  */
 async function closeAsSystem(tastingId, stillDue) {
-  const { closed, unseated } = await closeNow(tastingId, stillDue);
-  if (closed) logAudit(null, 'tasting.close', { type: 'tasting', id: closed._id }, { via: 'retention', ...unseatedDetail(unseated) });
+  const { closed, before } = await closeNow(tastingId, stillDue);
+  if (closed) logAudit(null, 'tasting.close', { type: 'tasting', id: closed._id }, { via: 'retention', ...unseatedDetail(before.tasters.length - closed.tasters.length) });
   return closed;
 }
 

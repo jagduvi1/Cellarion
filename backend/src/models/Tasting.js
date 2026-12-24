@@ -127,7 +127,8 @@ const levelCountsSchema = new mongoose.Schema(
 const resultSchema = new mongoose.Schema({
   // All on the tasting's own scale (services/tastingTally). In a tasting that
   // is ranked they are ranks: average is the average rank, low the best rank
-  // the wine got (the smallest number), high the worst, rank its place.
+  // the wine got (the smallest number), high the worst, rank its place. They
+  // count the sound wines alone, and a faulty one there has none of them.
   average: { type: Number, default: null },
   count: { type: Number, default: 0 },
   spread: { type: Number, default: null },    // standard deviation
@@ -198,8 +199,8 @@ const wineSchema = new mongoose.Schema({
   answer: { type: answerSchema, default: () => ({}) },
   revealedAt: { type: Date, default: null },
   // The bottle was corked, or something else was wrong with it: the host's to
-  // say while the tasting runs or is revealed (services/tastingFaulty). It has
-  // its figures and no place, and no part in the statistics and the guess points.
+  // say while the tasting runs or is revealed (services/tastingFaulty). The wine
+  // has no place, and no part in anything that compares the wines.
   faulty: { type: Boolean, default: false },
   drunkAnsweredAt: { type: Date, default: null },
   result: { type: resultSchema, default: null },
@@ -253,7 +254,9 @@ const entrySchema = new mongoose.Schema({
   // given on one scale is read on another.
   normalized: { type: Number, default: null },
   // Where the wines are ranked: this wine's place among the wines of its
-  // flight, 1 the best. A flight is ranked in one update (services/tastingRanking).
+  // flight, 1 the best, as the taster gave it: with the faulty ones among them,
+  // which services/tastingTally soundPlaces leaves out. A flight is ranked in
+  // one update (services/tastingRanking).
   rank: { type: Number, min: 1, default: null },
   note: { type: String, maxlength: LIMITS.note, default: '' },
   guess: { type: guessSchema, default: null },
@@ -372,9 +375,10 @@ const tastingSchema = new mongoose.Schema({
       message: `A tasting holds at most ${LIMITS.tasters} tasters`,
     },
   },
-  // The members of its group the host has taken out of it: they cannot take a
-  // seat through the group again (services/tastingGroupSeat), only by an
-  // invitation or a link of the host's. Empty again when the tasting closes.
+  // The members of its group the host has taken out of it, from a seat or from
+  // the waiting list: they cannot come back through the group
+  // (services/tastingGroupSeat), only by an invitation or a link of the host's.
+  // Empty again when the tasting closes.
   keptOut: { type: [{ type: ObjectId, ref: 'User' }], default: [] },
   entries: { type: [entrySchema], default: [] },
   // Something has been entered for a glass: set by every write that adds an

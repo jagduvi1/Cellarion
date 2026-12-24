@@ -155,6 +155,7 @@ const DID = [
   ['respond_to_tasting', { tasting_id: undefined, join_code: 'a'.repeat(22) }, () => people.joinAsMember.mockResolvedValue(tasting), 'Tasting "Friday flight": joined by its link'],
   ['respond_to_tasting', { tasting_id: undefined, join_code: 'a'.repeat(22) }, () => people.joinAsMember.mockResolvedValue({ ...tasting, waiting: true }), 'Tasting "Friday flight": joined by its link, on the waiting list'],
   ['respond_to_tasting', { action: 'join' }, () => takeGroupSeat.mockResolvedValue(tasting), 'Tasting "Friday flight": joined as a member of its group'],
+  ['respond_to_tasting', { action: 'join' }, () => takeGroupSeat.mockResolvedValue({ ...tasting, waiting: true }), 'Tasting "Friday flight": joined as a member of its group, on the waiting list'],
   ['save_tasting_notes', { save: true, bottles: [{ letter: 'A', drunk: true }, { letter: 'B', drunk: false }] }, () => {
     entries.saveNotes.mockResolvedValue({ saved: true, journalEntries: ['j1'], bottlesRated: 2 });
     entries.answerDrunk.mockImplementation(async (...[, , , drunk]) => ({ drunk, bottleId: W1 }));

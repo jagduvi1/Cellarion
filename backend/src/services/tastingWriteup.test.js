@@ -84,6 +84,46 @@ describe('the page', () => {
     expect(PAGE_FIELDS).not.toMatch(/tasters|entries|host|place|theme|join|answer|bottle|addedBy|broughtBy|token|pick/);
   });
 
+  test('with everything a tasting can have switched on it holds no grid, no flavour, no cost, no seat and no group, whether it is read for the public or for the host', () => {
+    const full = closed({
+      group: 'SECRET group', gridFields: ['nose', 'acidity'], drill: true, flavourMode: 'free', seats: 7777, scoringBegun: true, requestKey: 'SECRET key', cost: { total: 8888, gone: 3 },
+    });
+    full.wines.forEach((wine) => {
+      wine.answer.structure = { source: 'ai', acidity: { level: 5, from: 4, to: 5 } };
+      Object.assign(wine.result, { levels: { acidity: [0, 0, 0, 1, 3] }, flavours: [{ name: 'SECRET word', count: 3 }], flavourTasters: 4 });
+    });
+    full.entries = full.entries.map((entry) => ({ ...entry, grid: { nose: 'SECRET nose', acidity: 5 }, flavours: [{ name: 'SECRET word' }] }));
+    full.tasters = full.tasters.map((row) => ({ ...row, costParts: 1, costPaid: true, waitingSince: new Date('2026-11-01T10:00:00Z') }));
+    const plain = pageOf(selected(closed()), named);
+    for (const doc of [selected(full), full]) {
+      expect(pageOf(doc, named)).toEqual(plain);
+      expect(JSON.stringify(pageOf(doc, named))).not.toMatch(/SECRET|7777|8888|nose|acidity|grid|levels|flavour|cost|seats|group|drill|waiting/i);
+    }
+    expect(PAGE_FIELDS).not.toMatch(/grid|flavour|drill|cost|seats|group|waiting|keptOut|requestKey/);
+  });
+
+  test('a wine from a faulty bottle stands last, is said to be one, and has no figure beside its producer\'s name', () => {
+    const doc = closed();
+    // The best by its average and the one the table agreed least on, were it counted.
+    Object.assign(doc.wines[1], { faulty: true, result: figures(97, null, { spread: 9 }) });
+    doc.wines[0].result.rank = 1;
+    doc.wines[2].result.rank = 2;
+    for (const read of [selected(doc), doc]) {
+      const { wines } = pageOf(read, named);
+      expect(wines.map((wine) => [wine.letter, wine.faulty, wine.rank, wine.average, wine.count, wine.mostDivisive])).toEqual([
+        ['C', undefined, 1, 88, 4, false], ['B', undefined, 2, 80, 4, false], ['A', true, null, null, null, false],
+      ]);
+      expect(JSON.stringify(wines)).not.toContain('97');
+    }
+    // Behind a wine nobody judged, too; and in its own flight where the flights are ranked one by one.
+    doc.wines[2].result = figures(null, null, { count: 0 });
+    expect(pageOf(doc, named).wines.map((wine) => wine.letter)).toEqual(['C', 'B', 'A']);
+    const flights = closed({ method: 'rank' });
+    flights.wines.forEach((wine, i) => { wine.result = [figures(null, null, { count: 0 }), figures(1, 1), figures(1, 1)][i]; });
+    flights.wines[0].faulty = true;
+    expect(pageOf(flights, named).wines.map((wine) => [wine.flight, wine.letter, wine.faulty])).toEqual([[1, 'A', undefined], [1, 'C', true], [2, 'B', undefined]]);
+  });
+
   test('each wine keeps its own figures, best first', () => {
     const page = pageOf(selected(closed()), named);
     expect(page.wines.map((wine) => [wine.letter, wine.rank, wine.average, wine.count, wine.mostDivisive])).toEqual([['A', 1, 91, 4, true], ['C', 2, 88, 4, false], ['B', 3, 80, 4, false]]);

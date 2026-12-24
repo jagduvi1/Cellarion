@@ -268,11 +268,14 @@ describeWithMongo('what a tasting group must not let happen (real MongoDB)', () 
       expect((await api('POST', `/${id}/seat`, BEN)).body.tasting.me.state).toBe('joined');
     });
 
+    /** The filter of a yes said through the group (services/tastingGroupSeat). */
+    const throughTheGroup = (filter) => (filter.$and || []).some((clause) => 'group' in clause);
+
     test('taken out just as they take it, they are out', async () => {
       const group = await newGroup();
       const id = await newEvening(group);
       const { _id } = await seatOf(id, ANNA);
-      const waylaid = beforeNextWrite('findOneAndUpdate', () => api('DELETE', `/${id}/tasters/${_id}`, HOST), (filter) => 'group' in filter);
+      const waylaid = beforeNextWrite('findOneAndUpdate', () => api('DELETE', `/${id}/tasters/${_id}`, HOST), throughTheGroup);
       expect((await api('POST', `/${id}/seat`, ANNA)).status).toBe(404);
       expect(waylaid.used).toBe(true);
       expect(await seatOf(id, ANNA)).toBeNull();
@@ -284,7 +287,7 @@ describeWithMongo('what a tasting group must not let happen (real MongoDB)', () 
         await api('POST', `/${id}/seat`, CARL);
         await api('DELETE', `/${id}/tasters/${(await seatOf(id, CARL))._id}`, HOST);
       };
-      beforeNextWrite('findOneAndUpdate', between, (filter) => 'group' in filter);
+      beforeNextWrite('findOneAndUpdate', between, throughTheGroup);
       expect((await api('POST', `/${id}/seat`, CARL)).status).toBe(404);
       expect(await seatOf(id, CARL)).toBeNull();
     });
@@ -327,7 +330,7 @@ describeWithMongo('what a tasting group must not let happen (real MongoDB)', () 
       await Tasting.updateOne({ _id: id }, { $pull: { tasters: { state: 'invited' } } });
       const people = await crowd(LIMITS.tasters - 2);
       await Tasting.updateOne({ _id: id }, { $push: { tasters: { $each: people.map((user) => ({ user, role: 'taster', state: 'joined', joinedAt: new Date() })) } } });
-      const waylaid = beforeNextWrite('findOneAndUpdate', () => api('POST', `/${id}/seat`, BEN), (filter) => 'group' in filter && 'tasters.user' in filter);
+      const waylaid = beforeNextWrite('findOneAndUpdate', () => api('POST', `/${id}/seat`, BEN), (filter) => throughTheGroup(filter) && filter.$and.some((clause) => 'tasters.user' in clause));
       expect(await api('POST', `/${id}/seat`, ANNA)).toMatchObject({ status: 409, body: { code: 'tasting_full' } });
       expect(waylaid.used).toBe(true);
       expect((await tasting(id)).tasters).toHaveLength(LIMITS.tasters);
@@ -340,7 +343,7 @@ describeWithMongo('what a tasting group must not let happen (real MongoDB)', () 
       await Tasting.updateOne({ _id: id }, { $pull: { tasters: { user: BEN } } });
       await api('POST', `/${id}/start`, HOST);
       for (const [user, before] of [[ANNA, 'invited'], [BEN, undefined]]) {
-        const waylaid = beforeNextWrite('findOneAndUpdate', () => Tasting.collection.updateOne({ _id: (new Tasting({ _id: id }))._id }, { $set: { status: 'revealed' } }), (filter) => 'group' in filter);
+        const waylaid = beforeNextWrite('findOneAndUpdate', () => Tasting.collection.updateOne({ _id: (new Tasting({ _id: id }))._id }, { $set: { status: 'revealed' } }), throughTheGroup);
         expect(await api('POST', `/${id}/seat`, user)).toMatchObject({ status: 409, body: { code: 'tasting_not_running' } });
         expect(waylaid.used).toBe(true);
         expect((await seatOf(id, user))?.state).toBe(before);
@@ -354,7 +357,7 @@ describeWithMongo('what a tasting group must not let happen (real MongoDB)', () 
       await api('POST', `/${id}/seat`, ANNA);
       await api('POST', `/${id}/seat`, ANNA);
       expect(logAudit.mock.calls.map(([req, action, resource, detail]) => [String(req.user.id), action, resource.type, String(resource.id), detail]))
-        .toEqual([[String(ANNA), 'tasting.join', 'tasting', id, { by: 'group', via: 'rest' }]]);
+        .toEqual([[String(ANNA), 'tasting.join', 'tasting', id, { by: 'group', waiting: false, via: 'rest' }]]);
     });
   });
 

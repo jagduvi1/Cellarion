@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { keepUnsent, readUnsent } from '../utils/tastingStore';
 import { fitOrder, flightOfKey, isWholeOrder, rankable, rankingKey, storedOrder } from '../utils/tastingRanking';
+import { asKeptText, isSameText } from '../utils/plainText';
 import { changedFlavours, hasFlavours } from '../utils/tastingFlavours';
 import { GRID_TEXTS } from '../config/tastings';
 
@@ -29,7 +30,7 @@ import { GRID_TEXTS } from '../config/tastings';
 //
 // The server stores text trimmed and cleaned. A field goes on showing what
 // was typed, the space before the next word included, for as long as the
-// server's text is the same once trimmed.
+// server's text is that text (utils/plainText).
 
 const SEND_AFTER_MS = 800;
 const RETRY_MS = 6000;
@@ -67,18 +68,18 @@ const rankingRefusalOf = (res, body, guest) => (body && body.code === 'tasting_n
 const trimmed = (text) => (typeof text === 'string' ? text.trim() : '');
 const emptyGuess = (guess) => !guess || (!guess.wine && !(guess.grapes || []).length && !guess.country && !guess.region
   && !trimmed(guess.appellation) && !guess.vintage && !trimmed(guess.producer) && (guess.price === null || guess.price === undefined));
-// The server's copy of a guess the phone holds, were it stored now.
-const asStored = (guess) => (emptyGuess(guess) ? null : { ...guess, appellation: trimmed(guess.appellation), producer: trimmed(guess.producer) });
-const sameGuess = (draft, stored) => JSON.stringify(asStored(draft)) === JSON.stringify(emptyGuess(stored) ? null : stored);
+// A guess in the shape two are compared in: its texts as the server keeps a text.
+const asCompared = (guess) => (emptyGuess(guess) ? null : { ...guess, appellation: asKeptText(guess.appellation), producer: asKeptText(guess.producer) });
+const sameGuess = (draft, stored) => JSON.stringify(asCompared(draft)) === JSON.stringify(asCompared(stored));
 
-// One field of a grid as the server stores it: a line trimmed, a step as it is, nothing as null.
-const asKept = (value) => (typeof value === 'string' ? value.trim() : value) || null;
+// The same for one field of a grid: a line as the server keeps a text, a step as it is, nothing as null.
+const asKept = (value) => (typeof value === 'string' ? asKeptText(value) : value) || null;
 const sameSteps = (draft, stored) => Object.keys(draft).every((field) => asKept(draft[field]) === asKept(stored?.[field]));
 
 /** Has the server every field this draft touched? Text is compared as the server stores it. */
 function caughtUp(draft, mine, myScale) {
   if (draft.score !== undefined && (draft.score ?? null) !== (mine?.score ?? null)) return false;
-  if (draft.note !== undefined && trimmed(draft.note) !== (mine?.note || '')) return false;
+  if (draft.note !== undefined && !isSameText(draft.note, mine?.note)) return false;
   if (draft.scale !== undefined && draft.scale !== ((mine && mine.score !== null && mine.scale) || myScale)) return false;
   if (draft.guess !== undefined && !sameGuess(draft.guess, mine?.guess)) return false;
   if (draft.grid !== undefined && !sameSteps(draft.grid, mine?.grid)) return false;
@@ -95,8 +96,8 @@ const textsOf = (draft) => ({
   ...(draft.guess ? { appellation: draft.guess.appellation, producer: draft.guess.producer } : {}),
   ...Object.fromEntries(GRID_TEXTS.filter((field) => typeof draft.grid?.[field] === 'string').map((field) => [field, draft.grid[field]])),
 });
-// What was typed, for as long as the server's text is that text trimmed.
-const asTyped = (typed, stored) => (typeof typed === 'string' && typed.trim() === (stored || '') ? typed : stored || '');
+// What was typed, for as long as the server's text is that text.
+const asTyped = (typed, stored) => (typeof typed === 'string' && isSameText(typed, stored) ? typed : stored || '');
 
 /**
  * The taster's own entries of one tasting, local first.

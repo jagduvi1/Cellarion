@@ -43,7 +43,7 @@ const view = (extra = {}) => ({
   me: { tasterId: HANNA, role: 'host', state: 'joined', guest: false, name: 'Hanna', scale: '100', holdsKey: true, place: null, offer: null },
   can: { edit: true, cost: true }, counts: { wines: 3, flights: 1, tasters: 3, waiting: 0, revealed: 0 },
   tasters: [person(HANNA, 'Hanna', { role: 'host', me: true }), person(ANNA, 'Anna'), person(GUS, 'Gus', { guest: true })],
-  flight: [row(W1, 600, 'SEK'), row(W2, null, null), row(W3, 80, null)],
+  flight: [row(W1, 600, 'SEK', { faulty: true }), row(W2, null, null), row(W3, 80, null)],
   glasses: null, card: null, join: null, prompts: { notes: false, notesSaved: false }, guestsDeletedAt: null,
   cost: {
     total: 1000, heads: 4, share: 250, gone: 2, mine: { inSplit: true, paid: false },
@@ -70,6 +70,7 @@ describe('get_tasting', () => {
         { taster_id: GUS, name: 'Gus', in_split: false, paid: false },
       ],
       // The prices are not shown and nothing is guessed, so the flight says none: the host's screen has them all the same.
+      // The first of them was corked: it was paid for like the others.
       wine_prices: [{ wine_entry_id: W1, price: 600, currency: 'SEK' }, { wine_entry_id: W3, price: 80, currency: 'SEK' }],
     });
     expect(res.data.flight[0]).not.toHaveProperty('answer');

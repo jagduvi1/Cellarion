@@ -64,6 +64,19 @@ test('the wines stand by place, each with its letter, the group\'s average on it
   expect(screen.getByText(/20.*2026|2026.*20/)).toBeTruthy();
 });
 
+test('a wine from a faulty bottle stands last with that said of it, and no figure beside its name, scored or ranked', async () => {
+  const corked = wine('E', { name: 'Corked', producer: 'Somebody', faulty: true, count: null });
+  served = async () => answer({ page: { ...PAGE, wines: [PAGE.wines[1], corked] } });
+  const { unmount } = renderPage();
+  await screen.findByRole('article');
+  expect(rows()).toEqual(['2AChablis88pts6 scores', '–ESomebody — CorkedFaulty bottle, not counted']);
+  unmount();
+  served = async () => answer({ page: { ...PAGE, method: 'rank', scale: null, wines: [wine('A', { rank: 1, average: 1, count: 3 }), corked] } });
+  renderPage();
+  await screen.findByRole('article');
+  expect(rows()).toEqual(['1AWine AAverage rank 13 tasters', '–ESomebody — CorkedFaulty bottle, not counted']);
+});
+
 test('ranked wines have an average rank, flight by flight, and say where fewer ranked one', async () => {
   served = async () => answer({ page: {
     ...PAGE, method: 'rank', scale: null,

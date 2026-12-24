@@ -65,7 +65,7 @@ function groupOut(view) {
     ...(view.candidates ? { can_be_invited: view.candidates.map((one) => ({ user_id: one.userId, name: one.name })) } : {}),
     history: view.history.rows.map((row) => ({
       tasting_id: row.id, name: row.name, date: row.date, status: row.status, mode: row.mode, method: row.method, host: row.host ? row.host.name : null,
-      wines: row.wines, tasters: row.tasters, my_state: row.mine, can_join: row.canJoin, winners: row.winners.map(wineOut),
+      wines: row.wines, tasters: row.tasters, my_state: row.mine, can_join: row.canJoin, ...(row.offer ? { offer: row.offer } : {}), winners: row.winners.map(wineOut),
     })),
     best_wines: view.best.map((row) => ({ ...wineOut(row), scores_counted: row.scores, tasting: row.tasting.name, date: row.tasting.date })),
     guess_record: view.guessers.map((row) => ({ member_id: row.memberId, name: row.name, me: row.me, points: row.points, of: row.of, tastings: row.tastings })),
@@ -104,9 +104,10 @@ registerTool({
     + '(closed ones), and history, the group\'s tastings, newest first and a page at a time (page), with day, status, mode, host (null where the host is no '
     + 'longer in the group) and, for a closed one, its winners: the wines in first place, more than one where a place is shared (at most ' + GROUP.winners + ') or where the wines were ranked in several '
     + 'flights (flight: as many of each). average is the group\'s average on that tasting\'s scale; where the wines were ranked it is average_rank, lower is better, and it cannot be compared with a '
-    + 'score; null where one taster alone judged the wine. my_state says whether the user has a seat in a tasting (joined), waits for one (waiting) or has an invitation they can still accept (get_tasting opens only those), can_join whether they may take one now '
-    + `(respond_to_tasting action join): while the tasting is planned or running, unless its host took them out or is not in the group any more. best_wines: the wines the group scored highest in its ${GROUP.statTastings} newest closed tastings, each on its own scale and scored by at least ${GROUP.bestMinScores}; `
-    + 'wines that were ranked are not in it. guess_record: each member\'s points in the guessing game out of what there was to earn (of) in those they entered anything in. '
+    + 'score; null where one taster alone judged the wine. my_state says whether the user has a seat in a tasting (joined), waits for one (waiting) or has an invitation they can still accept (get_tasting opens only those), can_join whether they may come in now '
+    + `(respond_to_tasting action join): while the tasting is planned or running, unless its host took them out or is not in the group any more, or it is full. offer says what that gets them: seat, or waiting (a place on the waiting list). `
+    + `How anybody else stands is not told here. best_wines: the wines the group scored highest in its ${GROUP.statTastings} newest closed tastings, each on its own scale and scored by at least ${GROUP.bestMinScores}; `
+    + 'wines that were ranked are not in it, and one from a faulty bottle is neither a winner nor among them. guess_record: each member\'s points in the guessing game out of what there was to earn (of) in those they entered anything in. '
     + 'next_name is what the next tasting is called unless its host says otherwise. A tasting that is not closed says nothing of its wines here: that is the tasting '
     + 'working. The organiser also gets who is invited and who said no (state), and can_be_invited: members the organiser sat at a tasting of the group with in the last ' + GROUP_INVITE_RETENTION_DAYS + ' days, who are not in it and have not left it. '
     + 'A user who has not accepted gets the name, the organiser and two counts. Nobody\'s own scores or notes are here, nor where a tasting was held.',

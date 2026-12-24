@@ -339,31 +339,63 @@ describeWithMongo('what the host does to a tasting (real MongoDB)', () => {
       expect(require('./notifications').createNotifications).not.toHaveBeenCalled();
     });
 
-    test('where its figures cannot be written it is closed all the same: the host is answered, the members are told, and it is in the log', async () => {
+    test('one that does not land has done nothing: the tasting runs on, nobody is told, and the next one does all of it', async () => {
       const id = await newTasting({ mode: 'open' });
       await api('POST', '/join', ANNA, { code: await openLink(id) });
       await api('POST', `/${id}/start`, HOST);
       await api('PUT', `/${id}/entries/A`, ANNA, { score: 90 });
       await settle();
       jest.clearAllMocks();
+      const before = await Tasting.findById(id).lean();
 
-      const real = Tasting.findOneAndUpdate;
-      const away = jest.spyOn(Tasting, 'findOneAndUpdate').mockImplementation((...args) => {
-        if (args[1].$set && 'headToHead' in args[1].$set) throw new Error('the database is away');
-        return real.apply(Tasting, args);
-      });
-      const closed = await api('POST', `/${id}/close`, HOST);
+      const away = jest.spyOn(Tasting, 'findOneAndUpdate').mockImplementation(() => { throw new Error('the database is away'); });
+      expect((await api('POST', `/${id}/close`, HOST)).status).toBe(500);
       away.mockRestore();
-      expect(closed).toMatchObject({ status: 200, body: { tasting: { status: 'closed' } } });
-      expect((await sentNotifications()).map((n) => [String(n.userId), n.type])).toEqual([[String(ANNA), 'tasting_results']]);
-      const { logAudit, logger } = require('./audit');
-      expect(logAudit.mock.calls.filter((c) => c[1] === 'tasting.close')).toHaveLength(1);
-      expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ tasting: id }), expect.any(String));
+      expect(await Tasting.findById(id).lean()).toEqual(before);
+      await settle();
+      const { logAudit } = require('./audit');
+      const closings = () => logAudit.mock.calls.filter((c) => c[1] === 'tasting.close');
+      expect([require('./notifications').createNotifications.mock.calls, closings()]).toEqual([[], []]);
 
-      // They are frozen before the first of its tasters goes.
-      expect((await Tasting.findById(id).lean()).wines.map((w) => w.result)).toEqual([null, null, null]);
-      expect((await api('DELETE', `/${id}/me`, ANNA)).status).toBe(200);
+      expect(await api('POST', `/${id}/close`, HOST)).toMatchObject({ status: 200, body: { tasting: { status: 'closed' } } });
+      expect((await sentNotifications()).map((n) => [String(n.userId), n.type])).toEqual([[String(ANNA), 'tasting_results']]);
+      expect(closings()).toHaveLength(1);
       expect((await Tasting.findById(id).lean()).wines.map((w) => w.result.average)).toEqual([90, null, null]);
+    });
+
+    test('what is entered or marked in the very moment of the closing is in its figures, or was refused: never entered and not counted', async () => {
+      for (const [what, meanwhile, expected] of [
+        ['a score', (id) => api('PUT', `/${id}/entries/A`, ANNA, { score: 80 }), { average: 85, count: 2, rank: 1 }],
+        // This one moves nothing on anybody else's screen, so the version alone would not tell.
+        ['a score that is corrected', (id) => api('PUT', `/${id}/entries/A`, HOST, { score: 70 }), { average: 70, count: 1, rank: 1 }],
+        ['a mark', (id) => api('PATCH', `/${id}/glasses/A`, HOST, { faulty: true }), { average: 90, count: 1, rank: null }],
+      ]) {
+        const id = await newTasting({ mode: 'open' });
+        await api('POST', '/join', ANNA, { code: await openLink(id) });
+        await api('POST', `/${id}/start`, HOST);
+        await api('PUT', `/${id}/entries/A`, HOST, { score: 90 });
+        const before = (await Tasting.findById(id).lean()).version;
+        let there;
+        const waylaid = beforeNextWrite('findOneAndUpdate', async () => { there = await meanwhile(id); });
+        expect([what, (await api('POST', `/${id}/close`, HOST)).status, waylaid.used, there.status]).toEqual([what, 200, true, 200]);
+        const closed = await Tasting.findById(id).lean();
+        expect([what, closed.wines[0].result]).toEqual([what, expect.objectContaining(expected)]);
+        expect(closed.version).toBeGreaterThan(before);
+      }
+    });
+
+    test('the former host cannot close it any more in the moment their account passes it on, and two closings at once are one', async () => {
+      const id = await newTasting({ mode: 'open' });
+      await api('POST', '/join', ANNA, { code: await openLink(id) });
+      await api('POST', `/${id}/start`, HOST);
+      const handedOn = beforeNextWrite('findOneAndUpdate', () => Tasting.updateOne({ _id: id }, { $set: { host: ANNA, 'tasters.0.role': 'taster', 'tasters.1.role': 'host' }, $inc: { version: 1 } }));
+      expect(await api('POST', `/${id}/close`, HOST)).toMatchObject({ status: 403, body: { code: 'tasting_host_only' } });
+      expect([handedOn.used, (await Tasting.findById(id).lean()).status]).toEqual([true, 'running']);
+
+      beforeNextWrite('findOneAndUpdate', () => api('POST', `/${id}/close`, ANNA));
+      expect(await api('POST', `/${id}/close`, ANNA)).toMatchObject({ status: 409, body: { code: 'tasting_closed' } });
+      const { logAudit } = require('./audit');
+      expect(logAudit.mock.calls.filter((c) => c[1] === 'tasting.close')).toHaveLength(1);
     });
   });
 

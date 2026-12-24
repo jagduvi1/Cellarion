@@ -122,12 +122,14 @@ test('where the wines are ranked it is last of its own flight', async () => {
   views.getView.mockResolvedValue({ view: view({
     method: 'rank',
     glasses: [
-      glass('A', { faulty: true, my: { rank: 1 }, result: result({ average: 1, rank: null }) }), glass('B', { my: { rank: 2 }, result: result({ average: 2, rank: 1 }) }),
+      glass('A', { faulty: true, my: { rank: null }, result: result({ average: null, count: 0, rank: null }) }), glass('B', { my: { rank: 1 }, result: result({ average: 1, rank: 1 }) }),
       glass('C', { flight: 2, my: { rank: 1 }, result: result({ average: 1, rank: 1 }) }),
     ],
   }) });
   const { data } = parse(await tool('tasting_results').handler({ tasting_id: T }, CTX));
   expect(data.wines.map((w) => [w.flight, w.letter, w.rank])).toEqual([[1, 'B', 1], [1, 'A', null], [2, 'C', 1]]);
+  // Nobody reads "first of two" out of the only sound wine of its flight.
+  expect(data.wines.map((w) => [w.letter, w.wines_in_flight])).toEqual([['B', 1], ['A', 1], ['C', 1]]);
 });
 
 test('the descriptions and the instructions say what the mark does, that the list is all of them, and that the wine is not to be called bad', () => {
@@ -141,16 +143,16 @@ test('the descriptions and the instructions say what the mark does, that the lis
   expect(instructionsNow()).toMatch(/faulty is marked by its letter with update_tasting faulty_letters/);
 });
 
-test('where the wines are ranked an assistant is told that an order still has to place a faulty glass, and that its place counts for the others', () => {
+test('where the wines are ranked an assistant is told that an order still has to place a faulty glass, and that the places of the others are counted without it', () => {
   const { description } = tool('update_tasting').inputSchema.faulty_letters;
-  expect(description).toMatch(/ranked an order still has to place that glass, and where it is put counts in the average ranks of the others/);
-  expect(tool('rank_wines').description).toMatch(/A glass marked as faulty has to be placed too/);
-  expect(instructionsNow()).toMatch(/where the wines are ranked an order still has to place it, and where it is put counts in the average ranks of the others/);
-  // Nobody reads that the others' ranks are free of it, and nobody reads "third of four" out of the last of three.
+  expect(description).toMatch(/ranked an order still has to place that glass, and the places of the others are then counted without it.*a mark taken away gives it all back/);
+  expect(tool('rank_wines').description).toMatch(/A glass marked as faulty has to be placed too; once the flight is revealed the places of the others are counted without it/);
+  expect(instructionsNow()).toMatch(/where the wines are ranked an order still has to place it, and the places of the others are counted without it/);
   const results = tool('tasting_results').description;
-  expect(results).not.toMatch(/as if it were not there/);
-  expect(results).toMatch(/where the tasters put it still counts in the average ranks of the others/);
-  expect(results).toMatch(/wines_in_flight counts a faulty wine too, which has no rank/);
+  expect(results).toMatch(/where method is rank it has no figures, and every rank there is, the average ones and each taster's, counts the sound wines of the flight alone/);
+  expect(results).toMatch(/wines_in_flight, how many of them are sound/);
+  // Nowhere is it said any more that where it was put decides anything.
+  for (const name of ['get_tasting', 'tasting_results', 'update_tasting', 'rank_wines']) expect([name, /still counts|where it is put counts/.test(JSON.stringify(tool(name).description))]).toEqual([name, false]);
 });
 
 test('an assistant is told that a faulty glass that is scored waits for nobody, and that its score does not reach the cellar', () => {

@@ -27,7 +27,9 @@
  * That a glass came out of a faulty bottle (services/tastingFaulty) everyone at
  * the table is told, by its letter. The host's flight row says it only where it
  * has the letter: on a row that does not, the mark would tie the wine to the one
- * glass that carries it.
+ * glass that carries it. Where the wines are ranked a taster reads their order of
+ * a hidden flight as they gave it, with that glass in it, and from its reveal on
+ * every place is one among the sound wines (services/tastingTally soundPlaces).
  *
  * Where the tasting has a grid (services/tastingGrid) each glass holds the
  * asker's own, and from its reveal on everybody's, how many placed the wine on
@@ -90,7 +92,7 @@ const TastingGroup = require('../models/TastingGroup');
 const { isValidId } = require('../utils/validation');
 const { CONSUMED_STATUSES } = require('../config/constants');
 const { GUEST_RETENTION_DAYS, LIMITS, GROUP, isRanked, asksForPrice, showsPrices, asksForFlavours, byLetter } = require('../config/tastings');
-const { tallyFor, scoreOn, withoutALoneJudge } = require('./tastingTally');
+const { tallyFor, scoreOn, soundPlaces, withoutALoneJudge } = require('./tastingTally');
 const { scoreGuess, isDone } = require('./tastingGuess');
 const { levelsAsked, gridOut, levelsOut, referenceOut, calibrationOf } = require('./tastingGrid');
 const { flavoursOf, profileFlavours, flavoursOut } = require('./tastingFlavours');
@@ -276,7 +278,8 @@ function buildView(tasting, me, ctx) {
   const rowOf = rowsByWine(tasting.mode === 'semi_blind' ? wines : []);
   const pointsFor = judgeOf(tasting, rowOf);
   const ranking = isRanked(tasting);
-  const rankOut = (entry) => (ranking ? { rank: entry.rank ?? null } : {});
+  const soundPlaceOf = ranking ? soundPlaces(tasting) : null;
+  const rankOut = (entry, revealed = false) => (ranking ? { rank: revealed ? soundPlaceOf(entry) : entry.rank ?? null } : {});
   // Nothing of a grid is said where there is none, nor of levels where only words are asked for.
   const gridFields = tasting.gridFields || [];
   const levels = levelsAsked(gridFields);
@@ -395,13 +398,13 @@ function buildView(tasting, me, ctx) {
         ...faultyOut(wine),
         wine: mayKnow(wine) ? identityOf(wine, me, ctx) : null,
         my: mine
-          ? { score: mine.score, scale: mine.scale, ...rankOut(mine), note: mine.note, updatedAt: mine.updatedAt, ...(guessing ? { guess: guessOut(mine.guess, rowOf) } : {}), ...gridFor(mine), ...flavoursFor(mine) }
+          ? { score: mine.score, scale: mine.scale, ...rankOut(mine, revealed), note: mine.note, updatedAt: mine.updatedAt, ...(guessing ? { guess: guessOut(mine.guess, rowOf) } : {}), ...gridFor(mine), ...flavoursFor(mine) }
           : null,
       };
       if (revealed) {
-        glass.result = resultOut(tally.get(String(wine._id)), ranking ? mine?.rank ?? null : scoreOn(mine, tasting.scale));
+        glass.result = resultOut(tally.get(String(wine._id)), ranking ? soundPlaceOf(mine) : scoreOn(mine, tasting.scale));
         glass.scores = forWine.map((e) => ({
-          taster: e.taster, score: e.score, scale: e.scale, normalized: e.normalized, ...rankOut(e), note: e.note,
+          taster: e.taster, score: e.score, scale: e.scale, normalized: e.normalized, ...rankOut(e, true), note: e.note,
           ...(guessing ? { guess: guessOut(e.guess, rowOf), points: pointsFor(wine, e.guess) } : {}), ...gridFor(e), ...flavoursFor(e),
         }));
         if (levels.length) Object.assign(glass, { levels: levelsOut(wine, forWine, mine, levels), ...referenceFor(wine) });
@@ -763,7 +766,9 @@ function firstOfEach(rows) {
  *
  * `winners` are the wines in first place, at most GROUP.winners where it is
  * shared; where the wines were ranked in several flights the first of each
- * flight, as many of it. `scored` are the wines enough of the table gave a score.
+ * flight, as many of it. `scored` are the wines enough of the table gave a score,
+ * but for one whose bottle was faulty: that one wins nothing and is never among
+ * the best, and there was nothing to earn on it.
  * An average rank is no score, so an evening that was ranked has winners and
  * nothing to compare with another evening's. A wine only one taster judged comes
  * without an average, and where the wines were ranked it wins nothing
@@ -776,13 +781,14 @@ function closedRecordOf(tasting) {
   const tally = tallyFor(tasting, wines);
   const ranked = isRanked(tasting);
   const several = new Set(wines.map((wine) => wine.flight)).size > 1;
-  const rows = wines.sort((a, b) => (ranked ? a.flight - b.flight : 0) || byLetter(a, b)).map((wine) => {
+  const rowOf = (wine) => {
     const { average, count, rank } = withoutALoneJudge(tasting, tally.get(String(wine._id)));
     return {
       is: { wineDefinition: wine.wineDefinition, label: wine.label },
       average, count, rank, scale: ranked ? null : tasting.scale, ...(ranked && several ? { flight: wine.flight } : {}),
     };
-  });
+  };
+  const inOrder = wines.sort((a, b) => (ranked ? a.flight - b.flight : 0) || byLetter(a, b));
   const memberOf = new Map((tasting.tasters || []).filter((t) => t.user && t.state === 'joined').map((t) => [String(t._id), t.user]));
   const judged = (tasting.guessFields || []).length
     ? guessTable(tasting, judgeOf(tasting, rowsByWine(tasting.mode === 'semi_blind' ? tasting.wines : [])))
@@ -791,8 +797,8 @@ function closedRecordOf(tasting) {
     id: tasting._id,
     name: tasting.name,
     date: heldOn(tasting),
-    winners: firstOfEach(rows),
-    scored: ranked ? [] : rows.filter((row) => row.count >= GROUP.bestMinScores),
+    winners: firstOfEach(inOrder.map(rowOf)),
+    scored: ranked ? [] : inOrder.filter((wine) => !wine.faulty).map(rowOf).filter((row) => row.count >= GROUP.bestMinScores),
     guessers: judged.filter((row) => row.of > 0 && memberOf.has(String(row.taster)))
       .map(({ taster, points, of }) => ({ user: memberOf.get(String(taster)), points, of })),
   };

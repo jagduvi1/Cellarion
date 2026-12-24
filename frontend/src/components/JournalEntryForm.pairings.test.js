@@ -85,6 +85,22 @@ test('an edit keeps each pairing\'s grid', async () => {
   expect(updateJournalEntry.mock.calls[0][2].pairings.map((p) => [p.wineName, p.grid])).toEqual([['Chablis', grid], ['Rioja', null]]);
 });
 
+test('an entry edited as the server sent it, its bottle and its wine in full, goes back with their ids: the line keeps its links', async () => {
+  // As GET /api/journal hands an entry out (backend routes/journal.js).
+  const barolo = { _id: 'w1', name: 'Barolo Cannubi', producer: 'Brovia', type: 'red' };
+  const sent = [
+    { _id: 'p1', dish: '', bottle: { _id: 'b1', vintage: '2016', wineDefinition: barolo }, wine: barolo, wineName: 'Brovia — Barolo Cannubi', vintage: '2016', notes: '91/100' },
+    { _id: 'p2', dish: 'Oysters', bottle: null, wine: null, wineName: 'Typed in', vintage: '', notes: '' },
+  ];
+  render(<JournalEntryForm existing={{ ...EXISTING, pairings: sent }} onClose={() => {}} onSaved={() => {}} />);
+  fireEvent.change(screen.getAllByPlaceholderText('Dish (e.g. Osso buco)')[0], { target: { value: 'Risotto' } });
+  fireEvent.click(screen.getByText('Update'));
+  await waitFor(() => expect(updateJournalEntry).toHaveBeenCalledTimes(1));
+  expect(updateJournalEntry.mock.calls[0][2].pairings.map(({ dish, bottle, wine, wineName }) => [dish, bottle, wine, wineName])).toEqual([
+    ['Risotto', 'b1', 'w1', 'Brovia — Barolo Cannubi'], ['Oysters', null, null, 'Typed in'],
+  ]);
+});
+
 describe('a grid belongs to the wine it was filled in for', () => {
   const GRID = { appearance: '', nose: 'tar and roses', sweetness: null, acidity: null, tannin: 5, alcohol: null, body: null, intensity: null, finish: null };
   const BAROLO = { _id: 'w1', name: 'Barolo Cannubi', producer: 'Brovia' };

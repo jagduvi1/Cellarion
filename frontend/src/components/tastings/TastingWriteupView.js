@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { scoreText } from './ScoreInput';
 import { SCALE_META } from '../../utils/ratingUtils';
 import { formatDate } from '../../utils/appLocale';
-import { averageRankText, isRanked, modeText, wineLine } from '../../config/tastings';
+import { averageRankText, faultyText, isRanked, modeText, wineLine } from '../../config/tastings';
 
 /**
  * The page of a tasting's write-up, from what the server made of it (backend
@@ -14,8 +14,9 @@ import { averageRankText, isRanked, modeText, wineLine } from '../../config/tast
  *
  * The host's text is shown as text: a blank line makes a paragraph, a line break
  * a line, and nothing in it becomes a link or markup. The wines stand as in the
- * results (TastingResults), without anything that is a person's. A reader who was
- * not there cannot know the scale, so an average says it.
+ * results (TastingResults), without anything that is a person's; one from a faulty
+ * bottle last, with that said of it and no figure. A reader who was not there
+ * cannot know the scale, so an average says it.
  */
 export default function TastingWriteupView({ page, preview = false }) {
   const { t } = useTranslation();
@@ -32,6 +33,7 @@ export default function TastingWriteupView({ page, preview = false }) {
       : t('tastings.tasterCount', { count: wine.count, defaultValue: '{{count}} tasters' });
   };
   const average = (wine) => {
+    if (wine.faulty) return '';
     if (wine.average === null) return '–';
     return ranking ? averageRankText(t, wine.average) : `${scoreText(wine.average, page.scale)}${SCALE_META[page.scale]?.suffix || ''}`;
   };
@@ -58,6 +60,7 @@ export default function TastingWriteupView({ page, preview = false }) {
               </div>
               <span className={`tasting-ranked-average${ranking ? ' tasting-ranked-average--rank' : ''}`}>{average(wine)}</span>
             </div>
+            {wine.faulty && <p className="tasting-ranked-faulty"><span className="tasting-tag tasting-tag--faulty">{faultyText(t)}</span></p>}
             {judgedBy(wine) && <p className="tasting-ranked-mine">{judgedBy(wine)}</p>}
           </li>
         ))}

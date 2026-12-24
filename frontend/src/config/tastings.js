@@ -174,7 +174,7 @@ export const rankedAtRevealText = (t) => t('tastings.rank.shownAtReveal', 'You p
 
 /** "Seats taken: 9 of 12": for the host, and for whoever is asked to come. */
 export const seatsTakenText = (t, tasting) => t('tastings.seats.taken', { taken: tasting.counts.tasters, total: tasting.seats, defaultValue: 'Seats taken: {{taken}} of {{total}}' });
-/** What a yes gets somebody where every seat is taken, said before they tap it, and the button they tap: by the link, in the lobby and on the list of tastings. */
+/** What a yes gets somebody where every seat is taken, said before they tap it, and the button they tap: by the link, in the lobby, on the list of tastings and on the page of a group. */
 export const seatsFullText = (t) => t('tastings.seats.full', 'Every seat is taken. If you join, you wait in line for a seat.');
 export const joinWaitingText = (t) => t('tastings.seats.joinWaiting', 'Join the waiting list');
 

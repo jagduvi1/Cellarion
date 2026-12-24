@@ -113,8 +113,9 @@ const LIMITS = Object.freeze({
   // host can set, too.
   tasters: 60,
   guests: 40,
-  // People on the waiting list, from which on the join link adds nobody to it.
-  // Somebody the host invited may always wait.
+  // People on the waiting list, from which on nobody is added to it who was not
+  // invited: not by the join link, nor through the tasting's group. Somebody the
+  // host invited may always wait.
   waiting: 20,
   // Tastings one member may host that are not closed yet, and in all.
   openPerHost: 25,
@@ -200,12 +201,15 @@ const GROUP = Object.freeze({
 
 // How a tasting runs: what one that is started from a group, or held again,
 // takes over from the one before it (services/tastingGroupOps.seedFrom). Never
-// what it was about, when, where, which wines, or who; and showPrices only from
-// a tasting of the same host, since it tells the table what the host's own
-// bottles cost.
+// what it was about, when, where, which wines, who, or what it cost.
 const COPIED_SETTINGS = Object.freeze([
-  'mode', 'keyHolder', 'bring', 'method', 'scale', 'ownScale', 'revealStep', 'guessFields', 'currency', 'showPrices',
+  'mode', 'keyHolder', 'bring', 'method', 'scale', 'ownScale', 'revealStep', 'guessFields', 'gridFields', 'drill', 'flavourMode',
+  'currency', 'showPrices', 'seats',
 ]);
+// Of these, the ones that say something of the host and not of the evening: what
+// their own bottles cost is told to the table, and how many their table seats.
+// They are taken over only from a tasting the same member hosted.
+const HOSTS_OWN_SETTINGS = Object.freeze(['showPrices', 'seats']);
 
 /** How long each line of a grid may be. */
 const GRID_TEXT_MAX = Object.freeze({ appearance: LIMITS.gridAppearance, nose: LIMITS.gridNose });
@@ -296,6 +300,6 @@ const byLetter = (a, b) => (a.letter.length - b.letter.length) || a.letter.local
 module.exports = {
   MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, keyHoldersFor, needsHelper, SCALES, METHODS, isRanked, REVEAL_STEPS, STATUSES, ROLES, TASTER_STATES,
   GUESS_FIELDS, GUESS_POINTS, asksForPrice, showsPrices, GRID_FIELDS, GRID_TEXTS, GRID_LEVELS, GRID_STEPS, GRID_TEXT_MAX, CALIBRATION_MIN_WINES, gridFieldDefs,
-  FLAVOUR_MODES, asksForFlavours, FLAVOUR_WORDS, FLAVOUR_GROUP, LIMITS, GROUP, GROUP_INVITE_RETENTION_DAYS, COPIED_SETTINGS, GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS,
+  FLAVOUR_MODES, asksForFlavours, FLAVOUR_WORDS, FLAVOUR_GROUP, LIMITS, GROUP, GROUP_INVITE_RETENTION_DAYS, COPIED_SETTINGS, HOSTS_OWN_SETTINGS, GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS,
   SEAT_NOTICE_AFTER_MS, WRITEUP_REPORT_RETENTION_DAYS, WRITEUP_REPORTS, RATE, letterAt, byLetter,
 };

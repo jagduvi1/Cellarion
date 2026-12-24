@@ -124,6 +124,13 @@
   padding: 0 0.25rem 0.75rem;
 }
 
+/* What a yes gets, above the button that says it. */
+.tastings-index .tastings-index-note {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0 0.25rem;
+}
+
 /* A tasting of a group its reader was not at: a line, and no link. */
 .tastings-index-link--plain:hover {
   background: none;

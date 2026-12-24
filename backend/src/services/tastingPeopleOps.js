@@ -21,7 +21,7 @@ const mongoose = require('mongoose');
 const Tasting = require('../models/Tasting');
 const User = require('../models/User');
 const { isValidId } = require('../utils/validation');
-const { stripHtml } = require('../utils/sanitize');
+const { plainText } = require('../utils/plainText');
 const { logAudit } = require('./audit');
 const { LIMITS } = require('../config/tastings');
 const { freezeResults } = require('./tastingOps');
@@ -252,10 +252,10 @@ async function setHelper({ req, via }, id, tasterId) {
 // taster (services/tastingErasure), and nobody would be left to run it.
 // Out of a closed tasting nobody goes before the group's figures are frozen:
 // counted without them they would be another result than the table saw.
-// Where they go by themselves their share of the evening's cost stays as a count
-// once the results are out (services/tastingCost.sharesStay). Whom the host
-// takes out (`byHost`) takes it along, and is remembered as somebody the host
-// does not want back (keptOutWith). Either is noted in the same write.
+// Their share of the evening's cost stays as a count once the results are out,
+// whoever takes them out (services/tastingCost.sharesStay). One the host takes
+// out (`byHost`) is remembered as somebody the host does not want back
+// (keptOutWith). All of it is noted in the same write.
 // What went is read off the tasting as the write found it: somebody who waited
 // may have been given a seat since they were read, and that one is free now.
 // → { tasting, row, detail }, or null where the write found no such row
@@ -268,7 +268,7 @@ async function pullTaster(tasting, tasterId, { byHost = false } = {}) {
   const them = { $eq: ['$$row._id', tasterId] };
   const before = await Tasting.findOneAndUpdate(
     { _id: tasting._id, tasters: { $elemMatch: { _id: tasterId, state: { $ne: 'declined' }, role: { $ne: 'host' } } } },
-    [...(byHost ? [{ $set: { keptOut: keptOutWith(them) } }] : sharesStay(them)), ...withoutTasters(them)],
+    [...sharesStay(them), ...(byHost ? [{ $set: { keptOut: keptOutWith(them) } }] : []), ...withoutTasters(them)],
   ).lean();
   if (!before) return null;
   const row = rowById(before.tasters, String(tasterId));
@@ -290,9 +290,11 @@ function keptOutWith(them) {
 /**
  * The host takes someone out of the tasting, with their scores and notes, and
  * before the start with a bottle they were going to bring; or somebody off the
- * waiting list. The seat they had goes to the first in line, and their share of
- * the evening's cost to nobody. A member of the tasting's group cannot take a
- * seat through the group after that; the host can invite them again.
+ * waiting list. The seat they had goes to the first in line, by the rules every
+ * seat that comes free goes by (services/tastingSeats). Once the results are out
+ * nobody else's share of the cost moves for it (services/tastingCost.sharesStay).
+ * A member of the tasting's group cannot come back through the group after that;
+ * the host can invite them again.
  * Not a member who declined: their row is what keeps them from being invited
  * a second time, and they can still come in by the link.
  * REST DELETE /api/tastings/:id/tasters/:tasterId and MCP update_tasting.
@@ -477,7 +479,7 @@ const admittedBy = (tasting) => ({ status: { $in: LINK_STAGES }, joinOpen: true,
 
 /** A guest's name as it is kept: plain text, single spaces. '' when there is none, or it is too long. */
 function guestNameOf(raw) {
-  const name = typeof raw === 'string' ? stripHtml(raw).trim().replace(/\s+/g, ' ') : '';
+  const name = typeof raw === 'string' ? (plainText(raw) || '').replace(/\s+/g, ' ') : '';
   return name.length <= LIMITS.guestName ? name : '';
 }
 

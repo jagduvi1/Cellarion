@@ -225,6 +225,54 @@ describeWithMongo('a glass from a faulty bottle (real MongoDB)', () => {
     const ranking = await table({ method: 'rank' });
     await mark(ranking.id, 'B', true);
     expect((await api('PUT', `/${ranking.id}/ranking`, ANNA, { flight: 1, order: ['A', 'C', 'B'] })).body.ranking).toEqual({ flight: 1, order: ['A', 'C', 'B'] });
+    // An order still places every glass, the faulty one among them.
+    expect(await api('PUT', `/${ranking.id}/ranking`, ANNA, { flight: 1, order: ['A', 'C'] })).toMatchObject({ status: 409, body: { code: 'tasting_changed' } });
+  });
+
+  test('in a ranked tasting it counts for nobody, from the first look at the results to the record that is left when its people are gone', async () => {
+    const evening = await table({ method: 'rank', wines: ['Alpha', 'Bravo', 'Charlie'].map((name) => ({ name })), mode: 'open' });
+    const { id, guestKey } = evening;
+    const paper = (await api('POST', `/${id}/paper-tasters`, HOST, { names: ['Olga', 'Per'] })).body.tasting.tasters.filter((t) => t.paper).map((t) => t.id);
+    // A before C for three of the five; the other two put the faulty B between them.
+    const orders = [['A', 'C', 'B'], ['A', 'C', 'B'], ['A', 'C', 'B'], ['C', 'B', 'A'], ['C', 'B', 'A']];
+    const given = (order) => ({ flight: 1, order });
+    await api('PUT', `/${id}/ranking`, HOST, given(orders[0]));
+    await api('PUT', `/${id}/ranking?for=${paper[0]}`, HOST, given(orders[1]));
+    await api('PUT', `/${id}/ranking?for=${paper[1]}`, HOST, given(orders[2]));
+    await api('PUT', `/${id}/ranking`, ANNA, given(orders[3]));
+    await guestApi('PUT', `/${id}/ranking`, guestKey, given(orders[4]));
+
+    const seen = async (as = HOST) => (await api('GET', `/${id}`, as)).body.tasting;
+    const figures = ({ glasses }) => glasses.map((g) => [g.letter, g.faulty, g.result.average, g.result.rank, g.my.rank]);
+    const winner = ({ stats }) => [stats.winner.first, stats.winner.second, stats.winner.forFirst, stats.winner.forSecond];
+    await mark(id, 'B', true);
+    // While the flight is hidden an order is the one that was given.
+    expect((await seen(ANNA)).glasses.map((g) => g.my.rank)).toEqual([3, 2, 1]);
+    await api('POST', `/${id}/reveal`, HOST, { all: true });
+    const sound = [['A', undefined, 1.4, 1, 1], ['B', true, null, null, null], ['C', undefined, 1.6, 2, 2]];
+    expect(figures(await seen())).toEqual(sound);
+    expect(figures(await seen(ANNA)).map(([letter, , , , mine]) => [letter, mine])).toEqual([['A', 2], ['B', null], ['C', 1]]);
+    expect(winner(await seen())).toEqual(['A', 'C', 3, 2]);
+
+    // Taken away, everything is as the table entered it: then C is ahead. And set again, as before.
+    await mark(id, 'B', false);
+    expect(figures(await seen())).toEqual([['A', undefined, 1.8, 2, 1], ['B', undefined, 2.6, 3, 3], ['C', undefined, 1.6, 1, 2]]);
+    await mark(id, 'B', true);
+    expect(figures(await seen())).toEqual(sound);
+
+    await api('POST', `/${id}/close`, HOST);
+    const closed = await stored(id);
+    expect(closed.wines.map(({ faulty, result }) => [faulty, result.average, result.count, result.rank])).toEqual([[false, 1.4, 5, 1], [true, null, 0, null], [false, 1.6, 5, 2]]);
+    // What was given stays as it was given.
+    expect(closed.entries.filter((e) => String(e.taster) === String(closed.tasters.find((t) => String(t.user) === String(ANNA))._id)).map((e) => e.rank).sort()).toEqual([1, 2, 3]);
+    // A member's export says of their places what their screen says.
+    expect(tastingExportRow(closed, String(ANNA)).myEntries.map((e) => [e.letter, e.rank])).toEqual([['A', 2], ['B', null], ['C', 1]]);
+
+    await guestApi('DELETE', `/${id}/me`, guestKey);
+    for (const taster of paper) await api('DELETE', `/${id}/tasters/${taster}`, HOST);
+    await require('./tastingErasure').eraseMemberFromTastings(ANNA);
+    expect((await stored(id)).entries).toHaveLength(3);
+    expect([figures(await seen()), winner(await seen())]).toEqual([sound, ['A', 'C', 3, 2]]);
   });
 
   test('closing freezes the figures with the mark: no place for the faulty wine, the first two and the best buy are others, and it stays so when tasters are gone', async () => {
@@ -309,15 +357,15 @@ describeWithMongo('a glass from a faulty bottle (real MongoDB)', () => {
       expect([corked.status, corked.consumedNote, corked.consumedRating ?? null]).toEqual(['drank', 'wet cardboard', null]);
     });
 
-    test('where the wines were ranked, the journal gives the faulty one no place, and the other the one it was given', async () => {
+    test('where the wines were ranked, the journal gives the faulty one no place, and the others theirs among the sound ones', async () => {
       const { id } = await homeward({
         settings: { method: 'rank' },
         enter: async (tasting) => {
-          await api('PUT', `/${tasting}/ranking`, HOST, { flight: 1, order: ['B', 'A'] });
+          await api('PUT', `/${tasting}/ranking`, HOST, { flight: 1, order: ['A', 'B'] });
           await api('PUT', `/${tasting}/entries/A`, HOST, { note: 'wet cardboard' });
         },
       });
-      expect((await save(id)).lines.map(([, vintage, line]) => [vintage, line])).toEqual([['2016', 'wet cardboard'], ['2019', '1/2']]);
+      expect((await save(id)).lines.map(([, vintage, line]) => [vintage, line])).toEqual([['2016', 'wet cardboard'], ['2019', '1/1']]);
     });
   });
 

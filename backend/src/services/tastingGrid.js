@@ -14,9 +14,11 @@
  *
  * Pure. Read by services/tastingEntryOps (a grid being saved), tastingOps (the
  * settings, the reference, the counts a closing freezes), tastingView (who
- * reads what of it) and journalOps (a grid saved with a member's notes).
+ * reads what of it), journalOps (a grid saved with a member's notes) and, for
+ * what is filled in of one of those, userData/community (the account export) and
+ * mcp/tools/personal (list_journal).
  */
-const { stripHtml } = require('../utils/sanitize');
+const { plainText } = require('../utils/plainText');
 const { AXES, LEVEL_AXES, levelField, isLevel, levelFitsWord } = require('../config/profileLevels');
 const { GRID_FIELDS, GRID_TEXTS, GRID_LEVELS, GRID_TEXT_MAX, CALIBRATION_MIN_WINES } = require('../config/tastings');
 
@@ -42,8 +44,8 @@ function valueOf(field, raw) {
   if (raw === null) return { value: emptyOf(field) };
   if (!GRID_TEXTS.includes(field)) return isLevel(raw) ? { value: raw } : fail(`grid: ${field} must be a whole number from 1 to 5`);
   if (typeof raw !== 'string') return fail(`grid: ${field} must be text`);
-  const text = stripHtml(raw).trim();
-  return text.length > GRID_TEXT_MAX[field] ? fail(`grid: ${field} too long (max ${GRID_TEXT_MAX[field]} characters)`) : { value: text };
+  const text = plainText(raw, GRID_TEXT_MAX[field]);
+  return text === null ? fail(`grid: ${field} too long (max ${GRID_TEXT_MAX[field]} characters)`) : { value: text };
 }
 
 /**

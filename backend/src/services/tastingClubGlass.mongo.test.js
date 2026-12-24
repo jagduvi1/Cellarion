@@ -44,7 +44,7 @@ const describeWithMongo = suite.uri ? describe : describe.skip;
 if (!suite.uri) console.warn('services/tastingClubGlass.mongo.test.js skipped: set CONTRACT_MONGO_URI to run it');
 
 describeWithMongo('an evening of a club that studies its wines (real MongoDB)', () => {
-  const { api, call, HOST, ANNA, BEN, CARL, BAROLO, CHABLIS, beforeNextWrite, clearTastings } = suite;
+  const { api, call, HOST, ANNA, BEN, CARL, BAROLO, CHABLIS, clearTastings } = suite;
   const { page, newGroup, newEvening } = groupHelpers(suite);
 
   let Tasting; let TastingGroup;
@@ -132,13 +132,14 @@ describeWithMongo('an evening of a club that studies its wines (real MongoDB)', 
     }
     expect((await markFaulty(id, 'B')).status).toBe(200);
 
-    let atOnce;
-    // The write after it freezes the group's figures.
-    const waylaid = beforeNextWrite('findOneAndUpdate', async () => { atOnce = await stored(id); }, (filter) => filter.status === 'closed');
+    const writes = jest.spyOn(Tasting, 'findOneAndUpdate');
     expect((await api('POST', `/${id}/close`, HOST)).status).toBe(200);
-    expect(waylaid.used).toBe(true);
+    expect(writes).toHaveBeenCalledTimes(1);
+    writes.mockRestore();
+    const atOnce = await stored(id);
     expect(atOnce.tasters.map((row) => row.state)).toEqual(['joined', 'joined']);
-    expect(atOnce.wines.map((wine) => [wine.letter, wine.faulty, wine.revealedAt instanceof Date])).toEqual([['A', false, true], ['B', true, true]]);
+    expect(atOnce.wines.map((wine) => [wine.letter, wine.faulty, wine.revealedAt instanceof Date, wine.result.levels.acidity, wine.result.flavourTasters]))
+      .toEqual([['A', false, true, [0, 0, 0, 2, 0], 2], ['B', true, true, [0, 2, 0, 0, 0], 2]]);
 
     const figures = async (letter) => {
       const { faulty, result, levels, flavours } = glassIn(await viewOf(id, HOST), letter);
@@ -149,6 +150,27 @@ describeWithMongo('an evening of a club that studies its wines (real MongoDB)', 
     await require('./tastingErasure').eraseMemberFromTastings(ANNA);
     expect((await stored(id)).entries).toHaveLength(2);
     expect([await figures('A'), await figures('B')]).toEqual([sound, corked]);
+  });
+
+  test('an evening nobody closes is closed by the daily pass in the very same way: with its figures, its mark and nobody who never sat', async () => {
+    const { id } = await evening();
+    const { guestKey } = await suite.joinGuest(await suite.openLink(id), 'Carla');
+    await enter(id, 'A', HOST, { score: 90, grid: { acidity: 4 }, flavours: ['lemon'] });
+    await enter(id, 'B', HOST, { score: 50 });
+    await markFaulty(id, 'B');
+    await api('DELETE', `/${id}/tasters/${(await rowOf(id, CARL))._id}`, HOST);
+    expect((await stored(id)).tasters.map((row) => row.state)).toEqual(['joined', 'joined', 'waiting', 'waiting']);
+
+    await Tasting.collection.updateOne({ name: 'Tuesday Club 1' }, { $set: { updatedAt: new Date('2026-01-01T12:00:00Z') } });
+    const writes = jest.spyOn(Tasting, 'findOneAndUpdate');
+    await require('./tastingRetentionJob').runTastingRetention({ now: new Date('2026-06-01T12:00:00Z').getTime() });
+    expect(writes).toHaveBeenCalledTimes(1);
+    writes.mockRestore();
+    const closed = await stored(id);
+    expect(closed).toMatchObject({ status: 'closed', keptOut: [], headToHead: null });
+    expect(closed.tasters.map((row) => [row.state, row.waitingSince])).toEqual([['joined', null], ['joined', null]]);
+    expect(closed.wines.map(({ letter, faulty, result }) => [letter, faulty, result.average, result.rank, result.levels.acidity])).toEqual([['A', false, 90, 1, [0, 0, 0, 1, 0]], ['B', true, 50, null, [0, 0, 0, 0, 0]]]);
+    expect((await suite.guestApi('GET', `/${id}`, guestKey)).status).toBe(404);
   });
 
   test('a faulty bottle is nothing to earn points on in the record of the group, and has no part in its page either: the one others get is the one its host read', async () => {
@@ -170,10 +192,11 @@ describeWithMongo('an evening of a club that studies its wines (real MongoDB)', 
     const { token, page: preview } = body.tasting.writeup;
     const { body: open } = await call('GET', `/api/tasting-writeups/${token}`);
     expect(open.page).toEqual(preview);
-    expect(open.page.wines.map(({ letter, rank, mostDivisive }) => [letter, rank, mostDivisive])).toEqual([['A', 1, false], ['B', null, false]]);
+    expect(open.page.wines.map(({ letter, faulty, rank, average, count, mostDivisive }) => [letter, faulty, rank, average, count, mostDivisive]))
+      .toEqual([['A', undefined, 1, 90, 2, false], ['B', true, null, null, null, false]]);
   });
 
-  test('an evening started from a group has the grid its host gives it, and goes field by field only where it has one', async () => {
+  test('an evening started from a group that has held none has the grid its host gives it, and goes field by field only where it has one', async () => {
     const group = await newGroup();
     expect((await api('POST', '', HOST, { group, drill: true })).status).toBe(400);
     const made = await api('POST', '', HOST, { group, gridFields: ['body'], drill: true, flavourMode: 'free' });

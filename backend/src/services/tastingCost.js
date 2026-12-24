@@ -9,8 +9,8 @@
  * ONLY THE HOST CHANGES THE SPLIT. Before it the split follows the people, and
  * nobody but the host reads a figure. After it a share may be on everybody's
  * phone: who comes to the tasting then is out until the host ticks them, and
- * whose row goes by any other way than the host's own hand leaves their share
- * behind as a count that names nobody (`cost.gone`, sharesStay).
+ * whose row goes, by whatever way, leaves their share behind as a count that
+ * names nobody (`cost.gone`, sharesStay), until the host takes those shares out.
  *
  * And one behind who is told: a total is the sum of the wines' prices and some
  * more, so with one wine still hidden it would say what that one cost. Nobody
@@ -95,10 +95,11 @@ function costFor(tasting, me) {
  * The step that keeps the shares of the people who go, ahead of the one that
  * takes their rows out (tastingBringers.withoutTasters) in the same pipeline
  * update: where the results are out, `cost.gone` grows by as many of them as
- * share the cost as the tasting is when the update lands. For who goes by their
- * own leaving, by an erased account or by the 30-day purge, and not for whom
- * the host takes out: that takes their share away. `them` is a Mongo expression
- * on '$$row', as there.
+ * share the cost as the tasting is when the update lands. For every way out: they
+ * leave, the host takes them out, their account is erased, or they are a guest
+ * and the 30 days are over. Somebody who asks the host to be taken out may have
+ * paid, and what the others owe is not to grow for it. `them` is a Mongo
+ * expression on '$$row', as there.
  *
  * It asks what inSplit asks, and a test holds the two to the same answer. A
  * host's row goes only once their account is erased and the tasting is somebody

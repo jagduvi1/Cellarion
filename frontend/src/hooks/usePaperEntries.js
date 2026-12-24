@@ -58,7 +58,7 @@ function asCells(tasting) {
     scale: tasting.scale,
     ownScale: false,
     glasses: tasting.glasses && onPaper.flatMap((taster) => tasting.glasses.map((glass) => ({
-      letter: cellOf(taster.id, glass.letter), flight: flightOf(taster.id, glass.flight), revealed: glass.revealed, my: paperEntryIn(glass, taster.id),
+      letter: cellOf(taster.id, glass.letter), flight: flightOf(taster.id, glass.flight), revealed: glass.revealed, faulty: Boolean(glass.faulty), my: paperEntryIn(glass, taster.id),
     }))),
   };
 }

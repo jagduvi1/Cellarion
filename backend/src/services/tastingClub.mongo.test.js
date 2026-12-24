@@ -95,7 +95,7 @@ describeWithMongo('an evening of a club, with seats, a cost and a write-up (real
     expect(JSON.stringify(await page(group, ANNA))).not.toContain('waiting');
   });
 
-  test('whom the host takes out stays out, their seat goes to the first in line, and their share of the cost to nobody: in one write', async () => {
+  test('whom the host takes out before the results stays out, their seat goes to the first in line, and they leave no share of the cost: in one write', async () => {
     const { group, id } = await clubEvening();
     let atOnce;
     // The write after the one that takes her out is the seat that goes to Ben.
@@ -111,6 +111,18 @@ describeWithMongo('an evening of a club, with seats, a cost and a write-up (real
     expect(await seatInGroup(id, ANNA)).toMatchObject({ status: 404, body: { code: 'tasting_not_found' } });
   });
 
+  test('whom the host takes out once the results are out leaves their share as a count, and is not noted as somebody to keep out: nobody comes in any more', async () => {
+    const { id } = await clubEvening();
+    await api('POST', `/${id}/start`, HOST);
+    await api('POST', `/${id}/reveal`, HOST, { all: true });
+    const writes = jest.spyOn(Tasting, 'findOneAndUpdate');
+    expect((await takeOut(id, ANNA)).status).toBe(200);
+    expect(writes).toHaveBeenCalledTimes(1);
+    writes.mockRestore();
+    expect(await stored(id)).toMatchObject({ keptOut: [], cost: { total: 1000, gone: 1 } });
+    expect((await viewOf(id, HOST)).cost).toMatchObject({ heads: 2, share: 500, gone: 1 });
+  });
+
   test('so does somebody the host takes off the waiting list', async () => {
     const { id } = await clubEvening();
     expect((await takeOut(id, BEN)).status).toBe(200);
@@ -122,7 +134,7 @@ describeWithMongo('an evening of a club, with seats, a cost and a write-up (real
     expect((await stored(id)).keptOut).toEqual([BEN]);
   });
 
-  test('closing is one write: every wine is revealed, only who sat is left, and nothing says who waited, never came or was taken out', async () => {
+  test('closing is one write: every wine is revealed and has its figures, only who sat is left, and nothing says who waited, never came or was taken out', async () => {
     const { group, id } = await clubEvening();
     // Anna has her seat from the line, as far as her row says.
     await Tasting.updateOne({ _id: id }, { $set: { 'tasters.$[anna].waitingSince': new Date() } }, { arrayFilters: [{ 'anna.user': ANNA }] });
@@ -131,17 +143,16 @@ describeWithMongo('an evening of a club, with seats, a cost and a write-up (real
     await takeOut(id, CARL);
     expect((await stored(id)).keptOut).toEqual([CARL]);
 
-    let atOnce;
-    // The write after it freezes the group's figures.
-    const waylaid = beforeNextWrite('findOneAndUpdate', async () => { atOnce = await stored(id); }, (filter) => filter.status === 'closed');
+    const writes = jest.spyOn(Tasting, 'findOneAndUpdate');
     expect((await api('POST', `/${id}/close`, HOST)).status).toBe(200);
-    expect(waylaid.used).toBe(true);
+    expect(writes).toHaveBeenCalledTimes(1);
+    writes.mockRestore();
+    const atOnce = await stored(id);
     expect(atOnce).toMatchObject({ status: 'closed', joinOpen: false, keptOut: [] });
     expect(atOnce.wines.every((wine) => wine.revealedAt instanceof Date)).toBe(true);
     expect(atOnce.tasters.map((row) => [String(row.user), row.state, row.waitingSince])).toEqual([[String(HOST), 'joined', null], [String(ANNA), 'joined', null]]);
 
-    const { wines } = await stored(id);
-    expect(wines.find((wine) => wine.letter === 'A').result).toMatchObject({ average: 90, count: 2, rank: 1 });
+    expect(atOnce.wines.find((wine) => wine.letter === 'A').result).toMatchObject({ average: 90, count: 2, rank: 1 });
     // Who waited missed it, like who never answered: a line on the group's page, and no way in.
     for (const user of [BEN, CARL]) {
       expect(await onPage(group, id, user)).toMatchObject({ status: 'closed', mine: null, canJoin: false, tasters: 2 });

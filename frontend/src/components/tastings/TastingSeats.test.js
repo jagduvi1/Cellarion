@@ -329,4 +329,19 @@ describe('everyone else', () => {
     expect(screen.getByRole('heading', { name: 'People' })).toBeTruthy();
     expect(screen.getByText('Seats taken: 3 of 3')).toBeTruthy();
   });
+
+  test('a seat in a tasting that is running puts them at the table at once, with the glasses and all there is to enter', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const all = { status: 'running', gridFields: ['nose', 'acidity'], flavourMode: 'free' };
+    view = lobbyView({ state: 'waiting', place: 1 }, all);
+    await renderRoom();
+    expect(screen.queryByRole('tab')).toBeNull();
+    expect(screen.queryByText('Wine A')).toBeNull();
+    view = tastingView({ ...all, seats: 3, version: 6, glasses: tastingView().glasses.map((g) => ({ ...g, revealed: false, my: null, result: undefined, scores: undefined, wine: null })) });
+    await act(async () => { await vi.advanceTimersByTimeAsync(7000); });
+    expect(screen.queryByText(/on the waiting list/)).toBeNull();
+    expect(screen.getByText('Wine A')).toBeTruthy();
+    for (const label of ['Aroma / Nose', 'Acidity', 'Flavours']) expect([label, screen.getAllByText(label).length > 0]).toEqual([label, true]);
+    expect(screen.getByLabelText('Your score')).toBeTruthy();
+  });
 });

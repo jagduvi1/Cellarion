@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { SCALE_META } from '../../utils/ratingUtils';
 import { formatDate, formatDateTime, formatNumber } from '../../utils/appLocale';
 import { scoreText } from './ScoreInput';
-import { averageRankText, modeText, statusText, wineLine } from '../../config/tastings';
+import { averageRankText, joinWaitingText, modeText, seatsFullText, statusText, wineLine } from '../../config/tastings';
 
 /** What the group made of a wine: its average on the scale of that evening, or its average rank. Empty where one taster alone judged it. */
 function figureText(t, row) {
@@ -21,10 +21,20 @@ const whenOf = (row) => {
   return row.status === 'planned' || row.status === 'running' ? formatDateTime(row.date) : formatDate(row.date);
 };
 
+/** An evening that is still to come or under way says how the reader stands in it. That they wait for a seat stands where its stage does. */
+const standingText = (t, row) => {
+  if (row.status !== 'planned' && row.status !== 'running') return null;
+  if (row.mine === 'joined') return t('tastings.groups.yourSeat', 'You have a seat');
+  return row.mine === 'invited' ? t('tastings.people.invited', 'Invited') : null;
+};
+
 /**
  * The tastings of a group, newest first, each closed one with the wine that
- * won: one they have a place in opens, one they missed is a line. While there
- * is a seat to take in one, "Join" takes it.
+ * won: one they have a place in opens, one they missed is a line. One that is
+ * not over says whether the reader has a seat or waits for one, and of nobody
+ * else how they stand. One they can still come to has "Join", which says before
+ * the tap whether that is a seat or a place on the waiting list, in the words of
+ * a join link (pages/tastings/TastingJoin).
  */
 export function GroupTastings({ history, onJoin, onPage }) {
   const { t } = useTranslation();
@@ -38,9 +48,12 @@ export function GroupTastings({ history, onJoin, onPage }) {
           modeText(t, row.mode).name,
           t('tastings.wineCount', { count: row.wines, defaultValue: '{{count}} wines' }),
           row.host && row.host.name ? t('tastings.hostedBy', { name: row.host.name, defaultValue: 'Hosted by {{name}}' }) : null,
+          standingText(t, row),
         ].filter(Boolean).join(' · ')}
       </span>
-      <span className={`tasting-status tasting-status--${row.status}`}>{statusText(t, row.status)}</span>
+      {row.mine === 'waiting'
+        ? <span className="tasting-status tasting-status--waiting">{t('tastings.seats.waitingList', 'Waiting list')}</span>
+        : <span className={`tasting-status tasting-status--${row.status}`}>{statusText(t, row.status)}</span>}
     </>
   );
   return (
@@ -52,9 +65,10 @@ export function GroupTastings({ history, onJoin, onPage }) {
             {row.mine
               ? <Link to={`/tastings/${row.id}`} className="tastings-index-link">{about(row)}</Link>
               : <div className="tastings-index-link tastings-index-link--plain">{about(row)}</div>}
+            {row.canJoin && row.offer === 'waiting' && <p className="help-text tastings-index-note">{seatsFullText(t)}</p>}
             {row.canJoin && (
               <span className="tastings-index-answer">
-                <button type="button" className="btn btn-primary btn-small" onClick={() => onJoin(row)}>{t('tastings.lobby.accept', 'Join')}</button>
+                <button type="button" className="btn btn-primary btn-small" onClick={() => onJoin(row)}>{row.offer === 'waiting' ? joinWaitingText(t) : t('tastings.lobby.accept', 'Join')}</button>
               </span>
             )}
             {row.winners.length > 0 && (

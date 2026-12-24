@@ -9,17 +9,19 @@
  * one table. Where the wines are ranked the figures are ranks, and lower is
  * better (tallyRanks).
  *
- * A wine whose bottle was faulty (services/tastingFaulty) has its figures like
- * any other and no place: it comes after the wines that have one, the others
- * are placed without it, and it is never the wine the group agreed least on. A
- * score is given to one wine alone, so by scores the others stand as if that
- * bottle had never been opened. A rank is not: the average ranks of the others
- * stay as they were given, with it in the order, so where the tasters put it
- * still counts for the wines around it (tallyRanks).
+ * A wine whose bottle was faulty (services/tastingFaulty) has no place: it
+ * comes after the wines that have one, the others stand as if that bottle had
+ * never been opened, and it is never the wine the group agreed least on. A score
+ * is given to one wine alone, so there it keeps the figures it was scored. A
+ * rank is a place among other wines, so where the wines are ranked it has none
+ * at all, and what each taster gave the others counts among the sound wines
+ * (soundPlaces).
  *
  * Pure functions over plain objects: no model, no request. Read by
- * services/tastingView (every screen and MCP result that shows results) and
- * by services/tastingOps, which freezes the figures when a tasting closes.
+ * services/tastingView (every screen and MCP result that shows results), by
+ * services/tastingWriteup (the page of a write-up), by services/tastingStats, by
+ * services/tastingEntryOps (the line a ranked wine gets in a journal) and by
+ * services/tastingOps, which freezes the figures when a tasting closes.
  */
 const { fromNormalized } = require('../utils/ratingUtils');
 const { isRanked } = require('../config/tastings');
@@ -111,14 +113,46 @@ function tallyWines(wines, entries, scale) {
   return out;
 }
 
+const hasRank = (entry) => entry?.rank !== null && entry?.rank !== undefined;
+
+/**
+ * Where the wines are ranked: the place each taster gave a wine among the SOUND
+ * wines of its flight, which is the rank they gave it less the wines from faulty
+ * bottles they put before it. An order places every glass and is stored as it
+ * was given; whatever is told of it once the flight is revealed (the group's
+ * figures, the statistics, one taster's own place, a journal line) counts by
+ * this, so a mark the host takes away gives all of it back.
+ * `wines` are all of the tasting's: which of them are faulty decides.
+ * → (entry) => the place, from 1; null for a wine they did not rank, and for a faulty one
+ */
+function soundPlaces({ wines, entries }) {
+  const wineOf = new Map((wines || []).map((wine) => [String(wine._id), wine]));
+  const orderOf = (entry, wine) => `${entry.taster}/${wine.flight}`;
+  // The ranks of the faulty wines, by who gave them and in which flight.
+  const faulty = new Map();
+  for (const entry of entries || []) {
+    const wine = wineOf.get(String(entry.wine));
+    if (!wine?.faulty || !hasRank(entry)) continue;
+    const key = orderOf(entry, wine);
+    faulty.set(key, [...(faulty.get(key) || []), entry.rank]);
+  }
+  return (entry) => {
+    const wine = entry && wineOf.get(String(entry.wine));
+    if (!wine || wine.faulty || !hasRank(entry)) return null;
+    return entry.rank - (faulty.get(orderOf(entry, wine)) || []).filter((rank) => rank < entry.rank).length;
+  };
+}
+
 // The "scale" of a rank, for the arithmetic it shares with a score.
 const RANKS = 'rank';
 
 /**
  * The tally of the given wines of a tasting that is ranked: the same figures,
- * worked out from each taster's rank. `average` is the average rank, `low`
- * the best rank a wine got, `high` the worst, and `rank` its place by average
- * rank, lowest first (a tie shares a place, the next one is skipped).
+ * worked out from each taster's places (`placeOf`, soundPlaces over the whole
+ * tasting). `average` is the average rank, `low` the best rank a wine got, `high`
+ * the worst, and `rank` its place by average rank, lowest first (a tie shares a
+ * place, the next one is skipped). A wine whose bottle was faulty has none of
+ * them, like one nobody ranked.
  *
  * Each flight is tallied by itself. A taster ranks one flight at a time, so a
  * rank says where a wine stood among the wines beside it: second of two and
@@ -129,16 +163,12 @@ const RANKS = 'rank';
  * A bottle that joins a flight late has no rank from a taster who did not
  * place it, and the ranks they gave the others were given among fewer wines.
  * They count as they were given: nobody works out where the taster would have
- * put it. `count` tells how many ranked a wine. The ranks given beside a wine
- * whose bottle was faulty count as they were given too: that one has no place,
- * and the average ranks of the others are not worked out anew without it. So
- * whoever put it between two wines moved those apart, and that can decide which
- * of them comes first.
+ * put it. `count` tells how many ranked a wine.
  * → the Map of tallyWines
  */
-function tallyRanks(wines, entries) {
+function tallyRanks(wines, entries, placeOf = soundPlaces({ wines, entries })) {
   const list = wines || [];
-  const ranks = (entries || []).map((e) => ({ wine: e.wine, score: e.rank ?? null, scale: RANKS }));
+  const ranks = (entries || []).map((e) => ({ wine: e.wine, score: placeOf(e), scale: RANKS }));
   const out = new Map();
   for (const flight of new Set(list.map((w) => w.flight))) {
     const inFlight = list.filter((w) => w.flight === flight);
@@ -147,7 +177,7 @@ function tallyRanks(wines, entries) {
     if (!inFlight.every((w) => w.result)) {
       // Turned around, because `rank` puts the highest first.
       const rows = [...figures].map(([id, { average }]) => ({ id, average: average === null ? null : -average }));
-      for (const row of rank(rows, faultyAmong(inFlight))) figures.get(row.id).rank = row.rank;
+      for (const row of rank(rows)) figures.get(row.id).rank = row.rank;
     }
     for (const [id, figure] of figures) out.set(id, figure);
   }
@@ -156,7 +186,7 @@ function tallyRanks(wines, entries) {
 
 /** The tally of the given wines of a tasting, by scores or by ranks as the tasting is judged. → the Map of tallyWines */
 const tallyFor = (tasting, wines) => (isRanked(tasting)
-  ? tallyRanks(wines, tasting.entries)
+  ? tallyRanks(wines, tasting.entries, soundPlaces(tasting))
   : tallyWines(wines, tasting.entries, tasting.scale));
 
 /**
@@ -170,4 +200,4 @@ const withoutALoneJudge = (tasting, figures) => (figures.count > 1
   ? figures
   : { ...figures, average: null, ...(isRanked(tasting) ? { rank: null } : {}) });
 
-module.exports = { round2, scoreOn, statsFor, rank, tallyWines, tallyRanks, tallyFor, withoutALoneJudge };
+module.exports = { round2, scoreOn, statsFor, rank, tallyWines, soundPlaces, tallyRanks, tallyFor, withoutALoneJudge };

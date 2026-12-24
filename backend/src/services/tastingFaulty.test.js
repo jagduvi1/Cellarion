@@ -1,6 +1,7 @@
 /**
  * A wine whose bottle was faulty (services/tastingFaulty) is left out of
- * everything that ranks or compares: the places (tastingTally), the evening in
+ * everything that ranks or compares: the places, and where the wines are ranked
+ * every place a taster gave another wine (tastingTally), the evening in
  * numbers (tastingStats), the guessing game (tastingGuess and the leaderboard
  * of tastingView). And the mark tells nobody which wine is in the glass that
  * carries it. Setting the mark is covered in services/tastingFaulty.mongo.test.js.
@@ -11,7 +12,7 @@ jest.mock('../models/Cellar', () => ({}));
 jest.mock('../models/Tasting', () => ({}));
 jest.mock('../models/User', () => ({}));
 
-const { tallyFor } = require('./tastingTally');
+const { tallyFor, soundPlaces } = require('./tastingTally');
 const { tastingStats, headToHead, bestValue } = require('./tastingStats');
 const { scoreGuess } = require('./tastingGuess');
 const { buildView } = require('./tastingView');
@@ -74,24 +75,40 @@ describe('the places', () => {
     expect(divisive(marked(oneMore, 'D'))).toEqual(['wB']);
   });
 
-  test('where the wines are ranked it has no place either, and the others\' average ranks stay as the tasters gave them', () => {
-    const flight = ranked({ anna: 'BACD', ben: 'BCAD', carl: 'ABCD' });
-    const before = tallyFor(flight, flight.wines);
-    const after = tallyFor(marked(flight, 'B'), marked(flight, 'B').wines);
-    expect(placesOf(flight)).toEqual({ A: 2, B: 1, C: 3, D: 4 });
-    expect(placesOf(marked(flight, 'B'))).toEqual({ A: 1, B: null, C: 2, D: 3 });
-    for (const [id, figures] of before) {
-      const { average, count, low, high, spread } = figures;
-      expect([id, after.get(id)]).toMatchObject([id, { average, count, low, high, spread }]);
+  /** The orders with this letter struck out: what each taster would have said of the others. */
+  const struck = (table, letters) => Object.fromEntries(Object.entries(table).map(([taster, order]) => [taster, [...order].filter((letter) => !letters.includes(letter)).join('')]));
+  const figuresOf = (tasting) => Object.fromEntries([...tallyFor(tasting, tasting.wines)].map(([id, figures]) => [id[1], figures]));
+
+  test('where the wines are ranked, every figure of the others is the one they would have without it, and it has none itself', () => {
+    const orders = { anna: 'BACD', ben: 'BCAD', carl: 'ABCD', dora: 'DCBA' };
+    expect(placesOf(ranked(orders))).toEqual({ A: 2, B: 1, C: 2, D: 4 });
+    for (const faulty of ['A', 'B', 'C', 'D', 'BC', 'ABC']) {
+      const figures = figuresOf(marked(ranked(orders), ...faulty));
+      for (const letter of faulty) {
+        expect([faulty, letter, figures[letter]]).toEqual([faulty, letter, { average: null, count: 0, spread: null, low: null, high: null, rank: null, mostDivisive: false }]);
+        delete figures[letter];
+      }
+      expect([faulty, figures]).toEqual([faulty, figuresOf(ranked(struck(orders, faulty)))]);
     }
-    expect(after.get('wA').average).toBe(2);
   });
 
-  test('so where the tasters put a faulty wine still counts for the ones around it, and can decide which of them is first', () => {
-    // C before A for two of the five, but those two put the faulty B between them.
-    const flight = marked(ranked({ anna: 'ACB', ben: 'ACB', carl: 'ACB', dora: 'CBA', eva: 'CBA' }), 'B');
-    const averages = Object.fromEntries([...tallyFor(flight, flight.wines)].map(([id, { average }]) => [id[1], average]));
-    expect([averages, placesOf(flight)]).toEqual([{ A: 1.8, B: 2.6, C: 1.6 }, { A: 2, B: null, C: 1 }]);
+  test('where the tasters put a faulty wine does not decide which of the others is first', () => {
+    // A before C for three of the five; the other two put the faulty B between them.
+    const flight = ranked({ anna: 'ACB', ben: 'ACB', carl: 'ACB', dora: 'CBA', eva: 'CBA' });
+    const averages = (tasting) => Object.fromEntries(Object.entries(figuresOf(tasting)).map(([letter, { average }]) => [letter, average]));
+    expect([averages(marked(flight, 'B')), placesOf(marked(flight, 'B'))]).toEqual([{ A: 1.4, B: null, C: 1.6 }, { A: 1, B: null, C: 2 }]);
+    // Counted, it would have been the other one: so it stands while nobody has marked the glass, and again once the mark is taken away.
+    expect([averages(flight), placesOf(flight)]).toEqual([{ A: 1.8, B: 2.6, C: 1.6 }, { A: 2, B: 3, C: 1 }]);
+  });
+
+  test('a taster\'s own place of a wine is the one they gave it, less the faulty ones they put before it', () => {
+    const flight = marked(ranked({ anna: 'BACD', ben: 'CDAB' }), 'B', 'C');
+    const placeOf = soundPlaces(flight);
+    const placed = (taster) => Object.fromEntries(flight.entries.filter((e) => e.taster === taster).map((e) => [e.wine[1], placeOf(e)]));
+    expect([placed('anna'), placed('ben')]).toEqual([{ A: 1, B: null, C: null, D: 2 }, { A: 2, B: null, C: null, D: 1 }]);
+    expect([placeOf(null), placeOf({ taster: 'anna', wine: 'wA', rank: null }), placeOf({ taster: 'anna', wine: 'elsewhere', rank: 1 })]).toEqual([null, null, null]);
+    // What they gave is as they gave it.
+    expect(flight.entries.map((e) => e.rank)).toEqual([1, 2, 3, 4, 1, 2, 3, 4]);
   });
 
   test('a faulty wine of one ranked flight changes nothing in another', () => {
@@ -128,6 +145,13 @@ describe('the evening in numbers', () => {
     const flight = ranked({ anna: 'BACD', ben: 'BCAD', carl: 'BACD' });
     expect(numbers(flight).winner).toMatchObject({ first: 'B', second: 'A' });
     expect(numbers(marked(flight, 'B')).winner).toEqual({ first: 'A', second: 'C', forFirst: 2, forSecond: 1, undecided: 0, clear: true });
+  });
+
+  test('where the wines are ranked, who judged alike is told by their places among the sound wines', () => {
+    // The same order of the five sound wines, and as far apart as can be on the faulty X.
+    const alike = marked(ranked({ anna: 'XABCDE', ben: 'ABCDEX' }), 'X');
+    expect(numbers(alike).palates.mine.closest).toEqual({ taster: 'ben', difference: 0, wines: 5 });
+    expect(numbers(ranked({ anna: 'XABCDE', ben: 'ABCDEX' })).palates.mine.closest.difference).toBeGreaterThan(1);
   });
 
   test('what a closing freezes names no faulty bottle, and an evening of nothing else has nothing to say', () => {
@@ -227,6 +251,26 @@ describe('what each person is sent', () => {
       expect(marks(viewFor(mark(tasting(over), 'B'), T_HOST))).toEqual([[null, false], [null, false], [null, false]]);
       expect(marks(viewFor(mark(tasting(over, { revealed: ['B'] }), 'B'), T_HOST))).toEqual([['B', true], [null, false], [null, false]]);
     }
+  });
+
+  test('where the wines are ranked a taster reads their order as they gave it while the flight is hidden, and from its reveal on every place is one among the sound wines', () => {
+    // Bag 1 is glass B, 2 is C, 3 is A. Ben put B first, then A, then C; Carla A, then B, then C.
+    const placed = (taster, ranks) => ranks.map((rank, i) => ({ taster, wine: `bbbbbbbbbbbbbbbbbbbbbbb${i + 1}`, rank, score: null, scale: '100', normalized: null, note: '', guess: null }));
+    const t = mark(tasting({ method: 'rank', guessFields: [], entries: [...placed(T_TASTER, [1, 3, 2]), ...placed(T_GUEST, [2, 3, 1])] }), 'B');
+    const mine = (view) => view.glasses.map((g) => [g.letter, g.my.rank]);
+    expect(mine(viewFor(t, T_TASTER))).toEqual([['A', 2], ['B', 1], ['C', 3]]);
+    // Nothing of an order stands on another taster's screen before that, the host's neither.
+    expect(viewFor(t, T_HOST).glasses.every((g) => g.scores === undefined && g.result === undefined)).toBe(true);
+
+    const out = { ...t, status: 'revealed', wines: t.wines.map((w) => ({ ...w, revealedAt: new Date() })) };
+    const view = viewFor(out, T_TASTER);
+    expect(mine(view)).toEqual([['A', 1], ['B', null], ['C', 2]]);
+    expect(view.glasses.map((g) => [g.letter, g.result.average, g.result.count, g.result.rank, g.result.myDelta, g.scores.map((s) => s.rank)])).toEqual([
+      ['A', 1, 2, 1, 0, [1, 1]], ['B', null, 0, null, null, [null, null]], ['C', 2, 2, 2, 0, [2, 2]],
+    ]);
+    // The mark taken away gives every place back as it was given.
+    const back = viewFor({ ...out, wines: out.wines.map((w) => ({ ...w, faulty: false })) }, T_TASTER);
+    expect([mine(back), back.glasses.map((g) => g.result.average)]).toEqual([[['A', 2], ['B', 1], ['C', 3]], [1.5, 1.5, 3]]);
   });
 
   test('the leaderboard measures everyone against the same total, without the faulty wine', () => {

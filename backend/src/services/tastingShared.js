@@ -164,10 +164,11 @@ const memberIn = (group, userId) => (group?.members || []).find((row) => String(
 /** Is this account a member of the group now: one who said yes and is still in it? */
 const hasJoined = (group, userId) => memberIn(group, userId)?.state === 'joined';
 /**
- * May this member take a seat in a tasting of the group by being in it, as far
- * as the two of them go? Its host has to be in the group still, since a seat
- * shows where the tasting is, and must not have taken this member out of it. The
- * page of the group offers Join by it, services/tastingGroupSeat gives the seat.
+ * May this member come into a tasting of the group by being in it, as far as
+ * the two of them go? Its host has to be in the group still, since a seat shows
+ * where the tasting is, and must not have taken this member out of it. Whether
+ * there is a seat is services/tastingSeats. The page of the group offers Join by
+ * both, and services/tastingGroupSeat lets them in.
  */
 const seatOpenTo = (group, tasting, userId) => hasJoined(group, tasting.host)
   && !(tasting.keptOut || []).some((user) => String(user) === String(userId));

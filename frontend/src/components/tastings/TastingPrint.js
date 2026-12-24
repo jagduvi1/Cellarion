@@ -136,7 +136,8 @@ Sheet.propTypes = { tasting: PropTypes.object.isRequired, rows: PropTypes.array.
 /**
  * Revealed wines, best first, and then what each taster gave them: their
  * scores, or in a flight that was ranked their ranks, where the lowest average
- * is the first.
+ * is the first. A wine from a faulty bottle stands last, and in a ranked flight
+ * without a figure.
  */
 function Results({ tasting, revealed }) {
   const { t } = useTranslation();
@@ -148,11 +149,11 @@ function Results({ tasting, revealed }) {
   };
   // A bottle that joined its flight late may have been ranked by fewer than the others.
   const rankers = Math.max(...revealed.map((g) => g.result.count));
-  const countOf = ({ count }) => {
+  const countOf = ({ faulty, result: { count } }) => {
     if (!ranking) return t('tastings.results.scores', { count, defaultValue: '{{count}} scores' });
-    return count < rankers ? t('tastings.results.rankedBy', { n: count, total: rankers, defaultValue: 'Ranked by {{n}} of {{total}}' }) : '';
+    return count < rankers && !faulty ? t('tastings.results.rankedBy', { n: count, total: rankers, defaultValue: 'Ranked by {{n}} of {{total}}' }) : '';
   };
-  const counted = wines.some((g) => countOf(g.result));
+  const counted = wines.some(countOf);
   const judged = (s) => (ranking ? s.rank ?? null : s.score);
   const judgement = (s) => (ranking ? String(s.rank) : `${scoreText(s.score, s.scale)}${s.scale === tasting.scale ? '' : SCALE_META[s.scale].suffix}`);
   // Everyone who judged a revealed wine, in the order of the tasting's own list.
@@ -182,7 +183,7 @@ function Results({ tasting, revealed }) {
               <td>{g.result.rank ?? '–'}</td>
               <th scope="row"><strong>{g.letter}</strong><span>{wineLine(g.wine)}</span>{g.faulty && <span className="tasting-print-faulty">{faultyText(t)}</span>}</th>
               <td>{figureOf(g.result)}</td>
-              {counted && <td>{countOf(g.result)}</td>}
+              {counted && <td>{countOf(g)}</td>}
             </tr>
           ))}
         </tbody>

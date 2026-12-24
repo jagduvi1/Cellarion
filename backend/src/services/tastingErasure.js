@@ -33,6 +33,7 @@
  */
 const mongoose = require('mongoose');
 const Tasting = require('../models/Tasting');
+const TastingGroup = require('../models/TastingGroup');
 const { logAudit, logger } = require('./audit');
 const { LIMITS } = require('../config/tastings');
 const { buildView } = require('./tastingView');
@@ -88,7 +89,8 @@ async function passOnOrDelete(tastingId, uid) {
           ...$set, ...COST_FORGOTTEN, host: heir.user, hostInherited: true, place: '', 'tasters.$[heir].role': 'host',
           ...(heldTheKey ? { mode: 'blind', keyHolder: 'host' } : {}),
         },
-        $unset: { writeup: '' },
+        // The key of the former host's own form finds no tasting of the next one's.
+        $unset: { writeup: '', requestKey: '' },
         $inc: { version: 1 },
       },
       { arrayFilters: [...arrayFilters, { 'heir._id': heir._id }] },
@@ -157,7 +159,7 @@ async function eraseMemberFromTastings(userId) {
 
 // What the view is built with for an export: nobody's name, and no registry
 // look-up, so every wine reads from the label kept with the tasting.
-const exportContext = () => ({ names: new Map(), wines: new Map(), askDrunk: new Set() });
+const exportContext = (group) => ({ names: new Map(), wines: new Map(), askDrunk: new Set(), group });
 
 const wineOut = (wine) => (wine
   ? { name: wine.name, producer: wine.producer, vintage: wine.vintage, type: wine.type, addedByMe: wine.mine }
@@ -181,27 +183,33 @@ function factsOut(facts, lineup) {
   };
 }
 
+/** Of a flight row the steps its host set themselves (services/tastingGrid), which are their words like an answer: { <level>: step }, or nothing. */
+function stepsSetIn(row) {
+  const set = Object.entries(row.reference?.levels || {}).filter(([, level]) => level?.source === 'host').map(([field, level]) => [field, level.from]);
+  return set.length ? { structure: Object.fromEntries(set) } : {};
+}
+
 /**
- * One tasting as the member's export carries it (the Tasting entry of
- * services/userData/community.js, behind GET /api/users/me/export and the
- * MCP account export). Built from the view of that member: the tasting's
- * settings, their own place in it, the flight and the glasses as their
- * screen has them, the wines they brought and their own entries. What the view
+ * One tasting as the member's export carries it (exportTastings). Built from the
+ * view of that member: the tasting's settings, their own place in it, the flight
+ * and the glasses as their screen has them, the wines they brought, their own
+ * entries and, for a host, the steps they set of a wine's profile. What the view
  * holds of other people (the tasters, who brought which wine, their scores,
  * notes, guesses and points, the group's figures) is left out, and so is every
  * id. A host gets what they wrote about the evening, without the link it is
  * published by: that is a key, not data to carry away. A member who declined gets
  * the invitation and nothing of the evening, and one its host took out that this
- * is remembered (models/Tasting keptOut).
+ * is remembered (models/Tasting keptOut). `group` is the group whose evening it
+ * is, where there is one ({ name }): what it is called everybody in the tasting reads.
  * → a plain object
  */
-function tastingExportRow(tasting, userId) {
+function tastingExportRow(tasting, userId, { group = null } = {}) {
   const me = (tasting.tasters || []).find((t) => t.user && sameId(t.user, userId));
   if (!me || me.state === 'declined') {
     const takenOut = !me && (tasting.keptOut || []).some((user) => sameId(user, userId));
     return { name: tasting.name, date: tasting.date, state: me ? me.state : takenOut ? 'removed' : null, invitedAt: me ? me.invitedAt : null };
   }
-  const view = buildView(tasting, me, exportContext());
+  const view = buildView(tasting, me, exportContext(group));
   // The rows a "which wine" guess can name, by the key the guess carries.
   const lineup = new Map((view.lineup || view.flight || []).filter((row) => row.id).map((row) => [String(row.id), row.wine]));
   // A row of the line-up: how many glasses there are of the wine, where it is more than one, and the ones that are revealed.
@@ -228,6 +236,7 @@ function tastingExportRow(tasting, userId) {
     showPrices: view.showPrices,
     seats: view.seats,
     status: view.status,
+    group: view.group ? view.group.name : null,
     hostedByMe: me.role === 'host',
     // It came to this member when the account of the one who hosted it was erased.
     ...(me.role === 'host' ? { hostInherited: Boolean(tasting.hostInherited) } : {}),
@@ -254,6 +263,7 @@ function tastingExportRow(tasting, userId) {
       ...poured(row),
       wine: wineOut(row.wine),
       ...(row.answer ? { answer: factsOut(row.answer, lineup) } : {}),
+      ...stepsSetIn(row),
     })),
     // Where the host is shown the line-up beside their flight, that too.
     ...(view.lineup ? { lineup: view.lineup.map((row) => ({ ...poured(row), wine: wineOut(row.wine) })) } : {}),
@@ -295,4 +305,17 @@ function tastingExportRow(tasting, userId) {
   };
 }
 
-module.exports = { eraseMemberFromTastings, tastingExportRow };
+/**
+ * The member's tastings as their export carries them, each with the name of the
+ * group whose evening it is. For the Tasting entry of services/userData/
+ * community.js, behind GET /api/users/me/export and the MCP account export.
+ * → [tastingExportRow]
+ */
+async function exportTastings(tastings, userId) {
+  const ids = tastings.map((tasting) => tasting.group).filter(Boolean);
+  const groups = ids.length ? await TastingGroup.find({ _id: { $in: ids } }).select('name').lean() : [];
+  const groupOf = new Map(groups.map((group) => [String(group._id), group]));
+  return tastings.map((tasting) => tastingExportRow(tasting, userId, { group: groupOf.get(String(tasting.group)) }));
+}
+
+module.exports = { eraseMemberFromTastings, tastingExportRow, exportTastings };

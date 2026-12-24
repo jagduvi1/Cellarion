@@ -171,7 +171,7 @@ router.get('/:id/join-qr', asyncHandler(async (req, res) => {
 // PUT /api/tastings/:id/group { group: id | null } — the host puts the tasting in a group they are in, or takes it out.
 router.put('/:id/group', handle((req) => setTastingGroup(ctx(req), req.params.id, req.body?.group)));
 
-// POST /api/tastings/:id/seat — a member of the tasting's group takes a seat in it.
+// POST /api/tastings/:id/seat — a member of the tasting's group comes to it → { tasting, waiting }: waiting where every seat was taken.
 router.post('/:id/seat', handle((req) => takeGroupSeat(ctx(req), req.params.id)));
 
 // POST /api/tastings/:id/claim { guestKey } — a guest who signed in takes their seat along.

@@ -120,6 +120,15 @@ test('it answers with the link for the user to pass on, the page as it is public
   expect((await call({ text: 'x' })).data.writeup).toMatchObject({ published: false, url: null });
 });
 
+test('a wine from a faulty bottle is said to be one on the page, and has no figure an assistant could tell', async () => {
+  const corked = { letter: 'C', flight: null, name: 'Corked', producer: 'Somebody', vintage: '2015', wineId: null, faulty: true, rank: null, average: null, count: null, mostDivisive: false };
+  views.viewOf.mockResolvedValue(hosted({ page: { ...PAGE, wines: [...PAGE.wines, corked] } }));
+  const { wines } = (await call({ text: 'x' })).data.writeup.page;
+  expect(wines.map((row) => [row.letter, row.faulty])).toEqual([['A', undefined], ['B', undefined], ['C', true]]);
+  expect(wines[2]).toEqual({ letter: 'C', faulty: true, rank: null, wine: 'Somebody — Corked', vintage: '2015', wine_id: null, average: null, scores_counted: null, most_divisive: false });
+  expect(tool('publish_tasting_writeup').description).toMatch(/one from a faulty bottle last, said to be so and without a figure/);
+});
+
 test('get_tasting: the host gets the draft and the page it would make, a taster the published text, marked as somebody else\'s words, or nothing', async () => {
   views.getView.mockResolvedValue({ view: hosted({ published: false, token: null, publishedAt: null, takenDown: true }) });
   const host = await call({}, 'get_tasting');

@@ -20,7 +20,7 @@
 const Tasting = require('../models/Tasting');
 const Bottle = require('../models/Bottle');
 const Cellar = require('../models/Cellar');
-const { stripHtml } = require('../utils/sanitize');
+const { plainText } = require('../utils/plainText');
 const { scalarOf } = require('../utils/validation');
 const { isValidRating, toNormalized } = require('../utils/ratingUtils');
 const { logAudit, logger } = require('./audit');
@@ -33,6 +33,7 @@ const { readGridPatch, mergeGrid, isEmptyGrid, sameGrid, gridOut } = require('./
 const { flavoursOf, parseFlavours, withUnseen, sameFlavours, fitWords } = require('./tastingFlavours');
 const { vocabulary } = require('./tastingVocabulary');
 const { rowsByWine, rowKeyOf } = require('./tastingLineup');
+const { soundPlaces } = require('./tastingTally');
 const {
   REFUSE, invalid, seatRefusal, asMember, loadFor, rowById, changesIn, auditDetail, auditRequestOf, mayEditBottlesOf, wineByLetter, wineLine,
 } = require('./tastingShared');
@@ -178,8 +179,8 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}, { forTaster
   }
   if (fields.note !== undefined) {
     if (fields.note !== null && typeof fields.note !== 'string') return invalid('note must be text');
-    const note = fields.note === null ? '' : stripHtml(fields.note).trim();
-    if (note.length > LIMITS.note) return invalid(`note too long (max ${LIMITS.note} characters)`);
+    const note = fields.note === null ? '' : plainText(fields.note, LIMITS.note);
+    if (note === null) return invalid(`note too long (max ${LIMITS.note} characters)`);
     next.note = note;
   }
   const rank = before?.rank ?? null;
@@ -338,12 +339,15 @@ const hasRank = (entry) => Boolean(entry) && entry.rank !== null && entry.rank !
 /**
  * The same for a wine that was ranked: "2/6", second of the six wines this
  * taster ranked in its flight. A bottle that joined late and that they did
- * not place is none of them: last of three stays last.
+ * not place is none of them, and neither is a faulty one (tastingTally
+ * soundPlaces): last of three stays last.
  */
 function rankText(tasting, me, wine, entry) {
-  if (!hasRank(entry)) return '';
-  const ranked = tasting.wines.filter((w) => w.flight === wine.flight && hasRank(entryOf(tasting, me, w)));
-  return `${entry.rank}/${ranked.length}`;
+  const placeOf = soundPlaces(tasting);
+  const place = placeOf(entry);
+  if (place === null) return '';
+  const ranked = tasting.wines.filter((w) => w.flight === wine.flight && placeOf(entryOf(tasting, me, w)) !== null);
+  return `${place}/${ranked.length}`;
 }
 
 /**

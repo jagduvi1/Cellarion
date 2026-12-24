@@ -7580,7 +7580,8 @@
       "removeConfirm": "{{name}} is taken out of the group. The tastings they were in are not changed.",
       "tastingCount_one": "{{count}} tasting",
       "tastingCount_other": "{{count}} tastings",
-      "title": "Groups"
+      "title": "Groups",
+      "yourSeat": "You have a seat"
     },
     "guess": {
       "answer": "The answer",

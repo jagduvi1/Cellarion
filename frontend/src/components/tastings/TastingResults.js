@@ -72,7 +72,8 @@ Spread.propTypes = { glass: PropTypes.object.isRequired, valueOf: PropTypes.func
  * they named its flavours the three most of them chose are in sight, and the rest
  * with the scores and notes (FlavourLines).
  * Where the wines were ranked the figures are ranks, lower is better, and the
- * line runs from first to last place in the flight.
+ * line runs from first to last place in the flight. A wine from a faulty bottle
+ * has no place, and those of the others count without it, as the server sends them.
  * Above them, the questions a member is asked once after the evening, the link
  * of the host's write-up once there is one, for a guest what happens to their
  * scores, and what the reader pays of its cost.
@@ -89,7 +90,8 @@ export default function TastingResults({ tasting, answers }) {
   const ranking = isRanked(tasting);
   const revealed = glasses.filter((g) => g.revealed).sort(ranking ? byFlight : byRank);
   const hidden = glasses.filter((g) => !g.revealed);
-  const inFlight = (g) => glasses.filter((one) => one.flight === g.flight).length;
+  // How many wines of its flight have a place: a faulty one has none.
+  const inFlight = (g) => glasses.filter((one) => one.flight === g.flight && !one.faulty).length;
   // How many ranked the flight. A bottle that joined it late may have been ranked by fewer, which its row then says.
   const rankers = (g) => Math.max(...revealed.filter((one) => one.flight === g.flight).map((one) => one.result.count));
   // The lines are there to compare the wines by eye. One from a faulty bottle has none: its scores would push the others together.
@@ -208,7 +210,9 @@ export default function TastingResults({ tasting, answers }) {
             const lead = ranking ? -delta : delta;
             // A flight of one wine has no first and last to draw a line between.
             const drawn = g.result.count > 0 && !g.faulty && (!ranking || inFlight(g) > 1);
-            const byFewer = ranking && g.result.count < rankers(g);
+            const byFewer = ranking && !g.faulty && g.result.count < rankers(g);
+            // Of a faulty wine that was ranked there is no figure to say.
+            const counted = !ranking || byFewer || mine;
             return (
               <li key={g.letter} className={`tasting-ranked${g.result.rank === 1 ? ' tasting-ranked--first' : ''}`}>
                 <div className="tasting-ranked-head">
@@ -230,7 +234,7 @@ export default function TastingResults({ tasting, answers }) {
                 {g.faulty && <p className="tasting-ranked-faulty"><span className="tasting-tag tasting-tag--faulty">{faultyText(t)}</span></p>}
                 {drawn && <Spread glass={g} valueOf={valueOf} span={spanOf(g)} myTasterId={String(tasting.me.tasterId)} />}
                 {drawn && ranking && <div className="tasting-score-ends" aria-hidden="true"><span>1</span><span>{inFlight(g)}</span></div>}
-                <p className="tasting-ranked-mine">
+                {counted && <p className="tasting-ranked-mine">
                   {!ranking && t('tastings.results.scores', { count: g.result.count, defaultValue: '{{count}} scores' })}
                   {byFewer && t('tastings.results.rankedBy', { n: g.result.count, total: rankers(g), defaultValue: 'Ranked by {{n}} of {{total}}' })}
                   {mine && <>{ranking && !byFewer ? '' : ' · '}{t('tastings.results.yours', { score: ranking ? String(g.my.rank) : scoreText(g.my.score, g.my.scale), defaultValue: 'you {{score}}' })}</>}
@@ -241,7 +245,7 @@ export default function TastingResults({ tasting, answers }) {
                         ? t('tastings.results.below', { n: figure(-lead), defaultValue: '{{n}} below the group' })
                         : t('tastings.results.same', 'right on the group')}</>
                   )}
-                </p>
+                </p>}
                 <FlavourGlance flavours={g.flavours} />
                 {g.broughtBy && (
                   <p className="tasting-ranked-answer">{t('tastings.results.broughtBy', { name: g.broughtBy, defaultValue: 'Brought by {{name}}' })}</p>

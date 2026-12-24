@@ -5,8 +5,8 @@
  * taster row in the state 'joined': the host's, a member's, a guest's and one
  * on paper alike. An invitation holds none. Whoever says yes when every seat
  * is taken waits in one line, in the order of the yes (`waitingSince`),
- * whichever way they came: by invitation or by the link, with an account or
- * without.
+ * whichever way they came: by invitation, by the link or through the tasting's
+ * group, with an account or without.
  *
  * What always holds, each written into the filters below:
  *   - somebody waits only in a tasting that is planned or running and has a
@@ -19,8 +19,9 @@
  *   - who waits has no role, no entry, no bottle and no key
  * There can be more people seated than seats by the host's own hand: a limit
  * lowered below the number at the table, a seat given (seatTaster), a taster
- * added on paper. And a member of the tasting's group who takes a seat through
- * the group sits down past the limit and past the line (services/tastingGroupSeat).
+ * added on paper. Nobody else gets past either: a member of the tasting's group
+ * who comes in through the group (services/tastingGroupSeat) says yes like
+ * somebody with an invitation or the link.
  *
  * The line and the seats are one array of one document, so "is a seat free"
  * and "take it" are one guarded update. Every filter is an $and list of whole
@@ -71,6 +72,13 @@ function offerIn(tasting, { newcomer = false } = {}) {
   if (seatOpenIn(tasting)) return 'seat';
   return newcomer && waitingIn(tasting).length >= LIMITS.waiting ? 'none' : 'waiting';
 }
+
+/**
+ * The same for a member of the tasting's group who comes in through it: `row` is
+ * theirs in the tasting, or null. An invitation that waits for an answer counts
+ * among its people already; one that was declined does not, and needs room.
+ */
+const offerTo = (tasting, row) => (row?.state === 'declined' && peopleIn(tasting) >= LIMITS.tasters ? 'none' : offerIn(tasting, { newcomer: !row }));
 
 /** Do these seats let more people in than those: a higher number, or no limit where there was one? */
 const moreSeats = (seats, than) => hasLimit({ seats: than }) && (!hasLimit({ seats }) || seats > than);
@@ -200,7 +208,8 @@ async function fillSeats(tastingId, { by = 'line', req = null, via, quietFor } =
  * with its _id. `clauses` are what else has to hold, for either.
  * Whoever lands in the line has no role there: a helper the host had chosen
  * before they answered is a taster again.
- * services/tastingPeopleOps: respondToInvitation, joinAsMember, joinAsGuest.
+ * services/tastingPeopleOps: respondToInvitation, joinAsMember, joinAsGuest; and
+ * services/tastingGroupSeat.
  * → { tasting, waiting }, or null when neither write found its place; with
  *   `gone: true` where they had a place in the line and were taken off it before
  *   this could be answered: the results came out, or the host removed them
@@ -265,7 +274,7 @@ async function seatTaster({ req, via }, id, tasterId) {
 }
 
 module.exports = {
-  peopleIn, seatedIn, waitingIn, placeOf, seatFreeIn, seatOpenIn, offerIn, moreSeats, seatedBy, noPlaceRefusal,
+  peopleIn, seatedIn, waitingIn, placeOf, seatFreeIn, seatOpenIn, offerIn, offerTo, moreSeats, seatedBy, noPlaceRefusal,
   lineIsDue, lineAsRead, lineMoved, afterTheLine,
   fillSeats, takePlace, seatTaster,
 };

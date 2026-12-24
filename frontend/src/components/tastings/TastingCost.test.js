@@ -133,6 +133,9 @@ describe('the wines\' prices', () => {
     const { rerender } = render(show(hosted({ flight })));
     await press("Use the wines' prices: 1,500.50 SEK");
     expect(sent()).toEqual([['PATCH', '/cost', { total: 1500.5, shown: { totals: [2940], currencies: ['SEK'] } }]]);
+    // A bottle that was faulty was paid for like the others.
+    rerender(show(hosted({ flight: flight.map((row, i) => (i ? row : { ...row, faulty: true })) })));
+    expect(screen.getByRole('button', { name: "Use the wines' prices: 1,500.50 SEK" })).toBeTruthy();
     rerender(show(hosted({ bring: true, flight: flight.map((row, i) => (i ? { ...row, broughtBy: i === 1 ? 'Ben' : null } : row)) })));
     expect(screen.getByRole('button', { name: "Use the wines' prices: 600 SEK" })).toBeTruthy();
   });

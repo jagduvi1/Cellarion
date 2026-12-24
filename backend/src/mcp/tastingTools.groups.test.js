@@ -55,7 +55,7 @@ const page = (over = {}) => ({
   history: {
     page: 1, pages: 2,
     rows: [
-      { id: T, name: 'Tonight', date: null, status: 'running', mode: 'blind', method: 'score', host: { name: 'Hanna' }, wines: 5, tasters: 4, mine: null, canJoin: true, winners: [] },
+      { id: T, name: 'Tonight', date: null, status: 'running', mode: 'blind', method: 'score', host: { name: 'Hanna' }, wines: 5, tasters: 4, mine: null, canJoin: true, offer: 'waiting', winners: [] },
       { id: T, name: 'Barolo night', date: null, status: 'closed', mode: 'blind', method: 'score', host: null, wines: 5, tasters: 4, mine: 'joined', canJoin: false, winners: [{ wine: { name: 'Barolo', producer: 'Brovia', vintage: '2016', wineId: null }, average: 92.5, scale: '100' }] },
       { id: T, name: 'Ranked', date: null, status: 'closed', mode: 'open', method: 'rank', host: null, wines: 6, tasters: 4, mine: null, canJoin: false, winners: [{ wine: { name: 'Chablis', producer: '', vintage: '' }, average: 1.5, scale: null, flight: 2 }] },
     ],
@@ -243,9 +243,10 @@ describe('the tasting tools and a group', () => {
     expect(ops.createTasting).toHaveBeenLastCalledWith(expect.anything(), { name: 'Again', copyFrom: T });
     expect(z.object(tool('create_tasting').inputSchema).safeParse({ group_id: G }).success).toBe(true);
     expect(tool('create_tasting').description).toMatch(/every other member is invited at once.*get the date, the place and the user's yes to inviting them first/);
-    expect(tool('create_tasting').description).toMatch(/guess_fields, currency\) wherever this call says nothing else/);
-    // What the host's own bottles cost is no other host's to tell.
-    expect(tool('create_tasting').description).toMatch(/show_prices only from a tasting the user hosted themselves/);
+    expect(tool('create_tasting').description).toMatch(/guess_fields, grid_fields, drill, flavour_mode, currency\) wherever this call says nothing else/);
+    // What the host's own bottles cost, and how many their table seats, is no other host's to tell; what an evening cost nobody's.
+    expect(tool('create_tasting').description).toMatch(/theme and cost are never copied, and show_prices and seats only from a tasting the user hosted themselves/);
+    expect(tool('create_tasting').description).toMatch(/the whole group is invited all the same, and the yeses past them wait for a seat/);
   });
 
   test('update_tasting puts a tasting in a group and takes it out; respond_to_tasting takes the user\'s own seat in one, and that needs no confirm', async () => {
@@ -256,6 +257,17 @@ describe('the tasting tools and a group', () => {
     takeGroupSeat.mockResolvedValue({ tasting: { _id: T } });
     expect((await call('respond_to_tasting', { tasting_id: T, action: 'join' })).summary).toBe('Joined "Tuesday Club 3"');
     expect(takeGroupSeat).toHaveBeenCalledWith(expect.anything(), T);
+  });
+
+  test('coming in through the group is a place in the line where every seat is taken: the user can be told so before, and is after', async () => {
+    const { data } = await call('get_tasting_group', { group_id: G });
+    expect(data.history.map((row) => [row.can_join, row.offer])).toEqual([[true, 'waiting'], [false, undefined], [false, undefined]]);
+    expect(tool('get_tasting_group').description).toMatch(/offer says what that gets them: seat, or waiting \(a place on the waiting list\)/);
+    expect(tool('respond_to_tasting').description).toMatch(/for join get_tasting_group → history → offer\), every way in is a place at the end of the waiting list: say so/);
+    takeGroupSeat.mockResolvedValue({ tasting: { _id: T }, waiting: true });
+    views.viewOf.mockResolvedValue({ ...view, me: { state: 'waiting', place: 3 } });
+    const res = await call('respond_to_tasting', { tasting_id: T, action: 'join' });
+    expect([res.summary, res.data.me.waiting_place]).toEqual(['On the waiting list of "Tuesday Club 3", number 3', 3]);
   });
 
   test('the tools say who can still come in: nobody once every wine is revealed, and not through the group whom the host took out', () => {

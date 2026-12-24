@@ -4,11 +4,12 @@
  * and what each person in the tasting may see of it is decided here.
  *
  * The page tells what the evening came to and never who was there: no taster,
- * host or bringer by name, nobody's own score, rank, note or guess, no price, place or
- * theme. It is made of the fields in PAGE_FIELDS and of nothing else, so what a
- * page must not say is not even read for one. Only a closed tasting has a
- * write-up, and in a closed one no wine is hidden (services/tastingOps.closeNow
- * reveals them in the write that closes it, and nothing opens it again).
+ * host or bringer by name, nobody's own score, rank, note or guess, no price,
+ * cost, place or theme, no grid, no flavour and no group. It is made of the
+ * fields in PAGE_FIELDS and of nothing else, so what a page must not say is not
+ * even read for one. Only a closed tasting has a write-up, and in a closed one
+ * no wine is hidden (services/tastingOps.closeNow reveals them in the write that
+ * closes it, and nothing opens it again).
  *
  * Pure functions over plain objects. services/tastingView reads the documents
  * and hands in how a wine is named; services/tastingWriteupOps writes.
@@ -36,11 +37,14 @@ const awaitsNewText = ({ takenDownAt, editedAt } = {}) => Boolean(takenDownAt) &
  * of one anyone may open.
  *
  * A wine only one taster judged comes without what would be that taster's own
- * score or rank (tastingTally.withoutALoneJudge). Where the wines were ranked the average is an
- * average rank, lower is better, and with several flights the wines go flight by
- * flight, since a place is a place in its own flight.
+ * score or rank (tastingTally.withoutALoneJudge). One whose bottle was faulty
+ * (services/tastingFaulty) comes last, with `faulty: true` and no figure at all:
+ * what a corked bottle was given does not belong beside a producer's name where
+ * anyone can read it. Where the wines were ranked the average is an average
+ * rank, lower is better, and with several flights the wines go flight by flight,
+ * since a place is a place in its own flight.
  * → { name, date, mode, method, scale, text, wines: [{ letter, flight, name,
- * producer, vintage, wineId, rank, average, count, mostDivisive }] }
+ * producer, vintage, wineId, faulty?, rank, average, count, mostDivisive }] }
  */
 function pageOf(tasting, calledIn) {
   const ranked = isRanked(tasting);
@@ -48,12 +52,11 @@ function pageOf(tasting, calledIn) {
   const flights = ranked && new Set(wines.map((wine) => wine.flight)).size > 1;
   const tally = tallyFor(tasting, wines);
   const rows = wines.map((wine) => {
-    const { average, count, rank, mostDivisive } = withoutALoneJudge(tasting, tally.get(String(wine._id)));
     const { name, producer, vintage, wineId } = calledIn(wine);
-    return {
-      letter: wine.letter, flight: flights ? wine.flight : null, name, producer, vintage, wineId,
-      rank, average, count, mostDivisive,
-    };
+    const row = { letter: wine.letter, flight: flights ? wine.flight : null, name, producer, vintage, wineId };
+    if (wine.faulty) return { ...row, faulty: true, rank: null, average: null, count: null, mostDivisive: false };
+    const { average, count, rank, mostDivisive } = withoutALoneJudge(tasting, tally.get(String(wine._id)));
+    return { ...row, rank, average, count, mostDivisive };
   });
   return {
     name: tasting.name,
@@ -63,7 +66,8 @@ function pageOf(tasting, calledIn) {
     method: ranked ? 'rank' : 'score',
     scale: ranked ? null : tasting.scale,
     text: tasting.writeup?.text || '',
-    wines: rows.sort((a, b) => (a.flight - b.flight) || ((a.rank ?? Infinity) - (b.rank ?? Infinity) || 0) || byLetter(a, b)),
+    wines: rows.sort((a, b) => (a.flight - b.flight) || (Number(Boolean(a.faulty)) - Number(Boolean(b.faulty)))
+      || ((a.rank ?? Infinity) - (b.rank ?? Infinity) || 0) || byLetter(a, b)),
   };
 }
 

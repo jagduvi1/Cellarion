@@ -22,7 +22,7 @@ const ReviewVote = require('../../models/ReviewVote');
 const Tasting = require('../../models/Tasting');
 const TastingGroup = require('../../models/TastingGroup');
 const TastingInviteBudget = require('../../models/TastingInviteBudget');
-const { eraseMemberFromTastings, tastingExportRow } = require('../tastingErasure');
+const { eraseMemberFromTastings, exportTastings } = require('../tastingErasure');
 const { eraseMemberFromGroups, groupExportRow } = require('../tastingGroupErasure');
 const { gridFilled } = require('../tastingGrid');
 const searchService = require('../search');
@@ -271,8 +271,10 @@ module.exports = [
     purge: (ctx) => eraseMemberFromTastings(ctx.userId),
     exportFragment: async (ctx) => ({
       // The second kind: only one that is not closed remembers whom its host took out.
-      tastings: markTrunc(ctx, 'tastings', await Tasting.find({ $or: [{ 'tasters.user': ctx.userId }, { status: { $ne: 'closed' }, keptOut: ctx.userId }] }).limit(EXPORT_MAX).lean())
-        .map((tasting) => tastingExportRow(tasting, ctx.userId)),
+      tastings: await exportTastings(
+        markTrunc(ctx, 'tastings', await Tasting.find({ $or: [{ 'tasters.user': ctx.userId }, { status: { $ne: 'closed' }, keptOut: ctx.userId }] }).limit(EXPORT_MAX).lean()),
+        ctx.userId,
+      ),
     }),
   },
   {
