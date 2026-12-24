@@ -4,6 +4,7 @@ const WineList = require('../models/WineList');
 const Cellar = require('../models/Cellar');
 const { generateWineListPdf, buildSections } = require('../services/wineListPdf');
 const { loadWineMap } = require('../services/wineListData');
+const { loadOwnFields } = require('../services/wineListFieldValues');
 const { rateLimitKey } = require('../utils/clientIp');
 
 const router = express.Router();
@@ -46,8 +47,8 @@ router.get('/:shareToken', async (req, res) => {
     const layout = wineList.layout || {};
     const hidePrices = !!layout.hidePrices;
 
-    const wineMap = await loadWineMap(wineList);
-    const sections = buildSections(wineList, wineMap).map(s => ({
+    const [wineMap, ownFields] = await Promise.all([loadWineMap(wineList), loadOwnFields(wineList)]);
+    const sections = buildSections(wineList, wineMap, ownFields).map(s => ({
       title: s.title,
       level: s.level || 0,
       isGlassSection: !!s.isGlassSection,
@@ -66,6 +67,10 @@ router.get('/:shareToken', async (req, res) => {
         // Sent only when the owner shows counts (layout.showStock): this
         // endpoint has no auth, so a count the list does not show is absent.
         ...(w.bottleCount != null ? { bottleCount: w.bottleCount } : {}),
+        // The owner's own fields the list shows, as printed texts and nothing
+        // else: no key, no raw value, no field the owner did not choose.
+        ...(w.fieldsBefore ? { fieldsBefore: w.fieldsBefore } : {}),
+        ...(w.fieldsBelow ? { fieldsBelow: w.fieldsBelow } : {}),
         // A list that hides its prices never sends them: this endpoint has
         // no auth, so "hidden" must mean absent from the payload.
         ...(hidePrices ? {} : { price: w.price, glassPrice: w.glassPrice }),
@@ -106,17 +111,17 @@ router.get('/:shareToken/pdf', async (req, res) => {
     if (!wineList) return res.status(404).json({ error: 'Wine list not found or not published' });
     if (!(await cellarIsActive(wineList))) return res.status(404).json({ error: 'Wine list not found or not published' });
 
-    // Defence-in-depth for the synchronous, heap-buffered render: the
+    // Defence-in-depth for the heap-buffered render, one at a time: the
     // write-side pre-save cap stops any NEW list exceeding
     // MAX_ENTRIES_PER_LIST, but refuse to render a pre-existing over-cap list
-    // here too rather than block the event loop / OOM the worker.
+    // here too rather than hold up every other PDF / OOM the worker.
     const totalEntries = (wineList.autoGroupEntries?.length || 0) +
       (wineList.sections || []).reduce((n, s) => n + (s.entries?.length || 0), 0);
     if (totalEntries > (WineList.MAX_ENTRIES_PER_LIST || 500)) {
       return res.status(413).json({ error: 'This wine list is too large to render as a PDF.' });
     }
 
-    const wineMap = await loadWineMap(wineList);
+    const [wineMap, ownFields] = await Promise.all([loadWineMap(wineList), loadOwnFields(wineList)]);
 
     // QR code on the printed PDF points at the web menu, which is what a
     // phone wants — the PDF itself stays one tap away from there. /menu is a
@@ -127,13 +132,17 @@ router.get('/:shareToken/pdf', async (req, res) => {
       ? `${process.env.FRONTEND_URL}/menu/${req.params.shareToken}`
       : `${req.protocol}://${req.get('host')}/api/wine-lists/public/${req.params.shareToken}/pdf`;
 
-    const pdfStream = await generateWineListPdf(wineList, wineMap, { publicUrl });
+    const pdfStream = await generateWineListPdf(wineList, wineMap, { publicUrl, ownFields, isGone: () => res.destroyed });
+    if (!pdfStream) return undefined;
 
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(wineList.name || 'wine-list')}.pdf"`);
     res.setHeader('Cache-Control', 'public, max-age=300'); // 5 min cache
     pdfStream.pipe(res);
   } catch (error) {
+    if (error.code === 'busy') {
+      return res.status(503).set('Retry-After', '10').json({ error: 'Many wine lists are being printed right now. Try again in a moment.' });
+    }
     console.error('Public PDF error:', error);
     res.status(500).json({ error: 'Failed to generate PDF' });
   }

@@ -40,8 +40,12 @@ async function call(session, path, body) {
     method: body ? 'POST' : 'GET', body: JSON.stringify(body),
     headers: { Authorization: `Bearer ${session.keys.access}`, 'Content-Type': 'application/json' },
   });
+  const used = session.keys;
   let res = await ask();
-  if (res.status === 401) { await refresh(session); res = await ask(); } // Once, never in a loop.
+  if (res.status === 401) { // Once, never in a loop, and not when another page has renewed the keys since.
+    if (session.keys === used) await refresh(session);
+    res = await ask();
+  }
   const answer = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(answer.error ?? `HTTP ${res.status}`);
   return answer;

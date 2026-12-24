@@ -66,7 +66,9 @@ registerTool({
     'are waiting in that order), the wines with a bottle still in a cellar before the ones whose bottles were all ' +
     'drunk. For each: verify the wine exists as written, correct what is wrong, and publish it ' +
     'with fix_pending_wine identity_checked: true; when it is a wine the registry already holds, merge_pending_wine; ' +
-    'when you cannot settle it, defer_pending_wine with the reason, which lists it after the wines nobody has deferred.',
+    'when you cannot settle it, defer_pending_wine with the reason, which lists it after the wines nobody has deferred. ' +
+    'A wine whose only bottles sit in a deleted cellar or in Recently deleted is not listed and needs no action ' +
+    '(not_held_total counts them): it comes back by itself if they are restored.',
   scope: 'read',
   requireRole: SOMM_ROLES,
   annotations: { readOnlyHint: true, openWorldHint: false },
@@ -86,7 +88,7 @@ registerTool({
     const denied = requireSomm(ctx);
     if (denied) return denied;
     const { limit, offset } = pageParams(args, 20, 50);
-    const { rows, total, pendingTotal, unavailableTotal, uncheckedTotal, deferredTotal } = await queryPendingWines({
+    const { rows, total, pendingTotal, unavailableTotal, uncheckedTotal, deferredTotal, notHeldTotal } = await queryPendingWines({
       limit, offset, createdVia: args.created_via, kind: args.kind,
       includeUnavailable: args.include_unavailable === true,
       ...(typeof args.deferred === 'boolean' ? { deferred: args.deferred } : {}),
@@ -132,7 +134,8 @@ registerTool({
       `${pendingTotal} wine(s) in the pending queue (showing ${data.length} of ${total}${args.created_via ? ` via ${args.created_via}` : ''}${args.kind ? `, ${args.kind}` : ''})` +
       (uncheckedTotal ? `; ${uncheckedTotal} of them from a member's file, a program or an AI, waiting for a check` : '') +
       (deferredTotal ? ` (${deferredTotal} of those deferred)` : '') +
-      (unavailableTotal ? `; ${unavailableTotal} more recorded as having no producer on the label` : ''),
+      (unavailableTotal ? `; ${unavailableTotal} more recorded as having no producer on the label` : '') +
+      (notHeldTotal ? `; ${notHeldTotal} more left out while their bottles sit in a deleted cellar or in Recently deleted` : ''),
       data,
       // A pending wine is named by whoever added it: a member, their file, a
       // program or an AI, or the text a scan read off their label. The same
@@ -141,6 +144,7 @@ registerTool({
       // curator's.
       {
         page: { limit, offset, total },
+        not_held_total: notHeldTotal,
         ...writtenByOthers('name', 'producer', 'appellation', 'region', 'country', 'grapes', 'front_back_disagreements', 'deferred.reason'),
       }
     );

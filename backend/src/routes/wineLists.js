@@ -16,6 +16,7 @@ const { isValidId } = require('../utils/validation');
 const { generateWineListPdf } = require('../services/wineListPdf');
 const { stripImageMetadata } = require('../services/imageSanitizer');
 const { loadWineMap, loadCellarWines, entryKey, allEntries } = require('../services/wineListData');
+const { loadOwnFields, loadAllFieldValues } = require('../services/wineListFieldValues');
 const { LOGO_DIR, ensureLogoDir, deleteLogoFile, copyLogoFile } = require('../services/wineListLogos');
 const WineDefinition = require('../models/WineDefinition');
 const Bottle = require('../models/Bottle');
@@ -90,6 +91,18 @@ async function requireCellarOwner(userId, cellarId) {
   return cellar;
 }
 
+/** Rows of { wine, vintage, bottleSize } with the owner's own field values beside each that has any:
+ *  fieldValues = { <key id>: [{ value, count }] }. The editor prints them itself (frontend
+ *  utils/wineListFields), because its preview shows choices that are not saved yet. */
+async function withFieldValues(rows, ownerId, cellarId) {
+  const lineOf = (row) => ({ wine: String(row.wine._id), vintage: row.vintage, bottleSize: row.bottleSize });
+  const values = await loadAllFieldValues({ ownerId, cellarId, lines: rows.map(lineOf) });
+  return rows.map((row) => {
+    const fieldValues = values.get(entryKey(lineOf(row)));
+    return fieldValues ? { ...row, fieldValues } : row;
+  });
+}
+
 // =====================================================================
 // Authenticated routes
 // =====================================================================
@@ -120,7 +133,8 @@ router.get('/', requireAuth, async (req, res) => {
 
 // GET /api/wine-lists/cellar-wines?cellar=:cellarId — distinct wines in the
 // cellar (active bottles grouped by wine + vintage + size, with stock and
-// average purchase price) for the editor's picker
+// average purchase price) for the editor's picker. A row the owner's own data
+// fields have a value for carries it in fieldValues, as resolvedWines does.
 router.get('/cellar-wines', requireAuth, async (req, res) => {
   try {
     const { cellar: cellarId } = req.query;
@@ -132,7 +146,7 @@ router.get('/cellar-wines', requireAuth, async (req, res) => {
     if (!cellar) return res.status(403).json({ error: 'Not authorized' });
 
     const wines = await loadCellarWines(cellarId);
-    res.json(wines);
+    res.json(await withFieldValues(wines, req.user.id, cellarId));
   } catch (error) {
     console.error('Cellar wines error:', error);
     res.status(500).json({ error: 'Failed to load cellar wines' });
@@ -187,10 +201,11 @@ router.get('/:id', requireAuth, async (req, res) => {
     if (!wineList) return res.status(404).json({ error: 'Wine list not found' });
 
     const wineMap = await loadWineMap(wineList);
-    const resolvedWines = [...wineMap.entries()].map(([key, v]) => {
+    const rows = [...wineMap.entries()].map(([key, v]) => {
       const [, vintage, bottleSize] = key.split('|');
       return { key, wine: v.wine, vintage, bottleSize, stock: v.stock, avgPrice: v.avgPrice };
     });
+    const resolvedWines = await withFieldValues(rows, wineList.user, wineList.cellar);
 
     res.json({ ...wineList.toObject(), resolvedWines });
   } catch (error) {
@@ -457,7 +472,7 @@ router.get('/:id/preview-pdf', requireAuth, async (req, res) => {
     const wineList = await WineList.findOne({ _id: req.params.id, user: req.user.id });
     if (!wineList) return res.status(404).json({ error: 'Wine list not found' });
 
-    const wineMap = await loadWineMap(wineList);
+    const [wineMap, ownFields] = await Promise.all([loadWineMap(wineList), loadOwnFields(wineList)]);
 
     // Build public URL for QR code if published — points at the web menu.
     // /menu is a frontend route; without FRONTEND_URL fall back to the
@@ -469,12 +484,16 @@ router.get('/:id/preview-pdf', requireAuth, async (req, res) => {
         : `${req.protocol}://${req.get('host')}/api/wine-lists/public/${wineList.shareToken}/pdf`;
     }
 
-    const pdfStream = await generateWineListPdf(wineList, wineMap, { publicUrl });
+    const pdfStream = await generateWineListPdf(wineList, wineMap, { publicUrl, ownFields, isGone: () => res.destroyed });
+    if (!pdfStream) return undefined;
 
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(wineList.name || 'wine-list')}.pdf"`);
     pdfStream.pipe(res);
   } catch (error) {
+    if (error.code === 'busy') {
+      return res.status(503).set('Retry-After', '10').json({ error: 'Many wine lists are being printed right now. Try again in a moment.' });
+    }
     console.error('Preview PDF error:', error);
     res.status(500).json({ error: 'Failed to generate PDF preview' });
   }

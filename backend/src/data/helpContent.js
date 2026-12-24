@@ -255,6 +255,7 @@ const sections = [
       '"Preview PDF" shows the printable menu. Changes are saved as you go.',
       'Publish it under Share to get a public link; the PDF then carries a QR code that opens the web menu. "Unpublish" takes it down again.',
       'From the bottle list, Select → List adds the ticked bottles to a wine list.',
+      'What you noted under "Your wine data" can be on the list too: as headings and for the sort order (Wines tab), and on each wine (Layout tab). Everyone who opens the list sees the fields you choose.',
     ],
     tourId: null,
   },

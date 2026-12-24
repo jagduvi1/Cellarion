@@ -117,6 +117,89 @@
   flex-basis: 100%;
 }
 
+/* The order of the headings an own data field gives. One of them can be a
+   sentence, and there can be hundreds: the names wrap and the list scrolls. */
+.wle-heading-order {
+  min-width: 0;
+}
+
+/* Not the full width of the page: a count far from its heading is hard to follow. */
+.wle-heading-order-head,
+.wle-heading-order-list {
+  max-width: 34rem;
+}
+
+.wle-heading-order-head {
+  font: var(--text-ui);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  color: var(--color-text-secondary);
+}
+
+.wle-heading-order-head span,
+.wle-heading-order .wle-entry-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.wle-heading-order-head .btn {
+  flex-shrink: 0;
+}
+
+.wle-heading-order-list {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  max-height: 20rem;
+  overflow-y: auto;
+}
+
+/* Side by side and big enough for a finger: the stacked arrows of a section's
+   wines are too small to hit row after row. */
+.wle-heading-order .wle-reorder {
+  flex-direction: row;
+  flex-shrink: 0;
+  width: 4.25rem;
+  min-height: 2.1rem; /* the row without buttons is as tall as the others */
+}
+
+.wle-heading-order .wle-reorder-btn {
+  width: 2.1rem;
+  height: 2.1rem;
+}
+
+.wle-heading-order .text-muted-sm {
+  margin-bottom: 0;
+  white-space: nowrap;
+}
+
+/* A button of the heading order with nothing to do. */
+.wle-heading-order .wle-order-off {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.wle-heading-order .wle-reorder-btn.wle-order-off {
+  opacity: 0.25;
+}
+
+/* Read by screen readers, not shown. */
+.wle-heading-order-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+p.wle-auto-options-wide {
+  margin: 0;
+}
+
 /* Custom sections */
 .wle-custom-sections {
   margin-bottom: 1.25rem;
@@ -262,32 +345,49 @@
   cursor: pointer;
 }
 
-/* Glass price calculation */
-.wle-glass-calc {
+/* Glass price calculation, and the own data fields on each wine */
+.wle-glass-calc,
+.wle-own-fields {
   margin-top: 0.75rem;
   padding: 0.75rem;
   background: var(--color-surface, #f8f8f8);
   border-radius: var(--radius-sm);
 }
 
-.wle-glass-calc-fields {
+.wle-glass-calc-fields,
+.wle-own-fields-row {
   display: flex;
   align-items: flex-end;
   gap: 1rem;
   flex-wrap: wrap;
 }
 
-.wle-glass-calc-fields .form-group {
+.wle-glass-calc-fields .form-group,
+.wle-own-fields-row .form-group {
   margin-bottom: 0;
 }
 
-.wle-glass-calc-fields .form-group label {
+.wle-own-fields-row {
+  gap: 0.5rem 1rem;
+  margin-top: 1rem;
+}
+
+/* Side by side; one under the other on a phone, where half the width would
+   cut the words off. */
+.wle-own-fields-row .form-group {
+  flex: 1 1 200px;
+  max-width: 320px;
+}
+
+.wle-glass-calc-fields .form-group label,
+.wle-own-fields-row .form-group label {
   font: var(--text-caption);
   margin-bottom: 0.25rem;
   display: block;
 }
 
-.wle-glass-calc .text-muted-sm {
+.wle-glass-calc .text-muted-sm,
+.wle-own-fields .text-muted-sm {
   margin-top: 0.5rem;
   margin-bottom: 0;
 }
@@ -540,7 +640,8 @@
   opacity: 0.85;
 }
 
-.wle-glass-calc h4 {
+.wle-glass-calc h4,
+.wle-own-fields h4 {
   margin: 0 0 0.25rem;
 }
 
