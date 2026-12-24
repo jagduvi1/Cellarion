@@ -2,8 +2,8 @@
  * POST /api/wines/check — who may ask, how often, and how the answer leaves.
  *
  * WHY THIS TEST EXISTS:
- * What stands behind the question is private: what a member has, and how they
- * rated it. So the count comes before the answer, and a count that fails stops
+ * What stands behind the question is private: what a member has, how they rated
+ * it and what they wish for. So the count comes before the answer, and a count that fails stops
  * it. The real router, switch and key check; the service (services/wineCheck),
  * the counter (services/addOnUsage) and the sign-in are stand-ins, each with a
  * suite of its own.
@@ -65,7 +65,7 @@ async function ask({ key = 'addon', body = { wineDefinition: 'w1' }, headers = {
 }
 
 test('the service answers, with what was sent, after the question was counted', async () => {
-  const data = { wine: null, candidates: [], owned: null, rated: null, fit: null };
+  const data = { wine: null, candidates: [], owned: null, rated: null, wished: null, fit: null };
   checkWine.mockImplementation(async () => { expect(takeOne).toHaveBeenCalledWith(expect.anything(), 'checks'); return { ok: true, data }; });
   const res = await ask();
   expect([res.status, res.body, res.headers.get('cache-control')]).toEqual([200, data, 'no-store']);

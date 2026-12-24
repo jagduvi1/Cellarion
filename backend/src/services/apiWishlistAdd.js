@@ -5,10 +5,11 @@
  * the item saved by services/wishlistOps, which the app and the MCP
  * add_to_wishlist tool use too. No AI or embedding call is made.
  *
- * An add-on may add to the list and may not see it. So a wine that is on it
- * already is answered in the very words of one that is new, and nothing about
- * the item goes back: its id tells when it was made, its fields what the member
- * wrote.
+ * The right to add to the list does not show it. So a wine that is on it already
+ * is answered in the very words of one that is new, and nothing about the item
+ * goes back: its id tells when it was made, its fields what the member wrote.
+ * Whether one wine is on the list is told by a wine check (services/wineCheck),
+ * which is another right.
  */
 const { recordRead, readerFor } = require('./registryReadTracker');
 const { resolveApiWine } = require('./apiWineResolve');

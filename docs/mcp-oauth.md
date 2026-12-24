@@ -68,7 +68,8 @@ The cellars an add-on adds to, and the ones a wine check counts, are those the
 member owns or may edit (`editableCellars` in `utils/cellarAccess.js`): what a
 personal token and a connected assistant reach too. A cellar the member may only
 view is answered like one that does not exist. The add-on is told that a cellar is
-shared (`userRole`), not whose it is.
+shared (`userRole`), not whose it is. A wine check also tells whether the one wine
+is on the member's own wishlist, and for which years; no right shows the list.
 
 **Rights are judged live.** An add-on's key lists the rights its member
 approved, but `middleware/apiTokenAuth.js` reads the add-on's client row on

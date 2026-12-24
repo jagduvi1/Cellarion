@@ -212,6 +212,13 @@ describeWithMongo('the example add-on of the guide (real MongoDB)', () => {
     // How it is rated, by vintage and on their own scale. Not "your": in a shared cellar it can be somebody else's.
     const rated = await browser.visit(`/?wine=${world.wines.red._id}`);
     expect(rated.html).toMatch(/<br>Bottles you have: 2<br>2015, rated 4\.\d of 5<br>/);
+    // The wishlist: silent about a wine that is not on it, and the year when one is named.
+    expect(rated.html).not.toContain('wishlist');
+    const wishes = require('../models/WishlistItem');
+    for (const [vintage, line] of [[undefined, 'On your wishlist<br>'], ['2016', 'On your wishlist, 2016<br>']]) {
+      await wishes.create({ user: world.users.alice._id, wineDefinition: world.wines.red._id, vintage });
+      expect((await browser.visit(`/?wine=${world.wines.red._id}`)).html).toContain(line);
+    }
     // Without a type there is nothing to compare a wine with that the registry does not have.
     const untyped = await ask(browser, { name: 'Clos Inconnu', producer: 'Nobody', country: 'France' });
     expect(untyped.html).toContain('Cellarion does not know this wine yet.<br>Choose the type to see how close it is to your wines.');

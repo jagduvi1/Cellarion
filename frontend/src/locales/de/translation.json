@@ -6902,14 +6902,14 @@
       },
       "wishlist_add": {
         "label": "Weine auf deine Wunschliste setzen",
-        "hint": "Was schon auf der Liste steht, kann es weder sehen noch ändern noch entfernen."
+        "hint": "Was schon auf der Liste steht, kann es damit nicht sehen, ändern oder entfernen."
       },
       "bottles_add": {
         "label": "Die Namen deiner Keller sehen, auch der geteilten, die du ändern darfst, und Flaschen zu dem Keller hinzufügen, den du auswählst",
         "hint": "Deine vorhandenen Flaschen kann es damit nicht sehen, verschieben, ändern oder entfernen."
       },
       "wine_match": {
-        "label": "Zu jeweils einem Wein abfragen, wie viele Flaschen du davon hast, wie er bewertet ist und wie gut er zu deinem Geschmack passt",
+        "label": "Zu jeweils einem Wein abfragen, wie viele Flaschen du davon hast, wie er bewertet ist, wie gut er zu deinem Geschmack passt und ob er auf deiner Wunschliste steht",
         "hint": "Eine Liste deiner Weine bekommt es damit nicht. Geteilte Keller, die du ändern darfst, zählen mit, eine Bewertung kann also von jemand anderem sein."
       }
     }

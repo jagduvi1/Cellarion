@@ -32,7 +32,7 @@ const longDate = (d) => d.toLocaleDateString('en-GB', { day: 'numeric', month: '
 const addOnChapter = (base, early) => `
 ## Build an add-on
 
-An add-on is an app or a service of your own that other members connect to their Cellarion account. For example, a phone app that reads a label in a shop, and shows whether the member has the wine and how close it is to the wines they choose. An add-on can ask about one wine at a time, and add to the wishlist or to a cellar. It cannot read a cellar, and it cannot change or remove anything.
+An add-on is an app or a service of your own that other members connect to their Cellarion account. For example, a phone app that reads a label in a shop, and shows whether the member has the wine, whether it is on their wishlist, and how close it is to the wines they choose. An add-on can ask about one wine at a time, and add to the wishlist or to a cellar. It cannot read a cellar, and it cannot change or remove anything.
 
 ### Register it
 
@@ -45,7 +45,7 @@ ${early ? 'Add-ons are in early access: to register one, turn on *Settings → E
 | Right | Opens |
 |---|---|
 | \`identity\` | \`GET /api/add-ons/me\`: who the member is, and which rights you have now |
-| \`wine_match\` | \`POST /api/wines/check\`: how many bottles of one wine they have, how it is rated, and how close it is to their wines |
+| \`wine_match\` | \`POST /api/wines/check\`: how many bottles of one wine they have, how it is rated, whether it is on their wishlist, and how close it is to their wines |
 | \`wishlist_add\` | \`POST /api/wishlist\` |
 | \`bottles_add\` | \`GET /api/add-ons/cellars\`, then \`POST /api/bottles\` |
 
@@ -133,12 +133,14 @@ Always offer "None of these", also beside a \`wine\`: when the registry does not
 
 \`fit.percentile: 85\` means that the wine is closer to the wines this member chooses than 85 of 100 wines are. It is not a rating and does not predict one, so do not show it as stars or points. When it is null, \`fit.missing\` says why: a wine the registry does not have needs a type (\`type_needed\`). \`owned\` and \`rated\` have a line for each vintage. Show them that way, because a rating of the 2015 says little about the 2020. All three count the cellars the member owns or may edit, so a rating can be from the person they share a cellar with.
 
+\`wished.onWishlist\` is for "This one is on your wishlist". \`wished.vintages\` has the years they wish for, and is empty when no single year is known. Show the years when there are any. When the year of the bottle is not among them, do not call it the wrong one: another wish can be for any year, and the answer does not show that. A check tells of the wishlist for the one wine you ask about. No call shows you the wishlist itself.
+
 \`POST /api/bottles\` and \`POST /api/wishlist\` work as in *Adding bottles*, with \`candidates\` and an \`Idempotency-Key\`. For an add-on, these things are different:
 
 - A bottle can only go into a cellar the member owns or may edit. Get the list from \`GET /api/add-ons/cellars\`, and let the member choose. Show which ones are shared with them (\`userRole: editor\`): such a cellar can have the same name as their own, and a bottle in it belongs to its owner.
 - \`rating\`, \`ratingScale\`, \`drinkFrom\` and \`drinkTo\` are refused with \`code: addon_field_refused\`: they are the member's to decide.
 - There is no bulk add, and no call that places a bottle in a rack: send one request for each bottle.
-- The wishlist does not tell you whether the wine was on it already. Say "on your wishlist", not "added".
+- \`POST /api/wishlist\` does not tell you whether the wine was on the list already. Say "on your wishlist", not "added". A wine check tells it (\`wished\`), with the right \`wine_match\`.
 
 ### Limits and money
 
