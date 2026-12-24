@@ -19,16 +19,21 @@
  *    authored by CURRENT members of that bottle's cellar are returned, so a
  *    departed member's wine-level entries stop being visible automatically,
  *    and nobody's wine-level data is ever browsable outside a shared bottle.
+ *  - the one way out is the author's own choice: the owner of a wine list may
+ *    put their own fields on it, for everyone who can open that list
+ *    (services/wineListFieldValues reads nobody else's entries).
  */
 const PersonalDataKey = require('../models/PersonalDataKey');
 const PersonalDataEntry = require('../models/PersonalDataEntry');
 const SavedDashboard = require('../models/SavedDashboard');
 const SavedView = require('../models/SavedView');
+const WineList = require('../models/WineList');
 const User = require('../models/User');
 const Bottle = require('../models/Bottle');
 const Cellar = require('../models/Cellar');
 const { isValidId } = require('../utils/validation');
 const { validateValue, validateKeyDefinition, TYPES } = require('../utils/personalDataTypes');
+const { fieldRef } = require('../utils/wineListFields');
 const { bumpDataVersion } = require('./dataVersion');
 
 // Caps — this is user-writable storage (GDPR data-minimisation + abuse bound).
@@ -628,6 +633,30 @@ async function updateKey(userId, keyId, { name, unit, enumOptions } = {}) {
 }
 
 /**
+ * The member's wine lists that would silently lose a heading, their sort or a
+ * line on every wine without the field `ref`, on a menu that may be public.
+ *
+ * Only uses the member can see and take away count, or the key could never be
+ * deleted: not the grouping stored on a list whose sections are made by hand
+ * (the editor hides it and nothing renders it), and not a list whose cellar is
+ * deleted or has another owner (it cannot be opened).
+ */
+async function wineListsUsing(userId, ref) {
+  const uses = (path) => ({ [path]: ref });
+  return WineList.find({
+    user: userId,
+    cellar: { $in: await Cellar.distinct('_id', { user: userId, deletedAt: null }) },
+    $or: [
+      uses('layout.wineFields.field'),
+      {
+        structureMode: { $ne: 'custom' },
+        $or: ['autoGrouping.levels', 'autoGrouping.withinGroup', 'autoGrouping.headingOrder.field'].map(uses),
+      },
+    ],
+  }).select('name').lean();
+}
+
+/**
  * Delete a key that holds no entries. A key with values behind it is refused
  * — delete or move the entries first, so nothing stored ever loses its
  * definition. Returns the full definition so a caller (MCP undo) can put the
@@ -644,15 +673,17 @@ async function deleteKey(userId, keyId) {
   // A saved board or table view may filter or group on `personal.<id>`; the
   // analytics engine answers "Unknown field" for a deleted key and the board
   // silently stops opening. Refuse while referenced.
-  const fieldRef = `personal.${String(key._id)}`;
-  const [boards, views] = await Promise.all([
+  const ref = fieldRef(key._id);
+  const [boards, views, wineLists] = await Promise.all([
     SavedDashboard.find({ user: userId }).select('name query').lean(),
     SavedView.find({ user: userId }).select('name query').lean(),
+    wineListsUsing(userId, ref),
   ]);
-  const referencing = [...boards, ...views].filter((d) => JSON.stringify(d.query || {}).includes(fieldRef)).map((d) => d.name);
-  if (referencing.length) {
-    return fail('in_use', `"${key.name}" is used by saved analytics (${referencing.slice(0, 3).join(', ')}${referencing.length > 3 ? ', …' : ''}) — remove it there first`);
-  }
+  const inUseBy = (where, names) => fail('in_use',
+    `"${key.name}" is used by ${where} (${names.slice(0, 3).join(', ')}${names.length > 3 ? ', …' : ''}) — remove it there first`);
+  const referencing = [...boards, ...views].filter((d) => JSON.stringify(d.query || {}).includes(ref)).map((d) => d.name);
+  if (referencing.length) return inUseBy('saved analytics', referencing);
+  if (wineLists.length) return inUseBy(wineLists.length === 1 ? 'a wine list' : 'wine lists', wineLists.map((l) => l.name));
   const definition = {
     _id: String(key._id), name: key.name, type: key.type,
     unit: key.unit || undefined, enumOptions: key.enumOptions || undefined,

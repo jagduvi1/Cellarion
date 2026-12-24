@@ -2218,7 +2218,7 @@
     "backToList": "Tilbake til listen",
     "title": "Egne vindata",
     "add": "+ Legg til",
-    "intro": "Notater om flaskene dine, for eksempel lagringshistorikk, hvor du kjøpte dem og korkens tilstand. Alle som deler denne kjelleren, kan se dem, men de publiseres aldri. Fakta om selve vinen, som alkoholprosent, hører hjemme i vinoppføringen, der alle som eier vinen, ser dem.",
+    "intro": "Notater om flaskene dine, for eksempel lagringshistorikk, hvor du kjøpte dem og korkens tilstand. Alle som deler denne kjelleren, kan se dem. De publiseres bare hvis du selv tar med feltet på en vinliste som du publiserer. Fakta om selve vinen, som alkoholprosent, hører hjemme i vinoppføringen, der alle som eier vinen, ser dem.",
     "empty": "Ingenting registrert ennå.",
     "bottleSection": "Denne flasken",
     "wineSection": "Denne vinen (alle flaskene av den)",

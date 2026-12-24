@@ -290,8 +290,8 @@ module.exports = [
       return WineList.deleteMany({ user: ctx.userId });
     },
     exportFragment: async (ctx) => ({
-      wineLists: markTrunc(ctx, 'wineLists', await WineList.find({ user: ctx.userId }).select('name cellar structureMode branding layout createdAt updatedAt').limit(EXPORT_MAX).lean())
-        .map(wl => ({ name: wl.name, structureMode: wl.structureMode, branding: wl.branding, layout: wl.layout, createdAt: wl.createdAt })),
+      wineLists: markTrunc(ctx, 'wineLists', await WineList.find({ user: ctx.userId }).select('name cellar structureMode autoGrouping branding layout createdAt updatedAt').limit(EXPORT_MAX).lean())
+        .map(wl => ({ name: wl.name, structureMode: wl.structureMode, autoGrouping: wl.autoGrouping, branding: wl.branding, layout: wl.layout, createdAt: wl.createdAt })),
     }),
   },
   {

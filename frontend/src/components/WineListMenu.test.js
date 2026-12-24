@@ -1,5 +1,13 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { render, screen } from '@testing-library/react';
 import WineListMenu from './WineListMenu';
+
+const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'WineListMenu.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+/** What the stylesheet declares for a class on its own, in one string. */
+const declared = (selector) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+  .filter(([, selectors]) => selectors.split(',').some((s) => s.trim() === selector)).map(([, , body]) => body).join('');
 
 const wine = (over = {}) => ({
   key: 'k1', name: 'Barolo Riserva', producer: 'Conterno', vintage: '2018', bottleSize: '750ml',
@@ -51,6 +59,51 @@ describe('WineListMenu', () => {
     expect(screen.getByText('Conterno — Piedmont · Nebbiolo · 3 flaskor')).toBeInTheDocument();
     expect(screen.getByText('Muga — Rioja')).toBeInTheDocument();
     expect(screen.queryByText(/flaskor|flaska/)).toHaveTextContent('3 flaskor');
+  });
+});
+
+describe('the owner’s own fields on a wine', () => {
+  const nameOf = (container, i) => container.querySelectorAll('.wlm-wine-name')[i].textContent;
+
+  test('stand in front of its name, and each on a line of its own under the producer line', () => {
+    const { container } = render(<WineListMenu sections={[{ title: 'Red', level: 0, wines: [
+      wine({ key: 'a', fieldsBefore: ['1203', 'Shelf 2'], fieldsBelow: ['ABV: 13.5 %', 'Slow-cooked lamb'] }),
+      wine({ key: 'b', name: 'Rioja' }),
+    ] }]} />);
+    expect(nameOf(container, 0)).toBe('1203\u00a0· Shelf 2 Barolo Riserva, 2018');
+    expect(container.querySelector('.wlm-wine-before')).toHaveTextContent('1203 · Shelf 2');
+    expect([...container.querySelectorAll('.wlm-wine')[0].querySelectorAll('.wlm-wine-details')].map((d) => d.textContent))
+      .toEqual(['Conterno — Piedmont\u00a0· Nebbiolo', 'ABV: 13.5 %', 'Slow-cooked lamb']);
+    expect(screen.getAllByText('$95')).toHaveLength(2);
+    // The wine without any looks as it always did.
+    expect(nameOf(container, 1)).toBe('Rioja, 2018');
+    expect(container.querySelectorAll('.wlm-wine-before')).toHaveLength(1);
+    expect(container.querySelectorAll('.wlm-wine')[1].querySelectorAll('.wlm-wine-details')).toHaveLength(1);
+  });
+
+  test('a word wider than a phone breaks, in a heading too, instead of making the page scroll sideways', () => {
+    const { container } = render(<WineListMenu sections={[
+      { title: 'Weißburgunderspezialitäten', level: 0, wines: [] },
+      { title: 'Schaumweinspezialitäten', level: 1, wines: [wine({ fieldsBefore: ['1203'], fieldsBelow: ['Bold'] })] },
+    ]} />);
+    for (const selector of ['.wlm-section-title', '.wlm-sub-title', '.wlm-wine-before', '.wlm-wine-details']) {
+      expect(container.querySelector(selector)).not.toBeNull();
+      expect([selector, declared(selector)]).toEqual([selector, expect.stringMatching(/overflow-wrap:\s*anywhere/)]);
+    }
+  });
+
+  test('on a phone a name with a field in front wraps beside its price; other rows are as they were', () => {
+    const { container } = render(<WineListMenu sections={[{ title: 'Red', level: 0, wines: [
+      wine({ key: 'a', fieldsBefore: ['1203'] }), wine({ key: 'b', fieldsBelow: ['Bold'] }),
+    ] }]} />);
+    const rows = [...container.querySelectorAll('.wlm-wine-row')];
+    expect(rows.map((row) => row.className)).toEqual(['wlm-wine-row wlm-wine-row-fields', 'wlm-wine-row']);
+    expect(declared('.wlm-wine-row-fields .wlm-wine-name')).toMatch(/flex:\s*1;/);
+  });
+
+  test('a wine with nothing else to say under its name still shows them', () => {
+    render(<WineListMenu sections={[{ title: 'Red', level: 0, wines: [wine({ producer: '', region: '', grapes: [], fieldsBelow: ['Bold'] })] }]} />);
+    expect(screen.getByText('Bold')).toBeInTheDocument();
   });
 });
 
