@@ -762,13 +762,13 @@ function CellarRacks() {
         return { ok: false, closed: true };
       }
       if (!res.ok) return { ok: false, error: messageForResponse(res, data, t('racks.editFailed', 'Could not save the rack.'), t) };
-      // Adopt the changed fields only; a reshape's answer carries the slots
-      // with their bottles and new numbers, a rename leaves them as they are.
+      // `shelfOneAt` also when this save did not send it: another editor may have
+      // set it. Shape and slots only when sent: a rename leaves them as they are.
       setRacks(prev => prev.map(r => r._id === rackId ? {
         ...r,
         name: data.rack.name,
         group: data.rack.group ?? null,
-        ...(shelfOneAt ? { shelfOneAt: data.rack.shelfOneAt } : {}),
+        shelfOneAt: data.rack.shelfOneAt,
         ...(typeConfig ? { typeConfig: data.rack.typeConfig || typeConfig } : {}),
         ...(reshaped ? { rows: data.rack.rows, cols: data.rack.cols, slots: data.rack.slots, disabledPositions: data.rack.disabledPositions, zones: data.rack.zones, renumberedAt: data.rack.renumberedAt } : {}),
       } : r));

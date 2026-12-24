@@ -23,7 +23,8 @@ const FRIDGE = {
 };
 
 let sent;
-const setup = (racks) => {
+// `onServer`: what the stored rack has that the page's copy does not.
+const setup = (racks, onServer = {}) => {
   sent = [];
   auth = {
     user: { id: 'u1', preferences: { ratingScale: '5' } },
@@ -38,7 +39,7 @@ const setup = (racks) => {
       if (url === '/api/racks/r1' && opts.method === 'PUT') {
         const body = JSON.parse(opts.body);
         sent.push(body);
-        return ok({ rack: { ...FRIDGE, ...body } });
+        return ok({ rack: { ...FRIDGE, ...onServer, ...body } });
       }
       return ok({});
     }),
@@ -67,6 +68,26 @@ test('an edited rack sends the new setting without a shape, and the page has it 
     return found;
   });
   expect(labels).toEqual(['racks.cabinetShelfN 1', 'racks.cabinetShelfN 2']);
+});
+
+test('a rename shows the setting another editor stored meanwhile, and does not send one', async () => {
+  setup([FRIDGE], { shelfOneAt: 'top' });
+  renderPage();
+  fireEvent.click(await screen.findByRole('button', { name: 'edit Fridge' }));
+  expect((await screen.findByLabelText('Shelf 1 is')).value).toBe('bottom');
+  fireEvent.change(screen.getByLabelText('racks.nameLabel'), { target: { value: 'Cooler' } });
+  fireEvent.click(screen.getByRole('button', { name: 'racks.saveRack' }));
+
+  // The dialog opened again shows it, so "the bottom shelf" can be chosen.
+  fireEvent.click(await screen.findByRole('button', { name: 'edit Cooler' }));
+  const select = await screen.findByLabelText('Shelf 1 is');
+  expect(select.value).toBe('top');
+  fireEvent.change(select, { target: { value: 'bottom' } });
+  fireEvent.click(screen.getByRole('button', { name: 'racks.saveRack' }));
+  await waitFor(() => expect(sent).toEqual([
+    { name: 'Cooler', group: '' },
+    { name: 'Cooler', group: '', shelfOneAt: 'bottom' },
+  ]));
 });
 
 // Fills in and sends the new-rack form; answers what was sent.
