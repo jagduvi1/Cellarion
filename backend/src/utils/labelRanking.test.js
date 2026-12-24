@@ -44,6 +44,12 @@ describe('what is read', () => {
     expect(vintage).toBe('2015');
   });
 
+  test('scraps of two or three letters do not keep a name from being searched, and are searched when there is room', () => {
+    const scraps = ['abc', 'bcd', 'cdf', 'dfg', 'fgh', 'ghj', 'hjk', 'jkl', 'klm', 'lmn', 'mnp', 'npq'];
+    expect(readLabel([...scraps, 'MEERLUST', 'RUBICON']).queries).toEqual(['rubicon', 'meerlust', ...scraps.slice(0, LIMITS.queries - 2)]);
+    expect(readLabel(['OTT', 'BANDOL']).queries).toEqual(['bandol', 'ott']);
+  });
+
   test('the text of the law is dropped also when it is misread, and the line of the volume whatever stands in it', () => {
     expect(readLabel(['MIS EN B0UTEILLE AU CHATEAU', 'APPELIATION CONTROLEE', 'Rubicon 750 ml', '14,5 % ALC']).queries).toEqual([]);
     // Nor does anything on that line count for a wine: 12,5 % are no five puttonyos.
@@ -98,8 +104,22 @@ describe('the year', () => {
     expect(readLabel(['2015', '2O15', 'Barolo 2015']).queries).toEqual(['barolo']);
   });
 
+  test('is one also when its digits were read in two pieces, and a piece of a longer number is not', () => {
+    for (const line of ['20 15', '201 5', '20 1 5', 'RISERVA 20 15']) expect([line, vintageOf(line)]).toEqual([line, '2015']);
+    for (const line of ['A.P.Nr. 2 583 045 20 15', '20 150', '20 15 0', '120 15']) expect([line, vintageOf(line)]).toEqual([line, null]);
+    expect(readLabel(['Barolo 20 15', '20 15']).queries).toEqual(['barolo']);
+  });
+
+  test('is not a price on the shelf, and one that was read stays', () => {
+    for (const price of ['$19 99', '19 99', '19 90 kr', '20 00 EUR', '€ 20 15']) {
+      expect([price, vintageOf('RUBICON', price)]).toEqual([price, null]);
+      expect([price, vintageOf('RUBICON', '2019', price)]).toEqual([price, '2019']);
+    }
+    expect(vintageOf('ESTATE WINE', '199 8')).toBe('1998');
+  });
+
   test.each([
-    'SINCE 1952', 'Weingut seit 1968', 'Famille de vignerons depuis 1961', 'ESTABLISHED 1974', 'Est. 1974', 'Fondé en 1955', 'Viticoltori dal 1952', 'Desde 1961',
+    'SINCE 1952', 'Weingut seit 1968', 'Famille de vignerons depuis 1961', 'ESTABLISHED 1974', 'ESTABLI SHED 1974', 'Est. 1974', 'Fondé en 1955', 'Viticoltori dal 1952', 'Desde 1961',
     'BOTTLED IN 2019', 'Mis en bouteille en juin 2018', 'Embotellado 2019', 'Imbottigliato nel 2019', 'DÉGORGEMENT 2021', 'Disgorged 03/2021', '© 2020 Winery',
   ])('of the house, the bottling or the print is not the vintage: "%s"', (line) => {
     expect(vintageOf(line, 'BRUT')).toBeNull();
@@ -173,6 +193,24 @@ describe('a word on the label', () => {
     const wrong = readLabel(['MQSEL', 'BXURGXGNE', 'GEXREYCHXMBERXIN', 'VXLNXY', 'CHABXXX']);
     for (const word of ['mosel', 'bourgogne', 'gevreychambertin']) expect([word, printed(wrong, word) > 0.6]).toEqual([word, true]);
     for (const word of ['volnay', 'chablis']) expect([word, printed(wrong, word)]).toEqual([word, 0]);
+  });
+
+  test('counts also when it was read as one with the next word of the wine', () => {
+    const cadelbosco = wine('Ca\' del Bosco', 'Vintage Collection Dosage Zéro');
+    // "Ca" and "del" are too short to be looked for inside a longer word.
+    expect(compare(cadelbosco, readLabel(['CADEL BOSCO'])).producer).toBe(1);
+    expect(compare(cadelbosco, readLabel(['CADFL BOSCO'])).producer).toBeGreaterThan(0.8);
+    expect(compare(cadelbosco, readLabel(['BOSCO'])).producer).toBeLessThan(0.5);
+    // A word that stands there alone, also misread, does not bring its neighbour with it.
+    for (const read of ['BLOCK', 'BLOCKX']) expect(compare(wine('Somebody', 'Block 5'), readLabel([read])).name).toBeLessThanOrEqual(0.5);
+  });
+
+  test('with a number in it is that number and no other, also when it was read as one with the word before', () => {
+    const [bin407, bin707] = ['407', '707'].map((number) => wine('Penfolds', `Bin ${number} Cabernet Sauvignon`, { grapes: 'Cabernet Sauvignon' }));
+    const label = ['PENFOLDS', 'BIN707', 'CABERNET SAUVIGNON'];
+    expect(answerOf(label, [bin407])).toMatchObject({ sure: false });
+    expect(answerOf(label, [bin407, bin707]).ids[0]).toBe(bin707.id);
+    expect(answerOf(['CAMERON HUGHES', 'LOT869', 'ZINFANDEL'], [wine('Cameron Hughes', 'Lot 889 Zinfandel', { grapes: 'Zinfandel' })]).sure).toBe(false);
   });
 
   test('letters and digits a reader takes for each other are the same', () => {
@@ -250,6 +288,24 @@ describe('which wine it is', () => {
     expect(answerOf(['LVNGH-8ACES', 'PAUILLAC'], [lynch]).sure).toBe(false);
   });
 
+  test('a label with nothing but the producer brings the wines of that house, never as sure', () => {
+    const range = ['Grandfather Rare Tawny', 'Kalimna Block Single Vineyard', 'Yattarna Reserve Bin Chardonnay'].map((name) => wine('Penfolds', name, { appellation: 'South Australia' }));
+    expect(answerOf(['PENFOLDS', '2015'], [...range, barolo])).toEqual({ sure: false, ids: range.map((w) => w.id) });
+    expect(answerOf(['PENFOLDS'], range.slice(0, 1))).toEqual({ sure: false, ids: [range[0].id] });
+    // Behind the wine whose name is there too.
+    expect(answerOf(['PENFOLDS', 'YATTARNA'], range).ids[0]).toBe(range[2].id);
+    // Half of a producer is not the producer: many houses share a word.
+    expect(answerOf(['MARCHESI FRESCOBALDI'], [wine('Marchesi Antinori', 'Badia Passignano Gran Selezione', { appellation: 'Chianti Classico' })]).ids).toEqual([]);
+  });
+
+  test('a producer that is only the name of the place brings none of its wines', () => {
+    const place = wine('Southwest France', "La Cave d'Augustin Florent Bergerac", { appellation: 'Bergerac', region: 'Southwest France', country: 'France' });
+    expect(answerOf(['DOMAINE FAUREL', 'CAHORS', 'SOUTHWEST FRANCE'], [place]).ids).toEqual([]);
+    expect(answerOf(['DOMAINE FAUREL', 'CAHORS', 'SOUTHWEST FRANCE'], [{ ...place, regionName: 'Dordogne', countryName: '' }]).ids).toEqual([place.id]);
+    // Its own label still finds it.
+    expect(answerOf(["LA CAVE D'AUGUSTIN FLORENT", 'BERGERAC'], [place]).ids).toEqual([place.id]);
+  });
+
   test('five wines at most, and a wine the label does not name is not one of them', () => {
     const many = Array.from({ length: 9 }, (_, i) => wine('Elvio Cogno', `Barolo ${'ABCDEFGHI'[i]}xx`, { appellation: 'Barolo' }));
     expect(answerOf(['ELVIO COGNO', 'BAROLO'], many).ids).toHaveLength(5);
@@ -277,6 +333,8 @@ describe('a label that says otherwise', () => {
     ['a dry wine for one that does not say so', 'WEINGUT SELBACH / RIESLING KABINETT / TROCKEN', wine('Weingut Selbach', 'Riesling Kabinett', RIESLING)],
     ['five puttonyos for six', 'ROYAL TOKAJI / TOKAJI ASZÚ / 5 PUTTONYOS', wine('Royal Tokaji', 'Tokaji Aszú 6 Puttonyos', { appellation: 'Tokaj', type: 'dessert' })],
     ['a Riserva for the plain wine', 'FELSINA / CHIANTI CLASSICO / RISERVA', wine('Felsina', 'Chianti Classico', { appellation: 'Chianti Classico' })],
+    ['a Reserva for the Gran Reserva', 'CUNE / RIOJA / RESERVA', wine('Cune', 'Rioja Gran Reserva', { appellation: 'Rioja' })],
+    ['the plain wine for the Riserva', 'FELSINA / CHIANTI CLASSICO', wine('Felsina', 'Chianti Classico Riserva', { appellation: 'Chianti Classico' })],
     ['a premier cru for the village', 'DOMAINE FOURRIER / GEVREY-CHAMBERTIN / PREMIER CRU', wine('Domaine Fourrier', 'Gevrey-Chambertin', { appellation: 'Gevrey-Chambertin' })],
     ['Grauburgunder for Spätburgunder', 'WEINGUT SALWEY / KÄSLEBERG / GRAUBURGUNDER', wine('Weingut Salwey', 'Käsleberg Spätburgunder', { appellation: 'Baden', grapes: 'Pinot Noir' })],
   ])('asks: %s', (_what, text, known) => {
@@ -296,6 +354,9 @@ describe('a label that says otherwise', () => {
     const chablis = wine('Domaine Pinson', 'Chablis Montmains', { appellation: 'Chablis', type: 'white' });
     expect(sureOf('DOMAINE PINSON / CHABLIS / MONTMAINS / PREMIER CRU', chablis)).toBe(false);
     expect(sureOf('DOMAINE PINSON / CHABLIS / MONTMAINS / PREMIER CRU', { ...chablis, classification: '1er Cru' })).toBe(true);
+    // Its tier in other words, or misread.
+    expect(sureOf('DOMAINE PINSON / CHABLIS / MONTMAINS / 1ER CRU', wine('Domaine Pinson', 'Chablis Premier Cru Montmains', { appellation: 'Chablis', type: 'white' }))).toBe(true);
+    expect(sureOf('FELSINA / CHIANTI CLASSICO / RISFRVA', wine('Felsina', 'Chianti Classico Riserva', { appellation: 'Chianti Classico' }))).toBe(true);
     const kabinett = wine('Weingut Selbach', 'Riesling Kabinett', RIESLING);
     expect(sureOf('WEINGUT SELBACH / RIESLING KABINETT / TROCKEN', { ...kabinett, labelSweetness: { name: 'trocken' } })).toBe(true);
   });
