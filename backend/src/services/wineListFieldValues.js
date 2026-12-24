@@ -51,8 +51,14 @@ const listValue = (key, value) => (key.type === 'text' ? listText(value) : value
  * may write several entries for one key on one bottle or wine: all of them
  * count, as the bottle page shows all of them.
  *
- * Three queries whatever the number of lines, on the {author, wineDefinition},
- * {cellar, status} and {author, bottle} indexes. The entries are asked for with
+ * A wine entry counts only when a bottle in this cellar, drunk or not, has it on
+ * its page: one for every vintage needs a bottle of the wine, one for a vintage a
+ * bottle of that vintage. Any wine can be put on a list, and what a member wrote
+ * about a wine they keep somewhere else is not this cellar's to read or publish.
+ *
+ * Three queries whatever the number of lines: the entries on the {author,
+ * wineDefinition} and {author, bottle} indexes, the bottles on one that starts
+ * with the cellar or the wine. The entries are asked for with
  * one arm per owner of a key: their entries, under their keys.
  *
  * @param {Array<{ _id, user, type }>} keys
@@ -75,12 +81,17 @@ async function valuesOfLines({ cellarId, lines, keys }) {
   const [wineEntries, bottles] = await Promise.all([
     entriesByOwner({ targetType: 'wine', wineDefinition: { $in: wineIds } })
       .select('key wineDefinition vintage value').lean(),
-    Bottle.find({ cellar: cellarId, status: 'active', wineDefinition: { $in: wineIds } })
-      .select('wineDefinition vintage bottleSize').lean(),
+    Bottle.find({ cellar: cellarId, wineDefinition: { $in: wineIds } })
+      .select('wineDefinition vintage bottleSize status').lean(),
   ]);
 
-  const bottlesOf = new Map(); // entryKey → [bottle id]
+  const EVERY_VINTAGE = '';
+  const wineSlot = (wine, vintage) => `${wine}|${vintage || EVERY_VINTAGE}`;
+  const onAPage = new Set();   // the wineSlots a bottle of this cellar has on its page
+  const bottlesOf = new Map(); // entryKey → [id of an active bottle]
   for (const b of bottles) {
+    onAPage.add(wineSlot(b.wineDefinition)).add(wineSlot(b.wineDefinition, b.vintage || 'NV'));
+    if (b.status !== 'active') continue;
     const key = entryKey({ wine: b.wineDefinition, vintage: b.vintage, bottleSize: b.bottleSize });
     if (!lineKeys.has(key)) continue;
     if (!bottlesOf.has(key)) bottlesOf.set(key, []);
@@ -92,10 +103,10 @@ async function valuesOfLines({ cellarId, lines, keys }) {
       .select('key bottle value').lean()
     : [];
 
-  const EVERY_VINTAGE = '';
-  const ofWine = new Map();   // "wine|vintage" → key id → values
+  const ofWine = new Map();   // wineSlot → key id → values
   for (const e of wineEntries) {
-    addValue(ofWine, `${e.wineDefinition}|${e.vintage || EVERY_VINTAGE}`, String(e.key), valueOf(e));
+    const slot = wineSlot(e.wineDefinition, e.vintage);
+    if (onAPage.has(slot)) addValue(ofWine, slot, String(e.key), valueOf(e));
   }
   const ofBottle = new Map(); // bottle id → key id → values
   for (const e of bottleEntries) addValue(ofBottle, String(e.bottle), String(e.key), valueOf(e));
@@ -103,8 +114,8 @@ async function valuesOfLines({ cellarId, lines, keys }) {
   for (const line of lines) {
     const id = entryKey(line);
     if (out.has(id)) continue;
-    const vintageLevel = ofWine.get(`${line.wine}|${line.vintage || 'NV'}`);
-    const wineLevel = ofWine.get(`${line.wine}|${EVERY_VINTAGE}`);
+    const vintageLevel = ofWine.get(wineSlot(line.wine, line.vintage || 'NV'));
+    const wineLevel = ofWine.get(wineSlot(line.wine));
     const held = bottlesOf.get(id) || [];
     const candidates = new Set([vintageLevel, wineLevel, ...held.map((b) => ofBottle.get(b))]
       .flatMap((slots) => (slots ? [...slots.keys()] : [])));

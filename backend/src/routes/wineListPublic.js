@@ -49,7 +49,7 @@ router.get('/:shareToken', async (req, res) => {
     const layout = wineList.layout || {};
     const hidePrices = !!layout.hidePrices;
 
-    const [wineMap, ownFields] = await Promise.all([loadWineMap(wineList, cellar), loadOwnFields(wineList, cellar)]);
+    const [wineMap, ownFields] = await Promise.all([loadWineMap(wineList, cellar, { forGuests: true }), loadOwnFields(wineList, cellar)]);
     const sections = buildSections(wineList, wineMap, ownFields).map(s => ({
       title: s.title,
       level: s.level || 0,
@@ -124,7 +124,7 @@ router.get('/:shareToken/pdf', async (req, res) => {
       return res.status(413).json({ error: 'This wine list is too large to render as a PDF.' });
     }
 
-    const [wineMap, ownFields] = await Promise.all([loadWineMap(wineList, cellar), loadOwnFields(wineList, cellar)]);
+    const [wineMap, ownFields] = await Promise.all([loadWineMap(wineList, cellar, { forGuests: true }), loadOwnFields(wineList, cellar)]);
 
     // QR code on the printed PDF points at the web menu, which is what a
     // phone wants — the PDF itself stays one tap away from there. /menu is a

@@ -24,7 +24,7 @@ const { editableCellars } = require('../utils/cellarAccess');
 const { generateWineListPdf } = require('../services/wineListPdf');
 const { stripImageMetadata } = require('../services/imageSanitizer');
 const {
-  loadWineMap, loadCellarWines, entryKey, allEntries, listableWineFilter, holdsWineNotTheirs,
+  loadWineMap, loadCellarWines, entryKey, allEntries, addableWineFilter, winesNotTheirs,
 } = require('../services/wineListData');
 const { loadOwnFields, loadAllFieldValues, loadFieldDefinitions } = require('../services/wineListFieldValues');
 const { LOGO_DIR, ensureLogoDir, deleteLogoFile, copyLogoFile } = require('../services/wineListLogos');
@@ -36,8 +36,8 @@ const router = express.Router();
 // Pending-identity wines (a label nobody could read — no producer yet) are
 // ordinary wines on the lists of a cellar that holds them: they go on and come
 // off like any other. A hidden row that is not the caller's to show, another
-// member's private draft above all, is the one wine that cannot be added; what
-// may RENDER is decided by the same rule (services/wineListData.listableWineFilter).
+// member's private draft above all, is the one wine that cannot be added
+// (services/wineListData: addableWineFilter, and loadWineMap for what renders).
 
 // --- Logo upload setup ---
 ensureLogoDir();
@@ -243,9 +243,9 @@ router.put('/:id', requireAuth, requireNonDemo, requireWineListAccess('editor'),
     if (expectVersion !== undefined && expectVersion !== wineList.__v) {
       return res.status(409).json(errorBody('wine_list_changed'));
     }
-    if (await holdsWineNotTheirs(req.user.id, [...wineIdsOf(wineList)].filter((id) => !had.has(id)))) {
-      return res.status(400).json(errorBody('wine_list_private_wine'));
-    }
+    const notTheirs = await winesNotTheirs(req.user.id, [...wineIdsOf(wineList)].filter((id) => !had.has(id)));
+    // The ids they sent, not a name: a stranger's hidden wine stays hidden.
+    if (notTheirs.length) return res.status(400).json(errorBody('wine_list_private_wine', { wineIds: notTheirs }));
     await wineList.save();
   } catch (err) {
     if (answeredSaveRefusal(err, res)) return;
@@ -307,7 +307,7 @@ router.post('/:id/add-bottles', requireAuth, requireWineListAccess('editor'), as
     .distinct('_id')).map(String));
   const wineIds = [...new Set(bottles.map((b) => b.wineDefinition && String(b.wineDefinition)).filter(Boolean))];
   const wines = wineIds.length
-    ? await WineDefinition.find(await listableWineFilter([req.user.id], wineIds)).select('_id').lean()
+    ? await WineDefinition.find(await addableWineFilter(req.user.id, wineIds)).select('_id').lean()
     : [];
   const knownWine = new Set(wines.map((w) => String(w._id)));
 

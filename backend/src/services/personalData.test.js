@@ -25,7 +25,7 @@ jest.mock('../models/Bottle', () => ({ distinct: jest.fn(async () => []) }));
 jest.mock('../models/User', () => ({ findById: jest.fn() }));
 jest.mock('../models/SavedDashboard', () => ({ find: jest.fn() }));
 jest.mock('../models/SavedView', () => ({ find: jest.fn() }));
-jest.mock('../models/WineList', () => ({ find: jest.fn() }));
+jest.mock('../models/WineList', () => ({ find: jest.fn(), updateMany: jest.fn() }));
 
 const PersonalDataKey = require('../models/PersonalDataKey');
 const PersonalDataEntry = require('../models/PersonalDataEntry');

@@ -396,8 +396,17 @@ async function revertLedgerRow(row, ctx, { ok, fail }) {
     const containers = list
       ? [...(list.sections || []).map((s) => s.entries), list.autoGroupEntries || []]
       : [];
+    // Has the entry still the prices this action gave it (its own answer says
+    // which)? Several people can edit one list: what one of them saved since stays.
+    const left = row.result?.data || {};
+    const pricedSince = (e) => (e.listPrice ?? null) !== (left.list_price ?? null)
+      || !!e.byGlass !== !!left.by_glass
+      || (!!e.byGlass && (e.glassPrice ?? null) !== (left.glass_price ?? null));
+    const MSG_PRICED_SINCE = 'The prices of that wine were changed on the list since; nothing was changed.';
 
     if (row.action === 'winelist_add') {
+      const line = containers.flatMap((entries) => entries.filter(matches))[0];
+      if (line && pricedSince(line)) return fail('conflict', MSG_PRICED_SINCE);
       // Missing list or entry → the added line is already gone; claiming the
       // row as reversed is the honest terminal state (same as attach_image).
       const claimed = await McpActionLog.findOneAndUpdate({ _id: row._id, reversed: false }, { $set: { reversed: true, idempotencyKey: null } });
@@ -432,6 +441,7 @@ async function revertLedgerRow(row, ctx, { ok, fail }) {
       entry = entries.find(matches) || entry;
     }
     if (!entry) return fail('conflict', 'That wine-list entry no longer exists; nothing was changed.');
+    if (pricedSince(entry)) return fail('conflict', MSG_PRICED_SINCE);
     const claimed = await McpActionLog.findOneAndUpdate({ _id: row._id, reversed: false }, { $set: { reversed: true, idempotencyKey: null } });
     if (!claimed) return fail('conflict', 'That action is already being undone by another request.');
     const prev = row.prev || {};

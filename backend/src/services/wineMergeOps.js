@@ -247,8 +247,8 @@ async function inheritAiProfile(keeper, sources) {
 // Wine list entries reference WineDefinition directly (wine+vintage+size key),
 // so a merge must re-point them or the wine silently vanishes from published
 // menus and PDFs. Idempotent like the other reassigns. A list that already had
-// an entry for the keeper may end up with two entries for the same wine — the
-// owner sees both in the editor and can remove one; vanishing silently is the
+// an entry for the keeper may end up with two entries for the same wine —
+// whoever edits the list sees both and can remove one; vanishing silently is the
 // failure mode we must avoid. The version goes up with it, as with every other
 // change of the wines on a list: an editor that has the list open must load it
 // again, not save the wine that is gone back onto it.

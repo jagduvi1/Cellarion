@@ -37,7 +37,7 @@ jest.mock('../services/audit', () => ({ logAudit: jest.fn(), logger: { warn: jes
 jest.mock('../services/wineListPdf', () => ({ generateWineListPdf: jest.fn() }));
 jest.mock('../services/imageSanitizer', () => ({ stripImageMetadata: jest.fn() }));
 jest.mock('../services/wineListData', () => ({
-  loadWineMap: jest.fn(), loadCellarWines: jest.fn(), entryKey: jest.fn(), allEntries: jest.fn(), listableWineFilter: jest.fn(),
+  loadWineMap: jest.fn(), loadCellarWines: jest.fn(), entryKey: jest.fn(), allEntries: jest.fn(), addableWineFilter: jest.fn(),
 }));
 jest.mock('../config/rateLimits', () => ({ get: () => ({ imageUploadBurst: mockBurst }) }));
 // The folder is a temp one; deleting and copying act on it for real, so the

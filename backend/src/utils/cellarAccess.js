@@ -22,7 +22,8 @@ function getCellarRole(cellar, userId) {
  * a MongoDB filter: those they own and those they may edit (getCellarRole
  * 'owner' and 'editor'), without the deleted ones. Used for an add-on
  * (services/addOnMember), the wine check (services/wineCheck), the wine fit
- * (services/wineFit) and the bottles put on a wine list (routes/wineLists).
+ * (services/wineFit) and what is put on a wine list (routes/wineLists,
+ * services/wineListData).
  *
  * A cellar shared for editing is in it because a personal token and a connected
  * assistant already reach it, and a couple often keeps one cellar under one

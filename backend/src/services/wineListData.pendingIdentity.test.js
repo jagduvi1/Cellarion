@@ -1,5 +1,6 @@
 /**
- * Which wines may be on a wine list — services/wineListData.listableWineFilter.
+ * Which wines may be on a wine list: services/wineListData, listableWineFilter
+ * for what is looked at and addableWineFilter for what a person adds.
  *
  * loadWineMap feeds routes/wineListPublic.js, which has NO auth at all, so the
  * wine query is the one place that decides what the open internet sees. The
@@ -19,7 +20,8 @@ jest.mock('../models/Cellar', () => ({ find: jest.fn() }));
 const WineDefinition = require('../models/WineDefinition');
 const Bottle = require('../models/Bottle');
 const Cellar = require('../models/Cellar');
-const { loadWineMap, listableWineFilter } = require('./wineListData');
+const { loadWineMap, listableWineFilter, addableWineFilter } = require('./wineListData');
+const { editableCellars } = require('../utils/cellarAccess');
 
 const oid = (c) => c.repeat(24);
 const OWNER = oid('1');
@@ -102,6 +104,12 @@ describe('listableWineFilter', () => {
       { pendingIdentity: true, draft: { $ne: true }, _id: { $in: [] } },
     ]);
   });
+});
+
+test('what a person adds goes by the cellars they can edit, not by those they may only view', async () => {
+  const filter = await addableWineFilter(OWNER, ALL);
+  expect(Cellar.find).toHaveBeenCalledWith(editableCellars(OWNER));
+  expect(filter).toEqual(await listableWineFilter([OWNER], ALL));
 });
 
 describe('loadWineMap', () => {

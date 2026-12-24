@@ -118,7 +118,7 @@ registerTool({
     'bottle\'s vintage (for values that drift by year, like ABV). Keys are the user\'s own vocabulary: reusing a key name keeps its stored type; a ' +
     'NEW key needs key_type (and enum_options for enum keys, optionally unit for numeric ones). The value is ' +
     'validated against the key\'s type. Entries are visible to everyone who can see the bottle, attributed to the ' +
-    'user, and public only where someone who can edit the cellar puts the key on a wine list that is published. Reversible via undo_last. Pass an idempotency_key when retrying.',
+    'user, and public only where someone who can edit a cellar the user has access to puts the key on its wine list and publishes that. Reversible via undo_last. Pass an idempotency_key when retrying.',
   scope: 'write',
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   inputSchema: {

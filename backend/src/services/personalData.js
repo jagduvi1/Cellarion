@@ -658,6 +658,24 @@ async function wineListsUsing(userId, ref) {
 }
 
 /**
+ * Take a member's own words off the wine lists again: the order of the headings
+ * that one of these fields of theirs gave (models/WineList, headingOrder). On
+ * every list, also in a cellar they have left. The version goes up with it, so
+ * that a list open in an editor is not saved back over this.
+ *
+ * Called before the fields themselves go (deleteKey, and the erasure of an
+ * account in services/userData/accountAndCellar): without its field nothing says
+ * any more whose words they are, and a try that failed can be repeated.
+ */
+async function dropHeadingOrders(keyIds) {
+  const field = { $in: keyIds.map(fieldRef) };
+  await WineList.updateMany(
+    { 'autoGrouping.headingOrder.field': field },
+    { $pull: { 'autoGrouping.headingOrder': { field } }, $inc: { __v: 1 } }
+  );
+}
+
+/**
  * Delete a key that holds no entries. A key with values behind it is refused
  * — delete or move the entries first, so nothing stored ever loses its
  * definition. Returns the full definition so a caller (MCP undo) can put the
@@ -689,6 +707,7 @@ async function deleteKey(userId, keyId) {
     _id: String(key._id), name: key.name, type: key.type,
     unit: key.unit || undefined, enumOptions: key.enumOptions || undefined,
   };
+  await dropHeadingOrders([key._id]);
   await PersonalDataKey.deleteOne({ _id: key._id, user: userId });
   // Compensate the count→delete window: an entry written in between would
   // otherwise dangle without a key. Put the key back
@@ -717,5 +736,6 @@ module.exports = {
   listKeys,
   updateKey,
   deleteKey,
+  dropHeadingOrders,
   cellarMemberIds,
 };

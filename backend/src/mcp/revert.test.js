@@ -416,7 +416,7 @@ describe('winelist undo (grand-audit M1 — un-claim on failure)', () => {
   const oid = (c) => c.repeat(24);
   const LIST = oid('1');
   const WINE = oid('e');
-  const addRow = () => ({ _id: oid('f'), action: 'winelist_add', cellar: oid('c'),
+  const addRow = () => ({ _id: oid('f'), action: 'winelist_add', cellar: oid('c'), result: { data: { list_price: 100, by_glass: false } },
     detail: { listId: LIST, listName: 'Menu', wineId: WINE, vintage: '2019', bottleSize: '750ml' } });
 
   const listWith = (entry, saveImpl) => ({

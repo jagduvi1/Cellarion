@@ -30,7 +30,7 @@ const { wineListAccess } = require('../../services/wineListAccess');
 // get_wine_list reads the SAME rendered structure the app and the PDF use —
 // nested auto-mode headings and live per-entry stock, so a client sees the
 // grouping of the menu it is reading.
-const { loadWineMap, entryKey, listableWineFilter } = require('../../services/wineListData');
+const { loadWineMap, entryKey, addableWineFilter } = require('../../services/wineListData');
 const { buildSections, groupingLevels } = require('../../services/wineListPdf');
 const { loadOwnFields, withMemberNames } = require('../../services/wineListFieldValues');
 const { isFieldRef, keyIdOf, valuesText } = require('../../utils/wineListFields');
@@ -40,8 +40,9 @@ const { isFieldRef, keyIdOf, valuesText } = require('../../utils/wineListFields'
 const MSG_LIST_NOT_FOUND = 'No such wine list. Use list_wine_lists for valid ids.';
 const MSG_LIST_NOT_EDITABLE = 'No such wine list, or the user may only look at it. list_wine_lists gives valid ids, with can_edit.';
 
-/** Do others than its owner have access to this cellar? Its lists then hold their texts too. */
-const isShared = (cellar) => (cellar.members || []).length > 0;
+// Both reading tools always name their texts in written_by_others: nothing says
+// who wrote one, and somebody who did may have left the cellar since, so an
+// unshared cellar is no sign that the user wrote them all.
 
 // The active entry container for writes; [{ section, entries }] for reads.
 function activeContainers(list) {
@@ -141,9 +142,8 @@ registerTool({
       currency: l.layout?.currency || 'USD',
       updated_at: l.updatedAt,
     }));
-    const others = lists.some((l) => isShared(cellars.get(String(l.cellar))));
     return ok(`${total} wine list(s)${data.length ? ` (showing ${data.length})` : ''}`, data,
-      { page: { limit, offset, total }, ...(others ? writtenByOthers('name', 'cellar_name') : {}) });
+      { page: { limit, offset, total }, ...(data.length ? writtenByOthers('name', 'cellar_name') : {}) });
   },
 });
 
@@ -256,7 +256,7 @@ registerTool({
       sections: groups,
     };
     return ok(`"${list.name}" — ${countEntries(list)} entries in ${groups.length} group(s)`, data,
-      isShared(cellar) ? writtenByOthers('name', 'cellar_name', 'sections.section', 'sections.entries.own_fields', 'sections.entries.note') : {});
+      writtenByOthers('name', 'cellar_name', 'sections.section', 'sections.entries.own_fields', 'sections.entries.note'));
   },
 });
 
@@ -290,9 +290,9 @@ registerTool({
       wineListAccess(ctx.user.id, args.list_id, 'editor'),
       // The rule of the app's editor (services/wineListData): every published
       // wine, plus the caller's OWN pending-identity rows — created by them or
-      // held in a cellar of theirs. A stranger's hidden row, and another
+      // held in a cellar they can edit. A stranger's hidden row, and another
       // member's private draft, read as not_found.
-      listableWineFilter([ctx.user.id], [args.wine_id])
+      addableWineFilter(ctx.user.id, [args.wine_id])
         .then((filter) => WineDefinition.findOne(filter).select('+sweetnessStyle').populate(['country', 'region', { path: 'labelSweetness', select: 'name band scale regulated -_id' }, { path: 'sweetnessStyle.term', select: 'name band scale regulated' }])),
     ]);
     if (!access?.allowed) return fail('not_found', MSG_LIST_NOT_EDITABLE);

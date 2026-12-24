@@ -1,5 +1,5 @@
 /**
- * The list owner's own data fields and notes on a rendered wine list: the
+ * Own data fields and the notes on the bottles on a rendered wine list: the
  * headings, the sort and the texts on each wine (utils/wineListFields through
  * services/wineListPdf.buildSections), and how the PDF lays those texts out.
  * Which note a wine has is utils/wineListNote.test.js.
@@ -439,7 +439,7 @@ describe('the PDF', () => {
           expect(new Set(entries.map((e) => e[0].page)).size).toBe(pages);
         }
       }
-    });
+    }, 30000); // 24 menus of 70 wines
 
     test('a list that does not show them prints as if there were none: the same strings in the same places on the same pages', async () => {
       const typeOnly = { autoGrouping: { levels: ['type'], withinGroup: 'country-region-name' } };

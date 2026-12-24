@@ -5,7 +5,7 @@
  * Pinned: entries collapse on wine + vintage + size (a case of twelve is one
  * line; a second identical bottle is skipped as already_on_list), a wine
  * already on the ACTIVE container is skipped, a wine the caller may not list
- * (services/wineListData.listableWineFilter) reads as no_wine, a bottle in a
+ * (services/wineListData.addableWineFilter) reads as no_wine, a bottle in a
  * cellar the caller cannot edit reads as not_found, and a custom-structured
  * list needs a section unless it has exactly one. Who may do it at all is
  * wineLists.access.mongo.test.js.
@@ -30,7 +30,7 @@ jest.mock('../services/wineListData', () => {
   const actual = jest.requireActual('../services/wineListData');
   return {
     loadWineMap: jest.fn(), loadCellarWines: jest.fn(), entryKey: actual.entryKey, allEntries: actual.allEntries,
-    listableWineFilter: jest.fn(async (people, wineIds) => ({ people, wineIds })),
+    addableWineFilter: jest.fn(async (userId, wineIds) => ({ userId, wineIds })),
   };
 });
 jest.mock('../services/wineListLogos', () => ({
@@ -134,7 +134,7 @@ describe('POST /api/wine-lists/:id/add-bottles', () => {
     ]);
     expect(body.list).toEqual({ _id: LIST, name: 'Menu' });
     expect(Cellar.find.mock.calls[0][0]._id).toEqual({ $in: [EDITABLE, FOREIGN] });
-    expect(WineDefinition.find).toHaveBeenCalledWith({ people: [USER], wineIds: [W1, W2, W3] });
+    expect(WineDefinition.find).toHaveBeenCalledWith({ userId: USER, wineIds: [W1, W2, W3] });
     expect(list.autoGroupEntries).toHaveLength(4);
     expect(list.autoGroupEntries[1]).toMatchObject({ wine: W1, vintage: '2019', bottleSize: '750ml', sortOrder: 1 });
     expect(list.autoGroupEntries[2]).toMatchObject({ wine: W2, vintage: '2020', bottleSize: '750ml', sortOrder: 2 });

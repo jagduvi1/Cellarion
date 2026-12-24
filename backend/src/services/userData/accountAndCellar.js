@@ -27,9 +27,8 @@ const { deleteLogoFilesFor } = require('../wineListLogos');
 const { deleteBackupsOfUser } = require('../wineListBackups');
 const { unlinkImageFiles } = require('../imageProcessor');
 const { EXPORT_MAX, markTrunc } = require('./shared');
-const { personalDataViewerOwners } = require('../personalData');
+const { personalDataViewerOwners, dropHeadingOrders } = require('../personalData');
 const { bumpDataVersion } = require('../dataVersion');
-const { fieldRef } = require('../../utils/wineListFields');
 
 module.exports = [
   // ── The account itself ──────────────────────────────────────────────────
@@ -327,19 +326,12 @@ module.exports = [
   {
     model: PersonalDataKey, category: 'personal-data', userFields: ['user'],
     // A wine list of a cellar somebody shared with this member can hold their
-    // words as well: the order of the headings one of their fields gave
-    // (models/WineList, headingOrder). It goes with the field, and the version
-    // goes up with it, so that a list open in an editor is not saved back.
-    prePurge: async (ctx) => {
-      ctx.ownFieldRefs = (await PersonalDataKey.distinct('_id', { user: ctx.userId })).map(fieldRef);
+    // words as well (dropHeadingOrders). Those first: a purge that fails and runs
+    // again finds them by the fields.
+    purge: async (ctx) => {
+      await dropHeadingOrders(await PersonalDataKey.distinct('_id', { user: ctx.userId }));
+      return PersonalDataKey.deleteMany({ user: ctx.userId });
     },
-    purge: (ctx) => [
-      PersonalDataKey.deleteMany({ user: ctx.userId }),
-      WineList.updateMany(
-        { 'autoGrouping.headingOrder.field': { $in: ctx.ownFieldRefs } },
-        { $pull: { 'autoGrouping.headingOrder': { field: { $in: ctx.ownFieldRefs } } }, $inc: { __v: 1 } }
-      ),
-    ],
     exportFragment: async (ctx) => ({ personalDataKeys: markTrunc(ctx, 'personalDataKeys', await PersonalDataKey.find({ user: ctx.userId }).limit(EXPORT_MAX).lean()) }),
   },
   {

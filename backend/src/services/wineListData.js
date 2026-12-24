@@ -7,6 +7,7 @@ const { getOrCreateDailySnapshot, convertCurrency } = require('../utils/exchange
 const { normalizeCurrency } = require('../config/currencies');
 const { noNotesYet, countNote, noteToShow } = require('../utils/wineListNote');
 const { cellarMemberIds } = require('./personalData');
+const { editableCellars } = require('../utils/cellarAccess');
 
 const WINE_SELECT = 'name producer type nonWine appellation country region grapes classification';
 const WINE_POPULATE = [
@@ -167,16 +168,9 @@ async function loadNotes(cellarId, wineIds) {
 /**
  * Which of `wineIds` these people may have on a wine list: every published
  * registry wine, plus the pending-identity rows that are THEIR OWN: created by
- * one of them, or held by a bottle in a cellar one of them owns or belongs to (a
- * member's unread label in a shared cellar is an ordinary wine on its menu). The
- * public page prints such a row the way the bottle page does (name, no producer).
- *
- * Asked with one person for what that person ADDS to a list (the picker,
- * add-bottles, a save, MCP add_to_list), and with every current member of the
- * list's cellar for what the list RENDERS (loadWineMap). So a private draft goes
- * on a list only by its creator's hand, and stays on it for as long as the
- * creator has access to the cellar (services/wineVisibility, decision 2: another
- * member can look at a draft, never publish it).
+ * one of them, or held by a bottle in one of `cellars` (a member's unread label
+ * in a shared cellar is an ordinary wine on its menu). The public page prints
+ * such a row the way the bottle page does (name, no producer).
  *
  * Nothing else: a published list is served by routes/wineListPublic.js with
  * NO auth at all, so a stranger's hidden row must stay hidden there too. That
@@ -185,15 +179,15 @@ async function loadNotes(cellarId, wineIds) {
  * reading an absent field would pass every row (services/wineVisibility
  * explains the trap).
  *
- * @param {any[]} people  user ids
+ * @param {any[]} people   user ids
+ * @param {Object} cellars  filter for the cellars whose bottles count
  * @param {any[]} wineIds
  */
-async function listableWineFilter(people, wineIds) {
+async function wineFilterFor(people, cellars, wineIds) {
   const ids = [...new Set(wineIds.map(String))];
-  const anyOfThem = { $in: people };
   let held = [];
   if (ids.length) {
-    const cellarIds = await Cellar.find({ $or: [{ user: anyOfThem }, { 'members.user': anyOfThem }], deletedAt: null }).distinct('_id');
+    const cellarIds = await Cellar.find(cellars).distinct('_id');
     if (cellarIds.length) {
       held = await Bottle.distinct('wineDefinition', { cellar: { $in: cellarIds }, wineDefinition: { $in: ids } });
     }
@@ -203,7 +197,7 @@ async function listableWineFilter(people, wineIds) {
     $or: [
       { pendingIdentity: { $ne: true } },
       // Rows of their own making, private drafts included.
-      { pendingIdentity: true, createdBy: anyOfThem },
+      { pendingIdentity: true, createdBy: { $in: people } },
       // Held by a bottle in a cellar of theirs, but never somebody else's
       // private draft.
       { pendingIdentity: true, ...DRAFT_EXCLUDED, _id: { $in: held } },
@@ -212,19 +206,38 @@ async function listableWineFilter(people, wineIds) {
 }
 
 /**
- * Does `wineIds` hold a wine this person may not put on a list, that is, a
- * hidden row that is not theirs (listableWineFilter)? For PUT
- * /api/wine-lists/:id, with the wines a save adds. An id that is no wine at all
- * is not one: a list may outlive a wine, and a save must not fail over it. One
- * query on _id when no hidden row is among them, which is nearly always.
+ * What `people` can have on a list to LOOK at, a cellar they may only view
+ * included: what a list renders (loadWineMap, with every current member of its
+ * cellar) and what the picker shows a member (loadCellarWines).
  */
-async function holdsWineNotTheirs(userId, wineIds) {
-  if (!wineIds.length) return false;
+const listableWineFilter = (people, wineIds) => wineFilterFor(
+  people, { $or: [{ user: { $in: people } }, { 'members.user': { $in: people } }], deletedAt: null }, wineIds);
+
+/**
+ * What a person can ADD to a list: by a save, by add-bottles and by MCP
+ * add_to_list alike. Only what is held in a cellar they can edit, because a list
+ * can be published. So another member's private draft never goes on a list by
+ * their hand (services/wineVisibility, decision 2: they can look at a draft,
+ * never publish it).
+ */
+const addableWineFilter = (userId, wineIds) => wineFilterFor([userId], editableCellars(userId), wineIds);
+
+/**
+ * Those of `wineIds` this person may not put on a list: the hidden rows that are
+ * not theirs (addableWineFilter). For PUT /api/wine-lists/:id, with the wines a
+ * save adds. An id that is no wine at all is not among them: a list may outlive a
+ * wine, and a save must not fail over it. One query on _id when there is no
+ * hidden row, which is nearly always.
+ *
+ * @returns {Promise<string[]>}
+ */
+async function winesNotTheirs(userId, wineIds) {
+  if (!wineIds.length) return [];
   // Private drafts are among them: a draft is a pending row.
   const hidden = await WineDefinition.find({ _id: { $in: wineIds }, pendingIdentity: true }).distinct('_id');
-  if (!hidden.length) return false;
-  const theirs = await WineDefinition.countDocuments(await listableWineFilter([userId], hidden));
-  return theirs < hidden.length;
+  if (!hidden.length) return [];
+  const theirs = new Set((await WineDefinition.find(await addableWineFilter(userId, hidden)).distinct('_id')).map(String));
+  return hidden.map(String).filter((id) => !theirs.has(id));
 }
 
 /**
@@ -238,11 +251,16 @@ async function holdsWineNotTheirs(userId, wineIds) {
  *
  * @param {Object} wineList
  * @param {{ _id: any, user: any, members?: Array }} cellar  the list's cellar
- * @param {{ notes?: boolean }} [options]  true reads the notes of a list that
- *   does not show them too (the editor: its preview shows choices that are not
- *   saved yet), false never reads them
+ * @param {{ notes?: boolean, forGuests?: boolean }} [options]
+ *   notes: true reads the notes of a list that does not show them too (the
+ *   editor: its preview shows choices that are not saved yet), false never reads
+ *   them.
+ *   forGuests: for the public menu and its PDF. A private draft of anybody but
+ *   the cellar's owner is absent until it is published: members can look at it,
+ *   but everyone who can edit the cellar can publish the list, and showing a
+ *   draft to the world is its creator's decision alone.
  */
-async function loadWineMap(wineList, cellar, { notes = !!wineList.layout?.showNotes } = {}) {
+async function loadWineMap(wineList, cellar, { notes = !!wineList.layout?.showNotes, forGuests = false } = {}) {
   const wineIds = new Set();
   for (const entry of allEntries(wineList)) {
     if (entry.wine) wineIds.add(entry.wine.toString());
@@ -250,7 +268,7 @@ async function loadWineMap(wineList, cellar, { notes = !!wineList.layout?.showNo
 
   const [wines, stockMap, noteOf] = await Promise.all([
     listableWineFilter(cellarMemberIds(cellar), [...wineIds]).then(filter =>
-      WineDefinition.find(filter)
+      WineDefinition.find(forGuests ? { $and: [filter, { $or: [DRAFT_EXCLUDED, { createdBy: cellar.user }] }] } : filter)
         .select(WINE_SELECT)
         .populate(WINE_POPULATE)
         .lean()
@@ -277,8 +295,9 @@ async function loadWineMap(wineList, cellar, { notes = !!wineList.layout?.showNo
 /**
  * All distinct wines in a cellar (active bottles grouped by wine + vintage +
  * size) with stock, average purchase price and, where there is one, the note a
- * list would show — the editor's picker data. Only wines `userId` may put on a
- * list (listableWineFilter): the caller has checked their access to the cellar.
+ * list would show — the editor's picker data. Another member's private draft is
+ * not among them (listableWineFilter with `userId` alone); the caller has checked
+ * their access to the cellar.
  * The picker belongs to no list, so it has no currency to convert into: a
  * wine whose bottles were bought in several currencies has no average here.
  */
@@ -314,5 +333,5 @@ async function loadCellarWines(cellarId, userId) {
 }
 
 module.exports = {
-  entryKey, allEntries, listableWineFilter, holdsWineNotTheirs, loadStockMap, loadWineMap, loadCellarWines,
+  entryKey, allEntries, listableWineFilter, addableWineFilter, winesNotTheirs, loadStockMap, loadWineMap, loadCellarWines,
 };

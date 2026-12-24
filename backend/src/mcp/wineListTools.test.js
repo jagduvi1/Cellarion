@@ -23,7 +23,7 @@ jest.mock('../services/wineListData', () => ({
   loadWineMap: jest.fn(async () => new Map()),
   // add_to_list looks the wine up through the rule of what a person may list;
   // the filter itself is pinned in services/wineListData.pendingIdentity.test.js.
-  listableWineFilter: jest.fn(async (people, ids) => ({ _id: { $in: ids }, people })),
+  addableWineFilter: jest.fn(async (userId, ids) => ({ _id: { $in: ids }, userId })),
 }));
 // revert.js and tools/write.js top-require bottleOps (which pulls the search/
 // meili chain) — mock the full surface they read at load, same as
@@ -360,15 +360,19 @@ describe('undo (revertLedgerRow branches)', () => {
     detail: { listId: LIST, listName: 'Chez Marie', wineId: WINE, vintage: '2019', bottleSize: '750ml' },
     ...extra,
   });
+  /** The prices an action left on the entry, as its stored answer has them. */
+  const leaving = (listPrice, glassPrice) => ({
+    result: { data: { list_price: listPrice, by_glass: glassPrice !== undefined, glass_price: glassPrice } },
+  });
 
   test('winelist_add undo pulls the entry back out of its section', async () => {
     const list = makeList({ structureMode: 'custom', sections: [
-      { title: 'Reds', entries: [{ wine: WINE, vintage: '2019', bottleSize: '750ml' }] },
+      { title: 'Reds', entries: [{ wine: WINE, vintage: '2019', bottleSize: '750ml', listPrice: 95 }] },
     ] });
     given(list);
     McpActionLog.findOneAndUpdate.mockResolvedValue({ _id: oid('f') });
 
-    const res = await revertLedgerRow(row('winelist_add'), CTX, helpers);
+    const res = await revertLedgerRow(row('winelist_add', leaving(95)), CTX, helpers);
     expect(res.ok).toBe(true);
     expect(res.data.entry_removed).toBe(true);
     expect(list.sections[0].entries).toHaveLength(0);
@@ -409,7 +413,7 @@ describe('undo (revertLedgerRow branches)', () => {
     McpActionLog.findOneAndUpdate.mockResolvedValue({ _id: oid('f') });
 
     const res = await revertLedgerRow(
-      row('winelist_price', { prev: { listPrice: 80, byGlass: false, glassPrice: null, glassPriceManual: false } }),
+      row('winelist_price', { ...leaving(100, 24), prev: { listPrice: 80, byGlass: false, glassPrice: null, glassPriceManual: false } }),
       CTX, helpers
     );
     expect(res.ok).toBe(true);
@@ -421,5 +425,18 @@ describe('undo (revertLedgerRow branches)', () => {
     const gone = await revertLedgerRow(row('winelist_price', { prev: {} }), CTX, helpers);
     expect(gone.ok).toBe(false);
     expect(gone.code).toBe('conflict');
+  });
+
+  test.each(['winelist_add', 'winelist_price'])('%s undo leaves an entry alone whose prices were changed since', async (action) => {
+    for (const since of [{ listPrice: 120 }, { listPrice: undefined }, { glassPrice: 30 }, { byGlass: false }]) {
+      const entry = { wine: WINE, vintage: '2019', bottleSize: '750ml', listPrice: 100, byGlass: true, glassPrice: 24, ...since };
+      const list = makeList({ autoGroupEntries: [{ ...entry }] });
+      given(list);
+      expect(await revertLedgerRow(row(action, { ...leaving(100, 24), prev: { listPrice: 80 } }), CTX, helpers))
+        .toMatchObject({ ok: false, code: 'conflict', message: expect.stringContaining('changed on the list since') });
+      expect(list.autoGroupEntries).toEqual([entry]);
+      expect(list.save).not.toHaveBeenCalled();
+    }
+    expect(McpActionLog.findOneAndUpdate).not.toHaveBeenCalled();
   });
 });
