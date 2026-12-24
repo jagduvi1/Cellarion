@@ -56,6 +56,7 @@ export const setMyTastingWineAnswer = (apiFetch, id, wineId, answer, { signal } 
 
 export const takeBackTastingWine = (apiFetch, id, wineId, { signal } = {}) => apiFetch(`/api/tastings/${id}/my-wines/${wineId}`, { method: 'DELETE', signal });
 
+/** → { tasting, invited, skipped: [{ id, reason }], quiet?: [ids] }; quiet are the ones who were invited without a notification. */
 export const inviteToTasting = (apiFetch, id, userIds) => apiFetch(`/api/tastings/${id}/invitations`, json('POST', { userIds }));
 
 export const respondToTasting = (apiFetch, id, accept) => apiFetch(`/api/tastings/${id}/respond`, json('POST', { accept }));

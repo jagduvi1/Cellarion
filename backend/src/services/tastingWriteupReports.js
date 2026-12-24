@@ -35,8 +35,11 @@ const ATTEMPTS = 5;
 
 /**
  * A member's second report while their first one waits: its words go into that
- * one, ahead of the ones there and as far as there is room, with its reason. One
- * without words, or with the same ones, says nothing new. → is there one that waits?
+ * one, ahead of the ones there and as far as there is room, with its reason. It is
+ * as new as those words then: it comes first in the queue, and a moderator who has
+ * read it without them does not deal with it unread (PATCH /api/discussions/
+ * moderation/reports/:id). One without words, or with the same ones, says nothing
+ * new. → is there one that waits?
  */
 async function addToTheirs(waiting, user, reason, words) {
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
@@ -47,7 +50,7 @@ async function addToTheirs(waiting, user, reason, words) {
     const { matchedCount } = await DiscussionReport.updateOne(
       // As it was read, and no moderator has dealt with it since.
       { _id: theirs._id, status: 'pending', details: theirs.details ?? null },
-      { $set: { reason, details: old ? cutTo(`${words}\n\n${old}`, DETAILS_MAX) : words } },
+      { $set: { reason, details: old ? cutTo(`${words}\n\n${old}`, DETAILS_MAX) : words, createdAt: new Date() } },
     );
     if (matchedCount) return true;
   }

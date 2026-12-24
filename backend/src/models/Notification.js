@@ -108,6 +108,11 @@ const notificationSchema = new mongoose.Schema({
   message: { type: String, required: true },
   link:    { type: String, default: null },
   read:    { type: Boolean, default: false },
+  // Of an invitation to a tasting: the member said no, gave their seat back, or
+  // was taken out by the host. That host's next invitations to them stay quiet
+  // for longer (services/tastingNotify). Kept here, because the tasting that
+  // would tell it may be deleted.
+  cameToNothing: { type: Boolean },
   createdAt: { type: Date, default: Date.now }
 });
 

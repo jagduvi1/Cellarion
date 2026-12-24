@@ -67,12 +67,12 @@ function AdminModerationReports() {
   const [confirmBan, setConfirmBan] = useState(false);
   const [banDuration, setBanDuration] = useState('1d');
 
-  /** Resolves to the reports now on the page, or to undefined where they could not be read. */
-  const fetchReports = useCallback(async () => {
+  /** Resolves to the reports now on the page (or on the one asked for), or to undefined where they could not be read. */
+  const fetchReports = useCallback(async (at = page) => {
     setLoading(true);
     setLoadError(null);
     try {
-      const params = new URLSearchParams({ page, limit: LIMIT, status: statusFilter });
+      const params = new URLSearchParams({ page: at, limit: LIMIT, status: statusFilter });
       const res = await getModerationReports(apiFetch, params.toString());
       const data = await res.json();
       if (!res.ok) {
@@ -137,16 +137,25 @@ function AdminModerationReports() {
     return { type: null, preview: null, author: null, link: null };
   };
 
-  // PATCH — mark the report resolved or dismissed.
+  // The report that is open, as the queue has it now.
+  const readAgain = async (at) => {
+    const now = await fetchReports(at);
+    setSelected((prev) => now?.find((report) => report._id === prev?._id) || prev);
+  };
+
+  // PATCH — mark the report resolved or dismissed. Refused where it has new words
+  // since it was read here: with those it is at the front of the queue, on the
+  // first page, and opened from there to be read.
   const handleResolve = async (status) => {
     setSubmitting(true);
     setError(null);
     setSuccess(null);
     try {
-      const res = await resolveReport(apiFetch, selected._id, status);
-      const data = await res.json();
+      const res = await resolveReport(apiFetch, selected._id, status, { createdAt: selected.createdAt });
+      const data = await res.json().catch(() => null);
       if (!res.ok) {
-        setError(data.error || t('moderationReports.failedAction'));
+        setError(messageForResponse(res, data, t('moderationReports.failedAction'), t));
+        if (data?.code === 'report_changed') { await readAgain(1); setPage(1); }
         return;
       }
       setSuccess(status === 'resolved'
@@ -228,8 +237,7 @@ function AdminModerationReports() {
         fetchReports();
       } else {
         setError(messageForResponse(res, await res.json().catch(() => null), t('moderationReports.failedAction'), t));
-        const now = await fetchReports();
-        setSelected((prev) => now?.find((report) => report._id === prev?._id) || prev);
+        await readAgain();
       }
     } catch (err) {
       setError(friendlyError(err, t));

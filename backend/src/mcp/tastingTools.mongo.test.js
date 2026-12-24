@@ -46,7 +46,7 @@ const describeWithMongo = suite.uri ? describe : describe.skip;
 if (!suite.uri) console.warn('mcp/tastingTools.mongo.test.js skipped: set CONTRACT_MONGO_URI to run it');
 
 describeWithMongo('the tasting tools and the ledger (real MongoDB)', () => {
-  const { api, HOST, ANNA, BOTTLE, newTasting, newBottle, openLink, beforeNextWrite, clearTastings } = suite;
+  const { api, call, HOST, ANNA, BOTTLE, newTasting, newBottle, openLink, beforeNextWrite, clearTastings } = suite;
   let McpActionLog; let Tasting; let allTools; let budgetedHandler;
 
   beforeAll(async () => {
@@ -116,6 +116,22 @@ describeWithMongo('the tasting tools and the ledger (real MongoDB)', () => {
       expect(await link('closed')).toBeNull();
       expect(await link('open')).toBe('join link opened');
       expect((await send(HOST, 'update_tasting', { tasting_id: id, join_link: 'open' })).data.applied).toEqual({ join_link: 'unchanged' });
+    });
+
+    test('a published page is taken down only after a yes: without it the call is refused, the link still works and no row is left', async () => {
+      const id = await newTasting();
+      await api('POST', `/${id}/start`, HOST);
+      await api('POST', `/${id}/close`, HOST);
+      const { data } = await send(HOST, 'publish_tasting_writeup', { tasting_id: id, text: 'C was the surprise.', publish: true, confirm: true });
+      const page = async () => (await call('GET', `/api/tasting-writeups/${data.writeup.url.split('/').pop()}`)).status;
+      await McpActionLog.deleteMany({});
+      for (const args of [{}, { text: 'C was the surprise.', edited_at: data.writeup.edited_at }]) {
+        const { error } = await send(HOST, 'publish_tasting_writeup', { tasting_id: id, publish: false, ...args });
+        expect(error).toMatchObject({ code: 'invalid_input', message: expect.stringMatching(/ends its link for good.*needs confirm:true.*Nothing was changed/) });
+        expect([await page(), await rows()]).toEqual([200, []]);
+      }
+      expect(await wrote(HOST, 'publish_tasting_writeup', { tasting_id: id, publish: false, confirm: true })).toBe('write-up taken down');
+      expect(await page()).toBe(404);
     });
 
     test('an invitation is accepted once, and a member who is in it does not join again', async () => {

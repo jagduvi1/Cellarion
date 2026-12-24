@@ -25,7 +25,7 @@ const { plainText } = require('../utils/plainText');
 const { logAudit } = require('./audit');
 const { LIMITS } = require('../config/tastings');
 const { freezeResults } = require('./tastingOps');
-const { notifyInvited, notifyDropout } = require('./tastingNotify');
+const { notifyInvited, invitationCameToNothing, notifyDropout } = require('./tastingNotify');
 const { reserveInvitations, releaseInvitations } = require('./tastingInviteBudget');
 const { withoutTasters } = require('./tastingBringers');
 const { hiddenFrom } = require('./tastingNames');
@@ -76,9 +76,11 @@ const saidYes = (tasting, me) => ({ tasting, waiting: me.state === 'waiting', al
 
 /**
  * Invite members by id, while the tasting is planned or running: after that
- * nobody could accept. Each gets a notification and can accept or decline;
- * until they accept they see what the tasting is, not who else is coming, and
- * hold no seat: more can be invited than there are seats.
+ * nobody could accept. Each can accept or decline; until they accept they see
+ * what the tasting is, not who else is coming, and hold no seat: more can be
+ * invited than there are seats. Each gets a notification, but for those the
+ * host's last one rang not long ago (tastingNotify.notifyInvited): these are in
+ * `quiet`, for the host to tell them, and have the invitation in their list.
  * One the host has taken out before is let in again by it (models/Tasting keptOut).
  * A member already in it, or one who declined, is skipped with the reason,
  * and so is an id that is nobody's or, for all the host may know, could be
@@ -89,7 +91,8 @@ const saidYes = (tasting, me) => ({ tasting, waiting: me.state === 'waiting', al
  * The day's budget is taken before the invitations are written
  * (services/tastingInviteBudget) and given back when they do not land.
  * REST POST /api/tastings/:id/invitations and MCP update_tasting.
- * → { tasting, invited, skipped: [{ id, reason }] } | { error }
+ * → { tasting, invited, skipped: [{ id, reason }] } | { error }, with
+ * `quiet: [ids]` where there is anybody who was invited without a notification
  */
 async function inviteMembers({ req, via }, id, userIds, { byUsername = [] } = {}) {
   if (req.user.isDemo) return DEMO_REFUSAL();
@@ -140,8 +143,8 @@ async function inviteMembers({ req, via }, id, userIds, { byUsername = [] } = {}
   }
   if (!updated) return fits ? REFUSE.changed() : REFUSE.full();
   audit(req, 'tasting.invite', updated, auditDetail(via, { members: fresh.length }));
-  notifyInvited(updated, fresh);
-  return { tasting: updated, invited: fresh.length, skipped };
+  const quiet = await notifyInvited(updated, fresh);
+  return { tasting: updated, invited: fresh.length, skipped, ...(quiet.length ? { quiet } : {}) };
 }
 
 /**
@@ -207,6 +210,7 @@ async function respondToInvitation({ req, via }, id, accept) {
   ).lean();
   if (!updated) return whyNot();
   audit(req, 'tasting.decline', updated, auditDetail(via));
+  invitationCameToNothing(updated, me.user);
   return { declined: true };
 }
 
@@ -261,7 +265,8 @@ async function setHelper({ req, via }, id, tasterId) {
 // whoever takes them out (services/tastingCost.sharesStay). One the host takes
 // out (`byHost`) is remembered as somebody the host does not want back
 // (keptOutWith), and that is no member of a closed tasting (removeTaster). All
-// of it is noted, and asked, in the same write.
+// of it is noted, and asked, in the same write. That a member's invitation came
+// to nothing is noted after it; not once the results are out, when they were there.
 // What went is read off the tasting as the write found it: somebody who waited
 // may have been given a seat since they were read, and that one is free now.
 // → { tasting, row, detail }, or null where the write found no such row
@@ -282,6 +287,7 @@ async function pullTaster(tasting, tasterId, { byHost = false } = {}) {
   ).lean();
   if (!before) return null;
   const row = rowById(before.tasters, String(tasterId));
+  if (row.user && LINK_STAGES.includes(before.status)) invitationCameToNothing(before, row.user);
   const theirs = before.wines.filter((wine) => String(wine.broughtBy) === String(row._id));
   const wines = before.status === 'planned' ? theirs.length : 0;
   return { tasting: before, row, detail: { taster: String(row._id), guest: !row.user, seat: row.state === 'joined', wines } };

@@ -50,6 +50,9 @@ const discussionReportSchema = new mongoose.Schema({
   resolvedAt: {
     type: Date
   },
+  // When what it says was written: words added to a waiting report on a write-up
+  // make it a new one (services/tastingWriteupReports), and a moderator's screen
+  // says by this which one it has read.
   createdAt: {
     type: Date,
     default: Date.now

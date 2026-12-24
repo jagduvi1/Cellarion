@@ -7723,6 +7723,7 @@
       "newLink": "Make a new link",
       "newLinkConfirm": "The old link stops working. People who already joined stay in the tasting.",
       "notHelper": "Not the helper",
+      "notNotified": "{{names}} got no notification, because you invited them to a tasting not long ago. Let them know yourself.",
       "paper": "On paper",
       "qrAlt": "QR code of the join link",
       "remove": "Remove {{name}}",

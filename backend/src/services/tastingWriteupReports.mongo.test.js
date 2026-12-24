@@ -37,7 +37,7 @@ const { LIMITS } = require('../config/tastings');
 
 jest.setTimeout(120000);
 
-const suite = tastingSuite('cellarion_contract_tastings_reports');
+const suite = tastingSuite('cellarion_contract_tastings_reports', { mount: (app) => app.use('/api/discussions', require('../routes/discussions')) });
 const describeWithMongo = suite.uri ? describe : describe.skip;
 if (!suite.uri) console.warn('services/tastingWriteupReports.mongo.test.js skipped: set CONTRACT_MONGO_URI to run it');
 
@@ -111,6 +111,66 @@ describeWithMongo('reports on a write-up (real MongoDB)', () => {
     await send({ reason: 'other', details: 'One too many' });
     const texts = (await DiscussionReport.find({ tasting: id }).lean()).map((row) => row.details);
     expect([texts.length, texts.includes('One too many'), texts.includes('I was here first')]).toEqual([LIMITS.writeupReports, false, true]);
+  });
+
+  describe('in the moderators\' queue', () => {
+    const queue = async () => (await call('GET', '/api/discussions/moderation/reports', { as: asModerator() })).body.reports;
+    /** A moderator has dealt with this report, as they had it on their screen. */
+    const dealWith = (row, body) => call('PATCH', `/api/discussions/moderation/reports/${row._id}`, { as: asModerator(), body: { status: 'dismissed', shown: { createdAt: row.createdAt }, ...body } });
+    const stored = (row) => DiscussionReport.findById(row._id).lean();
+    const LOOK_AGAIN = { status: 409, body: { code: 'report_changed', error: expect.stringMatching(/look again/i) } };
+
+    test('words a member adds to their waiting report are not dismissed by a moderator who has not read them', async () => {
+      const { link } = await published();
+      await report(link, { reason: 'spam' }, BEN);
+      const [read] = await queue();
+      expect(read.details).toBeUndefined();
+      await report(link, { reason: 'harassment', details: 'It names my daughter Eva and her school' }, BEN);
+      for (const status of ['dismissed', 'resolved']) expect(await dealWith(read, { status })).toMatchObject(LOOK_AGAIN);
+      expect(await stored(read)).toMatchObject({ status: 'pending', details: 'It names my daughter Eva and her school' });
+      const [now] = await queue();
+      expect(now).toMatchObject({ _id: read._id, details: 'It names my daughter Eva and her school' });
+      expect(await dealWith(now)).toMatchObject({ status: 200, body: { report: { status: 'dismissed' } } });
+      expect(await queue()).toEqual([]);
+    });
+
+    test('nor is a report with words that took the place of one without', async () => {
+      const { link } = await published();
+      const { reportWriteup } = require('./tastingWriteupReports');
+      for (let i = 0; i < LIMITS.writeupReports; i++) await reportWriteup({ req: { user: null, headers: {} } }, link, { reason: 'spam' });
+      const read = await queue();
+      await report(link, { reason: 'other', details: 'I am Eva. Please take my name away' });
+      const hers = await DiscussionReport.findOne({ details: /Eva/ }).lean();
+      expect(await dealWith(read.find((row) => row._id === String(hers._id)))).toMatchObject(LOOK_AGAIN);
+      expect((await stored(hers)).status).toBe('pending');
+      // The others are as they were read.
+      expect((await dealWith(read.find((row) => row._id !== String(hers._id)))).status).toBe(200);
+    });
+
+    test('a report whose words are new goes to the front, and is later than the text its words are about', async () => {
+      const { id, link } = await published();
+      await report(link, { reason: 'spam' }, BEN);
+      await report(link, { reason: 'other', details: 'Not my taste' }, CARL);
+      expect((await queue()).map((row) => row.user.username)).toEqual(['user3', 'user2']);
+      expect((await api('PUT', `/${id}/writeup`, HOST, { text: 'Eva fell asleep.' })).status).toBe(200);
+      await report(link, { reason: 'harassment', details: 'Now it names Eva' }, BEN);
+      const [first, second] = await queue();
+      expect([first, second].map((row) => [row.user.username, row.createdAt > row.tasting.writeup.editedAt])).toEqual([['user2', true], ['user3', false]]);
+      // One that says nothing new stays where it is.
+      await report(link, { reason: 'other', details: 'Not my taste' }, CARL);
+      expect((await queue()).map((row) => row.user.username)).toEqual(['user2', 'user3']);
+    });
+
+    test('what was on the screen is a time or is refused, and without it a report is dealt with as it stands', async () => {
+      const { link } = await published();
+      await report(link, { reason: 'spam', details: 'Words' }, BEN);
+      const [row] = await queue();
+      for (const createdAt of ['yesterday', { a: 1 }, null, 7]) expect([createdAt, (await dealWith(row, { shown: { createdAt } })).status]).toEqual([createdAt, 400]);
+      expect((await dealWith(row, { status: 'pending' })).status).toBe(400);
+      expect((await dealWith({ _id: String(suite.oid()), createdAt: row.createdAt })).status).toBe(404);
+      expect((await stored(row)).status).toBe('pending');
+      expect(await dealWith(row, { shown: undefined, status: 'resolved' })).toMatchObject({ status: 200, body: { report: { status: 'resolved', resolvedAt: expect.any(String) } } });
+    });
   });
 
   test('a time that is no time is refused as that, whatever was sent for it, and never an error of the server', async () => {

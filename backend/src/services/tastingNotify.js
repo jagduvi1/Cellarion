@@ -16,9 +16,10 @@
  * caused it.
  *
  * What one person can repeat without end does not ring each time: a host's
- * invitations to the same member (notRungLately), those to a group
+ * invitations to the same member (rungLately), those to a group
  * (notToldToday), and a seat that people with the link pass back and forth
- * (notSaidYet). What the notification is about is there to see all the same.
+ * (notSaidYet). What the notification is about is there to see all the same, and
+ * the host is told whom an invitation did not ring.
  *
  * All go to the bell, and to a phone only where the member turned push on
  * for mentions (services/notifications PUSH_PREF_PATH): a tasting names them
@@ -31,7 +32,6 @@ const { logger } = require('./audit');
 const { SEAT_NOTICE_AFTER_MS, INVITATION_RINGS } = require('../config/tastings');
 const { isValidId } = require('../utils/validation');
 const Notification = require('../models/Notification');
-const Tasting = require('../models/Tasting');
 const TastingGroup = require('../models/TastingGroup');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -62,6 +62,9 @@ function inTurn(key, run) {
   return turn.finally(() => { if (sending.get(key) === turn) sending.delete(key); });
 }
 
+/** Settles once the rows are in the bell: neither the next send nor the answer to a request waits until a phone is reached. */
+const written = (items) => new Promise((resolve, reject) => { createNotifications(items, { onWritten: resolve }).then(resolve, reject); });
+
 /** `onceIn`: for so long the same words about the same thing are not said again to the same person. Never rejects. */
 async function send({ actor, link }, userIds, type, text, { onceIn } = {}) {
   if (!userIds.length) return;
@@ -74,7 +77,7 @@ async function send({ actor, link }, userIds, type, text, { onceIn } = {}) {
       return { userId, type, ...text(t, who), link, category: PUSH_CATEGORY, actor };
     });
     const news = onceIn ? await notSaidYet(items, onceIn) : items;
-    if (news.length) await createNotifications(news);
+    if (news.length) await written(news);
   } catch (err) {
     logger.warn({ err, link, type }, 'tasting notification failed');
   }
@@ -84,43 +87,59 @@ async function send({ actor, link }, userIds, type, text, { onceIn } = {}) {
 const idIn = (row) => String(row.link).split('/').pop();
 
 /**
- * Of these members, the ones this host's invitations may ring now (config/
- * tastings INVITATION_RINGS): whom none of them, to whatever tasting, has rung in
- * the last day, nor in the last week where it came to nothing. That is where the
- * member said no, or the host took it back or deleted the tasting: nothing is left
- * of the invitation there but the row in their bell. A host can invite, take back
- * and rename as often as they like, and members cannot block one another.
+ * Of these members, the ones this host's invitations do not ring now (config/
+ * tastings INVITATION_RINGS): whom one of them, to whatever tasting, has rung in
+ * the last day, or in the last week where nothing came of it
+ * (invitationCameToNothing). A host can invite, take back and rename as often as
+ * they like, and members cannot block one another. That a tasting is gone, or was
+ * closed before they answered, is no answer of theirs.
  */
-async function notRungLately(host, userIds) {
-  const { everyMs, afterNoMs } = INVITATION_RINGS;
-  const rung = await Notification.find({
-    user: { $in: userIds }, actor: host, type: 'tasting_invitation', createdAt: { $gt: new Date(Date.now() - afterNoMs) },
-  }).select('user link createdAt').lean();
-  if (!rung.length) return userIds;
-  const stands = await Tasting.find({ _id: { $in: rung.map(idIn).filter(isValidId) }, 'tasters.user': { $in: userIds } }).select('tasters.user tasters.state').lean();
-  const stillThere = new Set(stands.flatMap((tasting) => tasting.tasters.filter((row) => row.user && row.state !== 'declined').map((row) => `${tasting._id} ${row.user}`)));
-  const today = Date.now() - everyMs;
-  const quiet = new Set(rung.filter((row) => row.createdAt.getTime() > today || !stillThere.has(`${idIn(row)} ${row.user}`)).map((row) => String(row.user)));
-  return userIds.filter((userId) => !quiet.has(String(userId)));
+async function rungLately(host, userIds) {
+  const since = (ms) => ({ createdAt: { $gt: new Date(Date.now() - ms) } });
+  const rung = await Notification.distinct('user', {
+    user: { $in: userIds }, actor: host, type: 'tasting_invitation',
+    $or: [since(INVITATION_RINGS.everyMs), { ...since(INVITATION_RINGS.afterNoMs), cameToNothing: true }],
+  });
+  const quiet = new Set(rung.map(String));
+  return userIds.filter((userId) => quiet.has(String(userId)));
 }
 
 /**
  * Tell the members just invited, but for those this host has rung lately. An
  * evening started from a group (`byGroup`) rings each time: its members said yes
  * to being invited to them, and the group counts how many there are in a day.
+ * → the ones who were not told, for the host to tell. Never rejects
  */
 function notifyInvited(tasting, userIds, { byGroup = false } = {}) {
   return inTurn(`host ${tasting.host}`, async () => {
-    let toRing = userIds;
+    let quiet = [];
     try {
-      if (userIds.length && !byGroup) toRing = await notRungLately(tasting.host, userIds);
+      if (userIds.length && !byGroup) quiet = await rungLately(tasting.host, userIds);
     } catch (err) {
       logger.warn({ err, tasting: String(tasting._id) }, 'whom a host has invited lately could not be read');
     }
-    return send(ofTasting(tasting), toRing, 'tasting_invitation', (t, who) => ({
+    await send(ofTasting(tasting), userIds.filter((userId) => !quiet.includes(userId)), 'tasting_invitation', (t, who) => ({
       title: t('notifications.tastings.invitation.title'),
       message: t('notifications.tastings.invitation.message', { who, tasting: tasting.name }),
     }));
+    return quiet;
+  });
+}
+
+/**
+ * Note on the invitation in this member's bell, if one rang, that nothing came of
+ * it: they said no or gave their seat back before the results were out, or the
+ * host took them out (services/tastingPeopleOps). The host's next ones stay quiet
+ * for longer. After the row, where that is still being written. Never rejects.
+ */
+function invitationCameToNothing(tasting, userId) {
+  const { actor, link } = ofTasting(tasting);
+  return inTurn(`host ${tasting.host}`, async () => {
+    try {
+      await Notification.updateMany({ user: userId, actor, link, type: 'tasting_invitation' }, { $set: { cameToNothing: true } });
+    } catch (err) {
+      logger.warn({ err, link }, 'that an invitation to a tasting came to nothing could not be noted');
+    }
   });
 }
 
@@ -225,4 +244,4 @@ function notifyGroupInvited(group, userIds) {
   });
 }
 
-module.exports = { notifyInvited, notifyResults, notifySeated, notifyDropout, notifyGuestSeated, notifyGroupInvited };
+module.exports = { notifyInvited, invitationCameToNothing, notifyResults, notifySeated, notifyDropout, notifyGuestSeated, notifyGroupInvited };

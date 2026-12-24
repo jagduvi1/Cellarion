@@ -320,6 +320,16 @@ describeWithMongo('the write-up of a closed tasting (real MongoDB)', () => {
       }
     });
 
+    test('a page is not taken down by somebody who was told there was none: its link still works, and who knows of it ends it for good', async () => {
+      const { id, link } = await published();
+      expect(await write(id, HOST, { published: false, shown: { published: false } })).toMatchObject({ status: 409, body: { code: 'tasting_changed' } });
+      expect(await write(id, HOST, { text: 'New words', published: false, shown: { published: false } })).toMatchObject({ status: 409, body: { code: 'tasting_changed' } });
+      expect((await page(link)).body.page.text).toBe('C was the surprise.');
+      expect(auditOf('tasting.writeup.unpublish')).toEqual([]);
+      expect((await write(id, HOST, { published: false, shown: { published: true } })).status).toBe(200);
+      expect(await page(link)).toEqual(GONE);
+    });
+
     test('a tasting without wines has no write-up', async () => {
       const id = await newTasting({ wines: [] });
       await api('POST', `/${id}/close`, HOST);

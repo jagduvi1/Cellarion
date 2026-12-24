@@ -245,9 +245,10 @@ const AUTO_CLOSE_IDLE_DAYS = 45;
 const SEAT_NOTICE_AFTER_MS = 10 * 60 * 1000;
 
 // How often one host's invitations to tastings ring the same member, over all
-// their tastings (services/tastingNotify): once in `everyMs`, and once in
-// `afterNoMs` where the last one came to nothing, by the member's no or by the
-// host's own hand. The invitation itself is there to answer every time.
+// their tastings (services/tastingNotify): not within `everyMs` of the one
+// before, nor within `afterNoMs` of one that came to nothing, by the member's no
+// or because the host took them out. The invitation itself is there to answer
+// every time, and the host is told whom it did not ring.
 const INVITATION_RINGS = Object.freeze({ everyMs: 24 * 60 * 60 * 1000, afterNoMs: 7 * 24 * 60 * 60 * 1000 });
 
 // A report on a write-up is deleted this many days after a moderator has dealt

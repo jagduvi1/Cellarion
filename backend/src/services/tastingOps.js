@@ -49,7 +49,7 @@ const {
   MODES, STATUSES, KEY_HOLDERS, keyHoldersFor, needsHelper, SCALES, METHODS, isRanked, REVEAL_STEPS, FLAVOUR_MODES, asksForFlavours, LIMITS, asksForPrice, showsPrices, letterAt, byLetter,
 } = require('../config/tastings');
 const { LEVEL_AXES, LEVEL_FIELDS } = require('../config/profileLevels');
-const { isHostsOwn, knownBottles, withoutBottles, tellsMore, broughtUnderLess } = require('./tastingBringers');
+const { isHostsOwn, knownBottles, withoutBottles, tellsMore, broughtUnderLess, guestLeft } = require('./tastingBringers');
 const { fillSeats, waitingIn, moreSeats, seatedBy, lineAsRead, lineMoved, afterTheLine } = require('./tastingSeats');
 const {
   REFUSE, invalid, loadForHost, rowById, sameValue, changesIn, auditDetail, wineByLetter, mintPickKey,
@@ -1258,7 +1258,8 @@ const entriesAsRead = (tasting) => ({
  * The one write that closes a tasting, whoever closes it: every wine is
  * revealed, the group's figures are frozen, only who had a seat stays, and
  * nothing says any more who waited, whom the host had taken out, or whose bottle
- * a wine was that somebody who is not in it any more had poured. The figures
+ * a wine was that somebody who is not in it any more had poured, nor what a guest
+ * who has left had said theirs cost. The figures
  * are worked out from the tasting as it was read, so the write asks that nothing
  * they rest on has moved since; where it has it is all done again. A closing
  * that does not land has changed nothing.
@@ -1284,6 +1285,7 @@ async function closeNow(tastingId, onlyIf = {}) {
           '$$wine',
           { revealedAt: { $ifNull: ['$$wine.revealedAt', now] } },
           { $cond: [{ $in: ['$$wine.addedBy', whoStays] }, {}, { addedBy: null, bottle: null }] },
+          guestLeft,
         ] },
       },
     };

@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { plannedHostView, answer, deferred } from './__fixtures__/tasting';
 
@@ -77,6 +77,32 @@ test('once every wine is revealed neither the join link nor an invitation is off
   // Out of a closed one a member goes by themselves.
   rerender(<PeoplePanel tasting={{ ...revealed, status: 'closed' }} act={act_} />);
   expect(screen.queryByRole('button', { name: 'Remove Ben' })).toBeNull();
+});
+
+test('the host is asked to tell a member who was invited without a notification, until that member answers or is taken out again', async () => {
+  const view = plannedHostView();
+  const row = (id, name, over) => ({ id: `t-${id}`, userId: id, name, role: 'taster', state: 'invited', guest: false, me: false, ...over });
+  auth.apiFetch = vi.fn(async (url) => answer({ users: url.includes('/friends') || url.includes('/search') ? [{ _id: 'u-anna', displayName: 'Anna' }, { _id: 'u-carl', displayName: 'Carl' }] : [] }));
+  const quiet = { 'u-anna': ['u-anna'], 'u-carl': undefined };
+  let asked;
+  const act = vi.fn(async (call) => { await call; return { tasting: view, invited: 1, skipped: [], ...(quiet[asked] ? { quiet: quiet[asked] } : {}) }; });
+  const { rerender } = render(<PeoplePanel tasting={view} act={act} />);
+  const invite = async (id, name) => {
+    asked = id;
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'an' } });
+    fireEvent.click(await screen.findByRole('button', { name }));
+    await waitFor(() => expect(screen.getByRole('searchbox').value).toBe(''));
+  };
+  const show = (...rows) => rerender(<PeoplePanel tasting={{ ...view, tasters: [...view.tasters, ...rows] }} act={act} />);
+
+  await invite('u-carl', 'Carl');
+  show(row('u-carl', 'Carl'));
+  expect(screen.queryByText(/no notification/)).toBeNull();
+  await invite('u-anna', 'Anna');
+  show(row('u-carl', 'Carl'), row('u-anna', 'Anna'));
+  expect(screen.getByRole('status').textContent).toBe('Anna got no notification, because you invited them to a tasting not long ago. Let them know yourself.');
+  show(row('u-anna', 'Anna', { state: 'joined' }));
+  expect(screen.queryByText(/no notification/)).toBeNull();
 });
 
 test('while the tasting is planned or running the link can be opened, and a member invited by name', () => {

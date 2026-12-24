@@ -60,8 +60,9 @@ export const reportReply = (apiFetch, discussionId, replyId, data) =>
 export const getModerationReports = (apiFetch, params = '') =>
   apiFetch(`/api/discussions/moderation/reports${params ? `?${params}` : ''}`);
 
-export const resolveReport = (apiFetch, reportId, status) =>
-  apiFetch(`/api/discussions/moderation/reports/${reportId}`, { method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify({ status }) });
+/** shown: { createdAt } of the report as it was read; the server answers 409 report_changed where it has new words since. */
+export const resolveReport = (apiFetch, reportId, status, shown) =>
+  apiFetch(`/api/discussions/moderation/reports/${reportId}`, { method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify({ status, shown }) });
 
 export const getReplyOriginal = (apiFetch, discussionId, replyId) =>
   apiFetch(`/api/discussions/${discussionId}/replies/${replyId}/original`);

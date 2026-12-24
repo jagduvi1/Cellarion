@@ -881,6 +881,69 @@ describeWithMongo('each taster brings a bottle (real MongoDB)', () => {
       expect(JSON.stringify(doc)).not.toMatch(/Carla|\b123\b/);
     });
 
+    describe('a price that was guessed and told to the table, when the guest who said it goes before the closing', () => {
+      const POINTS = [{ field: 'price', points: 10 }, { field: 'vintage', points: 6 }];
+      /** Anna guesses what Carla's bottle cost, and Ben its vintage. → { id, guestKey, carlas: its letter } */
+      const guessed = async () => {
+        const made = await bottlesIn({ currency: 'SEK', guessFields: POINTS });
+        const { id, guestKey } = made;
+        await guestApi('PATCH', `/${id}/my-wines/${(await stored(id)).wines[2]._id}`, guestKey, { answer: { price: 123 } });
+        await api('POST', `/${id}/start`, HOST);
+        const { letter } = (await stored(id)).wines[2];
+        await api('PUT', `/${id}/entries/${letter}`, ANNA, { guess: { price: 120 } });
+        await api('PUT', `/${id}/entries/${letter}`, BEN, { guess: { vintage: '2011' } });
+        return { ...made, letter };
+      };
+      const points = async (id) => {
+        const { leaderboard, tasters } = await viewOf(id, HOST);
+        return leaderboard.map((row) => [tasters.find((one) => String(one.id) === String(row.taster)).name, row.points, row.of]);
+      };
+      const priceOf = async (id) => (await stored(id)).wines[2].answer;
+
+      test.each([
+        ['with a wine still hidden', (id, letter) => ({ letters: [letter] }), 16],
+        ['once every wine is revealed', () => ({ all: true }), 28],
+      ])('leaves everybody the points they had seen, %s, and is gone with the closing, which keeps them', async (_, what, of) => {
+        for (const goes of [
+          (id, guestKey) => guestApi('DELETE', `/${id}/me`, guestKey),
+          async (id) => api('DELETE', `/${id}/tasters/${seatOf(await stored(id), 'Carla')._id}`, HOST),
+        ]) {
+          const { id, guestKey, letter } = await guessed();
+          await api('POST', `/${id}/reveal`, HOST, what(id, letter));
+          const seen = [['Anna', 10, of], ['Ben', 6, of]];
+          expect(await points(id)).toEqual(seen);
+          expect((await goes(id, guestKey)).status).toBe(200);
+          expect(await points(id)).toEqual(seen);
+          expect(JSON.stringify(await stored(id))).not.toContain('Carla');
+
+          await api('POST', `/${id}/close`, HOST);
+          expect((await points(id)).map(([name, earned]) => [name, earned])).toEqual([['Anna', 10], ['Ben', 6]]);
+          expect(await priceOf(id)).toMatchObject({ price: null, currency: null, vintage: '2011' });
+          expect(JSON.stringify(await stored(id))).not.toMatch(/\b123\b/);
+        }
+      });
+
+      test('a price nobody has read yet, in a glass that is still hidden, goes at once', async () => {
+        const { id, guestKey } = await guessed();
+        await guestApi('DELETE', `/${id}/me`, guestKey);
+        expect(await priceOf(id)).toMatchObject({ price: null, currency: null });
+      });
+
+      test('the closing takes no price of a guest who is still there, nor of one who has an account now', async () => {
+        const { id } = await guessed();
+        await api('POST', `/${id}/reveal`, HOST, { all: true });
+        await api('POST', `/${id}/close`, HOST);
+        expect(await priceOf(id)).toMatchObject({ price: 123, currency: 'SEK' });
+
+        const taken = await guessed();
+        await api('POST', `/${taken.id}/claim`, CARL, { guestKey: taken.guestKey });
+        await api('POST', `/${taken.id}/reveal`, HOST, { all: true });
+        await api('DELETE', `/${taken.id}/me`, CARL);
+        await api('POST', `/${taken.id}/close`, HOST);
+        expect(await priceOf(taken.id)).toMatchObject({ price: 123, currency: 'SEK' });
+      });
+    });
+
     test('a member who left stays tied to the bottle they poured only until the tasting closes, and reads it in their export till then', async () => {
       const { REGISTRY } = require('./userDataRegistry');
       const exportOf = async (user) => JSON.parse(JSON.stringify((await REGISTRY.find((entry) => entry.model === Tasting).exportFragment({ userId: String(user), truncated: {} })).tastings));

@@ -28,6 +28,7 @@ const report = (over = {}) => ({
 });
 let queue;
 let takeDown;
+let dealWith;
 // What a report is once it is dealt with, as the server answers it: with ids where the queue has what they stand for.
 const dealtWith = (status) => ({ ...queue[0], status, resolvedAt: '2026-11-25T10:00:00.000Z', resolvedBy: 'm1', tasting: 't1' });
 const open = async () => {
@@ -44,9 +45,10 @@ const calls = () => auth.apiFetch.mock.calls.filter(([, options]) => options?.me
 beforeEach(() => {
   queue = [report()];
   takeDown = async () => { queue = []; return answer({ takenDown: true, reports: 1 }); };
+  dealWith = async ({ status }) => { const body = { report: dealtWith(status) }; queue = []; return answer(body); };
   auth = { apiFetch: vi.fn(async (url, options) => {
     if (options?.method === 'POST') return takeDown();
-    if (options?.method === 'PATCH') { const body = { report: dealtWith(JSON.parse(options.body).status) }; queue = []; return answer(body); }
+    if (options?.method === 'PATCH') return dealWith(JSON.parse(options.body));
     return answer({ reports: queue, total: queue.length, pages: 1 });
   }) };
 });
@@ -103,6 +105,48 @@ test.each([['Dismiss', 'Report dismissed'], ['Mark Resolved', 'Report marked as 
     expect(screen.queryByRole('button', { name })).toBeNull();
     unmount();
   }
+});
+
+test.each(['Dismiss', 'Mark Resolved'])('%s says which report was read; one with new words is not dealt with, and is there to read', async (name) => {
+  const done = dealWith;
+  const sent = [];
+  dealWith = async (body) => {
+    sent.push(body);
+    if (body.shown.createdAt === queue[0].createdAt) return done(body);
+    return answer({ error: 'This report has new words. Look again, then decide.', code: 'report_changed' }, 409);
+  };
+  await open();
+  // The member wrote more while the moderator was reading, and the report has come to the front of the queue.
+  queue = [report({ createdAt: '2026-11-24T10:00:00.000Z', details: 'It names my daughter' })];
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name })); });
+  expect(await screen.findByText('This report has new words. Look again, then decide.')).toBeTruthy();
+  expect(screen.getByText('It names my daughter')).toBeTruthy();
+  expect(screen.queryByText('It is about me')).toBeNull();
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name })); });
+  expect(screen.queryByRole('button', { name })).toBeNull();
+  expect(sent.map((body) => body.shown)).toEqual([{ createdAt: REPORTED }, { createdAt: '2026-11-24T10:00:00.000Z' }]);
+});
+
+test('a report with new words is found though it was read on a later page: it is on the first one now', async () => {
+  const other = report({ _id: 'r2', reason: 'spam', details: 'Somebody else', createdAt: '2026-11-20T10:00:00.000Z' });
+  const pages = { 1: [report({ _id: 'r3', reason: 'other', details: 'Newest' })], 2: [report()] };
+  auth.apiFetch = vi.fn(async (url, options) => {
+    if (options?.method === 'PATCH') {
+      pages[1] = [report({ createdAt: '2026-11-24T10:00:00.000Z', details: 'It names my daughter' })];
+      pages[2] = [other];
+      return answer({ error: 'This report has new words. Look again, then decide.', code: 'report_changed' }, 409);
+    }
+    const at = Number(new URL(url, 'https://x.test').searchParams.get('page'));
+    return answer({ reports: pages[at], total: 21, pages: 2 });
+  });
+  render(<MemoryRouter><AdminModerationReports /></MemoryRouter>);
+  await screen.findByRole('button', { name: /Other/ });
+  fireEvent.click(screen.getByRole('button', { name: en.moderationReports.next }));
+  fireEvent.click(await screen.findByRole('button', { name: /Harassment/ }));
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Dismiss' })); });
+  expect(await screen.findByText('It names my daughter')).toBeTruthy();
+  expect(screen.getByText('This report has new words. Look again, then decide.')).toBeTruthy();
+  expect(screen.getByText('1 / 2')).toBeTruthy();
 });
 
 test('a write-up that is published no more is content that was removed, and called nothing else', async () => {

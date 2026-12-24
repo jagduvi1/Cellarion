@@ -535,6 +535,16 @@ describe('create_tasting and update_tasting', () => {
     expect(res.data.applied.invited).toEqual({ invited: 0, skipped: [{ username: 'anna', reason: 'declined' }, { username: 'ben', reason: 'invites_spent' }] });
   });
 
+  test('a member who was invited without a notification is named by their username, for the user to tell; nobody is where all were told', async () => {
+    people.memberIdsByUsername.mockResolvedValue({ ids: [TASTER_ANNA, TASTER_ME], unknown: [], usernames: { [TASTER_ANNA]: 'anna', [TASTER_ME]: 'ben' } });
+    views.viewOf.mockResolvedValue(view());
+    const invited = async () => parse(await tool('update_tasting').handler({ tasting_id: T, invite_usernames: ['anna', 'ben'] }, CTX)).data.applied.invited;
+    people.inviteMembers.mockResolvedValue({ tasting: { _id: T }, invited: 2, skipped: [], quiet: [TASTER_ANNA] });
+    expect(await invited()).toEqual({ invited: 2, not_notified: ['anna'] });
+    people.inviteMembers.mockResolvedValue({ tasting: { _id: T }, invited: 2, skipped: [] });
+    expect(await invited()).toEqual({ invited: 2 });
+  });
+
   test('what can be changed back needs no confirm: settings, wines, the helper, the join link, invitations', async () => {
     ops.updateTasting.mockResolvedValue({ tasting: { _id: T }, changed: ['name'] });
     people.setHelper.mockResolvedValue({ tasting: { _id: T } });
@@ -661,7 +671,11 @@ describe('score_wine and reveal_tasting', () => {
   });
 
   test('the descriptions say how often an invitation rings', () => {
-    expect(tool('update_tasting').inputSchema.invite_usernames.description).toMatch(/a notification at most once a day from the same host/);
+    const { description } = tool('update_tasting').inputSchema.invite_usernames;
+    expect(description).toMatch(/a notification at most once a day from the same host/);
+    expect(description).toMatch(/once a week after one they declined or left, or were taken out of/);
+    // And that somebody else has to tell the ones who got none.
+    expect(description).toMatch(/not_notified: .*tell the user to let them know/);
   });
 
   test('reveal_tasting is not marked as safe to repeat: "next" reveals another glass on every call', () => {

@@ -96,11 +96,23 @@ JoinLink.propTypes = { tasting: PropTypes.object.isRequired, act: PropTypes.func
  * wine is revealed the server lets nobody in. Below the lists, also after the
  * evening, a group can be made of the people in it. `lookAgain` asks for the
  * tasting as it is now, before a question about something that is not taken back.
+ *
+ * A member whom the host's last invitation rang not long ago gets no notification
+ * of the next one (the answer's `quiet`): until they answer, the host is asked to
+ * let them know.
  */
 export default function PeoplePanel({ tasting, act, lookAgain }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   const [removing, setRemoving] = useState(null);
+  // The accounts that were invited here without a notification.
+  const [untold, setUntold] = useState([]);
+  const toTell = tasting.tasters.filter((taster) => taster.state === 'invited' && untold.includes(taster.userId)).map((taster) => taster.name);
+  const invite = async (member) => {
+    const body = await act(inviteToTasting(apiFetch, tasting.id, [member._id]));
+    if (body) setUntold((before) => [...before.filter((id) => id !== member._id), ...(body.quiet || [])]);
+    return body;
+  };
   const needsHelper = asksForHelper(tasting);
   const canChooseHelper = needsHelper && tasting.status === 'planned';
 
@@ -111,8 +123,13 @@ export default function PeoplePanel({ tasting, act, lookAgain }) {
       {tasting.can.invite && (
         <InviteMember
           taken={new Set(tasting.tasters.map((taster) => taster.userId).filter(Boolean))}
-          onInvite={(member) => act(inviteToTasting(apiFetch, tasting.id, [member._id]))}
+          onInvite={invite}
         />
+      )}
+      {toTell.length > 0 && (
+        <p className="help-text tasting-breaks" role="status">
+          {t('tastings.people.notNotified', { names: toTell.join(', '), defaultValue: '{{names}} got no notification, because you invited them to a tasting not long ago. Let them know yourself.' })}
+        </p>
       )}
 
       <ul className="tasting-people-list">
