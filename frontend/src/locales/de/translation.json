@@ -230,7 +230,7 @@
       "addon_rules_required": "Akzeptiere zuerst die Add-on-Regeln.",
       "addon_name_invalid": "Gib dem Add-on einen Namen mit {{min}} bis {{max}} Zeichen.",
       "addon_name_reserved": "Der Name des Add-ons und der Name des Betreibers dürfen „Cellarion“ nicht enthalten.",
-      "addon_name_characters": "Der Name des Add-ons oder des Betreibers enthält ein unsichtbares Zeichen (manche Emojis haben eines) oder mischt zwei Alphabete. Verwende nur ein Alphabet.",
+      "addon_name_characters": "Der Name des Add-ons oder des Betreibers enthält ein Emoji oder ein unsichtbares Zeichen oder mischt zwei Alphabete. Verwende die Buchstaben eines einzigen Alphabets.",
       "addon_name_taken": "Ein anderes Add-on hat schon diesen Namen oder einen, der genauso aussieht.",
       "addon_field_invalid": "Ein Feld ist leer, zu kurz, zu lang oder enthält ein unsichtbares Zeichen (manche Emojis haben eines): {{field}}",
       "addon_https_required": "Die Website und die Datenschutzrichtlinie müssen Adressen sein, die mit https:// beginnen",

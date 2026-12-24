@@ -40,6 +40,13 @@ const NOT_IN_A_WORD = /[^\p{L}\p{N}\p{M}]+/u;
 // as nothing (the empty braille cell is one), and every kind of line break.
 const HIDDEN = /[\p{C}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]/u;
 
+// Emoji and check marks: beside a name on the approve screen one reads as a
+// sign from Cellarion that the add-on is checked. The copyright, registered and
+// trade mark signs are pictographs in Unicode, but belong to names. Listed one
+// by one: the check marks that are none there (some of them were, in older
+// versions), and the root sign, which is typed for one.
+const PICTOGRAPH = /(?![\u00a9\u00ae\u2122])[\p{Extended_Pictographic}\u2713\u{1f5f8}\u{1f5f9}\u{1fbb1}\u221a]/u;
+
 const LATIN = /\p{Script=Latin}/u;
 // Alphabets that hold twins of Latin letters. A name wholly in one is fine.
 const LOOKS_LATIN = /[\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}]/u;
@@ -115,13 +122,16 @@ function mixesAlphabets(text) {
 }
 
 /**
- * What is wrong with a name, or null: 'characters' (hidden ones, or alphabets
- * mixed that look alike or stand in one word), 'reserved' (reads as Cellarion)
- * or 'short' (fewer than two letters or digits: "!!" and a flag name nobody).
+ * What is wrong with a name, or null: 'characters' (hidden ones, an emoji or a
+ * check mark, or alphabets mixed that look alike or stand in one word),
+ * 'reserved' (reads as Cellarion) or 'short' (fewer than two letters or digits:
+ * "!!" and a flag name nobody).
  */
 function nameProblem(text) {
   if (hasHiddenCharacters(text) || mixesAlphabets(text)) return 'characters';
+  // Before the emoji: some letters in a box are emoji, and they can spell it.
   if (readsAsReserved(text)) return 'reserved';
+  if (PICTOGRAPH.test(text)) return 'characters';
   const letters = lettersOf(plain(text.replace(/\p{Regional_Indicator}/gu, '')));
   return [...letters].length < MIN_LETTERS ? 'short' : null;
 }

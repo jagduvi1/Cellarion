@@ -63,7 +63,7 @@ const ERROR_CODES = {
   addon_rules_required: 'Accept the add-on rules first.',
   addon_name_invalid: 'Give the add-on a name of {{min}} to {{max}} characters.',
   addon_name_reserved: 'The name of the add-on, and of who runs it, cannot contain "Cellarion".',
-  addon_name_characters: 'The name of the add-on, or of who runs it, has a hidden character (some emoji have one), or mixes two alphabets. Use only one alphabet.',
+  addon_name_characters: 'The name of the add-on, or of who runs it, has an emoji or a hidden character, or mixes two alphabets. Use the letters of one alphabet.',
   addon_name_taken: 'Another add-on already has this name, or one that looks the same.',
   addon_field_invalid: 'A field is empty, too short, too long, or has a hidden character (some emoji have one): {{field}}',
   addon_https_required: 'The website and the privacy policy must be addresses that start with https://',
@@ -73,6 +73,12 @@ const ERROR_CODES = {
   addon_rights_invalid: 'An add-on cannot ask for this right: {{right}}',
   addon_no_secret: 'This add-on has no secret.',
   addon_incomplete: 'This add-on was not removed completely. Remove it again.',
+  // Add-ons: connecting one and removing it again (/api/add-ons/consent, /api/add-ons/connected, /api/mcp/oauth/approve; services/addOnConnections.js)
+  addon_link_invalid: 'This link is not complete, or the add-on is not there any more. Go back to the add-on and connect again.',
+  addon_full: 'This add-on can have {{max}} members until Cellarion has checked it, and it has that many now.',
+  addon_connections_full: 'You have connected {{max}} add-ons, which is the most an account can have. Remove one in Settings first.',
+  addon_changed: 'This add-on changed while the page was open, so your answer was not saved. Read it again, and then choose again.',
+  addon_not_connected: 'This add-on is not connected to your account.',
   // Cellar lights: light controllers
   lights_controller_name_invalid: 'A light controller needs a name of at most {{max}} characters.',
   lights_controller_limit: 'You can have at most {{max}} light controllers. Remove one first.',

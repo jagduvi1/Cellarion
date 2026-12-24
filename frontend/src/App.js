@@ -20,6 +20,7 @@ const LandingPage     = lazy(() => import('./pages/LandingPage'));
 const Login           = lazy(() => import('./pages/Login'));
 const OAuthCallback   = lazy(() => import('./pages/OAuthCallback'));
 const ConnectAiAuthorize = lazy(() => import('./pages/ConnectAiAuthorize'));
+const ConnectAddOn    = lazy(() => import('./pages/ConnectAddOn'));
 const VerifyEmail     = lazy(() => import('./pages/VerifyEmail'));
 const ResetPassword   = lazy(() => import('./pages/ResetPassword'));
 const PrivacyPolicy   = lazy(() => import('./pages/PrivacyPolicy'));
@@ -143,9 +144,13 @@ function AppRoutes() {
             account yet (backend services/mailgun sendCellarInviteEmail). */}
         <Route path="/register" element={<Navigate to="/login?mode=register" replace />} />
         {/* OAuth 2.1 consent for MCP AI connectors. NOT ProtectedRoute — the page
-            renders an inline login when logged out so the OAuth params survive
-            (a /login bounce would drop them). */}
+            renders an inline login when logged out, so signing in and answering
+            happen on one screen. */}
         <Route path="/connect-ai/authorize" element={<ConnectAiAuthorize />} />
+        {/* Approving an add-on (GET /api/mcp/oauth/authorize sends the browser
+            here for one). Protected: signing in brings the member back with the
+            whole address. Without the menu: there is one question to answer. */}
+        <Route path="/add-ons/connect" element={<ProtectedRoute><ConnectAddOn /></ProtectedRoute>} />
         <Route path="/verify-email" element={<VerifyEmail />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/privacy" element={<PrivacyPolicy />} />

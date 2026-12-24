@@ -26,6 +26,13 @@ test('finishes the journey the deep link started (#1165, now for SSO too)', () =
   expect(navigateMock).toHaveBeenCalledWith('/cellars/abc/room?focusRack=def', { replace: true });
 });
 
+test('an add-on\'s approve screen is returned to with its whole address, a state of 1,000 characters included', () => {
+  const from = `/add-ons/connect?${new URLSearchParams({ client_id: 'addon_1', redirect_uri: 'https://labels.example/callback', state: 'a+/='.repeat(250) })}`;
+  stashPostLoginRedirect(from);
+  render(<OAuthCallback />);
+  expect(navigateMock).toHaveBeenCalledWith(from, { replace: true });
+});
+
 test('a plain sign-in with no destination still lands on /cellars', () => {
   render(<OAuthCallback />);
   expect(navigateMock).toHaveBeenCalledWith('/cellars', { replace: true });

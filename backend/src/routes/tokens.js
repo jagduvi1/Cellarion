@@ -8,7 +8,7 @@ const eventBus = require('../services/eventBus');
 const { passwordConfirmLimiter } = require('../middleware/passwordConfirmLimiter');
 const { deprecatedUseView } = require('../services/apiDeprecationNotices');
 const { noPasswordError } = require('../utils/staffAccount');
-const { ADDON_SCOPES } = require('../config/addOnRights');
+const { ADDON_SCOPES, API_AUDIENCE } = require('../config/addOnRights');
 
 const { TOKEN_SCOPES, DEVICE_SCOPES, MAX_ACTIVE_TOKENS_PER_USER } = ApiToken;
 
@@ -111,12 +111,16 @@ router.post('/', requireAuth, requireNonDemo, authLimiter, async (req, res) => {
   }
 });
 
-// GET /api/tokens — list the caller's active tokens (metadata only).
+// GET /api/tokens — list the caller's active tokens (metadata only): their own,
+// the devices' and the AI connections'. The add-ons they connected have a list
+// of their own, GET /api/add-ons/connected; DELETE /api/tokens/:id still ends
+// the key of one.
 // deprecatedUse: the routes on their way out this token still called lately,
 // and when they stop answering — or null (services/apiDeprecationNotices).
 router.get('/', requireAuth, async (req, res) => {
   try {
-    const tokens = await ApiToken.find({ user: req.user.id, revokedAt: null })
+    // $ne: only an add-on's key carries an audience at all.
+    const tokens = await ApiToken.find({ user: req.user.id, revokedAt: null, audience: { $ne: API_AUDIENCE } })
       .sort({ createdAt: -1 })
       .select('name scopes lastUsedAt createdAt deprecatedUse')
       .lean();

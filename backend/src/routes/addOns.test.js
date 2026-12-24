@@ -1,5 +1,5 @@
 /**
- * /api/add-ons — who may reach the routes, and how the service's answers leave
+ * /api/add-ons — who may reach the routes, and how the services' answers leave
  * them.
  *
  * WHY THIS TEST EXISTS:
@@ -8,10 +8,11 @@
  * of the public demo, one limit on password guesses shared by the four that
  * take a password. Two answers hold a secret that is shown once, so no cache
  * may keep them. And a refusal has to arrive with its code, or the app cannot
- * say it in the member's language.
+ * say it in the member's language. The one exception from "closed" is what a
+ * member connected: they can see and remove it also when the feature is off.
  *
- * The real router, flag and limiter; the service (services/addOnOps, its own
- * suite) and the session are mocked.
+ * The real router, flag and limiter; the services (services/addOnOps and
+ * services/addOnConnections, each its own suite) and the session are mocked.
  */
 
 process.env.JWT_SECRET = 'test-secret';
@@ -20,6 +21,7 @@ jest.mock('../services/audit', () => ({ logAudit: jest.fn(), logger: { warn: jes
 jest.mock('../services/addOnOps', () => ({
   listAddOns: jest.fn(), registerAddOn: jest.fn(), updateAddOn: jest.fn(), replaceSecret: jest.fn(), removeAddOn: jest.fn(),
 }));
+jest.mock('../services/addOnConnections', () => ({ consentView: jest.fn(), listConnected: jest.fn(), disconnect: jest.fn() }));
 let mockAuthMax = 1000;
 jest.mock('../config/rateLimits', () => ({
   get: () => ({ auth: { max: mockAuthMax }, api: { max: 1000 }, write: { max: 1000 } }),
@@ -37,7 +39,7 @@ jest.mock('../middleware/auth', () => ({
 const express = require('express');
 const http = require('http');
 const featureFlags = require('../config/featureFlags');
-const ops = require('../services/addOnOps');
+const ops = { ...require('../services/addOnOps'), ...require('../services/addOnConnections') };
 const addOnsRouter = require('./addOns');
 
 let server; let baseUrl;
@@ -76,15 +78,18 @@ async function call(method, path, { body, headers = {}, from } = {}) {
 }
 
 const ID = 'a'.repeat(24);
-// Every route: how it is called, what the service answers, and the status of that answer.
+const CONSENT = '/consent?client_id=addon_1&redirect_uri=https%3A%2F%2Fa.example%2Fcb&scope=identity%20wine_match';
+const ASKED = { clientId: 'addon_1', redirectUri: 'https://a.example/cb', scope: 'identity wine_match' };
+// Every route the feature closes: how it is called, what the service answers, and the status of that answer.
 const ROUTES = [
   ['the list', 'GET', '', 'listAddOns', { addOns: [], max: 5, rules: { version: '2026-12' } }, 200],
+  ['the approve screen', 'GET', CONSENT, 'consentView', { addOn: { name: 'Cellar Planner' }, held: [] }, 200],
   ['registering', 'POST', '', 'registerAddOn', { addOn: { id: ID }, clientSecret: 's3cret' }, 201],
   ['changing', 'PATCH', `/${ID}`, 'updateAddOn', { addOn: { id: ID } }, 200],
   ['a new secret', 'POST', `/${ID}/secret`, 'replaceSecret', { addOn: { id: ID }, clientSecret: 's3cret' }, 200],
   ['removing', 'DELETE', `/${ID}`, 'removeAddOn', { message: 'Add-on removed' }, 200],
 ];
-const WITH_PASSWORD = ROUTES.slice(1);
+const WITH_PASSWORD = ROUTES.slice(2);
 const bodyFor = (method) => (method === 'GET' ? undefined : { password: 'pw', name: 'Cellar Planner' });
 const noOpRan = () => Object.values(ops).every((fn) => fn.mock.calls.length === 0);
 
@@ -96,8 +101,8 @@ describe.each(ROUTES)('%s', (_label, method, path, op, answer, status) => {
     const res = await send();
     expect([res.status, res.body]).toEqual([status, answer]);
     const args = ops[op].mock.calls[0];
-    if (op === 'listAddOns') {
-      expect(args).toEqual(['u1']);
+    if (method === 'GET') {
+      expect(args).toEqual(op === 'consentView' ? ['u1', ASKED] : ['u1']);
     } else {
       // The request is handed on for the audit row: who, from where.
       expect(args[0].req.user.id).toBe('u1');
@@ -127,6 +132,55 @@ describe.each(ROUTES)('%s', (_label, method, path, op, answer, status) => {
   test('needs a session, and one that is not the public demo\'s', async () => {
     expect((await send({ headers: { Authorization: '' } })).status).toBe(401);
     expect((await send({ headers: { 'x-demo': '1' } })).status).toBe(403);
+    expect(noOpRan()).toBe(true);
+  });
+});
+
+// Express reads `client_id[$ne]=` as an object and a repeated name as a list.
+test('the approve screen asks with text or with nothing', async () => {
+  ops.consentView.mockResolvedValue({ error: { status: 400, message: 'No.', code: 'addon_link_invalid' } });
+  for (const query of ['', '?client_id[$ne]=&redirect_uri[]=https://a.example/cb&scope[toString]=1', '?client_id=a&client_id=b']) {
+    expect((await call('GET', `/consent${query}`)).status).toBe(400);
+    expect(ops.consentView).toHaveBeenLastCalledWith('u1', { clientId: '', redirectUri: '', scope: '' });
+  }
+});
+
+describe('what a member connected', () => {
+  const LIST = { connected: [{ clientId: 'addon_1', name: 'Cellar Planner', gone: false }] };
+
+  test.each(['off', 'beta', 'everyone'])('can be seen and removed while the feature is %s', async (state) => {
+    featureFlags.set({ addOns: { state } });
+    ops.listConnected.mockResolvedValue(LIST);
+    ops.disconnect.mockResolvedValue({ message: 'Removed' });
+    const list = await call('GET', '/connected');
+    expect([list.status, list.body]).toEqual([200, LIST]);
+    expect(ops.listConnected.mock.calls).toEqual([['u1']]);
+    const removed = await call('DELETE', '/connected/addon_1');
+    expect([removed.status, removed.body]).toEqual([200, { message: 'Removed' }]);
+    // The request for the audit row; no password is asked for.
+    expect(ops.disconnect.mock.calls).toEqual([[{ req: expect.objectContaining({ method: 'DELETE' }) }, 'u1', 'addon_1']]);
+  });
+
+  test('is the business of a signed-in member only', async () => {
+    const headers = { Authorization: '' };
+    expect((await call('GET', '/connected', { headers })).status).toBe(401);
+    expect((await call('DELETE', '/connected/addon_1', { headers })).status).toBe(401);
+    expect(noOpRan()).toBe(true);
+  });
+
+  test('a removal that is refused says why, and spends none of the password tries', async () => {
+    mockAuthMax = 1;
+    ops.disconnect.mockResolvedValue({ error: { status: 404, message: 'Not connected.', code: 'addon_not_connected' } });
+    for (let n = 0; n < 3; n += 1) {
+      const res = await call('DELETE', '/connected/addon_1', { from: '203.0.113.10' });
+      expect([res.status, res.body]).toEqual([404, { error: 'Not connected.', code: 'addon_not_connected' }]);
+    }
+  });
+
+  // DELETE /:id takes an add-on away from everybody.
+  test('a removal without an id never reaches the add-ons the member builds', async () => {
+    featureFlags.set({ addOns: { state: 'off' } });
+    expect((await call('DELETE', '/connected')).status).toBe(404);
     expect(noOpRan()).toBe(true);
   });
 });

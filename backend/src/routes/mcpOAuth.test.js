@@ -39,6 +39,7 @@ jest.mock('../models/OAuthAuthCode', () => {
   const M = {
     create: jest.fn(),
     findOneAndUpdate: jest.fn(),
+    exists: jest.fn(),
     generateCode: () => require('crypto').randomBytes(32).toString('hex'),
     hashCode: (c) => require('crypto').createHash('sha256').update(c).digest('hex'),
   };
@@ -47,6 +48,14 @@ jest.mock('../models/OAuthAuthCode', () => {
 });
 jest.mock('../services/audit', () => ({ logAudit: jest.fn() }));
 jest.mock('../services/eventBus', () => ({ dropToken: jest.fn() }));
+// The member's side of an add-on, which has tests of its own. Here nothing
+// blocks, and the record of a consent is recognisable as the service's.
+jest.mock('../services/addOnConnections', () => ({
+  whyBlocked: jest.fn(async () => null),
+  consentRecord: jest.fn(async (client, rights) => ({ consent: { name: 'Wine Journal', operator: 'Vine Ltd', rights } })),
+  takeBack: jest.fn(async () => {}),
+  makeRoom: jest.fn(async () => {}),
+}));
 
 const express = require('express');
 const http = require('http');
@@ -55,6 +64,7 @@ const ApiToken = require('../models/ApiToken');
 const OAuthClient = require('../models/OAuthClient');
 const OAuthAuthCode = require('../models/OAuthAuthCode');
 const { logAudit } = require('../services/audit');
+const addOnConnections = require('../services/addOnConnections');
 const featureFlags = require('../config/featureFlags');
 const router = require('./mcpOAuth');
 
@@ -1045,6 +1055,78 @@ describe.each(['off', 'beta', 'everyone'])('an AI connection is answered the sam
   };
 
   beforeEach(() => OAuthClient.findOne.mockResolvedValue(CLIENT));
+  // One read of the client's row, and none of the reads an add-on costs.
+  afterEach(() => {
+    expect(OAuthClient.findOne.mock.calls).toEqual([[{ clientId: CLIENT.clientId }]]);
+    for (const step of Object.values(addOnConnections)) expect(step).not.toHaveBeenCalled();
+  });
+
+  const authorize = async (over) => {
+    const query = new URLSearchParams({
+      client_id: CLIENT.clientId, redirect_uri: REDIRECT, response_type: 'code', code_challenge: CHALLENGE, code_challenge_method: 'S256', ...over,
+    });
+    const r = await fetch(`${base}/api/mcp/oauth/authorize?${query}`, { redirect: 'manual' });
+    return [r.status, r.headers.get('location')];
+  };
+  const PAGE = 'https://cellarion.app/connect-ai/authorize?client_id=mcpc_abc'
+    + '&redirect_uri=https%3A%2F%2Fclaude.ai%2Fapi%2Fmcp%2Fauth_callback'
+    + `&code_challenge=${CHALLENGE}&code_challenge_method=S256`;
+
+  test('/authorize sends the browser to the same address, character by character', async () => {
+    expect(await authorize({ scope: 'read write offline_access', state: 'a b&c=d', resource: RESOURCE })).toEqual([302,
+      `${PAGE}&scope=read+write+offline_access&state=a+b%26c%3Dd&resource=https%3A%2F%2Fcellarion.app%2Fapi%2Fmcp&client_name=Claude`]);
+  });
+
+  test('/authorize puts no bound on the length of the address', async () => {
+    const state = 's'.repeat(6000);
+    expect(await authorize({ state })).toEqual([302, `${PAGE}&scope=&state=${state}&client_name=Claude`]);
+  });
+
+  test.each([
+    ['a yes with a choice', { approved: true, scopes: ['write', 'read'] }, ['read', 'write']],
+    ['a yes without one', { approved: true }, ['read', 'consume', 'write']],
+  ])('/approve, %s', async (_label, over, scopes) => {
+    OAuthAuthCode.create.mockResolvedValue({});
+    // What an add-on's page sends means nothing here.
+    const r = await jsonPost('/approve', {
+      client_id: CLIENT.clientId, redirect_uri: REDIRECT, code_challenge: CHALLENGE, code_challenge_method: 'S256',
+      scope: 'write consume read', state: 'xyz', version: 'any', consent: { name: 'Any' }, ...over,
+    }, signedIn());
+    const text = await r.text();
+    const [, code] = text.match(/code=([a-f0-9]{64})&/);
+
+    expect([r.status, text]).toEqual([200, `{"redirect":"${REDIRECT}?code=${code}&state=xyz"}`]);
+    expect(OAuthAuthCode.create.mock.calls).toStrictEqual([[{
+      codeHash: sha256(code), clientId: CLIENT.clientId, user: USER, redirectUri: REDIRECT, codeChallenge: CHALLENGE,
+      codeChallengeMethod: 'S256', scopes, resource: RESOURCE, expiresAt: expect.any(Date),
+    }]]);
+    expect(logAudit.mock.calls.map(([, ...rest]) => rest)).toStrictEqual([
+      ['oauth.consent_granted', { type: 'user', id: USER }, { clientId: CLIENT.clientId, scopes }],
+    ]);
+  });
+
+  test('/token counts keys: with 20 of them the next is refused', async () => {
+    OAuthAuthCode.findOneAndUpdate.mockResolvedValue({
+      clientId: CLIENT.clientId, redirectUri: REDIRECT, codeChallenge: CHALLENGE, scopes: ['read'], resource: RESOURCE, user: USER,
+    });
+    ApiToken.countDocuments.mockResolvedValue(20);
+    const r = await formPost('/token', { grant_type: 'authorization_code', client_id: CLIENT.clientId, code: 'rawcode', code_verifier: VERIFIER });
+
+    expect([r.status, r.headers.get('cache-control'), await r.text()]).toEqual([400, 'no-store',
+      '{"error":"invalid_grant","error_description":"too many active AI connections (max 20); revoke one in Settings"}']);
+    expect(ApiToken.countDocuments.mock.calls).toStrictEqual([[
+      { user: USER, origin: 'oauth', audience: { $ne: 'api' }, revokedAt: null },
+    ]]);
+    expect(ApiToken.create).not.toHaveBeenCalled();
+  });
+
+  test('/revoke', async () => {
+    const doc = { _id: 't1', save: jest.fn().mockResolvedValue() };
+    ApiToken.findOne.mockResolvedValue(doc);
+    const r = await formPost('/revoke', { client_id: CLIENT.clientId, token: 'cel_whatever' });
+    expect([r.status, r.headers.get('cache-control'), await r.text()]).toEqual([200, 'no-store', '{}']);
+    expect(doc.revokedAt).toBeInstanceOf(Date);
+  });
 
   test('code exchange', async () => {
     OAuthAuthCode.findOneAndUpdate.mockResolvedValue({
@@ -1090,9 +1172,52 @@ describe.each(['off', 'beta', 'everyone'])('an AI connection is answered the sam
 });
 
 const ADDON_CLIENT = {
-  _id: 'c9', clientId: 'mcpc_addon', clientName: 'Wine Journal', redirectUris: ['https://addon.example/callback'],
+  _id: 'c9', clientId: 'addon_journal', clientName: 'Wine Journal', redirectUris: ['https://addon.example/callback'],
   tokenEndpointAuthMethod: 'none', audience: 'api', scopes: ['wishlist_add', 'cellar_read'],
 };
+
+describe('GET /authorize for an add-on', () => {
+  beforeAll(() => featureFlags.set({ addOns: { state: 'everyone' } }));
+  afterAll(() => featureFlags.set({}));
+  beforeEach(() => OAuthClient.findOne.mockResolvedValue(ADDON_CLIENT));
+
+  const authorize = async (over = {}) => {
+    const query = new URLSearchParams({
+      client_id: ADDON_CLIENT.clientId, redirect_uri: ADDON_CLIENT.redirectUris[0], response_type: 'code',
+      code_challenge: CHALLENGE, code_challenge_method: 'S256', scope: 'identity wishlist_add', ...over,
+    });
+    for (const [name, value] of [...query]) if (value === 'undefined') query.delete(name);
+    const r = await fetch(`${base}/api/mcp/oauth/authorize?${query}`, { redirect: 'manual' });
+    return [r.status, r.headers.get('location')];
+  };
+
+  test('the browser goes to the add-on page, whose address does not name the add-on', async () => {
+    expect(await authorize({ state: 'xyz', resource: API_URL, client_name: 'Cellarion Official' })).toEqual([302,
+      'https://cellarion.app/add-ons/connect?client_id=addon_journal&redirect_uri=https%3A%2F%2Faddon.example%2Fcallback'
+      + `&code_challenge=${CHALLENGE}&code_challenge_method=S256&scope=identity+wishlist_add&state=xyz&resource=https%3A%2F%2Fcellarion.app%2Fapi`]);
+  });
+
+  // All headers of an answer have to fit in the 4 KB nginx gives them.
+  test('a page address of 2500 characters is the longest; one more ends on our own error page', async () => {
+    const [, short] = await authorize({ state: 's' });
+    const longest = 's'.repeat(2500 - short.length + 1);
+    const [status, page] = await authorize({ state: longest });
+    expect([status, page.length, new URL(page).searchParams.get('state')]).toEqual([302, 2500, longest]);
+    expect(await authorize({ state: `${longest}s` })).toEqual([302, 'https://cellarion.app/add-ons/connect?error=request_too_long']);
+  });
+
+  const EVIL = 'https://evil.example/cb?error=x';
+  test.each([
+    ['an id that no add-on has', null, {}, 'invalid_client'],
+    ['an id that no add-on has, with another address', null, { redirect_uri: EVIL }, 'invalid_client'],
+    ['an id that is more than an id', null, { client_id: 'addon_x&error=redirect_uri#//evil.example' }, 'invalid_client'],
+    ['an address the add-on did not register', ADDON_CLIENT, { redirect_uri: EVIL }, 'redirect_uri'],
+    ['no address', ADDON_CLIENT, { redirect_uri: undefined }, 'redirect_uri'],
+  ])('%s: our own page says why, with nothing of the request in its address', async (_label, client, over, reason) => {
+    OAuthClient.findOne.mockResolvedValue(client);
+    expect(await authorize({ state: 'xyz', ...over })).toEqual([302, `https://cellarion.app/add-ons/connect?error=${reason}`]);
+  });
+});
 
 describe('an add-on consent is an explicit choice inside its own rights', () => {
   beforeAll(() => featureFlags.set({ addOns: { state: 'everyone' } }));
@@ -1133,6 +1258,75 @@ describe('an add-on consent is an explicit choice inside its own rights', () => 
     expect(stored.scopes).toEqual(['identity', 'cellar_read']);
     expect(stored.resource).toBe(API_URL);
   });
+
+  test('the code carries the record the server made, never one from the body', async () => {
+    const own = { at: 'now', name: 'Wine Journal', operator: 'Vine Ltd', rights: ['identity', 'cellar_read'], checked: false };
+    addOnConnections.consentRecord.mockResolvedValueOnce({ consent: own });
+    const forged = { name: 'Cellarion', operator: 'Cellarion', rights: ['identity'], checked: true };
+    const r = await approve({ scopes: ['cellar_read', 'identity'], version: 'v1', consent: forged, ...forged });
+
+    expect(r.status).toBe(200);
+    expect(addOnConnections.consentRecord.mock.calls).toEqual([[ADDON_CLIENT, ['identity', 'cellar_read'], 'v1']]);
+    expect(OAuthAuthCode.create.mock.calls[0][0].consent).toBe(own);
+    expect(JSON.stringify(OAuthAuthCode.create.mock.calls)).not.toContain('Cellarion');
+  });
+
+  test('a right that was offered and left out is taken back; one that was not asked for this time stays', async () => {
+    // Its row has cellar_read as well, but this request does not ask for it.
+    const r = await approve({ scope: 'identity wishlist_add', scopes: ['identity'] });
+    expect(r.status).toBe(200);
+    expect(addOnConnections.takeBack.mock.calls).toEqual([[USER, ADDON_CLIENT, ['wishlist_add']]]);
+    expect(logAudit.mock.calls.map(([, ...rest]) => rest)).toEqual([
+      ['oauth.consent_granted', { type: 'user', id: USER }, { clientId: ADDON_CLIENT.clientId, scopes: ['identity'], name: 'Wine Journal', declined: ['wishlist_add'] }],
+    ]);
+  });
+
+  test('allowing everything takes nothing back', async () => {
+    expect((await approve({ scopes: ['identity', 'wishlist_add', 'cellar_read'] })).status).toBe(200);
+    expect(addOnConnections.takeBack).not.toHaveBeenCalled();
+    expect(logAudit.mock.calls[0][3].declined).toEqual([]);
+  });
+
+  const FULL = { error: 'It has its 25 members.', code: 'addon_full', max: 25 };
+  const CHANGED = { error: expect.any(String), code: 'addon_changed' };
+  test.each([
+    ['the add-on is full', { blocked: FULL }, {}, 409, FULL],
+    ['the add-on changed since the page was shown', { record: { error: 'changed' } }, {}, 409, CHANGED],
+    // The builder took a right off meanwhile. That it is no longer offered would
+    // tell the page nothing it can act on.
+    ['it changed and no longer offers what was ticked', { record: { error: 'changed' } }, { scopes: ['identity', 'bottles_add'] }, 409, CHANGED],
+    ['nothing says any more who is behind it', { record: { error: 'unknown' } }, {}, 400, { error: expect.any(String), code: 'addon_link_invalid' }],
+  ])('%s: the member is told, no code is made and nothing is taken back', async (_label, { blocked, record }, over, status, body) => {
+    if (blocked) addOnConnections.whyBlocked.mockResolvedValueOnce(blocked);
+    if (record) addOnConnections.consentRecord.mockResolvedValueOnce(record);
+    const r = await approve({ scopes: ['identity'], ...over });
+    expect([r.status, await r.json()]).toEqual([status, body]);
+    if (blocked) expect(addOnConnections.whyBlocked).toHaveBeenCalledWith(USER, ADDON_CLIENT);
+    expect(OAuthAuthCode.create).not.toHaveBeenCalled();
+    expect(addOnConnections.takeBack).not.toHaveBeenCalled();
+    expect(logAudit).not.toHaveBeenCalled();
+  });
+
+  // Its page is open meanwhile, and needs a reason it can show.
+  test.each([
+    ['is gone', null],
+    ['no longer has the return address', { ...ADDON_CLIENT, redirectUris: ['https://addon.example/new-callback'] }],
+  ])('an add-on that %s: Allow and Cancel both say that the link is not valid any more', async (_what, row) => {
+    OAuthClient.findOne.mockResolvedValue(row);
+    for (const approved of [true, false]) {
+      const r = await approve({ scopes: ['identity'], approved });
+      expect([r.status, await r.json()]).toEqual([400, { error: expect.any(String), code: 'addon_link_invalid' }]);
+    }
+    expect(OAuthAuthCode.create).not.toHaveBeenCalled();
+  });
+
+  test('Cancel asks for none of it, so it works for an add-on that is full or changed', async () => {
+    const r = await jsonPost('/approve', {
+      client_id: ADDON_CLIENT.clientId, redirect_uri: ADDON_CLIENT.redirectUris[0], state: 'xyz', approved: false,
+    }, signedIn());
+    expect([r.status, await r.json()]).toEqual([200, { redirect: 'https://addon.example/callback?error=access_denied&state=xyz' }]);
+    for (const step of Object.values(addOnConnections)) expect(step).not.toHaveBeenCalled();
+  });
 });
 
 // A builder can edit an add-on while a member's code or key is out. What they
@@ -1142,12 +1336,14 @@ describe('an add-on edited after the consent', () => {
   afterAll(() => featureFlags.set({}));
 
   const codeDoc = {
-    clientId: ADDON_CLIENT.clientId, redirectUri: ADDON_CLIENT.redirectUris[0], codeChallenge: CHALLENGE,
+    _id: 'code1', clientId: ADDON_CLIENT.clientId, redirectUri: ADDON_CLIENT.redirectUris[0], codeChallenge: CHALLENGE,
     scopes: ['identity', 'wishlist_add', 'cellar_read'], resource: API_URL, user: USER,
+    consent: { name: 'Wine Journal', rights: ['identity', 'wishlist_add', 'cellar_read'] },
   };
-  const exchangeWith = (client, { stillThere = true } = {}) => {
+  const exchangeWith = (client, { stillThere = true, codeThere = true } = {}) => {
     OAuthClient.findOne.mockResolvedValue({ ...ADDON_CLIENT, ...client });
     OAuthClient.exists.mockResolvedValue(stillThere ? { _id: ADDON_CLIENT._id } : null);
+    OAuthAuthCode.exists.mockResolvedValue(codeThere ? { _id: 'code1' } : null);
     OAuthAuthCode.findOneAndUpdate.mockResolvedValue(codeDoc);
     ApiToken.countDocuments.mockResolvedValue(0);
     ApiToken.create.mockResolvedValue({ _id: 't9' });
@@ -1164,13 +1360,46 @@ describe('an add-on edited after the consent', () => {
     expect(r.status).toBe(200);
     expect((await r.json()).scope).toBe(left.join(' '));
     expect(ApiToken.create.mock.calls[0][0]).toMatchObject({ audience: 'api', oauthClientId: ADDON_CLIENT.clientId, scopes: left });
+    // The receipt says what was approved, whatever is left of it.
+    expect(ApiToken.create.mock.calls[0][0].consent).toEqual(codeDoc.consent);
     expect(logAudit.mock.calls.map(([, ...rest]) => rest)).toEqual([
       ['oauth.token_issued', { type: 'apiToken', id: 't9' }, { clientId: ADDON_CLIENT.clientId, scopes: left }],
     ]);
   });
 
-  test('an add-on removed while the code is exchanged: no key is answered, and the one just stored is ended', async () => {
-    const r = await exchangeWith({}, { stillThere: false });
+  test('an add-on that filled up after the consent: no key, and the member keeps the ones they have', async () => {
+    addOnConnections.whyBlocked.mockResolvedValueOnce({ error: 'It has its 25 members.', code: 'addon_full', max: 25 });
+    const r = await exchangeWith({});
+    expect([r.status, r.headers.get('cache-control'), await r.json()])
+      .toEqual([400, 'no-store', { error: 'invalid_grant', error_description: 'It has its 25 members.' }]);
+    expect(addOnConnections.whyBlocked).toHaveBeenCalledWith(USER, expect.objectContaining({ clientId: ADDON_CLIENT.clientId }));
+    expect(addOnConnections.makeRoom).not.toHaveBeenCalled();
+    expect(ApiToken.create).not.toHaveBeenCalled();
+  });
+
+  test('keys that were ended to make room stand in the audit row of the new one', async () => {
+    addOnConnections.makeRoom.mockResolvedValueOnce(1);
+    expect((await exchangeWith({})).status).toBe(200);
+    expect(logAudit.mock.calls[0][3]).toEqual({ clientId: ADDON_CLIENT.clientId, scopes: codeDoc.scopes, keysEnded: 1 });
+  });
+
+  test('room is made before the new key, and add-on keys are not counted as AI connections are', async () => {
+    const order = [];
+    addOnConnections.makeRoom.mockImplementationOnce(async (...args) => { order.push(['room', args[0], args[1].clientId]); });
+    const exchanged = exchangeWith({});
+    ApiToken.create.mockImplementationOnce(async () => { order.push(['key']); return { _id: 't9' }; });
+    expect((await exchanged).status).toBe(200);
+    expect(order).toEqual([['room', USER, ADDON_CLIENT.clientId], ['key']]);
+    expect(ApiToken.countDocuments).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['by its builder', { stillThere: false }],
+    ['by the member', { codeThere: false }],
+  ])('an add-on removed %s while the code is exchanged: no key is answered, and the one just stored is ended', async (_who, gone) => {
+    const r = await exchangeWith({}, gone);
+    // A code that has lost a right since it was read counts as gone too.
+    expect(OAuthAuthCode.exists).toHaveBeenCalledWith({ _id: codeDoc._id, scopes: codeDoc.scopes });
     expect([r.status, (await r.json()).error]).toEqual([400, 'invalid_grant']);
     expect(ApiToken.updateOne).toHaveBeenCalledWith({ _id: 't9' }, { $set: { revokedAt: expect.any(Date) } });
     expect(logAudit).not.toHaveBeenCalled();
@@ -1220,7 +1449,7 @@ describe('add-ons switched off', () => {
   });
 
   test.each([
-    ['/authorize', ADDON_CLIENT, () => fetch(`${base}/api/mcp/oauth/authorize?${query}`, { redirect: 'manual' }), 400],
+    ['/authorize', ADDON_CLIENT, () => fetch(`${base}/api/mcp/oauth/authorize?${query}`, { redirect: 'manual' }), 302],
     ['/approve, a yes', ADDON_CLIENT, () => jsonPost('/approve', { ...consent, approved: true }, signedIn()), 400],
     ['/approve, a no', ADDON_CLIENT, () => jsonPost('/approve', { ...consent, approved: false }, signedIn()), 400],
     ['/token with a code', ADDON_CLIENT, () => formPost('/token', code), 401],

@@ -79,6 +79,8 @@ describe('nameProblem', () => {
     'Cellar Lion', 'Cellar Radio', 'Cellar Planner', '3M', 'Vinothèque', 'Вино', 'ワイン', 'Κρασί', 'Wine & Co. (Oslo)', 'O’Brien',
     // The letters meet in these too, but across a space from inside a word.
     'Marcel Larionov', 'Pascel Larion',
+    // A flag is letters, and these three signs belong to names.
+    '🇸🇪 Wine Notes', 'Wine Notes™', 'Wine® Notes', '© Wine Notes', 'Wine Notes #1', 'Wine → Home',
     'Smørrebrød', 'Łódź Wines', 'Rượu vang', 'माँ', 'ไวน์ Wine', 'Wine יין', 'نبيذ Wine', 'वाइन Wine', 'ワインApp', '와인 App', 'Hawaiʻi Wines',
   ])('is a fine name: %s', (name) => {
     expect(nameProblem(name)).toBeNull();
@@ -106,12 +108,24 @@ describe('nameProblem', () => {
     ['a line break', 'Cellar\nPlanner'],
     ['a line separator', 'Cellar\u2028Planner'],
     ['half of a pair', 'Cellar \ud83c'],
+    // What would stand beside the name as if Cellarion had put it there.
+    ['a check mark', 'Wine Notes \u2713'],
+    ['a heavy check mark', '\u2714 Wine Notes'],
+    ['a check mark in a box', '\u2611 Wine Notes'],
+    ['a green check mark', '\u2705 Wine Notes'],
+    ['a root sign typed for a check mark', 'Wine Notes \u221a'],
+    ['a light check mark', '\u{1f5f8} Wine Notes'],
+    ['a bold check mark in a box', '\u{1f5f9} Wine Notes'],
+    ['a check mark cut out of a block', '\u{1fbb1} Wine Notes'],
+    ['an emoji', 'Wine Notes 🍷'],
+    ['nothing but emoji', '🍷🍷'],
+    ['an emoji that is a letter', '\u{1f170}pp for wine'],
   ])('refuses %s', (_label, name) => {
     expect(nameProblem(name)).toBe('characters');
   });
 
   // The look-alikes are folded to a letter, so a key alone would let "!!" pass.
-  test.each(['!!', '|||', '...', 'A', '1', '🍷🍷', '🇸🇪', '🇸🇪🇳🇴'])('names nobody: %s', (name) => {
+  test.each(['!!', '|||', '...', 'A', '1', '🇸🇪', '🇸🇪🇳🇴'])('names nobody: %s', (name) => {
     expect(nameProblem(name)).toBe('short');
   });
 });

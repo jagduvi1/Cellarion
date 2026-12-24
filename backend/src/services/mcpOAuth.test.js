@@ -60,6 +60,7 @@ describe('grantedScopes — narrow only, read floor', () => {
 
 describe('clientTerms — the client\'s own row decides what its keys are for', () => {
   const AI_TERMS = {
+    consentPath: '/connect-ai/authorize',
     resource: 'https://cellarion.app/api/mcp',
     resourceName: 'the MCP endpoint URL',
     floor: 'read',
@@ -89,11 +90,11 @@ describe('clientTerms — the client\'s own row decides what its keys are for', 
     const { offered, ...terms } = oauth.clientTerms(addOn());
     expect(terms).toStrictEqual({
       audience: 'api',
+      consentPath: '/add-ons/connect',
       resource: 'https://cellarion.app/api',
       resourceName: 'the API URL',
       floor: 'identity',
       connectionName: 'Wine Journal',
-      connectionsLabel: 'connected add-ons',
     });
   });
 

@@ -79,10 +79,13 @@ const FEATURES = Object.freeze([
   // Add-ons: a member registers an app or a service of their own that other
   // members can connect to their account (services/addOnOps, /api/add-ons,
   // models/AddOn). While this is off, /api/add-ons is closed
-  // (middleware/featureOpen), no add-on gets or refreshes a key
-  // (routes/mcpOAuth), and a key that exists can only end itself
-  // (middleware/apiTokenAuth). From beta on the server answers every caller
-  // alike and the flag only decides who sees the screens.
+  // (middleware/featureOpen) but for the list of what a member connected and
+  // removing it, no add-on gets or refreshes a key (routes/mcpOAuth), and a key
+  // that exists can only end itself (middleware/apiTokenAuth). From beta on the
+  // server answers every caller alike and the flag only decides who sees the
+  // screens. So it stays off, also for early access, until the Privacy Policy
+  // describes connected add-ons: whoever runs one is a new recipient of a
+  // member's data.
   Object.freeze({
     key: 'addOns',
     title: 'Add-ons',

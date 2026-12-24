@@ -17,6 +17,7 @@ import { friendlyError, httpError } from '../utils/friendlyError';
 import ApiTokensSection from '../components/ApiTokensSection';
 import LanguagePicker from '../components/LanguagePicker';
 import AiConnectSection from '../components/AiConnectSection';
+import ConnectedAddOnsSection from '../components/ConnectedAddOnsSection';
 import SelfHostedBridgeSection from '../components/SelfHostedBridgeSection';
 import RegistryAppKeysSection from '../components/RegistryAppKeysSection';
 import BuildAddOnSection from '../components/BuildAddOnSection';
@@ -930,6 +931,8 @@ function Settings() {
         {/* Tokens first: Connect your AI tells you to create one "above" */}
         <ApiTokensSection />
         <AiConnectSection />
+        {/* The add-ons this member has connected (hides itself when there are none) */}
+        <ConnectedAddOnsSection />
         {/* Recent AI activity (self-hides when the ledger is empty) */}
         <McpActivitySection />
         {/* Registry Bridge: on cellarion.app the card issues keys to self-hosters;

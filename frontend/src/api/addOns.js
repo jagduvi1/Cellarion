@@ -1,10 +1,12 @@
 import { JSON_HEADERS } from './apiConstants';
 
-// The add-ons a member has registered (Settings → Build an add-on; backend
-// routes/addOns.js). The four calls that change something take the account
-// password. Their refusals: 403 for a wrong password or an account without one
-// (not 401, which apiFetch treats as an ended session), 400 and 409 with a code
-// (addon_*), 404 for an add-on that is gone, 429.
+// Add-ons (backend routes/addOns.js): first the ones a member has registered
+// (Settings → Build an add-on), below them the ones a member connects.
+//
+// The four calls that change a registered one take the account password. Their
+// refusals: 403 for a wrong password or an account without one (not 401, which
+// apiFetch treats as an ended session), 400 and 409 with a code (addon_*), 404
+// for an add-on that is gone, 429.
 const send = (apiFetch, url, method, body) =>
   apiFetch(url, { method, headers: JSON_HEADERS, body: JSON.stringify(body) });
 
@@ -34,3 +36,23 @@ export const replaceAddOnSecret = (apiFetch, id, { password }) =>
 // DELETE /api/add-ons/:id — also ends the connection of everyone who has it.
 export const removeAddOn = (apiFetch, id, { password }) =>
   send(apiFetch, `/api/add-ons/${id}`, 'DELETE', { password });
+
+// GET /api/add-ons/consent — what the approve screen shows (pages/ConnectAddOn):
+// { addOn: { name, purpose, operator, website, privacyUrl, cost, checked },
+// version, rights, held, returnTo: { host, thisDevice }, blocked }. `rights` are
+// the ones asked for, 'identity' first; `held` the ones the member's connection
+// has already ([] for a new one); `blocked` is null or the body of the refusal
+// an Allow would get. `version` goes back with the Allow (approveOAuthConnection
+// in api/mcp.js). 404 addon_not_found, 400 addon_link_invalid.
+export const getAddOnConsent = (apiFetch, { client_id, redirect_uri, scope }) =>
+  apiFetch(`/api/add-ons/consent?${new URLSearchParams({ client_id, redirect_uri, scope })}`);
+
+// GET /api/add-ons/connected — { connected: [{ clientId, name, operator, website,
+// privacyUrl, rights, connectedAt, lastUsedAt, gone }] }, the newest first. It
+// and the DELETE answer whether or not the add-ons feature is on.
+export const listConnectedAddOns = (apiFetch) => apiFetch('/api/add-ons/connected');
+
+// DELETE /api/add-ons/connected/:clientId — ends the connection at once. Asks no
+// password. 404 addon_not_connected when there is none.
+export const disconnectAddOn = (apiFetch, clientId) =>
+  apiFetch(`/api/add-ons/connected/${encodeURIComponent(clientId)}`, { method: 'DELETE' });

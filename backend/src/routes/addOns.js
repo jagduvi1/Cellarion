@@ -3,21 +3,26 @@ const { requireAuth, requireNonDemo } = require('../middleware/auth');
 const { requireFeatureOpen } = require('../middleware/featureOpen');
 const { passwordConfirmLimiter } = require('../middleware/passwordConfirmLimiter');
 const asyncHandler = require('../utils/asyncHandler');
+const { coerceStringQuery } = require('../utils/validation');
 const { listAddOns, registerAddOn, updateAddOn, replaceSecret, removeAddOn } = require('../services/addOnOps');
+const { consentView, listConnected, disconnect } = require('../services/addOnConnections');
 
-// The add-ons a member builds: registering one and looking after it. Each
-// route is a thin wrapper over services/addOnOps, which holds every rule.
+// Add-ons, from both sides. The add-ons a member builds: registering one and
+// looking after it (services/addOnOps). And the add-ons a member connects to
+// their account: what the approve screen shows, the list in Settings, removing
+// one (services/addOnConnections; allowing one is /api/mcp/oauth/approve). Each
+// route is a thin wrapper over its service, which holds every rule.
 //
 // Signed-in sessions only. No route here is in the API-token allowlist
 // (middleware/apiTokenAuth.js), so no token, an add-on's own key included, can
-// register, read or change an add-on. Not for the public demo: its accounts
-// are thrown away, and an add-on outlives the session that made it.
+// read or change an add-on or a connection. Building and connecting are not for
+// the public demo: its accounts are thrown away, and an add-on outlives the
+// session that made it.
 //
 // Never behind middleware/idempotency: it stores the answers it repeats, and
 // two of these hold a secret.
 
 const router = express.Router();
-router.use(requireFeatureOpen('addOns'), requireAuth, requireNonDemo);
 
 const send = (res, result, okStatus = 200) => {
   if (!result.error) return res.status(okStatus).json(result);
@@ -25,8 +30,33 @@ const send = (res, result, okStatus = 200) => {
   return res.status(status).json({ error: message, ...rest });
 };
 
+// ── Open whatever the state of the feature ──────────────────────────────────
+// A member can always see what they connected, and take it back.
+
+// GET /api/add-ons/connected → { connected }
+router.get('/connected', requireAuth, asyncHandler(async (req, res) => {
+  send(res, await listConnected(req.user.id));
+}));
+
+// DELETE /api/add-ons/connected/:clientId → { message }
+router.delete('/connected/:clientId', requireAuth, asyncHandler(async (req, res) => {
+  send(res, await disconnect({ req }, req.user.id, req.params.clientId));
+}));
+
+// ── Closed while the feature is off ─────────────────────────────────────────
+router.use(requireFeatureOpen('addOns'), requireAuth, requireNonDemo);
+
 // The two answers that can hold a secret stay out of every cache.
 const noStore = (req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); };
+
+// GET /api/add-ons/consent?client_id=&redirect_uri=&scope= → { addOn, version, rights, held, returnTo, blocked }
+router.get('/consent', asyncHandler(async (req, res) => {
+  send(res, await consentView(req.user.id, {
+    clientId: coerceStringQuery(req.query.client_id),
+    redirectUri: coerceStringQuery(req.query.redirect_uri),
+    scope: coerceStringQuery(req.query.scope),
+  }));
+}));
 
 // GET /api/add-ons → { addOns, max, rules: { version } }
 router.get('/', asyncHandler(async (req, res) => {
