@@ -33,14 +33,19 @@ const ownedOut = ({ bottles, onOrder, vintages }) => ({
 
 const ratedOut = ({ ratingScale, vintages }) => ({ rating_scale: ratingScale, vintages });
 
+const wishedOut = ({ onWishlist, vintages }) => ({ on_wishlist: onWishlist, vintages });
+
 // Only what was counted: a cellar the user may only view and a rating given in a
 // review are not, so never "you have none" or "never rated". Nor "you rated it":
 // in a shared cellar somebody else may have (services/wineCheck).
-function summaryOf({ wine, owned, rated, fit }) {
+function summaryOf({ wine, owned, rated, wished, fit }) {
   const parts = [];
   if (owned) parts.push(`${owned.bottles ? `${owned.bottles} bottle(s)` : 'none'} in cellars the user owns or may edit`);
   if (owned?.onOrder) parts.push(`${owned.onOrder} on order`);
   if (rated) parts.push(rated.vintages.length ? `${rated.vintages.length} vintage(s) of it rated there` : 'no bottle of it rated there');
+  // Not "for 2016": another wish for the wine may name no year.
+  const years = wished?.vintages.length ? ` (years named: ${wished.vintages.join(', ')})` : '';
+  if (wished) parts.push(wished.onWishlist ? `on the wishlist${years}` : 'not on the wishlist');
   parts.push(fit.percentile === null ? 'closeness not known' : `closer to the user's wines than ${fit.percentile} % of the registry`);
   const label = wine ? [wine.name, wine.producer].filter(Boolean).join(' — ') : 'Not in the registry';
   return `${label}: ${parts.join(', ')}`;
@@ -48,22 +53,24 @@ function summaryOf({ wine, owned, rated, fit }) {
 
 registerTool({
   name: 'wine_fit',
-  title: 'Does this wine fit me? (owned, rated, close to my wines)',
+  title: 'Does this wine fit me? (owned, rated, on the wishlist, close to my wines)',
   description:
     'How ONE wine fits the user, before they buy or order it: do they have it (in cellars the user owns or may ' +
-    'edit, and on order), how is it rated there, and how close does it lie to the wines they have and have drunk. ' +
-    'Call for "would I like this?", "is this one for me?", "should I buy it?", also for a wine read off a shelf, a ' +
-    'menu or a web page. ' +
+    'edit, and on order), how is it rated there, is it on their wishlist, and how close does it lie to the wines they ' +
+    'have and have drunk. Call for "would I like this?", "is this one for me?", "should I buy it?", "is this one on my ' +
+    'wishlist?", also for a wine read off a shelf, a menu or a web page. ' +
     'Pass wine_id, or describe the wine (name and country, plus producer and whatever else the label says): nothing is ' +
     'created, and no resolve_wine is needed first. When several wines come close the answer is candidates instead: ask ' +
     'the user which one it is and call again with its wine_id. owned and rated are per vintage and never averaged over ' +
     'vintages; in a shared cellar a rating may be somebody else\'s. fit.percentile is closeness, NOT a rating: 90 = ' +
     'closer to the user\'s wines than 90 % of the registry, ' +
     'about 50 = no closer than a wine picked at random. Say it in words, never as points or a predicted rating, and ' +
-    'read rated first: a wine the user rated low can still lie close to their other wines. fit is null when it cannot ' +
-    'be told; fit_missing says why (too_few_wines | type_needed: call again with the type | not_available). For the ' +
-    'bottles themselves use search_bottles, with cellar_id for a shared cellar; one the user may only view is not ' +
-    'counted here.',
+    'read rated first: a wine the user rated low can still lie close to their other wines. wished.vintages are the years ' +
+    'their wishes for it name; empty beside on_wishlist:true means that no single year is known, so say only that it is ' +
+    'on the wishlist. A year that is not among them may still be wished for: list_wishlist has each wish, and the rest ' +
+    'of the list. fit is null when it cannot be told; fit_missing says why (too_few_wines | type_needed: call again with ' +
+    'the type | not_available). For the bottles themselves use search_bottles, with cellar_id for a shared cellar; one ' +
+    'the user may only view is not counted here.',
   scope: 'read',
   annotations: { readOnlyHint: true, openWorldHint: false },
   inputSchema: {
@@ -92,7 +99,7 @@ registerTool({
     const r = await checkWine({ req: ctx.req, userId: ctx.user.id, via: 'mcp' }, asked);
     if (!r.ok) return fail(REFUSAL_CODE[r.status] || 'unavailable', r.body.error);
 
-    const { wine, candidates, owned, rated, fit } = r.data;
+    const { wine, candidates, owned, rated, wished, fit } = r.data;
     if (candidates.length) {
       return ok(`${candidates.length} close candidate(s) — none certain`, {
         candidates: candidates.map((c) => ({ ...wineOut(c.wine), score: c.score })),
@@ -104,10 +111,11 @@ registerTool({
       wine: wine && { ...wineOut(wine), public_url: wine.url },
       owned: owned && ownedOut(owned),
       rated: rated && ratedOut(rated),
+      wished: wished && wishedOut(wished),
       fit: fit.percentile === null ? null : { percentile: fit.percentile },
       fit_missing: fit.missing,
       ...(wine ? {} : {
-        guidance: 'The registry does not know this wine, so owned and rated cannot be told. Check the spelling with the '
+        guidance: 'The registry does not know this wine, so owned, rated and wished cannot be told. Check the spelling with the '
           + 'user, or look for their bottle with search_bottles (status all).',
       }),
     });

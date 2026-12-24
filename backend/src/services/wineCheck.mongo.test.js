@@ -7,8 +7,9 @@
  * a time and that asking changes nothing. The first half is what the answer
  * says of their cellars (never a deleted one or one they may only view, always
  * one they keep together with somebody, never one vintage's bottles or ratings
- * on another), which rests on the stored rows and the
- * queries over them. The second half can only be shown by the whole database:
+ * on another) and of their wishlist (whether that one wine is on it, never what
+ * else a wish says and never somebody else's), which rests on the stored rows
+ * and the queries over them. The second half can only be shown by the whole database:
  * every collection is hashed before and after each kind of question. The
  * matching under it creates wines, taxonomy and photo links for its other
  * callers, so "nothing" is a claim about code that knows how to write. The
@@ -63,6 +64,11 @@ describeWithMongo('the wine check (real MongoDB)', () => {
   const bottle = (cellar, wine, over = {}) => ({
     _id: oid(), user: [BENS, BENS_OTHER].includes(cellar) ? BEN : ANNA, cellar, wineDefinition: wine._id, vintage: '2015', status: 'active', ...over,
   });
+  // As it is stored, with all that must not be told.
+  const wish = (wine, over = {}) => ({
+    _id: oid(), user: ANNA, wineDefinition: wine._id, status: 'wanted', priority: 'high', notes: 'Vineyards of my aunt', shopUrl: 'https://caviste.example/7',
+    createdAt: new Date('2025-03-04'), updatedAt: new Date('2025-03-05'), addOn: 'addon_somebody', ...over,
+  });
 
   beforeAll(async () => {
     await mongoose.connect(URI);
@@ -74,7 +80,8 @@ describeWithMongo('the wine check (real MongoDB)', () => {
     WineDefinition = require('../models/WineDefinition');
     RegistryReadDay = require('../models/RegistryReadDay');
     WineEmbedding = require('../models/WineEmbedding');
-    await Promise.all([WineDefinition, RegistryReadDay, WineEmbedding, Country, Region, Grape].map((model) => model.syncIndexes()));
+    const WishlistItem = require('../models/WishlistItem');
+    await Promise.all([WineDefinition, RegistryReadDay, WineEmbedding, WishlistItem, Country, Region, Grape].map((model) => model.syncIndexes()));
     ({ embedSingle } = require('./embedding'));
     vectorStore = require('./vectorStore');
     ({ checkWine } = require('./wineCheck'));
@@ -95,6 +102,7 @@ describeWithMongo('the wine check (real MongoDB)', () => {
     wines.hisWaiting = await make({ name: 'Cuvée Soleil', producer: 'Domaine Soleil', uncheckedIdentity: true, pendingIdentity: true, createdBy: BEN });
     wines.cider = await make({ name: 'Cidre Brut', producer: 'Ferme Exemple', nonWine: true, type: undefined });
     const others = await Promise.all(Array.from({ length: 6 }, (_, i) => make({ name: `Climat ${'ABCDEF'[i]}`, producer: `Domaine ${'ABCDEF'[i]}` })));
+    [wines.climat] = others;
 
     await db().collection('users').insertMany([
       { _id: ANNA, username: 'anna', email: 'anna@example.invalid', preferences: { ratingScale: '20' } },
@@ -126,6 +134,11 @@ describeWithMongo('the wine check (real MongoDB)', () => {
       bottle(BENS, crais, { vintage: '1999', rating: 5, ratingScale: '5' }),
       bottle(BENS_OTHER, crais, { vintage: '1998', rating: 1, ratingScale: '5' }),
       ...others.map((wine) => bottle(HERS, wine)),
+    ]);
+    // Two wishes of Anna's for one wine, one she has bought since, and one of Ben's, who shares a cellar with her.
+    await db().collection('wishlistitems').insertMany([
+      wish(crais, { vintage: '2018' }), wish(crais, { vintage: '2016' }), wish(crais, { vintage: '2012', status: 'bought', boughtAt: new Date('2025-04-01') }),
+      wish(crais, { vintage: '1998', user: BEN }),
     ]);
     // A photo Anna scanned: the matching ties one to a waiting wine when a caller may name it.
     await db().collection('bottleimages').insertOne({ _id: wines.scan = oid(), uploadedBy: ANNA, kind: 'label-scan', wineDefinition: null });
@@ -196,6 +209,7 @@ describeWithMongo('the wine check (real MongoDB)', () => {
           { vintage: 'Unknown', average: 20, count: 1 },
         ],
       },
+      wished: { onWishlist: true, vintages: ['2016', '2018'] },
       fit: RANK,
     });
     expect((await check({ newWine: KNOWN })).data).toEqual(data); // described, the same answer
@@ -218,12 +232,63 @@ describeWithMongo('the wine check (real MongoDB)', () => {
       wine: { wine_id: String(wines.crais._id), name: 'Les Crais', producer: 'Domaine Exemple', type: 'red', country: 'France', region: 'Burgundy', appellation: 'Fixin', public_url: facts.wine.url },
       owned: { bottles: 7, on_order: 2, vintages: facts.owned.vintages.map(({ onOrder, ...lot }) => ({ ...lot, on_order: onOrder })) },
       rated: { rating_scale: '20', vintages: facts.rated.vintages },
+      wished: { on_wishlist: true, vintages: ['2016', '2018'] },
       fit: { percentile: facts.fit.percentile },
       fit_missing: null,
     });
     expect((await ask(ELSEWHERE)).data.candidates).toEqual([expect.objectContaining({ wine_id: String(wines.crais._id), score: expect.any(Number) })]);
-    expect((await ask({ ...ELSEWHERE, none_of_candidates: true })).data).toMatchObject({ wine: null, owned: null, rated: null, fit: { percentile: expect.any(Number) } });
+    expect((await ask({ ...ELSEWHERE, none_of_candidates: true })).data).toMatchObject({ wine: null, owned: null, rated: null, wished: null, fit: { percentile: expect.any(Number) } });
     expect((await ask({ wine_id: String(oid()) })).error).toEqual({ code: 'not_found', message: 'Wine not found' });
+  });
+
+  describe('the wishlist', () => {
+    afterEach(() => db().collection('wishlistitems').deleteMany({ wineDefinition: wines.climat._id }));
+    const wishedOf = async (rows, user) => {
+      if (rows.length) await db().collection('wishlistitems').insertMany(rows.map((over) => wish(wines.climat, over)));
+      return (await check({ wineDefinition: String(wines.climat._id) }, user)).data.wished;
+    };
+    const NOT_ON_IT = { onWishlist: false, vintages: [] };
+    const NO_YEAR_KNOWN = { onWishlist: true, vintages: [] };
+
+    test('a wine that is not on it, that was only bought, or that only somebody else wishes for', async () => {
+      expect(await wishedOf([])).toEqual(NOT_ON_IT);
+      expect(await wishedOf([{ status: 'bought' }, { status: 'bought', vintage: '2019' }])).toEqual(NOT_ON_IT);
+      // Anna may change the cellar Ben shares with her, and that says nothing of his wishes.
+      expect(await wishedOf([{ user: BEN, vintage: '2019' }])).toEqual(NOT_ON_IT);
+      expect(await wishedOf([], BEN)).toEqual({ onWishlist: true, vintages: ['2019'] });
+    });
+
+    // Left out in the app, emptied there, imported from a file without a vintage, and typed.
+    test.each([undefined, null, '', 'NV', 'nv', 'Unknown', 'for my aunt', '2015 or 2016', '1895'])('a wish with the vintage %j tells no year', async (vintage) => {
+      expect(await wishedOf([vintage === undefined ? {} : { vintage }])).toEqual(NO_YEAR_KNOWN);
+    });
+
+    test('the years of several wishes: each once, in order, and none for the wish without one', async () => {
+      expect(await wishedOf([{ vintage: '2018' }, { vintage: 'NV' }, { vintage: '1999' }, {}, { vintage: '2018' }, { vintage: '2016', status: 'bought' }]))
+        .toEqual({ onWishlist: true, vintages: ['1999', '2018'] });
+    });
+
+    test('is asked anew each time, by a barcode too', async () => {
+      const asked = { label: { barcode: '3012345678902' } };
+      await WineDefinition.updateOne({ _id: wines.climat._id }, { $set: { barcodes: [{ code: asked.label.barcode, source: 'members' }] } });
+      try {
+        expect((await check(asked)).data).toMatchObject({ wine: { name: 'Climat A' }, wished: NOT_ON_IT, read: { by: 'barcode' } });
+        await wishedOf([{ vintage: '2020' }]);
+        expect((await check(asked)).data.wished).toEqual({ onWishlist: true, vintages: ['2020'] });
+      } finally {
+        await WineDefinition.updateOne({ _id: wines.climat._id }, { $unset: { barcodes: 1 } });
+      }
+    });
+
+    test('nothing else of a wish is in any answer, and nothing of one for a wine that only comes close', async () => {
+      for (const asked of [{ wineDefinition: String(wines.crais._id) }, { newWine: ELSEWHERE }, { newWine: NEW }, { label: { lines: LES_CRAIS } }, { label: { lines: CRAIS_CHENES } }]) {
+        const { data } = await check(asked);
+        expect([asked, data.wished]).toEqual([asked, data.wine ? { onWishlist: true, vintages: ['2016', '2018'] } : null]);
+        const said = JSON.stringify(data);
+        expect(said).not.toMatch(/aunt|caviste|addon_|"high"|2025-0|wanted|bought/);
+        for (const { wine } of data.candidates) expect(Object.keys(wine)).toEqual(WINE_KEYS);
+      }
+    });
   });
 
   test('a wine the member has nothing of is owned zero times, not unknown', async () => {
@@ -235,17 +300,17 @@ describeWithMongo('the wine check (real MongoDB)', () => {
 
   test('several come close: candidates and nothing about the member; none of them: not known, with the fit of its label', async () => {
     const close = await check({ newWine: ELSEWHERE });
-    expect(close.data).toEqual({ wine: null, candidates: [{ wine: expect.any(Object), score: expect.any(Number) }], owned: null, rated: null, fit: null });
+    expect(close.data).toEqual({ wine: null, candidates: [{ wine: expect.any(Object), score: expect.any(Number) }], owned: null, rated: null, wished: null, fit: null });
     expect(Object.keys(close.data.candidates[0].wine)).toEqual(WINE_KEYS);
     expect(embedSingle).not.toHaveBeenCalled();
 
     const none = await check({ newWine: { ...ELSEWHERE, confirmCreate: true } });
-    expect(none.data).toEqual({ wine: null, candidates: [], owned: null, rated: null, fit: RANK });
+    expect(none.data).toEqual({ wine: null, candidates: [], owned: null, rated: null, wished: null, fit: RANK });
   });
 
   test('a label is compared in the words of the registry', async () => {
     const { data } = await check({ newWine: { ...NEW, country: 'Frankreich', region: ' Burgundy ', grapes: ['Spätburgunder'] } });
-    expect(data).toEqual({ wine: null, candidates: [], owned: null, rated: null, fit: RANK });
+    expect(data).toEqual({ wine: null, candidates: [], owned: null, rated: null, wished: null, fit: RANK });
     expect(embedSingle.mock.calls[0][0]).toBe(
       'Name: Clos Inconnu\nProducer: Domaine Nouveau\nType: red\nVintage: NV\nRegion: Burgundy\nCountry: France\nGrapes: Pinot Noir');
   });
@@ -287,12 +352,12 @@ describeWithMongo('the wine check (real MongoDB)', () => {
   });
 
   describe('a label', () => {
-    const FIVE_AND_READ = ['wine', 'candidates', 'owned', 'rated', 'fit', 'read'];
+    const SIX_AND_READ = ['wine', 'candidates', 'owned', 'rated', 'wished', 'fit', 'read'];
 
     test('sure: the facts of the wine as by its id, the others beside it, and what was read', async () => {
       const { data } = await check({ label: { lines: LES_CRAIS } });
       const { data: byId } = await check({ wineDefinition: String(wines.crais._id) });
-      expect(Object.keys(data)).toEqual(FIVE_AND_READ);
+      expect(Object.keys(data)).toEqual(SIX_AND_READ);
       expect(data).toEqual({ ...byId, candidates: expect.any(Array), read: { by: 'text', vintage: '2015' } });
       expect(data.candidates.map((c) => c.wine.name)).not.toContain('Les Crais');
       expect(embedSingle).not.toHaveBeenCalled();
@@ -300,13 +365,13 @@ describeWithMongo('the wine check (real MongoDB)', () => {
 
     test('not sure: wines to choose from and nothing about the member; nothing close: neither, and no fit', async () => {
       const unsure = await check({ label: { lines: CRAIS_CHENES } });
-      expect(Object.keys(unsure.data)).toEqual(FIVE_AND_READ);
-      expect(unsure.data).toMatchObject({ wine: null, owned: null, rated: null, fit: null, read: { by: 'text', vintage: '2015' } });
+      expect(Object.keys(unsure.data)).toEqual(SIX_AND_READ);
+      expect(unsure.data).toMatchObject({ wine: null, owned: null, rated: null, wished: null, fit: null, read: { by: 'text', vintage: '2015' } });
       const [{ wine, score, ...more }] = unsure.data.candidates;
       expect([wine.name, Object.keys(wine), score, more]).toEqual(['Les Crais', WINE_KEYS, expect.any(Number), {}]);
 
       const unknown = await check({ label: { lines: ['Zwyxig Riesling', 'Weingut Beispiel'], barcode: '3010000000099' } });
-      expect(unknown).toEqual({ ok: true, data: { wine: null, candidates: [], owned: null, rated: null, fit: null, read: { by: 'text', vintage: null } } });
+      expect(unknown).toEqual({ ok: true, data: { wine: null, candidates: [], owned: null, rated: null, wished: null, fit: null, read: { by: 'text', vintage: null } } });
       expect(embedSingle).not.toHaveBeenCalled();
     });
 
@@ -425,7 +490,7 @@ describeWithMongo('the wine check (real MongoDB)', () => {
       { label: { lines: 'ZWYXIG' } },
     ];
     const before = await fingerprint();
-    expect(Object.keys(before)).toEqual(expect.arrayContaining(['bottles', 'bottleimages', 'cellars', 'users', 'winedefinitions', 'wineembeddings']));
+    expect(Object.keys(before)).toEqual(expect.arrayContaining(['bottles', 'bottleimages', 'cellars', 'users', 'winedefinitions', 'wineembeddings', 'wishlistitems']));
     for (const asked of questions) {
       await check(asked);
       await new Promise((resolve) => { setTimeout(resolve, 100); }); // a write nobody waits for

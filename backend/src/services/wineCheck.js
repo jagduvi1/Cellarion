@@ -1,8 +1,9 @@
 /**
- * One wine asked about by one member: do they have it, how is it rated, and
- * how well does it fit them. The body behind POST /api/wines/check, which an
- * add-on with the right wine_match calls, and behind the MCP tool wine_fit, so
- * that an add-on and an assistant are told the same facts.
+ * One wine asked about by one member: do they have it, how is it rated, is it on
+ * their wishlist, and how well does it fit them. The body behind POST
+ * /api/wines/check, which an add-on with the right wine_match calls, and behind
+ * the MCP tool wine_fit, so that an add-on and an assistant are told the same
+ * facts.
  *
  * An add-on can name the wine in a third way, by what a phone read off its label
  * (services/labelWineMatch); the MCP tool has no such way, because an assistant
@@ -22,6 +23,11 @@
  * (services/drunkRatings has the rule): the rating of a 2015 says nothing about
  * the 2020. A rating in a review is not counted, as the statistics and the
  * rating filters do not count it either.
+ *
+ * Of the wishlist only this is told: whether the one wine is wished for, and for
+ * which years. Never the rest of the list, and never what else a wish holds (a
+ * note, a priority, a shop link, a date). It is the member's own list: sharing a
+ * cellar shares no wishes.
  */
 const { NOT_IN_CELLAR_STATUSES, ORDERED_STATUS } = require('../config/constants');
 const { errorBody } = require('../config/errorCodes');
@@ -29,12 +35,13 @@ const Bottle = require('../models/Bottle');
 const Cellar = require('../models/Cellar');
 const Country = require('../models/Country');
 const User = require('../models/User');
+const WishlistItem = require('../models/WishlistItem');
 const { editableCellars } = require('../utils/cellarAccess');
 const {
   normalizeString, resolveCountryName, resolveGrapeName, isRecognizedCountry, isUnknownName,
 } = require('../utils/normalize');
 const { bottleRating, fromNormalized } = require('../utils/ratingUtils');
-const { isValidId } = require('../utils/validation');
+const { isValidId, parseAndValidateVintage } = require('../utils/validation');
 const {
   apiNewWine, apiWineIdentity, apiCandidates, publicWineUrl, apiWinesWaitForCheck, registryWineIds,
 } = require('./apiNewWines');
@@ -158,6 +165,24 @@ async function bottleFacts(userId, wineId) {
   return { owned: ownedOf(bottles), rated: ratedOf(bottles, user?.preferences?.ratingScale || '5') };
 }
 
+/**
+ * The year a wish names, or null. `NV` names none: a row of a file without a
+ * vintage is imported as `NV` (routes/import), so it can stand for any year.
+ * `Unknown` names none either. The wishlist keeps whatever was typed in the
+ * field, so what is not a plain year from 1900 on is not told.
+ */
+function wishedYear(vintage) {
+  const { ok, value } = parseAndValidateVintage(vintage);
+  return ok && !['NV', 'Unknown'].includes(value) ? value : null;
+}
+
+/** Whether the wine is on the member's wishlist, and the years wished for. Read anew for every question. */
+async function wishedOf(userId, wineId) {
+  const wishes = await WishlistItem.find({ user: userId, wineDefinition: wineId, status: 'wanted' }).select('vintage').lean();
+  const years = new Set(wishes.map((wish) => wishedYear(wish.vintage)).filter(Boolean));
+  return { onWishlist: wishes.length > 0, vintages: [...years].sort() };
+}
+
 // A drink that is not wine is kept out of every comparison.
 const fitOf = (userId, wine) => (wine.nonWine === true ? { percentile: null, missing: 'not_available' } : fitFor(userId, wine));
 
@@ -170,25 +195,25 @@ const fitOf = (userId, wine) => (wine.nonWine === true ? { percentile: null, mis
  *   exactly one: an id, the documented NewWine, or what a phone read off a label
  *   ({ lines?: string[], barcode?: string })
  * @returns {Promise<{ ok: true, data: object } | { ok: false, status: number, body: object }>}
- *   `data` always has the same five keys: wine and candidates (neither when the
- *   registry does not know the wine), owned and rated (null without a wine: the
- *   bottle may lie under another spelling), and fit. For a label it has `read`
- *   too, candidates can stand beside a wine, as the others it could have been,
- *   and a wine that is not known has no fit: which line is its name and which
- *   its producer is not told.
+ *   `data` always has the same six keys: wine and candidates (neither when the
+ *   registry does not know the wine), owned, rated and wished (null without a
+ *   wine: the bottle or the wish may lie under another spelling), and fit. For a
+ *   label it has `read` too, candidates can stand beside a wine, as the others it
+ *   could have been, and a wine that is not known has no fit: which line is its
+ *   name and which its producer is not told.
  */
 async function checkWine({ req, userId }, { wineDefinition, newWine, label } = {}) {
   const { refusal, wine, candidates = [], described, read } = await findWine({ wineDefinition, newWine, label }, req, userId);
   if (refusal) return { ok: false, ...refusal };
 
-  const nothing = { wine: null, candidates: [], owned: null, rated: null, fit: null };
+  const nothing = { wine: null, candidates: [], owned: null, rated: null, wished: null, fit: null };
   if (described) return { ok: true, data: { ...nothing, fit: await fitFor(userId, described) } };
 
   await recordRead(readerFor(req), registryWineIds([...(wine ? [wine] : []), ...candidates.map((c) => c.wine)]));
   const data = { ...nothing, candidates: apiCandidates(candidates), ...(read ? { read } : {}) };
   if (!wine) return { ok: true, data };
-  const [facts, fit] = await Promise.all([bottleFacts(userId, wine._id), fitOf(userId, wine)]);
-  return { ok: true, data: { ...data, wine: { ...apiWineIdentity(wine), url: publicWineUrl(wine) }, ...facts, fit } };
+  const [facts, wished, fit] = await Promise.all([bottleFacts(userId, wine._id), wishedOf(userId, wine._id), fitOf(userId, wine)]);
+  return { ok: true, data: { ...data, wine: { ...apiWineIdentity(wine), url: publicWineUrl(wine) }, ...facts, wished, fit } };
 }
 
 module.exports = { checkWine };

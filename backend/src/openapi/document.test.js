@@ -256,6 +256,18 @@ describe('add-ons', () => {
     for (const [name, { value }] of Object.entries(examples)) expect([name, 'read' in value]).toEqual([name, name === 'label']);
   });
 
+  test('the wishlist: the add tells nothing of it and says which call does, and the check says what an empty list of years means', () => {
+    const { AddWishResponse, WineCheck, WishedWine } = build('beta').components.schemas;
+    for (const text of [operations('beta').addToWishlist.op.description, AddWishResponse.properties.onWishlist.description]) expect(text).toMatch(/`wished`.*`wine_match`/);
+    expect(operations('beta').checkWine.op.description).toMatch(/whether it is on their wishlist \(`wished`\)/);
+    expect(build('beta').components.securitySchemes.addOn.flows.authorizationCode.scopes.wine_match).toMatch(/whether it is on their wishlist/);
+    expect(WineCheck.properties.wished.oneOf).toEqual([{ type: 'null' }, { $ref: '#/components/schemas/WishedWine' }]);
+    // By hand: another key would tell more of a wish than the member has allowed.
+    expect([Object.keys(WishedWine.properties), WishedWine.required]).toEqual([['onWishlist', 'vintages'], ['onWishlist', 'vintages']]);
+    expect(WishedWine.properties.vintages.description).toMatch(/An empty list beside `onWishlist: true` means that the wish names no year, or something that is not one year.+: say only that the wine is on the wishlist/);
+    expect(WishedWine.properties.vintages.description).toMatch(/`NV` and `Unknown` are no year here/);
+  });
+
   // On such a server it is neither the wine nor the moment, and asking again never helps.
   test('a missing closeness is explained for a server with few members too', () => {
     const { missing } = build('beta').components.schemas.WineFit.properties;

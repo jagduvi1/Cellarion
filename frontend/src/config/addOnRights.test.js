@@ -1,5 +1,7 @@
 import { createRequire } from 'node:module';
+import de from '../locales/de/translation.json';
 import en from '../locales/en/translation.json';
+import fr from '../locales/fr/translation.json';
 import { ADD_ON_RIGHTS, BASE_RIGHT, addOnFieldLabel, addOnRightText, hostOf } from './addOnRights';
 
 // createRequire loads the backend's CommonJS outside Vite's transform pipeline.
@@ -17,6 +19,13 @@ test.each(ADD_ON_RIGHTS)('%s says in the English file what it allows and what it
   expect(label).toMatch(/\S/);
   expect(hint).toMatch(/\S/);
 });
+
+// A check tells it (backend services/wineCheck), so the member has to read it before they allow the right.
+test.each([['en', en, /whether it is on your wishlist/], ['fr', fr, /liste d'envies/], ['de', de, /Wunschliste/]])(
+  'asking about one wine names the wishlist in %s', (_language, texts, words) => {
+    expect(texts.addOns.rights.wine_match.label).toMatch(words);
+  },
+);
 
 test('a right this build does not know shows its bare name', () => {
   expect(addOnRightText(t, 'something_new')).toEqual({ label: 'something_new', hint: '' });

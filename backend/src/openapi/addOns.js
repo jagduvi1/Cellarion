@@ -22,7 +22,7 @@ const RIGHTS = Object.freeze({
   identity: 'Who the add-on acts for: user name, language, currency and rating scale. Every add-on has it.',
   wishlist_add: 'Put a wine on the member\'s wishlist.',
   bottles_add: 'Add a bottle to a cellar the member owns or may edit, and read the names of those cellars.',
-  wine_match: 'Ask about one wine at a time: how many bottles of it the member has, how it is rated, and how well it fits their taste.',
+  wine_match: 'Ask about one wine at a time: how many bottles of it the member has, how it is rated, how well it fits their taste, and whether it is on their wishlist.',
 });
 
 const EXPERIMENTAL = '**Experimental:** add-ons are in early access, so this operation may change without the six months\' notice (see *Experimental operations*).';
@@ -97,7 +97,7 @@ function schemasOf({ ref, OBJECT_ID, RATING_SCALE, candidate }) {
       type: 'object',
       required: ['onWishlist', 'vintage', 'wine'],
       properties: {
-        onWishlist: { type: 'boolean', const: true, description: 'The wine is on the wishlist now. Whether it was there before is not said.' },
+        onWishlist: { type: 'boolean', const: true, description: 'The wine is on the wishlist now. Whether it was there before is not said here. A wine check tells it (`wished`), for an add-on with the right `wine_match`.' },
         vintage: { type: ['string', 'null'], description: 'The vintage of the wish, or null for any vintage.' },
         wine: ref('AddedWine'),
       },
@@ -129,13 +129,14 @@ function schemasOf({ ref, OBJECT_ID, RATING_SCALE, candidate }) {
     },
     WineCheck: {
       type: 'object',
-      required: ['wine', 'candidates', 'owned', 'rated', 'fit'],
+      required: ['wine', 'candidates', 'owned', 'rated', 'wished', 'fit'],
       description: 'Every answer has these keys, and new ones may be added. Read each key by itself, and do not conclude from one what another holds: use `wine` when it is there, show `candidates` when there are any, and take a null as "not known".',
       properties: {
         wine: { oneOf: orNull('CheckedWine'), description: 'The wine in the registry. Null when it is not clear which one you mean, or when the registry does not have it.' },
         candidates: { type: 'array', items: candidate, description: 'Wines of the registry that come close, the best first. Empty when there are none. After a `label` there are up to five, and they can stand beside a `wine`: they are then the others it could have been. When little but the producer could be read, they can be other wines of that producer, or of one with a similar name. There `score` says how much of the wine\'s name, producer and appellation was on the label. A better match can have a lower one, and a wrong wine can have 1, such as the plain wine when the label is that of its Riserva. So keep the order.' },
         owned: { oneOf: orNull('OwnedBottles'), description: 'The member\'s bottles of the wine. Null when the answer names no `wine`: they were not looked for, because they may be there under another spelling.' },
         rated: { oneOf: orNull('BottleRatings'), description: 'How the member\'s bottles of the wine are rated. Null when the answer names no `wine`.' },
+        wished: { oneOf: orNull('WishedWine'), description: 'Whether the wine is on the member\'s wishlist. Null when the answer names no `wine`: it was not looked for.' },
         fit: { oneOf: orNull('WineFit'), description: 'How close the wine is to the wines the member chooses. Null when nothing was compared, such as while the member has to choose between `candidates`, or when the registry does not have the wine of a `label`.' },
         read: {
           type: 'object',
@@ -191,6 +192,19 @@ function schemasOf({ ref, OBJECT_ID, RATING_SCALE, candidate }) {
         },
       },
     },
+    WishedWine: {
+      type: 'object',
+      required: ['onWishlist', 'vintages'],
+      description: 'From the member\'s own wishlist, also when they share a cellar with somebody. A wine they have marked as bought is not on it. Nothing else of the wish is told, and nothing of the rest of the list.',
+      properties: {
+        onWishlist: { type: 'boolean' },
+        vintages: {
+          type: 'array',
+          items: { type: 'string', examples: ['2016'] },
+          description: 'The years they wish for, the oldest first. Only plain years from 1900 on are told. An empty list beside `onWishlist: true` means that the wish names no year, or something that is not one year, such as `2015 or 2016`: say only that the wine is on the wishlist. `NV` and `Unknown` are no year here, because a wish that was imported without a vintage is kept as `NV`. A wish that adds no year can stand beside one that does. So when the list does not have the year of the bottle, do not say that it is the wrong one.',
+        },
+      },
+    },
     WineFit: {
       type: 'object',
       required: ['percentile', 'missing'],
@@ -235,7 +249,7 @@ function pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine }) {
   const [{ wine: identity }] = candidates;
 
   // One example of each answer, under the name the reference shows it by.
-  const nothing = { wine: null, candidates: [], owned: null, rated: null, fit: null };
+  const nothing = { wine: null, candidates: [], owned: null, rated: null, wished: null, fit: null };
   const checked = ok('What is known about the wine and this member.', ref('WineCheck'), undefined, noStore);
   checked.content = {
     'application/json': {
@@ -248,6 +262,7 @@ function pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine }) {
             candidates: [],
             owned: { bottles: 3, onOrder: 1, vintages: [{ vintage: '2015', bottles: 3, onOrder: 0 }, { vintage: '2018', bottles: 0, onOrder: 1 }] },
             rated: { ratingScale: '5', vintages: [{ vintage: '2012', average: 4.2, count: 2 }] },
+            wished: { onWishlist: false, vintages: [] },
             fit: { percentile: 85, missing: null },
           },
         },
@@ -259,6 +274,7 @@ function pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine }) {
             candidates: [{ wine: { ...identity, _id: ID.wine2, name: 'Les Tours d\'Exemple', image: null }, score: 0.61 }],
             owned: { bottles: 0, onOrder: 0, vintages: [] },
             rated: { ratingScale: '5', vintages: [] },
+            wished: { onWishlist: true, vintages: ['2016'] },
             fit: { percentile: 85, missing: null },
             read: { by: 'text', vintage: '2016' },
           },
@@ -305,7 +321,7 @@ function pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine }) {
         summary: 'Put a wine on the member\'s wishlist',
         description: text(
           'Adds one wine to the wishlist. Name it by its id or describe it, as in `POST /api/bottles`: when several wines come close the answer is `200` with `candidates` and nothing is added, and a wine the registry does not have is created, within a daily allowance.',
-          'An add-on cannot see the wishlist. When the wine is on it already, for the same vintage, nothing is changed and the answer is the same `201`: it does not tell you.',
+          'This right does not show you the wishlist. When the wine is on it already, for the same vintage, nothing is changed and the answer is the same `201`: it does not tell you. For one wine at a time a wine check can tell you (`wished` in `POST /api/wines/check`), with the right `wine_match`.',
           'Send an `Idempotency-Key`, new for each wish, so that a retry after a lost answer is safe.',
         ),
         security: right('wishlist_add'),
@@ -331,7 +347,7 @@ function pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine }) {
         tags: ['Add-ons'],
         summary: 'Ask about one wine for the member',
         description: text(
-          'How many bottles of a wine the member has (`owned`), how it is rated (`rated`), and how close it is to the wines they choose (`fit`). It only reads: nothing is created or changed, it takes no `Idempotency-Key`, and it does not count against the write limit.',
+          'How many bottles of a wine the member has (`owned`), how it is rated (`rated`), whether it is on their wishlist (`wished`), and how close it is to the wines they choose (`fit`). It only reads: nothing is created or changed, it takes no `Idempotency-Key`, and it does not count against the write limit.',
           [
             'Name the wine with `wineDefinition`, describe it with `newWine`, the same object you would add it with, or send what your app read off its label as `label`. A description leads to one of these:',
             '',

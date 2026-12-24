@@ -814,11 +814,11 @@ router.post('/scan-label-back', requireAuth, aiBurstLimiter, asyncHandler(async 
 }));
 
 // POST /api/wines/check { wineDefinition | newWine | label } — one question
-// about one wine: how many bottles of it the member has, how it is rated, and
-// how well it fits their taste (services/wineCheck, which the MCP twin asks
-// too, though never with a label). Only for an add-on's key with the right
-// `wine_match`. A read that uses POST for its body: nothing is created, and
-// app.js does not count it as a write.
+// about one wine: how many bottles of it the member has, how it is rated,
+// whether it is on their wishlist, and how well it fits their taste
+// (services/wineCheck, which the MCP twin asks too, though never with a label).
+// Only for an add-on's key with the right `wine_match`. A read that uses POST
+// for its body: nothing is created, and app.js does not count it as a write.
 // Counted before it is answered, whatever the answer is (services/addOnUsage).
 router.post('/check', addOnCall, asyncHandler(async (req, res) => {
   const { refusal } = await takeOne(req, 'checks');
