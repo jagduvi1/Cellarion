@@ -5,6 +5,7 @@ import { createJournalEntry, updateJournalEntry } from '../api/journal';
 import { searchFriends } from '../api/recommendations';
 import Modal from './Modal';
 import WinePicker from './WinePicker';
+import GridSummary from './tastings/GridSummary';
 import './JournalEntryForm.css';
 
 const OCCASIONS = ['dinner', 'tasting', 'celebration', 'casual', 'gift', 'travel', 'other'];
@@ -17,6 +18,24 @@ const EMPTY_PAIRING = { dish: '', bottle: null, wine: null, wineName: '', notes:
 // row's picker — and the wine it shows — to the row below it.
 let pairingSeq = 0;
 const withKey = (p) => ({ ...p, _key: p._key || p._id || `p${++pairingSeq}` });
+
+// A saved row has its wine and its bottle in full, one picked here their ids.
+const idOf = (ref) => (ref && (ref._id || ref)) || null;
+const wineOf = (p) => idOf(p.wine) || idOf(p.bottle?.wineDefinition);
+const vintageOf = (p) => p.bottle?.vintage || p.vintage || '';
+
+/**
+ * Is this row about the wine it was saved with? A tasting grid says what that
+ * wine was like in that glass, so it does not go over to another one, nor to
+ * another vintage. A name that is typed leaves the row without a reference
+ * (WinePicker): where there was one it is another wine, unless it is the old name
+ * again; where there was none it is the same wine with its name put right.
+ */
+function isSameWine(row, saved) {
+  const [now, before] = [wineOf(row), wineOf(saved)];
+  if (now) return now === before && (!vintageOf(row) || !vintageOf(saved) || vintageOf(row) === vintageOf(saved));
+  return row.wineName === saved.wineName || (!before && Boolean(row.wineName.trim()));
+}
 
 export default function JournalEntryForm({ existing, onClose, onSaved, prefilledBottle }) {
   const { t } = useTranslation();
@@ -85,6 +104,12 @@ export default function JournalEntryForm({ existing, onClose, onSaved, prefilled
     setPairings(prev => prev.filter((_, i) => i !== idx));
   };
 
+  // Not edited here: the grid a tasting's notes were saved with, for as long as the row is about that wine.
+  const gridOf = (p) => {
+    const saved = existing?.pairings?.find((one) => one._id && one._id === p._id);
+    return saved?.grid && isSameWine(p, saved) ? saved.grid : null;
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError(null);
@@ -108,7 +133,8 @@ export default function JournalEntryForm({ existing, onClose, onSaved, prefilled
           wine: p.wine,
           wineName: p.wineName,
           vintage: p.vintage || '',
-          notes: p.notes
+          notes: p.notes,
+          grid: gridOf(p)
         }))
       };
 
@@ -231,6 +257,7 @@ export default function JournalEntryForm({ existing, onClose, onSaved, prefilled
                 rows={2}
                 maxLength={500}
               />
+              <GridSummary grid={gridOf(p)} />
             </div>
           ))}
           <button type="button" className="btn btn-small btn-secondary" onClick={addPairing}>

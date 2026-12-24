@@ -65,6 +65,37 @@ const asksForPrice = (guessFields) => (guessFields || []).some((f) => f.field ==
  */
 const showsPrices = (tasting) => Boolean(tasting.showPrices) || asksForPrice(tasting.guessFields);
 
+// What a taster may be asked to assess about a glass, in the order the senses
+// meet a wine: two lines in their own words, then seven levels on five steps
+// (services/tastingGrid).
+const GRID_FIELDS = Object.freeze(['appearance', 'nose', 'sweetness', 'acidity', 'tannin', 'alcohol', 'body', 'intensity', 'finish']);
+const GRID_TEXTS = Object.freeze(['appearance', 'nose']);
+const GRID_LEVELS = Object.freeze(GRID_FIELDS.filter((field) => !GRID_TEXTS.includes(field)));
+// The names of the steps of the levels a registry profile does not have;
+// config/profileLevels names the steps of the other four.
+const GRID_STEPS = Object.freeze({
+  alcohol: Object.freeze(['low', 'medium-', 'medium', 'medium+', 'high']),
+  intensity: Object.freeze(['low', 'medium-', 'medium', 'medium+', 'high']),
+  finish: Object.freeze(['short', 'medium-', 'medium', 'medium+', 'long']),
+});
+// "How you compare" says something of a field from this many wines on: one is
+// a difference, not a habit.
+const CALIBRATION_MIN_WINES = 3;
+
+// Whether the tasters name the flavours of each wine (services/tastingFlavours).
+//   off   they do not
+//   free  each gives a glass up to LIMITS.flavours words of their own
+const FLAVOUR_MODES = Object.freeze(['off', 'free']);
+/** Do the tasters of this tasting name flavours? One without the setting does not ask. */
+const asksForFlavours = (tasting) => (tasting.flavourMode || 'off') !== 'off';
+// The words offered while a taster types: the flavours of the registry's tasting
+// profiles that at least `minWines` wines share, the `max` most used, read once in
+// `keepMs` and again after `retryMs` where that failed (services/tastingVocabulary).
+const FLAVOUR_WORDS = Object.freeze({ max: 400, minWines: 3, keepMs: 24 * 60 * 60 * 1000, retryMs: 10 * 60 * 1000 });
+// What is the group's word: one that at least `minTasters` chose. `shown` of them
+// go out with a wine, and `kept` stay with a closed tasting.
+const FLAVOUR_GROUP = Object.freeze({ minTasters: 2, shown: 12, kept: 40 });
+
 const STATUSES = Object.freeze(['planned', 'running', 'revealed', 'closed']);
 const ROLES = Object.freeze(['host', 'helper', 'taster']);
 // Where a person stands: invited and still to answer; seated; no to the
@@ -130,6 +161,12 @@ const LIMITS = Object.freeze({
   // Reports on one write-up that wait for a moderator. More of them say nothing
   // new, and anybody who holds the link can send one.
   writeupReports: 20,
+  // The two lines of a tasting grid.
+  gridAppearance: 80,
+  gridNose: 160,
+  // Flavour words one taster gives one glass, and how long one may be (utils/flavourText).
+  flavours: 8,
+  flavourText: 40,
 });
 
 // An invitation to a group that nobody answered, or that was declined, is kept
@@ -169,6 +206,18 @@ const GROUP = Object.freeze({
 const COPIED_SETTINGS = Object.freeze([
   'mode', 'keyHolder', 'bring', 'method', 'scale', 'ownScale', 'revealStep', 'guessFields', 'currency', 'showPrices',
 ]);
+
+/** How long each line of a grid may be. */
+const GRID_TEXT_MAX = Object.freeze({ appearance: LIMITS.gridAppearance, nose: LIMITS.gridNose });
+
+/**
+ * The fields of one filled-in grid as a Mongoose schema takes them: a taster's
+ * entry (models/Tasting) and the journal pairing it is saved into
+ * (models/JournalEntry) hold the same thing.
+ */
+const gridFieldDefs = () => Object.fromEntries(GRID_FIELDS.map((field) => [field, GRID_TEXTS.includes(field)
+  ? { type: String, trim: true, maxlength: GRID_TEXT_MAX[field], default: '' }
+  : { type: Number, min: 1, max: 5, default: null }]));
 
 // A guest is a person without an account: only their row (models/Tasting) and
 // their entries, deleted this many days after the tasting closed.
@@ -246,6 +295,7 @@ const byLetter = (a, b) => (a.letter.length - b.letter.length) || a.letter.local
 
 module.exports = {
   MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, keyHoldersFor, needsHelper, SCALES, METHODS, isRanked, REVEAL_STEPS, STATUSES, ROLES, TASTER_STATES,
-  GUESS_FIELDS, GUESS_POINTS, asksForPrice, showsPrices, LIMITS, GROUP, GROUP_INVITE_RETENTION_DAYS, COPIED_SETTINGS, GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS,
+  GUESS_FIELDS, GUESS_POINTS, asksForPrice, showsPrices, GRID_FIELDS, GRID_TEXTS, GRID_LEVELS, GRID_STEPS, GRID_TEXT_MAX, CALIBRATION_MIN_WINES, gridFieldDefs,
+  FLAVOUR_MODES, asksForFlavours, FLAVOUR_WORDS, FLAVOUR_GROUP, LIMITS, GROUP, GROUP_INVITE_RETENTION_DAYS, COPIED_SETTINGS, GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS,
   SEAT_NOTICE_AFTER_MS, WRITEUP_REPORT_RETENTION_DAYS, WRITEUP_REPORTS, RATE, letterAt, byLetter,
 };

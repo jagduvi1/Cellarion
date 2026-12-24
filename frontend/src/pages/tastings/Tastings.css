@@ -331,6 +331,13 @@
   color: var(--status-neutral-text);
 }
 
+/* A sentence, not a word: it breaks where a phone has no room for it on one line. */
+.tasting-tag--faulty {
+  background: var(--status-waiting-bg);
+  color: var(--status-waiting-text);
+  white-space: normal;
+}
+
 .tasting-leave {
   margin: 2rem 0 0;
   text-align: center;
@@ -403,6 +410,11 @@
   min-width: 0;
 }
 
+/* The focus comes here with a glass that has no field to take it, so that its letter is read out. */
+.tasting-glass-title:focus {
+  outline: none;
+}
+
 .tasting-glass-letter {
   font-family: var(--font-heading);
   font-weight: 600;
@@ -425,6 +437,11 @@
 .tasting-glass-wine--hidden {
   font: var(--text-meta);
   color: var(--color-text-muted);
+}
+
+.tasting-glass-faulty {
+  margin: -0.5rem 0 1rem;
+  text-align: center;
 }
 
 .tasting-glass-entry,
@@ -909,6 +926,10 @@
   height: 1rem;
   margin-left: -1px;
   background: var(--color-text);
+}
+
+.tasting-ranked-faulty {
+  margin: 0.35rem 0 0;
 }
 
 .tasting-ranked-mine {
@@ -1669,6 +1690,12 @@
   width: 100%;
 }
 
+/* What stands in it is no flavour, and was not taken. */
+.tasting-pick .input[aria-invalid="true"] {
+  border-color: var(--color-danger);
+  background: var(--color-danger-bg);
+}
+
 .tasting-pick-found {
   position: absolute;
   z-index: 5;
@@ -1691,6 +1718,7 @@
   padding: 0.4rem 0.75rem;
   color: var(--color-text);
   font: var(--text-body);
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 
@@ -1800,6 +1828,13 @@
   margin: 0.75rem 0 0;
 }
 
+/* A switch for each glass, side by side: a flight of ten would else fill the screen. */
+.tasting-faulty {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+}
+
 /* In the setup what follows the guessing is no part of it. */
 .tasting-guess-setup ~ .tasting-prices,
 .tasting-guess-setup ~ .tasting-choice {
@@ -1852,6 +1887,117 @@
 .tasting-ranked-guess {
   grid-column: 1 / -1;
   color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* ── Flavours ─────────────────────────────────────────────────────────── */
+
+.tasting-flavours {
+  margin: 0.75rem 0 0;
+}
+
+.tasting-flavours > * + * {
+  margin-top: 0.5rem;
+}
+
+.tasting-flavours-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0;
+  font: var(--text-ui);
+}
+
+.tasting-flavours-count {
+  margin-left: auto;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Beside a grid it is set off like the grid's other neighbours. */
+.tasting-grid + .tasting-flavours {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-border-light);
+}
+
+/* A field of its own on a card of one field at a time, and on somebody's sheet. */
+.tasting-grid-card .tasting-flavours,
+legend + .tasting-flavours {
+  margin-top: 0;
+}
+
+.tasting-flavours + .tasting-facts,
+.tasting-flavours + .tasting-field {
+  margin-top: 0.75rem;
+}
+
+/* A word of forty letters is wider than a phone: it breaks where the row ends. */
+.tasting-flavours .tasting-chosen li,
+.tasting-flavours .tasting-chip,
+.tasting-flavour {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.tasting-flavours-mine,
+.tasting-flavours-told dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
+}
+
+.tasting-flavours-mine {
+  justify-content: center;
+}
+
+.tasting-flavour svg {
+  margin-right: 0.2rem;
+  vertical-align: -0.15em;
+}
+
+/* One the reader chose too. */
+.tasting-flavour--mine {
+  background: var(--color-primary);
+  color: var(--color-text-inverse);
+}
+
+/* The group's three most common words, under what a wine scored. */
+.tasting-flavours-glance {
+  margin: 0.15rem 0 0;
+  font: var(--text-meta);
+  color: var(--color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tasting-flavours-told {
+  margin: 0.75rem 0;
+}
+
+.tasting-flavours-told dl {
+  margin: 0.35rem 0 0;
+}
+
+.tasting-flavours-told dl > div {
+  margin: 0 0 0.6rem;
+}
+
+.tasting-flavours-told dt {
+  margin: 0 0 0.2rem;
+  color: var(--color-text-muted);
+}
+
+.tasting-flavours-told .help-text {
+  margin: 0;
+}
+
+.tasting-ranked-flavours {
+  grid-column: 1 / -1;
+  color: var(--color-text-secondary);
   overflow-wrap: anywhere;
 }
 
@@ -2047,6 +2193,10 @@
 
   .tasting-print tbody th span {
     margin-left: 0.5rem;
+  }
+
+  .tasting-print-faulty {
+    font-style: italic;
   }
 
   .tasting-print tr {

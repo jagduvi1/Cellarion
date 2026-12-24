@@ -24,6 +24,7 @@ const TastingGroup = require('../../models/TastingGroup');
 const TastingInviteBudget = require('../../models/TastingInviteBudget');
 const { eraseMemberFromTastings, tastingExportRow } = require('../tastingErasure');
 const { eraseMemberFromGroups, groupExportRow } = require('../tastingGroupErasure');
+const { gridFilled } = require('../tastingGrid');
 const searchService = require('../search');
 const { EXPORT_MAX, markTrunc } = require('./shared');
 
@@ -255,7 +256,7 @@ module.exports = [
     exportFragment: async (ctx) => ({
       journal: markTrunc(ctx, 'journalEntries', await JournalEntry.find({ user: ctx.userId }).limit(EXPORT_MAX).lean())
         .map(j => ({ date: j.date, title: j.title, occasion: j.occasion, people: j.people?.map(p => p.name),
-          pairings: j.pairings?.map(p => ({ dish: p.dish, wineName: p.wineName, notes: p.notes })),
+          pairings: j.pairings?.map(p => ({ dish: p.dish, wineName: p.wineName, notes: p.notes, ...(p.grid ? { grid: gridFilled(p.grid) } : {}) })),
           mood: j.mood, notes: j.notes, visibility: j.visibility, createdAt: j.createdAt })),
     }),
   },

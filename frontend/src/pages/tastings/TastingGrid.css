@@ -1,0 +1,461 @@
+/* The tasting grid (components/tastings/GridInput, LevelInput, DrillSteps,
+   GridSetup, GridReference, GridCompare, CompareCard, GridSummary). A sheet of
+   its own beside Tastings.css: a grid saved with a member's notes is read on
+   the journal page too, which has none of the rest. */
+
+/* ── Filling it in ────────────────────────────────────────────────────── */
+
+.tasting-grid {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.tasting-grid legend {
+  padding: 0;
+  margin: 0 0 0.6rem;
+  font: var(--text-ui);
+}
+
+.tasting-grid > .help-text {
+  margin: 0;
+}
+
+/* Who is shown what is entered, before the first field of it. */
+.tasting-grid-shown {
+  margin: 0 0 0.75rem;
+}
+
+/* What a taster concludes, under what they found: set off like the guess is. */
+.tasting-grid-verdict {
+  margin: 1rem 0 0;
+  padding: 1rem 0 0;
+  border-top: 1px solid var(--color-border-light);
+}
+
+.tasting-grid-level {
+  margin: 0 0 0.5rem;
+}
+
+.tasting-grid-level-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0 0 0.15rem;
+  font: var(--text-ui);
+}
+
+.tasting-grid-level-head > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tasting-grid-level-word {
+  flex: none;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.tasting-grid-steps {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.375rem;
+}
+
+/* A thumb's size, and room for the word at each end. */
+.tasting-grid-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: var(--text-ui);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.tasting-grid-step-end {
+  max-width: 100%;
+  font: var(--text-caption);
+  line-height: 1.1;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* The steps the wine's profile covers, for the host to set another. */
+.tasting-grid-step--known {
+  background: var(--color-accent-light);
+  border-color: var(--color-accent);
+}
+
+.tasting-grid-step--on {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-text-inverse);
+}
+
+.tasting-grid-step--on .tasting-grid-step-end {
+  color: inherit;
+}
+
+.tasting-answer .tasting-grid-level:first-of-type {
+  margin-top: 0.6rem;
+}
+
+/* ── One field at a time ──────────────────────────────────────────────── */
+
+/* A dot for each field: with all of them asked they still stand on one line of
+   a phone, so each takes its share of it and the dot is drawn in the middle. */
+.tasting-grid-dots {
+  display: flex;
+  justify-content: center;
+  list-style: none;
+  margin: 0 0 0.5rem;
+  padding: 0;
+}
+
+.tasting-grid-dots li {
+  flex: 0 1 2rem;
+  min-width: 0;
+}
+
+.tasting-grid-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.tasting-grid-dot::before {
+  content: '';
+  width: 0.65rem;
+  height: 0.65rem;
+  flex: none;
+  box-sizing: border-box;
+  border: 1px solid var(--color-text-muted);
+  border-radius: var(--radius-full);
+}
+
+.tasting-grid-dot--done::before {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.tasting-grid-dot--current::before {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+}
+
+.tasting-grid-card h3 {
+  margin: 0 0 0.75rem;
+  font: var(--text-h2);
+  font-family: var(--font-body);
+  overflow-wrap: anywhere;
+}
+
+/* The focus goes here with the card, so that it is read out; there is nothing to press. */
+.tasting-grid-card h3:focus {
+  outline: none;
+}
+
+.tasting-grid-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.tasting-grid-choice {
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.4rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: var(--text-body);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.tasting-grid-choice--on {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-text-inverse);
+}
+
+.tasting-grid-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 1rem 0 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tasting-grid-card {
+    animation: tasting-grid-card-in 0.18s ease;
+  }
+
+  @keyframes tasting-grid-card-in {
+    from {
+      opacity: 0;
+      transform: translateX(0.75rem);
+    }
+  }
+}
+
+/* ── Choosing the fields, and reading which there are ─────────────────── */
+
+.tasting-grid-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
+}
+
+.tasting-grid-asked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.6rem;
+  margin: 0 0 0.75rem;
+  font: var(--text-ui);
+}
+
+/* ── After the reveal ─────────────────────────────────────────────────── */
+
+.tasting-grid-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  margin: 0.6rem 0;
+  font: var(--text-meta);
+  color: var(--color-text-secondary);
+}
+
+.tasting-grid-key {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.tasting-grid-key::before {
+  content: '';
+  flex: none;
+  width: 0.9rem;
+  height: 0.9rem;
+  box-sizing: border-box;
+}
+
+.tasting-grid-key--mine::before {
+  border: 2px solid var(--color-primary);
+  border-radius: 3px;
+}
+
+.tasting-grid-key--mean::before {
+  width: 3px;
+  background: var(--color-text);
+}
+
+.tasting-grid-key--known::before {
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+}
+
+.tasting-grid-compared {
+  margin: 0 0 0.75rem;
+}
+
+/* Between the two ends, whose the steps above it are: only where they are not all from one. */
+.tasting-grid-compared .tasting-score-ends {
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.tasting-grid-strip {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+  height: 1.75rem;
+  margin-top: 0.4rem;
+}
+
+/* How many of the group are on this step, as the strength of its colour; the
+   number stands over it. */
+.tasting-grid-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+  font: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.tasting-grid-cell::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--color-primary);
+  opacity: calc(var(--share) * 0.5);
+}
+
+.tasting-grid-cell > span {
+  position: relative;
+}
+
+.tasting-grid-cell--mine {
+  box-shadow: inset 0 0 0 2px var(--color-primary);
+}
+
+.tasting-grid-cell--mine::before {
+  inset: 2px;
+}
+
+/* A tick on the upper edge: down the whole cell it would strike out the number. */
+.tasting-grid-mean {
+  position: absolute;
+  top: -6px;
+  width: 3px;
+  height: 9px;
+  margin-left: -1.5px;
+  background: var(--color-text);
+}
+
+.tasting-grid-known {
+  position: relative;
+  height: 4px;
+  margin: 5px 0 0;
+}
+
+.tasting-grid-known span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+}
+
+.tasting-grid-table {
+  width: 100%;
+  margin: 0 0 0.75rem;
+  border-collapse: collapse;
+}
+
+.tasting-grid-table th,
+.tasting-grid-table td {
+  padding: 0.4rem 0.25rem;
+  border-bottom: 1px solid var(--color-border-light);
+  font: var(--text-meta);
+  text-align: right;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.tasting-grid-table tbody td {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.tasting-grid-table tbody th {
+  text-align: left;
+}
+
+.tasting-grid-table thead th {
+  font: var(--text-label);
+  color: var(--color-text-muted);
+}
+
+/* One taster's grid, to read: also on the journal page. */
+.tasting-grid-summary {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 1rem;
+  margin: 0.25rem 0 0;
+  font: var(--text-meta);
+}
+
+.tasting-grid-summary > div {
+  display: flex;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.tasting-grid-summary > .tasting-grid-summary-line {
+  flex-basis: 100%;
+  flex-wrap: wrap;
+}
+
+.tasting-grid-summary dt {
+  color: var(--color-text-muted);
+}
+
+.tasting-grid-summary dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* In line with the wine and the notes of its pairing (Journal.css). */
+.journal-card__pairings .tasting-grid-summary {
+  padding: 0 0.75rem;
+}
+
+/* ── On paper ─────────────────────────────────────────────────────────── */
+
+@media print {
+  /* A second row under each glass, across the whole sheet: with every field
+     asked there is no room for a column for each. It stays with its glass. */
+  .tasting-print-sheet .tasting-print-row--grid {
+    break-after: avoid;
+  }
+
+  .tasting-print-boxes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2mm 6mm;
+  }
+
+  .tasting-print-level {
+    white-space: nowrap;
+  }
+
+  .tasting-print-box {
+    display: inline-block;
+    min-width: 4.5mm;
+    margin: 0 0.5mm;
+    border: 1px solid var(--color-text);
+    text-align: center;
+  }
+
+  .tasting-print-line {
+    display: flex;
+    flex: 1 1 100%;
+    gap: 2mm;
+  }
+
+  .tasting-print-line > :last-child {
+    flex: 1;
+    border-bottom: 1px solid var(--color-text);
+  }
+}

@@ -42,6 +42,9 @@ export const setTastingWineAnswer = (apiFetch, id, wineId, answer) =>
 /** The countries, regions and grapes a guess is picked from. */
 export const getTastingVocabulary = (apiFetch, { signal } = {}) => apiFetch('/api/tastings/vocabulary', { signal });
 
+/** The flavours offered while a taster types one: { lang, words: [{ name }] }, the same for every tasting. */
+export const getTastingFlavourWords = (apiFetch, { signal } = {}) => apiFetch('/api/tastings/flavour-words', { signal });
+
 export const removeTastingWine = (apiFetch, id, wineId) => apiFetch(`/api/tastings/${id}/wines/${wineId}`, { method: 'DELETE' });
 
 // Where each taster brings a bottle, the member's own (not the host's flight).
@@ -96,6 +99,10 @@ export const startTasting = (apiFetch, id) => apiFetch(`/api/tastings/${id}/star
 /** what: { letters: [...] } | { next: true } | { flight: n } | { all: true } */
 export const revealTasting = (apiFetch, id, what) => apiFetch(`/api/tastings/${id}/reveal`, json('POST', what));
 
+/** Say of the glass with this letter that its bottle was faulty, or that it was not. */
+export const markTastingGlass = (apiFetch, id, letter, faulty) =>
+  apiFetch(`/api/tastings/${id}/glasses/${encodeURIComponent(letter)}`, json('PATCH', { faulty }));
+
 export const closeTasting = (apiFetch, id) => apiFetch(`/api/tastings/${id}/close`, { method: 'POST' });
 
 // With `forTaster` (a taster's id) it is the host who types in what that
@@ -103,7 +110,10 @@ export const closeTasting = (apiFetch, id) => apiFetch(`/api/tastings/${id}/clos
 // request's own: `signal`, and `keepalive` for a send on the way out of the page.
 const forWhom = (forTaster) => (forTaster ? `?for=${encodeURIComponent(forTaster)}` : '');
 
-/** Only the fields sent change: { score?, scale?, note?, guess? }. */
+/**
+ * Only the fields sent change: { score?, scale?, note?, guess?, grid?, flavours?, flavoursShown? }; of a grid only the steps sent. The flavours are
+ * sent whole, with every word this screen has had for the glass: one the server holds that is not among those stays.
+ */
 export const saveTastingEntry = (apiFetch, id, letter, fields, { forTaster, ...options } = {}) =>
   apiFetch(`/api/tastings/${id}/entries/${encodeURIComponent(letter)}${forWhom(forTaster)}`, { ...json('PUT', fields), ...options });
 
@@ -156,6 +166,8 @@ export const setMyGuestWineAnswer = (guestKey, id, wineId, answer, { signal } = 
 export const takeBackGuestWine = (guestKey, id, wineId, { signal } = {}) => guestFetch(`/${id}/my-wines/${wineId}`, { guestKey, method: 'DELETE', signal });
 
 export const getGuestVocabulary = (guestKey, id, { signal } = {}) => guestFetch(`/${id}/vocabulary`, { guestKey, signal });
+
+export const getGuestFlavourWords = (guestKey, id, { signal } = {}) => guestFetch(`/${id}/flavour-words`, { guestKey, signal });
 
 export const leaveTastingAsGuest = (guestKey, id, { signal } = {}) => guestFetch(`/${id}/me`, { guestKey, method: 'DELETE', signal });
 

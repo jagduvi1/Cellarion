@@ -7484,9 +7484,9 @@
       "drunkTitle": "Mark your bottles as drunk?",
       "drunkYes": "Drunk",
       "no": "No thanks",
-      "notesRanked": "Your ranks and notes go into your journal as one entry. Nothing is saved unless you say so.",
+      "notesRanked": "Your ranks and notes, with the flavours and the tasting grid if you filled them in, go into your journal as one entry. Nothing is saved unless you say so.",
       "notesSaved": "Saved to your journal.",
-      "notesText": "Your scores and notes go into your journal as one entry, and your score onto your own bottles from this flight. Nothing is saved unless you say so.",
+      "notesText": "Your scores and notes, with the flavours and the tasting grid if you filled them in, go into your journal as one entry, and your score onto your own bottles from this flight. Nothing is saved unless you say so.",
       "notesTitle": "Save your notes to your cellar?",
       "notesYes": "Save my notes",
       "openJournal": "Open the journal"
@@ -7521,6 +7521,15 @@
       "remove": "Remove {{name}}",
       "type": "Type to search"
     },
+    "faulty": {
+      "label": "Faulty bottle, not counted",
+      "mark": "Faulty bottle, leave it out of the results"
+    },
+    "flavours": {
+      "add": "Add a flavour",
+      "groupHelp": "Group: the words at least two tasters chose, and how many chose each.",
+      "setup": "The tasters name the flavours of each wine"
+    },
     "flight": {
       "addTyped": "Add “{{name}}” as typed",
       "alreadyIn": "That bottle is already in the flight.",
@@ -7540,6 +7549,19 @@
       "up": "Move up"
     },
     "gone": "This tasting is not here any more, or you are no longer in it.",
+    "grid": {
+      "alcohol": "Alcohol",
+      "appearance": "Appearance",
+      "compare": "How you compare",
+      "compareHelp": "The average number of steps between your answers and the others at the table, and between your answers and each wine's tasting profile. Minus means you placed the wines lower. ± is how far off you were either way.",
+      "drill": "One field at a time, in a fixed order",
+      "hint": "Tap a step. Tap it again to clear it.",
+      "intensity": "Flavour intensity",
+      "long": "Long",
+      "setupHelp": "Tick what each taster assesses for every wine. A level is one tap, on five steps. After the reveal everyone sees how the group placed each wine, next to its tasting profile.",
+      "short": "Short",
+      "title": "Tasting grid"
+    },
     "groups": {
       "best": "Best wines",
       "delete": "Delete this group",

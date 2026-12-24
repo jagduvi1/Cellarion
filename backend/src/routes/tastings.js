@@ -4,13 +4,13 @@ const { requireFeatureOpen } = require('../middleware/featureOpen');
 const { addressLimiter, personLimiters, searchLimiter } = require('../middleware/tastingLimits');
 const asyncHandler = require('../utils/asyncHandler');
 const { coerceStringQuery } = require('../utils/validation');
-const { asMember, loadForHost, REFUSE, linkAdmits, joinUrlOf } = require('../services/tastingShared');
+const { asThisMember, loadForHost, REFUSE, linkAdmits, joinUrlOf } = require('../services/tastingShared');
 const { getView, viewOf, listTastings } = require('../services/tastingView');
 const {
   createTasting, updateTasting, addWines, removeWine, arrangeWines, setWineAnswer,
   startTasting, revealWines, closeTasting, deleteTasting,
 } = require('../services/tastingOps');
-const { vocabulary } = require('../services/tastingVocabulary');
+const { vocabulary, flavourWords } = require('../services/tastingVocabulary');
 const {
   inviteMembers, respondToInvitation, setHelper, removeTaster, leaveTasting,
   setJoinLink, joinAsMember, claimGuestSeat,
@@ -21,6 +21,7 @@ const { addPaperTasters } = require('../services/tastingPaperOps');
 const { saveEntry, saveNotes, answerDrunk } = require('../services/tastingEntryOps');
 const { saveRanking } = require('../services/tastingRanking');
 const { bringWines, takeWineBack, setMyWineAnswer } = require('../services/tastingBringOps');
+const { setFaulty } = require('../services/tastingFaulty');
 const { setTastingGroup } = require('../services/tastingGroupOps');
 const { takeGroupSeat } = require('../services/tastingGroupSeat');
 const { setWriteup, takeDownWriteup } = require('../services/tastingWriteupOps');
@@ -40,7 +41,7 @@ router.use(requireAuth);
 router.use(personLimiters((req) => `u:${req.user.id}`, { paper: true }));
 
 const ctx = (req) => ({ req, via: 'rest' });
-const who = (req) => asMember(req.user.id);
+const who = (req) => asThisMember(req.user);
 
 const sendError = (res, error) => res.status(error.status).json(error.body || { error: error.message });
 
@@ -60,7 +61,7 @@ const sinceOf = (req) => (typeof req.query.v === 'string' && /^\d{1,9}$/.test(re
 // those of them the text is found in → { tastings, truncated }.
 router.get('/', searchLimiter, handle((req) => listTastings(req.user.id, { query: coerceStringQuery(req.query.q) })));
 
-// POST /api/tastings { name, date?, place?, theme?, mode?, keyHolder?, bring?, method?, scale?, ownScale?, revealStep?, seats?, wines? }
+// POST /api/tastings { name, date?, place?, theme?, mode?, keyHolder?, bring?, method?, scale?, ownScale?, revealStep?, gridFields?, drill?, flavourMode?, seats?, wines? }
 // With group (one the member is in) it is that group's next evening: its members are invited, and it runs like the
 // group's last one; copyFrom names another tasting to take the settings from. With requestKey the same start sent
 // again is answered with the first tasting. → { tasting, skipped, invited?, already? }
@@ -74,6 +75,13 @@ router.post('/join', handle((req) => joinAsMember(ctx(req), req.body?.code)));
 router.get('/vocabulary', asyncHandler(async (req, res) => {
   res.setHeader('Cache-Control', 'private, max-age=3600');
   res.json((await vocabulary()).body);
+}));
+
+// GET /api/tastings/flavour-words — the flavours offered to a taster who types one.
+router.get('/flavour-words', asyncHandler(async (req, res) => {
+  const body = await flavourWords();
+  res.setHeader('Cache-Control', 'private, max-age=3600');
+  res.json(body);
 }));
 
 // GET /api/tastings/:id[?v=<version>] — the tasting as this member may see
@@ -98,7 +106,8 @@ router.post('/:id/wines', handle((req) => addWines(ctx(req), req.params.id, req.
 // PUT /api/tastings/:id/wines { order: [{ id, flight? }] } — the flight order and the flights.
 router.put('/:id/wines', handle((req) => arrangeWines(ctx(req), req.params.id, req.body?.order)));
 
-// PATCH /api/tastings/:id/wines/:wineId { answer } — what the wine is, for the guessing, and what it cost.
+// PATCH /api/tastings/:id/wines/:wineId { answer } — what the wine is, for the
+// guessing, what it cost, and in answer.structure the steps its grid is compared with.
 router.patch('/:id/wines/:wineId', handle((req) => setWineAnswer(ctx(req), req.params.id, req.params.wineId, req.body?.answer)));
 
 // DELETE /api/tastings/:id/wines/:wineId
@@ -174,6 +183,9 @@ router.post('/:id/start', handle((req) => startTasting(ctx(req), req.params.id))
 // POST /api/tastings/:id/reveal { letters: [...] } | { next: true } | { flight: n } | { all: true }
 router.post('/:id/reveal', handle((req) => revealWines(ctx(req), req.params.id, req.body || {})));
 
+// PATCH /api/tastings/:id/glasses/:letter { faulty } — the host marks a glass as poured from a faulty bottle, or takes the mark away.
+router.patch('/:id/glasses/:letter', handle((req) => setFaulty(ctx(req), req.params.id, req.params.letter, req.body?.faulty)));
+
 // POST /api/tastings/:id/close
 router.post('/:id/close', handle((req) => closeTasting(ctx(req), req.params.id)));
 
@@ -186,7 +198,7 @@ router.put('/:id/writeup', handle((req) => setWriteup(ctx(req), req.params.id, r
 // tasting, takes a reported page down. `shown` is { editedAt }, of the text as the moderator read it.
 router.post('/:id/writeup/takedown', requireModeratorOrAdmin, handle((req) => takeDownWriteup(ctx(req), req.params.id, req.body || {})));
 
-// PUT /api/tastings/:id/entries/:letter[?for=<tasterId>] { score?, scale?, note?, guess? } → { entry, version, saved, cleared }
+// PUT /api/tastings/:id/entries/:letter[?for=<tasterId>] { score?, scale?, note?, guess?, grid?, flavours?, flavoursShown? } → { entry, version, saved, cleared }
 // The member's own entry; with ?for= the host types in that of a taster on paper.
 router.put('/:id/entries/:letter', handle((req) => saveEntry(
   ctx(req), who(req), req.params.id, req.params.letter, req.body || {}, { forTaster: req.query.for },

@@ -27,8 +27,8 @@
  * tasting over, its page with it, and so do the reports on it.
  *
  * Export: the tastings the member was in, as their own screen shows them
- * (services/tastingView), with their OWN scores, notes and guesses only. It
- * never says more than that screen: no other taster's name or entry, no wine
+ * (services/tastingView), with their OWN scores, notes, guesses, grids and flavours
+ * only. It never says more than that screen: no other taster's name or entry, no wine
  * they were not shown, and no letter beside a wine they may not match yet.
  */
 const mongoose = require('mongoose');
@@ -221,6 +221,9 @@ function tastingExportRow(tasting, userId) {
     ownScale: view.ownScale,
     revealStep: view.revealStep,
     guessFields: view.guessFields,
+    gridFields: view.gridFields,
+    drill: view.drill,
+    flavourMode: view.flavourMode,
     currency: view.currency,
     showPrices: view.showPrices,
     seats: view.seats,
@@ -247,6 +250,7 @@ function tastingExportRow(tasting, userId) {
       ...(row.revealed !== undefined ? { revealed: row.revealed } : {}),
       ...(row.flight ? { flight: row.flight } : {}),
       ...(row.letter !== undefined ? { letter: row.letter } : {}),
+      ...(row.faulty ? { faulty: true } : {}),
       ...poured(row),
       wine: wineOut(row.wine),
       ...(row.answer ? { answer: factsOut(row.answer, lineup) } : {}),
@@ -259,6 +263,7 @@ function tastingExportRow(tasting, userId) {
       flight: glass.flight,
       revealed: glass.revealed,
       revealedAt: glass.revealedAt,
+      ...(glass.faulty ? { faulty: true } : {}),
       wine: wineOut(glass.wine),
       ...(glass.answer ? { answer: factsOut(glass.answer, lineup) } : {}),
     })),
@@ -269,6 +274,8 @@ function tastingExportRow(tasting, userId) {
       ...(my.rank !== undefined ? { rank: my.rank } : {}),
       note: my.note,
       ...(my.guess !== undefined ? { guess: factsOut(my.guess, lineup) } : {}),
+      ...(my.grid !== undefined ? { grid: my.grid } : {}),
+      ...(my.flavours !== undefined ? { flavours: my.flavours.map(({ name }) => name) } : {}),
       updatedAt: my.updatedAt,
     })),
     // Where each taster brings a bottle: the member's own, with its letter.

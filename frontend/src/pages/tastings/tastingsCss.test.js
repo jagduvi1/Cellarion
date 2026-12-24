@@ -52,6 +52,16 @@ test('a name somebody typed without a space breaks at the edge, in a dialog and 
   for (const selector of ['.tasting-breaks', '.tasting-confirm-line', '.tasting-group .confirm-modal__label']) expect(rule(selector)['overflow-wrap']).toBe('anywhere');
 });
 
+test('a word of forty letters breaks in the list under the field too, where it is offered as it was typed', () => {
+  expect(rule('.tasting-pick-found li')['overflow-wrap']).toBe('anywhere');
+});
+
+test('a flavour the field could not take is marked for the eye, not for a screen reader alone', () => {
+  const marked = rule('.tasting-pick .input[aria-invalid="true"]');
+  expect(marked).toEqual({ 'border-color': 'var(--color-danger)', background: 'var(--color-danger-bg)' });
+  expect(marked).toEqual(rule('.tasting-paper-score[aria-invalid="true"]'));
+});
+
 test('the room a list in a question keeps has the space above its first line in it', () => {
   expect(rule('.tasting-confirm-list')).toEqual({ display: 'flow-root' });
 });

@@ -1034,7 +1034,7 @@ describeWithMongo('tastings (real MongoDB)', () => {
       // (Their scores are not looked for as bare digits: a timestamp can hold any two.)
       expect(JSON.stringify(row)).not.toMatch(/hers|Anna|Temp Host/);
       expect(Object.keys(row).sort()).toEqual([
-        'bring', 'closedAt', 'cost', 'createdAt', 'currency', 'date', 'flight', 'glasses', 'guessFields', 'hostedByMe', 'invitedAt', 'joinedAt', 'keyHolder', 'method', 'mode',
+        'bring', 'closedAt', 'cost', 'createdAt', 'currency', 'date', 'drill', 'flavourMode', 'flight', 'glasses', 'gridFields', 'guessFields', 'hostedByMe', 'invitedAt', 'joinedAt', 'keyHolder', 'method', 'mode',
         'myEntries', 'myScale', 'name', 'notesSaved', 'ownScale', 'place', 'placeInLine', 'revealStep', 'revealedAt', 'role', 'scale', 'seats', 'showPrices', 'startedAt', 'state', 'status',
         'theme', 'waitingSince',
       ]);

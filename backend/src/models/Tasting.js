@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const {
   MODES, KEY_HOLDERS, SCALES, METHODS, REVEAL_STEPS, STATUSES, ROLES, TASTER_STATES, GUESS_FIELDS, GUESS_POINTS, LIMITS,
+  GRID_FIELDS, GRID_LEVELS, gridFieldDefs, FLAVOUR_MODES,
 } = require('../config/tastings');
 
 // A tasting: an evening with a host, a flight of wines and a group of
@@ -43,6 +44,24 @@ const regionSchema = new mongoose.Schema({
   country: { type: ObjectId, default: null },
 }, { _id: false });
 
+// What a wine's levels are known to be, for the tasters' own to be compared
+// with at its reveal (services/tastingGrid): a copy of the registry profile's
+// four, taken when the wine joins the flight, and the host's to correct until
+// then. `from` to `to` is the range of steps the profile's word covers and
+// `level` the step, where one is known; a host's step is a range of one, and is
+// there with `host`. `source` is who wrote the profile the others are from, null
+// for a wine that has none.
+const referenceLevelSchema = new mongoose.Schema({
+  level: { type: Number, min: 1, max: 5, default: null },
+  from: { type: Number, min: 1, max: 5, required: true },
+  to: { type: Number, min: 1, max: 5, required: true },
+  host: { type: Boolean, default: undefined },
+}, { _id: false });
+const structureSchema = new mongoose.Schema({
+  source: { type: String, enum: ['ai', 'curator', null], default: null },
+  ...Object.fromEntries(GRID_LEVELS.map((field) => [field, { type: referenceLevelSchema, default: null }])),
+}, { _id: false });
+
 // What a wine IS, for the guessing: taken from the registry and the bottle
 // when the wine joins the flight, and the host's to correct before the
 // reveal (the registry does not know every wine's region or grapes); a price
@@ -58,6 +77,7 @@ const answerSchema = new mongoose.Schema({
   vintage: { type: String, trim: true, maxlength: 12, default: '' },
   price: { type: Number, min: 0, default: null },
   currency: { type: String, trim: true, maxlength: 3, default: null },
+  structure: { type: structureSchema, default: null },
 }, { _id: false });
 
 // A taster's guess for one glass: the same shapes, plus the wine of the
@@ -80,6 +100,27 @@ const guessFieldSchema = new mongoose.Schema({
   points: { type: Number, min: 0, max: GUESS_POINTS.max, default: GUESS_POINTS.standard },
 }, { _id: false });
 
+// What a taster made of one glass, where the tasting has a grid: only the
+// fields it asks for hold anything. With nothing in it there is none.
+const gridSchema = new mongoose.Schema(gridFieldDefs(), { _id: false });
+
+// One flavour, as it was typed (utils/flavourText cleanFlavour). `key` is the
+// word's name in a fixed list of flavours. There is no such list, and nothing
+// writes one: the comparison (flavourId) goes by it where it is there.
+const flavourDefs = () => ({
+  name: { type: String, required: true, trim: true, maxlength: LIMITS.flavourText },
+  key: { type: String, trim: true, maxlength: 40, match: /^[a-z0-9_.-]+$/, default: undefined },
+});
+const flavourSchema = new mongoose.Schema(flavourDefs(), { _id: false });
+// The same with how many tasters chose it, and nothing of who they were.
+const flavourCountSchema = new mongoose.Schema({ ...flavourDefs(), count: { type: Number, required: true } }, { _id: false });
+
+// How many tasters placed a wine on each of the five steps of a level.
+const levelCountsSchema = new mongoose.Schema(
+  Object.fromEntries(GRID_LEVELS.map((field) => [field, { type: [Number], default: undefined }])),
+  { _id: false },
+);
+
 // The group's figures for one wine, frozen when the tasting closes: the
 // record of the evening stays as it was when a guest's entries are deleted
 // later, or a taster's account is.
@@ -93,6 +134,12 @@ const resultSchema = new mongoose.Schema({
   low: { type: Number, default: null },
   high: { type: Number, default: null },
   rank: { type: Number, default: null },
+  // Where the tasting has a grid, for the levels it asks for.
+  levels: { type: levelCountsSchema, default: undefined },
+  // Where the tasters name flavours: the words at least two of them gave this
+  // wine, most first, and how many gave it any (services/tastingFlavours).
+  flavours: { type: [flavourCountSchema], default: undefined },
+  flavourTasters: { type: Number, default: undefined },
 }, { _id: false });
 
 // How many of the group preferred the first wine of the evening to the second,
@@ -150,6 +197,10 @@ const wineSchema = new mongoose.Schema({
   label: { type: labelSchema, default: () => ({}) },
   answer: { type: answerSchema, default: () => ({}) },
   revealedAt: { type: Date, default: null },
+  // The bottle was corked, or something else was wrong with it: the host's to
+  // say while the tasting runs or is revealed (services/tastingFaulty). It has
+  // its figures and no place, and no part in the statistics and the guess points.
+  faulty: { type: Boolean, default: false },
   drunkAnsweredAt: { type: Date, default: null },
   result: { type: resultSchema, default: null },
 });
@@ -206,6 +257,13 @@ const entrySchema = new mongoose.Schema({
   rank: { type: Number, min: 1, default: null },
   note: { type: String, maxlength: LIMITS.note, default: '' },
   guess: { type: guessSchema, default: null },
+  grid: { type: gridSchema, default: null },
+  // Where the tasters name flavours: this one's words, in the order they gave them.
+  flavours: {
+    type: [flavourSchema],
+    default: [],
+    validate: { validator: (v) => !v || v.length <= LIMITS.flavours, message: `At most ${LIMITS.flavours} flavours for a glass` },
+  },
   updatedAt: { type: Date, default: Date.now },
 }, { _id: false });
 
@@ -258,6 +316,14 @@ const tastingSchema = new mongoose.Schema({
   // What the tasters are asked to guess about each glass, with the points of
   // each. Empty: a tasting that only scores.
   guessFields: { type: [guessFieldSchema], default: [] },
+  // What each taster assesses about each glass, in the order of
+  // config/tastings GRID_FIELDS. Empty: no grid.
+  gridFields: { type: [{ type: String, enum: GRID_FIELDS }], default: [] },
+  // The screens take a taster through a glass one field at a time. How it is
+  // shown and nothing more; never true without a grid.
+  drill: { type: Boolean, default: false },
+  // Whether each taster names the flavours of a glass.
+  flavourMode: { type: String, enum: FLAVOUR_MODES, default: 'off' },
   // The key the form it was started from sent along (services/tastingOps.
   // createTasting): the same start sent again finds this tasting.
   requestKey: { type: String, maxlength: 64 },

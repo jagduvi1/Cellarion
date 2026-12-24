@@ -4,7 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import { respondToTasting } from '../../api/tastings';
 import { scaleLabel } from '../../utils/ratingUtils';
-import { isRanked, joinWaitingText, lineupLine, rankedAtRevealText, seatsFullText, seatsTakenText } from '../../config/tastings';
+import {
+  asksForFlavours, flavoursAskedText, gridFieldsOf, isRanked, joinWaitingText, lineupLine, rankedAtRevealText, seatsFullText, seatsTakenText, shownAtRevealText,
+} from '../../config/tastings';
+import { GridFields } from './GridSetup';
 import YourBottle from './YourBottle';
 
 /** What a mode means for someone tasting, in one sentence. */
@@ -43,20 +46,22 @@ InLine.propTypes = { tasting: PropTypes.object.isRequired, guest: PropTypes.bool
  * seat at any stage: an invitation to answer (as long as a yes would let them in:
  * not once every wine is revealed), or a place in the line for a seat, then what
  * to expect and, for somebody seated, who is coming. The page updates by itself
- * when the host starts, and when a seat is theirs. It says before anyone writes that a score and a note
- * are shown to the whole table at the reveal. Where each taster brings a
+ * when the host starts, and when a seat is theirs. It says before anyone writes
+ * that a score and a note are shown to the whole table at the reveal, and with a
+ * tasting grid, or where they name flavours, that all they enter is. Where each taster brings a
  * bottle an invitation says so, and once it is accepted this is where they say
  * which.
  */
 export default function TastingLobby({ tasting, session, act, onDeclined, vocabulary }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
-  const invited = tasting.me.state === 'invited';
   const joined = tasting.me.state === 'joined';
   const queues = tasting.me.offer === 'waiting';
   // A free seat is not for them where others wait for it: the count would deny what is said below it.
   const counted = Boolean(tasting.seats) && !(queues && tasting.counts.tasters < tasting.seats);
   const others = tasting.tasters.filter((taster) => !taster.me && taster.state === 'joined');
+  const gridded = gridFieldsOf(tasting).length > 0;
+  const flavoured = asksForFlavours(tasting);
 
   return (
     <div className="tasting-lobby">
@@ -87,6 +92,14 @@ export default function TastingLobby({ tasting, session, act, onDeclined, vocabu
             ? t('tastings.lobby.ownScale', 'Score on the scale you are used to. Your score and note for a wine are shown to everyone in the tasting when the host reveals it.')
             : t('tastings.lobby.scale', { scale: scaleLabel(tasting.scale, t), defaultValue: 'Scored on: {{scale}}. Your score and note for a wine are shown to everyone in the tasting when the host reveals it.' })}
         </p>
+        {gridded && (
+          <div className="tasting-grid-asked">
+            <span>{t('tastings.grid.title', 'Tasting grid')}</span>
+            <GridFields tasting={tasting} />
+          </div>
+        )}
+        {flavoured && <p>{flavoursAskedText(t)}</p>}
+        {(gridded || flavoured) && <p className="help-text">{shownAtRevealText(t)}</p>}
         {!joined && tasting.bring && <p>{t('tastings.setup.bring', 'Each taster brings a bottle')}</p>}
         {tasting.flight && tasting.flight.length > 0 ? (
           <>

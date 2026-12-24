@@ -7,6 +7,7 @@ import { httpError } from '../utils/friendlyError';
 import { getJournalEntries, deleteJournalEntry } from '../api/journal';
 import ConfirmModal from '../components/ConfirmModal';
 import LoadError from '../components/LoadError';
+import GridSummary from '../components/tastings/GridSummary';
 import './Journal.css';
 import { formatVintage } from '../utils/vintage';
 import { formatDate } from '../utils/appLocale';
@@ -246,6 +247,7 @@ export default function Journal() {
                               {p.notes && (
                                 <div className="journal-card__pairing-notes">"{p.notes}"</div>
                               )}
+                              <GridSummary grid={p.grid} />
                             </div>
                           );
                         })}

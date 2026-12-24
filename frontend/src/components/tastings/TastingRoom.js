@@ -26,7 +26,7 @@ import { formatDateTime } from '../../utils/appLocale';
 import { withPaperRanking, withRanking } from '../../utils/tastingRanking';
 import { onSignOut } from '../../utils/signedOut';
 import { forgetUnsent } from '../../utils/tastingStore';
-import { isRanked, methodText, modeText, onlyShowsPrices, statusText } from '../../config/tastings';
+import { asksForFlavours, isRanked, methodText, modeText, onlyShowsPrices, statusText } from '../../config/tastings';
 import '../../pages/tastings/Tastings.css';
 
 /**
@@ -119,6 +119,7 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
   const paper = usePaperEntries({ session, tasting, onSaved: onPaperSaved, onRanked: onPaperRanked });
   const refused = [...entries.refused, ...paper.refused];
   const vocabulary = useTastingVocabulary(session, id, Boolean(tasting && tasting.guessFields.length && tasting.me.state === 'joined'));
+  const flavourWords = useTastingVocabulary(session, id, Boolean(tasting && asksForFlavours(tasting) && tasting.me.state === 'joined'), 'flavourWords');
 
   // The results are what everyone came for: when they are in, show them.
   const status = tasting?.status;
@@ -295,7 +296,7 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
               <>
                 {!isHost && <KeyCard tasting={tasting} />}
                 {tasting.bring && <YourBottle tasting={tasting} session={session} act={act} vocabulary={vocabulary} />}
-                <TastingTable tasting={tasting} entries={entries} vocabulary={vocabulary} onShowResults={() => setTab('results')} />
+                <TastingTable tasting={tasting} entries={entries} vocabulary={vocabulary} flavourWords={flavourWords} onShowResults={() => setTab('results')} />
               </>
             )}
             {shown === 'results' && (
@@ -307,7 +308,7 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
                 )}
               </>
             )}
-            {shown === 'host' && <HostPanel tasting={tasting} act={act} by={by} vocabulary={vocabulary} paper={paper} lookAgain={lookAgain} onDeleted={forgetAll} />}
+            {shown === 'host' && <HostPanel tasting={tasting} act={act} by={by} vocabulary={vocabulary} flavourWords={flavourWords} paper={paper} lookAgain={lookAgain} onDeleted={forgetAll} />}
           </div>
         </>
       )}

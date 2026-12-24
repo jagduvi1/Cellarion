@@ -5,10 +5,11 @@
 // A row says what changed, and in which tasting or group. A call that found
 // everything as it was asked for (an invitation accepted before, a score sent a
 // second time) leaves none: the services say so in what they return. A row names
-// nobody and holds no score, rank, note, guess or amount of money, and nothing of
-// a write-up or its link: those are deleted with a taster's seat, or are the
-// host's to clear, and the trail is not. The one free text in it is what the host
-// called the tasting, or the organiser the group. None of it is undo-eligible.
+// nobody and holds no score, rank, note, guess, flavour or amount of money, none
+// of what a grid says, and nothing of a write-up or its link: those are deleted
+// with a taster's seat, or are the host's to clear, and the trail is not. The one
+// free text in it is what the host called the tasting, or the organiser the
+// group. None of it is undo-eligible.
 const { logAction } = require('./actionLedger');
 
 // What a row is about: how its line begins, and under which name the id is kept in the row and sent by the caller.
@@ -82,6 +83,8 @@ const changedInWords = (done) => [
   LINK[done.join_link],
   done.cost && done.cost.length && `cost of the evening changed (${done.cost.map((what) => COST[what]).join(', ')})`,
   IN_GROUP[done.group],
+  done.faulty?.marked?.length && `wine ${done.faulty.marked.join(' and ')} marked as faulty`,
+  done.faulty?.cleared?.length && `wine ${done.faulty.cleared.join(' and ')} no longer marked as faulty`,
   done.started && 'started',
   done.closed && 'closed',
   done.deleted && 'deleted',

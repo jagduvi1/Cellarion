@@ -20,7 +20,9 @@
  *   producer     the same producer, however it was written: all
  *   price        within 15%: all; within 30%: half. Judged in the tasting's
  *                currency: a price on record in another one is no answer
- * A field the wine has no answer for earns nobody anything, and says so.
+ * A field the wine has no answer for earns nobody anything, and says so. So does
+ * every field of a wine whose bottle was faulty (services/tastingFaulty): what is
+ * in the glass is then no fair question.
  *
  * Pure but for the taxonomy lists handed in (services/tastingVocabulary).
  * Read by services/tastingEntryOps (a guess being saved), tastingOps (an
@@ -144,15 +146,19 @@ function isEmptyGuess(guess) {
 }
 
 /**
- * Is a taster done with a glass? Once they scored it or guessed at it. Where
- * the wines are ranked (`ranked`) only once it has its place: an order counts
- * when it is whole, so somebody who only guessed still has theirs to give, and
- * a reveal that did not wait for them would lose it.
+ * Is a taster done with a glass? Once they scored it or guessed at it. Where the
+ * tasting has a grid (`grid`) only once they scored it: there the grid comes
+ * first, then the guess, and the score last, so somebody who has given the first
+ * two is still at it. Where the wines are ranked (`ranked`) only once it has its
+ * place: an order counts when it is whole. A reveal that did not wait for a
+ * score or a place that is still to come would lose it for good, while the name
+ * of somebody who means to give none only stands in the question the host is
+ * asked.
  */
-function isDone(entry, { ranked = false } = {}) {
+function isDone(entry, { ranked = false, grid = false } = {}) {
   const given = (value) => value !== null && value !== undefined;
   if (!entry) return false;
-  return given(entry.rank) || (!ranked && (given(entry.score) || !isEmptyGuess(entry.guess)));
+  return given(entry.rank) || (!ranked && (given(entry.score) || (!grid && !isEmptyGuess(entry.guess))));
 }
 
 /**
@@ -279,14 +285,14 @@ const round2 = (n) => Math.round(n * 100) / 100;
  * `currency`; `row` is the wine's row of the line-up, as in shareOf.
  * → { points, of, fields: { [field]: { points, of, known } } }: `of` is what
  * could be earned, and a field the wine has no answer for is in neither sum
- * (known: false).
+ * (known: false), like all of them where its bottle was faulty.
  */
 function scoreGuess(guessFields, wine, guess, currency, row) {
   const fields = {};
   let points = 0;
   let of = 0;
   for (const { field, points: worth } of guessFields || []) {
-    const share = shareOf(field, wine, guess, currency, row);
+    const share = wine.faulty ? null : shareOf(field, wine, guess, currency, row);
     if (share === null) {
       fields[field] = { points: 0, of: 0, known: false };
       continue;

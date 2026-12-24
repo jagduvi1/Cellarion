@@ -27,6 +27,7 @@ jest.mock('../services/tastingGroupOps', () => ({
 jest.mock('../services/tastingGroupSeat', () => ({ takeGroupSeat: jest.fn() }));
 jest.mock('../services/tastingWriteupOps', () => ({ setWriteup: jest.fn() }));
 jest.mock('../services/tastingGroupView', () => ({ getGroupView: jest.fn(), viewOfGroup: jest.fn(), listGroups: jest.fn() }));
+jest.mock('../services/tastingFaulty', () => ({ setFaultyGlasses: jest.fn() }));
 jest.mock('../services/tastingView', () => ({ getView: jest.fn(), viewOf: jest.fn(), listTastings: jest.fn() }));
 
 const { logAction, replay } = require('./actionLedger');
@@ -42,6 +43,7 @@ const groups = require('../services/tastingGroupOps');
 const { takeGroupSeat } = require('../services/tastingGroupSeat');
 const { setWriteup } = require('../services/tastingWriteupOps');
 const { viewOfGroup } = require('../services/tastingGroupView');
+const { setFaultyGlasses } = require('../services/tastingFaulty');
 const views = require('../services/tastingView');
 const featureFlags = require('../config/featureFlags');
 require('./tools/tastings');
@@ -111,6 +113,10 @@ const DID = [
   }, 'Tasting "Friday flight": settings changed (seats), 3 seat(s) given from the waiting list'],
   ['update_tasting', { cost: { total: 91, people: [{ taster_id: OLGA, paid: true }], drop_left_shares: true } }, () => setCost.mockResolvedValue({ ...tasting, changed: ['total', 'split', 'paid', 'gone'] }),
     'Tasting "Friday flight": cost of the evening changed (the total, who shares it, who has paid, shares of people who left)'],
+  ['update_tasting', { faulty_letters: ['A', 'B'], close: true, confirm: true }, () => {
+    setFaultyGlasses.mockResolvedValue({ ...tasting, marked: ['A', 'B'], cleared: ['C'] });
+    ops.closeTasting.mockResolvedValue(tasting);
+  }, 'Tasting "Friday flight": wine A and B marked as faulty, wine C no longer marked as faulty, closed'],
   ['update_tasting', { delete: true, confirm: true }, () => ops.deleteTasting.mockResolvedValue({ deleted: true }), 'Tasting: deleted'],
   ['score_wine', { letter: 'c', score: 91, note: 'tar and roses' }, () => entries.saveEntry.mockResolvedValue({ entry: { letter: 'C', score: 91, scale: '100', note: 'tar and roses' }, saved: ['score', 'note'], cleared: [] }),
     'Tasting: wine C, score and note saved'],
@@ -118,6 +124,20 @@ const DID = [
     'Tasting: wine C, note saved for a taster on paper'],
   ['score_wine', { letter: 'C', score: null, note: 'tar and roses' }, () => entries.saveEntry.mockResolvedValue({ entry: { letter: 'C', score: null, scale: '100', note: 'tar and roses' }, saved: ['note'], cleared: ['score'] }),
     'Tasting: wine C, note saved, score cleared'],
+  ['score_wine', { letter: 'C', grid: { nose: 'tar and roses', acidity: 5 } }, () => entries.saveEntry.mockResolvedValue({ entry: { letter: 'C', score: null, scale: '100', note: '', grid: { nose: 'tar and roses', acidity: 5 } }, saved: ['grid'], cleared: [] }),
+    'Tasting: wine C, grid saved'],
+  ['score_wine', { letter: 'C', note: 'x', grid: null }, () => entries.saveEntry.mockResolvedValue({ entry: { letter: 'C', score: null, scale: '100', note: 'x', grid: null }, saved: ['note'], cleared: ['grid'] }),
+    'Tasting: wine C, note saved, grid cleared'],
+  ['score_wine', { letter: 'C', flavours: ['tar and roses'] }, () => entries.saveEntry.mockResolvedValue({ entry: { letter: 'C', score: null, scale: '100', note: '', flavours: [{ name: 'tar and roses' }] }, saved: ['flavours'], cleared: [] }),
+    'Tasting: wine C, flavours saved'],
+  ['score_wine', { letter: 'C', flavours: [], for_taster_id: OLGA }, () => entries.saveEntry.mockResolvedValue({ entry: null, saved: [], cleared: ['flavours'] }),
+    'Tasting: wine C, flavours cleared for a taster on paper'],
+  ['update_tasting', { flavour_mode: 'free' }, () => ops.updateTasting.mockResolvedValue({ ...tasting, changed: ['flavourMode'] }),
+    'Tasting "Friday flight": settings changed (flavourMode)'],
+  ['update_tasting', { grid_fields: ['acidity'], drill: true, answers: [{ wine_entry_id: W1, structure: { acidity: 5 } }] }, () => {
+    ops.updateTasting.mockResolvedValue({ ...tasting, changed: ['gridFields', 'drill'] });
+    ops.setWineAnswer.mockResolvedValue({ ...tasting, saved: ['structure'], cleared: [] });
+  }, 'Tasting "Friday flight": settings changed (gridFields, drill), answers set for 1 wine(s)'],
   ['score_wine', { letter: 'C', scale: '20' }, () => entries.saveEntry.mockResolvedValue({ entry: null, saved: ['scale'], cleared: [] }), 'Tasting: scale chosen for your scores'],
   ['score_wine', { letter: 'C', score: 17.5, scale: '20', for_taster_id: OLGA }, () => entries.saveEntry.mockResolvedValue({ entry: { letter: 'C', score: 17.5, scale: '20', note: '' }, saved: ['score', 'scale'], cleared: [] }),
     'Tasting: wine C, score saved for a taster on paper, scale chosen for the scores of a taster on paper'],
@@ -232,6 +252,8 @@ test('a call that was refused leaves nothing, and neither does an answer that ha
   setWriteup.mockResolvedValue({ ...tasting, changed: [] });
   await call('publish_tasting_writeup', { text: 'Olga liked the Syrah', publish: true, confirm: true });
   expect((await call('publish_tasting_writeup', { text: 'Olga liked the Syrah', publish: true })).isError).toBe(true);
+  setFaultyGlasses.mockResolvedValue({ ...tasting, marked: [], cleared: [] });
+  expect((await call('update_tasting', { faulty_letters: ['A'] })).isError).toBeUndefined();
   expect(read()).toEqual([]);
 });
 

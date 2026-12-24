@@ -18,7 +18,7 @@ const { tallyFor, withoutALoneJudge } = require('./tastingTally');
 const { JOIN_CODE, heldOn } = require('./tastingShared');
 
 /** What a page is made of. The wines' ids are the tally's and go no further than pageOf. */
-const PAGE_FIELDS = 'name date startedAt closedAt mode method scale writeup.text wines._id wines.letter wines.flight wines.label wines.wineDefinition wines.result';
+const PAGE_FIELDS = 'name date startedAt closedAt mode method scale writeup.text wines._id wines.letter wines.flight wines.label wines.wineDefinition wines.faulty wines.result';
 
 /** Can this tasting have a write-up at all? */
 const canHaveWriteup = (tasting) => tasting.status === 'closed' && (tasting.wines || []).length > 0;

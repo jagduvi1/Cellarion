@@ -5,7 +5,9 @@ import { ArrowRight } from 'lucide-react';
 import Icon from '../Icon';
 import ConfirmModal from '../ConfirmModal';
 import DeleteTasting from './DeleteTasting';
+import FaultyGlasses from './FaultyGlasses';
 import FlightEditor from './FlightEditor';
+import { GridCard } from './GridSetup';
 import PeoplePanel from './PeoplePanel';
 import PaperPanel from './PaperPanel';
 import PriceSetting from './PriceSetting';
@@ -14,7 +16,7 @@ import WriteupCard from './WriteupCard';
 import { useAuth } from '../../contexts/AuthContext';
 import { closeTasting, revealTasting } from '../../api/tastings';
 import { formatDay } from '../../utils/appLocale';
-import { isRanked, wineLine } from '../../config/tastings';
+import { faultyText, isRanked, wineLine } from '../../config/tastings';
 
 /**
  * What the key holder needs to prepare the bottles. The host of a blind
@@ -82,22 +84,24 @@ SteadyList.propTypes = { children: PropTypes.node };
 
 /**
  * The host's side of a running tasting: who has scored what (never what they
- * scored), the reveal, the key, a late bottle, the people, with a phone and
- * without, what it cost, closing, and deleting it; and once it is closed the
- * write-up. `paper` is what is typed in for the tasters on paper
- * (hooks/usePaperEntries).
+ * scored), the reveal, the key, a glass from a faulty bottle, the grid, a late
+ * bottle, the people, with a phone and without, what it cost, closing, and
+ * deleting it; and once it is closed the write-up. `paper` is what is typed in
+ * for the tasters on paper (hooks/usePaperEntries).
  *
  * What a reveal would lock somebody out of is said before it, on the list and
  * in the question: who is not done with a glass by the server's count, and whose
- * sheet is typed in only so far here that it is not saved. That count is as old
- * as the last poll, so a question about a reveal or the closing, which cannot be
- * undone, asks for a new one as it opens (`lookAgain`). It is there at once and
- * waits for nothing: its list follows when the answer is in. What it asks about
+ * sheet is typed in only so far here that it is not saved. Nobody is waited for
+ * at a glass from a faulty bottle, which is not counted, unless the wines are
+ * ranked: an order has to place it. The server's count is as old as the last
+ * poll, so a question about a reveal or the closing, which cannot be undone,
+ * asks for a new one as it opens (`lookAgain`). It is there at once and waits
+ * for nothing: its list follows when the answer is in. What it asks about
  * does not: a wine that turns out to be revealed already (the answer to the
  * first try was lost, or it was revealed on another screen) closes its question,
  * which never becomes one about the next wine.
  */
-export default function HostPanel({ tasting, act, by, vocabulary, paper, lookAgain, onDeleted }) {
+export default function HostPanel({ tasting, act, by, vocabulary, flavourWords, paper, lookAgain, onDeleted }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   // The reveal the host is being asked to confirm, as it was offered when they
@@ -112,11 +116,11 @@ export default function HostPanel({ tasting, act, by, vocabulary, paper, lookAga
   const hidden = glasses.filter((g) => !g.revealed);
   const joined = tasting.tasters.filter((taster) => taster.state === 'joined');
   const nameOf = new Map(tasting.tasters.map((taster) => [String(taster.id), taster.name]));
-  const waitingFor = (glass) => {
-    const scored = new Set((glass.scoredBy || []).map(String));
-    const unfinished = (taster) => Boolean(taster.paper && paper && paper.unfinished(taster.id, glass.letter));
-    return joined.filter((taster) => !scored.has(String(taster.id)) || unfinished(taster)).map((taster) => nameOf.get(String(taster.id)));
-  };
+  const unfinished = (taster, glass) => Boolean(taster.paper && paper && paper.unfinished(taster.id, glass.letter));
+  const isDone = (taster, glass) => (glass.scoredBy || []).map(String).includes(String(taster.id)) && !unfinished(taster, glass);
+  const waitingFor = (glass) => joined
+    .filter((taster) => (glass.faulty && !ranking ? unfinished(taster, glass) : !isDone(taster, glass)))
+    .map((taster) => nameOf.get(String(taster.id)));
 
   // What is left to do once the results are out; before that it waits below the people it is about.
   const costFirst = tasting.status === 'revealed' || tasting.status === 'closed';
@@ -179,8 +183,9 @@ export default function HostPanel({ tasting, act, by, vocabulary, paper, lookAga
                   <li key={g.letter}>
                     <span className="tasting-progress-letter">{g.letter}</span>
                     <span className="tasting-progress-count">
-                      {t('tastings.reveal.scored', { n: joined.length - waiting.length, total: joined.length, defaultValue: '{{n}} of {{total}} done' })}
+                      {t('tastings.reveal.scored', { n: joined.filter((taster) => isDone(taster, g)).length, total: joined.length, defaultValue: '{{n}} of {{total}} done' })}
                     </span>
+                    {g.faulty && <span className="tasting-tag tasting-tag--faulty">{faultyText(t)}</span>}
                     {waiting.length > 0 && waiting.length < joined.length && (
                       <span className="tasting-progress-waiting">{t('tastings.reveal.waiting', { names: waiting.join(', '), defaultValue: 'Waiting for {{names}}' })}</span>
                     )}
@@ -201,6 +206,10 @@ export default function HostPanel({ tasting, act, by, vocabulary, paper, lookAga
 
       <KeyCard tasting={tasting} />
 
+      <FaultyGlasses tasting={tasting} act={act} />
+
+      <GridCard tasting={tasting} act={act} />
+
       <div className="tasting-card">
         <h2>{t('tastings.flight.title', 'The flight')}</h2>
         {tasting.can.addWines && <p className="help-text">{t('tastings.flight.lateHelp', 'A bottle that turns up late gets the next letter.')}</p>}
@@ -208,7 +217,7 @@ export default function HostPanel({ tasting, act, by, vocabulary, paper, lookAga
         <PriceSetting tasting={tasting} act={act} />
       </div>
 
-      {tasting.status === 'running' && <PaperPanel tasting={tasting} act={act} entries={paper} vocabulary={vocabulary} />}
+      {tasting.status === 'running' && <PaperPanel tasting={tasting} act={act} entries={paper} vocabulary={vocabulary} flavourWords={flavourWords} />}
 
       <div className="tasting-card">
         <h2>{t('tastings.people.title', 'People')}</h2>
@@ -264,6 +273,7 @@ HostPanel.propTypes = {
   // Whose what they type is on this device (utils/tastingSession).
   by: PropTypes.string,
   vocabulary: PropTypes.object,
+  flavourWords: PropTypes.object,
   paper: PropTypes.object,
   lookAgain: PropTypes.func.isRequired,
   onDeleted: PropTypes.func.isRequired,
