@@ -54,6 +54,31 @@ describe('WineListMenu', () => {
   });
 });
 
+describe('the owner’s own fields on a wine', () => {
+  const nameOf = (container, i) => container.querySelectorAll('.wlm-wine-name')[i].textContent;
+
+  test('stand in front of its name, and each on a line of its own under the producer line', () => {
+    const { container } = render(<WineListMenu sections={[{ title: 'Red', level: 0, wines: [
+      wine({ key: 'a', fieldsBefore: ['1203', 'Shelf 2'], fieldsBelow: ['ABV: 13.5 %', 'Slow-cooked lamb'] }),
+      wine({ key: 'b', name: 'Rioja' }),
+    ] }]} />);
+    expect(nameOf(container, 0)).toBe('1203\u00a0· Shelf 2 Barolo Riserva, 2018');
+    expect(container.querySelector('.wlm-wine-before')).toHaveTextContent('1203 · Shelf 2');
+    expect([...container.querySelectorAll('.wlm-wine')[0].querySelectorAll('.wlm-wine-details')].map((d) => d.textContent))
+      .toEqual(['Conterno — Piedmont\u00a0· Nebbiolo', 'ABV: 13.5 %', 'Slow-cooked lamb']);
+    expect(screen.getAllByText('$95')).toHaveLength(2);
+    // The wine without any looks as it always did.
+    expect(nameOf(container, 1)).toBe('Rioja, 2018');
+    expect(container.querySelectorAll('.wlm-wine-before')).toHaveLength(1);
+    expect(container.querySelectorAll('.wlm-wine')[1].querySelectorAll('.wlm-wine-details')).toHaveLength(1);
+  });
+
+  test('a wine with nothing else to say under its name still shows them', () => {
+    render(<WineListMenu sections={[{ title: 'Red', level: 0, wines: [wine({ producer: '', region: '', grapes: [], fieldsBelow: ['Bold'] })] }]} />);
+    expect(screen.getByText('Bold')).toBeInTheDocument();
+  });
+});
+
 describe('WineListMenu price symbol spacing', () => {
   test('a lettered currency gets a space, a sign does not', () => {
     const { unmount } = render(<WineListMenu layout={{ currencySymbol: 'CHF' }} sections={[{ title: 'R', level: 0, wines: [wine({ price: 16, byGlass: true, glassPrice: 9 })] }]} />);

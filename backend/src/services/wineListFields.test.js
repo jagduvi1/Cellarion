@@ -7,6 +7,8 @@
  * asserts against its own copy of these rules (utils/wineListFields.test.js
  * there): the editor's preview and the printed list must agree.
  */
+const { execFileSync } = require('child_process');
+const path = require('path');
 const PDFDocument = require('pdfkit');
 const fixture = require('./wineListSections.fixture.json');
 const { buildSections, resolveEntry, groupingLevels, generateWineListPdf } = require('./wineListPdf');
@@ -84,6 +86,20 @@ describe('numbers and texts as printed', () => {
 
   test('a minus sign is one the PDF can print, in Swedish too', () => {
     expect(printed({ name: 'Cellar temp', type: 'decimal', unit: '°C' }, -2.5, 'below', 'sv')).toBe('Cellar temp: -2,5 °C');
+  });
+
+  test('a date is the day that was entered, also west of Greenwich', () => {
+    // A process of its own: a time zone is read when Node starts.
+    const script = `
+      const { shownFields } = require('./src/utils/wineListFields');
+      const ref = 'personal.c00000000000000000000001';
+      const keys = new Map([[ref, { name: 'Last tasted', type: 'date' }]]);
+      const values = { c00000000000000000000001: [{ value: '2026-12-24', count: 1 }] };
+      console.log(new Date('2026-12-24T00:00:00Z').getDate(), shownFields([{ field: ref, place: 'below' }], keys, values, 'en').fieldsBelow[0]);`;
+    const out = execFileSync(process.execPath, ['-e', script], {
+      cwd: path.join(__dirname, '../..'), env: { ...process.env, TZ: 'America/Los_Angeles' }, encoding: 'utf8',
+    });
+    expect(out.trim()).toBe('23 Last tasted: Dec 24, 2026');
   });
 
   test('a line break in a text is a space: a menu line is one line until it wraps', () => {

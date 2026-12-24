@@ -1,9 +1,14 @@
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useState, useEffect, useCallback, useId, useRef, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { getWineList, updateWineList, publishWineList, unpublishWineList, uploadWineListLogo, getWineListStats, previewWineListPdf, getCellarWines } from '../api/wineLists';
-import { buildSections, groupingLevels, LEVEL_FIELDS } from '../utils/wineListSections';
+import { buildSections, groupingLevels, sortInForce, LEVEL_FIELDS } from '../utils/wineListSections';
+import { NO_OWN_KEYS, isHeadingKey } from '../utils/wineListFields';
+import { fieldChoices, fieldsWithValues, loadOwnKeys, usesOwnFields, withLevels } from '../utils/wineListFieldChoices';
+import HeadingOrder from '../components/wineList/HeadingOrder';
+import OwnFieldOptions from '../components/wineList/OwnFieldOptions';
+import WineFieldRows from '../components/wineList/WineFieldRows';
 import WineListMenu from '../components/WineListMenu';
 import IntegerField from '../components/IntegerField';
 import './WineListEditor.css';
@@ -66,6 +71,7 @@ function WineListEditor() {
 
   const [wineList, setWineList] = useState(null);
   const [wines, setWines] = useState([]);
+  const [ownKeys, setOwnKeys] = useState(NO_OWN_KEYS); // the owner's own data fields: reference → key
   const [loading, setLoading] = useState(true);
   const [saveState, setSaveState] = useState('saved'); // saved | unsaved | saving | error
   // Why the last save failed: the server's own reason when it answered with
@@ -82,6 +88,7 @@ function WineListEditor() {
   const [wineSearch, setWineSearch] = useState('');
   const [saveTick, setSaveTick] = useState(0);
 
+  const fieldId = useId();
   const lastSavedRef = useRef(null);
   const lastErrorRef = useRef(null);
   const savingRef = useRef(false);
@@ -94,15 +101,19 @@ function WineListEditor() {
   // Load wine list and the cellar's distinct wines
   const fetchData = useCallback(async () => {
     try {
-      const [wlRes, winesRes] = await Promise.all([
+      const [wlRes, winesRes, keys] = await Promise.all([
         getWineList(apiFetch, listId),
         getCellarWines(apiFetch, cellarId),
+        loadOwnKeys(apiFetch),
       ]);
       const wlData = await wlRes.json();
       const winesData = await winesRes.json();
 
       if (!wlRes.ok) { setError(wlData.error || t('wineLists.saveFailed')); return; }
       if (!winesRes.ok) { setError(winesData.error || t('wineLists.saveFailed')); return; }
+      // Only a list that uses own fields needs them: shown without, its next
+      // edit would be saved without them.
+      if (!keys && usesOwnFields(wlData)) { setError(t('wineLists.loadFailed')); return; }
 
       // Wines already on the list but out of stock are absent from the
       // picker data — merge them in (stock 0) so their entries stay editable.
@@ -110,10 +121,11 @@ function WineListEditor() {
       const pickerKeys = new Set(winesData.map(keyOf));
       const extras = (resolvedWines || [])
         .filter(rw => !pickerKeys.has(rw.key))
-        .map(rw => ({ wine: rw.wine, vintage: rw.vintage, bottleSize: rw.bottleSize, stock: rw.stock, avgPrice: rw.avgPrice }));
+        .map(rw => ({ wine: rw.wine, vintage: rw.vintage, bottleSize: rw.bottleSize, stock: rw.stock, avgPrice: rw.avgPrice, fieldValues: rw.fieldValues }));
 
       setWineList(list);
       setWines([...winesData, ...extras]);
+      setOwnKeys(keys || NO_OWN_KEYS);
       lastSavedRef.current = JSON.stringify(buildPayload(list));
 
       // Show quick-start if this is a fresh wine list (no entries yet)
@@ -494,11 +506,12 @@ function WineListEditor() {
 
   // --- Derived data ---
   const winesByKey = useMemo(() => new Map(wines.map(w => [keyOf(w), w])), [wines]);
+  const offeredFields = useMemo(() => fieldsWithValues(ownKeys, wines), [ownKeys, wines]);
 
   const previewSections = useMemo(() => {
     if (!wineList || activeTab !== 'preview') return [];
-    return buildSections(wineList, winesByKey);
-  }, [wineList, winesByKey, activeTab]);
+    return buildSections(wineList, winesByKey, ownKeys);
+  }, [wineList, winesByKey, ownKeys, activeTab]);
 
   const filteredWines = wines.filter(item => {
     if (!wineSearch) return true;
@@ -631,34 +644,29 @@ function WineListEditor() {
           </div>
 
           {/* Auto-grouping options: up to three nested heading levels
-              (type › country › region), the sort within the deepest, and
-              whether a heading that would hold one group is skipped. */}
+              (type › country › region, or the owner's own fields), the sort
+              within the deepest, and whether a heading that would hold one
+              group is skipped. */}
           {wineList.structureMode === 'auto' && (() => {
             const grouping = wineList.autoGrouping || {};
-            const levels = groupingLevels(grouping);
+            const levels = groupingLevels(grouping, ownKeys);
+            const headingFields = offeredFields.filter(f => isHeadingKey(ownKeys.get(f)));
             const levelLabel = (f) => t(`wineLists.groupBy${f.charAt(0).toUpperCase()}${f.slice(1)}`);
-            const setLevels = (next) => setWineList({
-              ...wineList,
-              autoGrouping: {
-                ...grouping,
-                levels: next,
-                // Legacy single-level field, kept for readers that predate nesting
-                groupBy: next[0] === 'appellation' ? 'region' : next[0],
-              },
-            });
+            const setGrouping = (autoGrouping) => setWineList({ ...wineList, autoGrouping });
             // Clearing a level drops everything below it; picking one keeps
             // the deeper levels minus a repeat of the new choice.
             const changeLevel = (idx, value) => {
               const next = levels.slice(0, idx);
               if (value) next.push(value, ...levels.slice(idx + 1).filter(f => f !== value));
-              setLevels(next.slice(0, 3));
+              setGrouping(withLevels(grouping, next.slice(0, 3)));
             };
             return (
               <div className="wle-auto-options">
                 {[0, 1, 2].map(idx => (idx === 0 || levels.length >= idx) && (
                   <div className="form-group" key={idx}>
-                    <label>{idx === 0 ? t('wineLists.groupBy') : t('wineLists.thenBy')}</label>
+                    <label htmlFor={`${fieldId}-level-${idx}`}>{idx === 0 ? t('wineLists.groupBy') : t('wineLists.thenBy')}</label>
                     <select
+                      id={`${fieldId}-level-${idx}`}
                       value={levels[idx] || ''}
                       onChange={e => changeLevel(idx, e.target.value)}
                       className="filter-select"
@@ -668,17 +676,16 @@ function WineListEditor() {
                       {LEVEL_FIELDS.filter(f => f === levels[idx] || !levels.includes(f)).map(f => (
                         <option key={f} value={f}>{levelLabel(f)}</option>
                       ))}
+                      <OwnFieldOptions ownKeys={ownKeys} fields={fieldChoices(ownKeys, headingFields, levels[idx], levels)} />
                     </select>
                   </div>
                 ))}
                 <div className="form-group">
-                  <label>{t('wineLists.sortWithinGroup')}</label>
+                  <label htmlFor={`${fieldId}-sort`}>{t('wineLists.sortWithinGroup')}</label>
                   <select
-                    value={grouping.withinGroup || 'country-region-name'}
-                    onChange={e => setWineList({
-                      ...wineList,
-                      autoGrouping: { ...grouping, withinGroup: e.target.value }
-                    })}
+                    id={`${fieldId}-sort`}
+                    value={sortInForce(grouping, ownKeys)}
+                    onChange={e => setGrouping({ ...grouping, withinGroup: e.target.value })}
                     className="filter-select"
                   >
                     <option value="country-region-name">{t('wineLists.sortCountryRegionName')}</option>
@@ -687,6 +694,7 @@ function WineListEditor() {
                     <option value="price-asc">{t('wineLists.sortPriceAsc')}</option>
                     <option value="price-desc">{t('wineLists.sortPriceDesc')}</option>
                     <option value="vintage">{t('wineLists.sortVintage')}</option>
+                    <OwnFieldOptions ownKeys={ownKeys} fields={fieldChoices(ownKeys, offeredFields, grouping.withinGroup)} />
                   </select>
                 </div>
                 {levels.length > 1 && (
@@ -694,14 +702,12 @@ function WineListEditor() {
                     <input
                       type="checkbox"
                       checked={grouping.collapseSingle !== false}
-                      onChange={e => setWineList({
-                        ...wineList,
-                        autoGrouping: { ...grouping, collapseSingle: e.target.checked }
-                      })}
+                      onChange={e => setGrouping({ ...grouping, collapseSingle: e.target.checked })}
                     />
                     {t('wineLists.collapseSingle')}
                   </label>
                 )}
+                <HeadingOrder wineList={wineList} winesByKey={winesByKey} ownKeys={ownKeys} onChange={setGrouping} />
               </div>
             );
           })()}
@@ -1080,6 +1086,13 @@ function WineListEditor() {
             />
             {t('wineLists.newPageEachSection')}
           </label>
+
+          <WineFieldRows
+            ownKeys={ownKeys}
+            offered={offeredFields}
+            value={layout.wineFields}
+            onChange={wineFields => setWineList({ ...wineList, layout: { ...layout, wineFields } })}
+          />
 
           <div className="wle-glass-calc">
             <h4>{t('wineLists.glassPricingRule')}</h4>
