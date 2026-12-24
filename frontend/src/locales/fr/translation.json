@@ -7173,7 +7173,7 @@
         "hint": "Cela ne lui permet ni de voir, ni de déplacer, ni de modifier, ni de retirer les bouteilles que vous avez."
       },
       "wine_match": {
-        "label": "Demander, pour un vin à la fois, si vous le possédez ou l'avez noté, et à quel point il correspond à vos goûts",
+        "label": "Demander, pour un vin à la fois, combien de bouteilles vous en avez, comment vous l'avez noté et à quel point il correspond à vos goûts",
         "hint": "Cela ne lui donne pas la liste de vos vins."
       }
     }

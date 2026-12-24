@@ -6909,7 +6909,7 @@
         "hint": "Deine vorhandenen Flaschen kann es damit nicht sehen, verschieben, ändern oder entfernen."
       },
       "wine_match": {
-        "label": "Zu jeweils einem Wein abfragen, ob du ihn besitzt oder bewertet hast und wie gut er zu deinem Geschmack passt",
+        "label": "Zu jeweils einem Wein abfragen, wie viele Flaschen du davon hast, wie du ihn bewertet hast und wie gut er zu deinem Geschmack passt",
         "hint": "Eine Liste deiner Weine bekommt es damit nicht."
       }
     }
