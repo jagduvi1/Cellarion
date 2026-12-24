@@ -11,7 +11,7 @@ const contributionReview = require('../config/contributionReview');
 const rateLimitsConfig = require('../config/rateLimits');
 const {
   apiNewWine, apiBottleFields, apiBottleSize, newWineAllowance, apiWinesWaitForCheck,
-  apiCandidates, apiAddedWine, newWineLimitBody, registryWineIds,
+  apiCandidates, publicWineUrl, apiAddedWine, newWineLimitBody, registryWineIds,
   NEW_WINE_FIELDS, BOTTLE_FIELDS,
 } = require('./apiNewWines');
 const { buildOpenApiDocument } = require('../openapi/document');
@@ -122,17 +122,27 @@ test('candidates carry the identity and the score, never the whole record', () =
   }]);
 });
 
-test('the added wine says whether it was created and whether it waits for a check', () => {
-  expect(apiAddedWine({ _id: 'w1', name: 'A', producer: 'B', pendingIdentity: true, createdBy: USER }, true))
-    .toEqual({ _id: 'w1', name: 'A', producer: 'B', created: true, waitsForCheck: true });
-  expect(apiAddedWine({ _id: 'w2', name: 'C' }, false))
-    .toEqual({ _id: 'w2', name: 'C', producer: null, created: false, waitsForCheck: false });
+test('the added wine says whether it was created, whether it waits for a check, and where its page is', () => {
+  expect(apiAddedWine({ _id: 'w1', name: 'A', producer: 'B', slug: 'a-b', pendingIdentity: true, createdBy: USER }, true))
+    .toEqual({ _id: 'w1', name: 'A', producer: 'B', created: true, waitsForCheck: true, url: null });
+  expect(apiAddedWine({ _id: 'w2', name: 'C', slug: 'c' }, false))
+    .toEqual({ _id: 'w2', name: 'C', producer: null, created: false, waitsForCheck: false, url: expect.stringMatching(/\/wines\/c$/) });
   // The caller's own private draft waits for the caller, not for a curator.
   expect(apiAddedWine({ _id: 'w3', name: 'D', producer: 'E', pendingIdentity: true, draft: true }, false).waitsForCheck)
     .toBe(false);
 });
 
+test('a wine has a public address only when it has a public page', () => {
+  expect(publicWineUrl({ _id: 'w1', slug: 'a-b' })).toMatch(/^https?:\/\/[^/]+\/wines\/a-b$/);
+  expect(publicWineUrl({ _id: 'w1' })).toMatch(/\/wines\/w1$/);
+  for (const hidden of [{ pendingIdentity: true }, { draft: true }, { nonWine: true }]) {
+    expect([hidden, publicWineUrl({ _id: 'w1', slug: 'a-b', ...hidden })]).toEqual([hidden, null]);
+  }
+});
+
 test('the limit body names the code and the limit, with its own words for 0', () => {
   expect(newWineLimitBody(1000)).toMatchObject({ code: 'new_wine_limit', limit: 1000, error: expect.stringContaining('1000 new wines') });
   expect(newWineLimitBody(0)).toMatchObject({ code: 'new_wine_limit', limit: 0, error: expect.stringContaining('does not create wines') });
+  // It is sent for a wish too.
+  for (const limit of [1000, 0]) expect(newWineLimitBody(limit).error).toContain('Wines the registry already has can still be added.');
 });

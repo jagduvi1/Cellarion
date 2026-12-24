@@ -15,8 +15,9 @@
  *   bottles_add  — add a bottle to a cellar the member picks, and see the names
  *                  of their cellars to offer that choice. Not read, move, edit
  *                  or drink a bottle.
- *   wine_match   — ask about ONE wine: does the member own it, have they rated
- *                  it, how well does it match their taste. Not list their wines.
+ *   wine_match   — ask about ONE wine at a time: how many bottles of it the
+ *                  member has, how they rated it, how well it fits their taste.
+ *                  Not list their wines.
  *   cellar_read  — read the member's cellars, bottles, racks, notes and
  *                  statistics. The wide right, and a consent screen has to say
  *                  so. Not the scope `read`: that one also opens /api/mcp, the
@@ -33,8 +34,8 @@
  *    middleware/apiTokenAuth) and never carries read, consume or write (the
  *    validator on `scopes` in models/ApiToken).
  *
- * None has a rule in middleware/apiTokenAuth until a call exists for it, so a
- * key that holds them all can only end itself (DELETE /api/tokens/self).
+ * The calls each one opens are its rules in middleware/apiTokenAuth. A right
+ * without a rule there opens nothing: `cellar_read` has none.
  *
  * REGISTRABLE_SCOPES is what a builder can ask for beside `identity` when they
  * register an add-on (services/addOnOps). `cellar_read` is not in it, so no
@@ -54,7 +55,8 @@ const ADDON_BASE_SCOPE = 'identity';
 const ADDON_SCOPES = Object.freeze(['identity', 'wishlist_add', 'bottles_add', 'wine_match', 'cellar_read']);
 const REGISTRABLE_SCOPES = Object.freeze(['wishlist_add', 'bottles_add', 'wine_match']);
 
-// How many connections there may be; services/addOnConnections counts them.
+// How many connections there may be (services/addOnConnections counts them), and
+// how much one of them can do in a day.
 const ADDON_LIMITS = Object.freeze({
   // Members of an add-on that Cellarion has not checked. Nothing marks one as
   // checked, so this holds for every add-on.
@@ -66,6 +68,14 @@ const ADDON_LIMITS = Object.freeze({
   connectionsPerMember: 20,
   // Keys one member can hold for one add-on: a phone, a tablet, a reinstall.
   keysPerConnection: 5,
+  // What one add-on can do for one member in a UTC day (services/addOnUsage).
+  // Questions about a wine:
+  checksPerDay: 200,
+  // Bottles and wishes together, one that is answered with candidates too:
+  addsPerDay: 100,
+  // Registry wines created by those adds. The member's own allowance
+  // (services/apiNewWines) holds as well; the smaller one counts.
+  newWinesPerDay: 20,
 });
 
 module.exports = { API_AUDIENCE, ADDON_BASE_SCOPE, ADDON_SCOPES, REGISTRABLE_SCOPES, ADDON_LIMITS };

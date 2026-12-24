@@ -1,6 +1,7 @@
 /**
  * Idempotent writes: a non-GET request carrying an `Idempotency-Key` header is
- * applied at most once per user. The first request's status and JSON body are
+ * applied at most once per user, or per user and add-on when an add-on's key
+ * sends it (ledgerKeyOf). The first request's status and JSON body are
  * stored (models/IdempotencyRecord, 8 days); a repeat with the same key gets
  * that stored answer back (`Idempotent-Replayed: true`) without running the
  * handler again.
@@ -21,8 +22,8 @@
  * (the process died mid-request) is treated as abandoned after STALE_MS.
  *
  * Mounted after requireAuth on the routers whose writes the offline queue
- * sends (bottles, racks); API clients send the header on the same routes
- * (openapi/document.js IdempotencyKey).
+ * sends (bottles, racks), and on POST /api/wishlist for add-ons; API clients
+ * send the header on the same routes (openapi/document.js IdempotencyKey).
  */
 const crypto = require('crypto');
 const IdempotencyRecord = require('../models/IdempotencyRecord');
@@ -57,10 +58,11 @@ function keepStatusOnly(req) {
 /**
  * For an answer that applies nothing: POST /api/bottles answering
  * `candidates` (the bottle comes again with a wine id or `confirmCreate`) or
- * refusing a new wine past the day's allowance. The key is freed instead of
- * the answer being kept, so the follow-up may carry the same key and is
- * applied. Await it before answering: the key is then free by the time the
- * caller can send again. Called by routes/bottles.js.
+ * refusing a new wine past the day's allowance, a wish answered the same way,
+ * or a wine another request was creating at that moment. The key is freed
+ * instead of the answer being kept, so the follow-up may carry the same key
+ * and is applied. Await it before answering: the key is then free by the time
+ * the caller can send again. Called by utils/apiAnswer.js and the bottle routes.
  */
 function releaseKey(req) {
   req.idempotencyRelease = true;
@@ -98,6 +100,19 @@ function storedBody(req, body) {
   }
 }
 
+/**
+ * The name a request's key has in the ledger. The add-ons of a member, their own
+ * scripts and the app choose their keys without knowing of each other, and
+ * order numbers are a natural choice. One ledger for all of them would answer
+ * one with what another did, or refuse it for a key it never used. By the
+ * add-on and not by its token: a phone and a tablet hold two keys of one
+ * add-on, and a refresh gives a new one. ':' cannot stand in a key that is sent.
+ */
+function ledgerKeyOf(req, key) {
+  const addOn = req.apiToken?.addOn;
+  return addOn ? `${addOn.clientId}:${key}` : key;
+}
+
 async function idempotency(req, res, next) {
   if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
   const key = req.get('Idempotency-Key');
@@ -106,7 +121,7 @@ async function idempotency(req, res, next) {
   if (!req.user?.id) return next();
 
   const path = req.originalUrl.split('?')[0];
-  const scope = { user: req.user.id, key };
+  const scope = { user: req.user.id, key: ledgerKeyOf(req, key) };
   const fingerprint = fingerprintOf(req);
 
   let claimed;

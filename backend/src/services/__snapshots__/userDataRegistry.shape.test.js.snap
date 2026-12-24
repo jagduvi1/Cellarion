@@ -44,6 +44,7 @@ exports[`the user-data registry lists its entries in this order, with these fiel
   "BridgeUsageDay [personal-data] user | purge, export",
   "ApiToken [personal-data] user | purge, export",
   "AddOn [personal-data] owner | purge, export",
+  "AddOnUsageDay [personal-data] user | purge, export",
   "ExportLink [personal-data] user | purge, no export",
   "IdempotencyRecord [personal-data] user | purge, no export",
   "OAuthAuthCode [personal-data] user | purge, no export",

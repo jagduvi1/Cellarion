@@ -64,7 +64,7 @@ describeWithMongo('the add-ons a member connects (real MongoDB)', () => {
       owner: oid(), name, nameKey: `key${made}`, purpose: 'Plans where new bottles go.', operator: 'Example AB', website: 'https://planner.example/',
       privacyUrl: 'https://planner.example/privacy', contactEmail: 'hello@planner.example', cost: 'Free', clientId, rulesVersion: '2026-12', rulesAcceptedAt: new Date(),
     });
-    return OAuthClient.create({ clientId, clientName: name, audience: 'api', scopes: ['wishlist_add', 'wine_match'], redirectUris: [REDIRECT] });
+    return OAuthClient.create({ clientId, clientName: name, audience: 'api', scopes: ['wishlist_add', 'wine_match'], redirectUris: [REDIRECT], memberIdSalt: OAuthClient.generateMemberIdSalt() });
   };
   const aKey = (user, { clientId, clientName }, over = {}) => ApiToken.create({
     user, name: clientName, tokenHash: crypto.randomUUID(), scopes: RIGHTS, origin: 'oauth', audience: 'api', oauthClientId: clientId,

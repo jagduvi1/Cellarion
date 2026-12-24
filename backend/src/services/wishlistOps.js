@@ -3,8 +3,9 @@
  * /api/wishlist and the MCP tools add_to_wishlist / update_wishlist_item /
  * remove_from_wishlist (mcp/tools/personal.js).
  *
- * The caller resolves the wine first — REST through services/wineCommit, MCP
- * through mcp/mintWine — and calls parseNewItemFields BEFORE that: a refusal
+ * The caller resolves the wine first — REST through services/wineCommit (an
+ * add-on's key through services/apiWishlistAdd), MCP through mcp/mintWine —
+ * and calls parseNewItemFields BEFORE that: a refusal
  * of the item's own fields after a mint would leave the orphan registry row
  * mint-at-commit exists to prevent.
  *
@@ -90,6 +91,7 @@ async function addWishlistItem({ req, via }, wineId, fields) {
     notes: fields.notes,
     shopUrl: fields.shopUrl,
     priority: fields.priority,
+    addOn: req.apiToken?.addOn?.clientId,
   });
   logAudit(req, 'wishlist.add', { type: 'wishlistItem', id: created._id }, auditDetail(via, { wineDefinitionId: String(wineId) }));
   return { item: await populateItem(created._id) };

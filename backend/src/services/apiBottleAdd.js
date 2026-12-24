@@ -1,28 +1,38 @@
 /**
- * One bottle as a program adds it with a personal API token: the body behind
- * POST /api/bottles (routes/bottles.js) and behind each bottle of POST
+ * One bottle as a program adds it with an API key: the body behind POST
+ * /api/bottles (routes/bottles.js) and behind each bottle of POST
  * /api/bottles/bulk-add (routes/bottlesBulk.js), so a bottle is answered the
- * same way alone or in a batch. The rules it applies live in
- * services/apiNewWines; the bottle is saved by services/bottleOps addBottle,
- * the body the app and the MCP add_bottle tool use too. No AI or embedding
- * call is made (openapi/contract.test.js).
+ * same way alone or in a batch. An add-on's key gets the narrower
+ * addAddOnBottle. The rules it applies live in services/apiNewWines and
+ * services/apiWineResolve; the bottle is saved by services/bottleOps
+ * addBottle, the body the app and the MCP add_bottle tool use too. No AI or
+ * embedding call is made (openapi/contract.test.js).
  */
-const { findVisibleWine } = require('./wineVisibility');
 const { addBottle, validateBottleCommitFields } = require('./bottleOps');
-const { resolveOrMintWine } = require('./wineCommit');
 const { recordRead, readerFor } = require('./registryReadTracker');
+const { resolveApiWine } = require('./apiWineResolve');
+const { takeOne, addOnNewWineAllowance } = require('./addOnUsage');
+const { findOwnCellar } = require('./addOnMember');
+const { errorBody } = require('../config/errorCodes');
 const { isValidId } = require('../utils/validation');
-const {
-  apiNewWine, apiBottleFields, apiBottleSize, newWineAllowance, apiWinesWaitForCheck,
-  apiCandidates, apiAddedWine, newWineLimitBody, registryWineIds,
-} = require('./apiNewWines');
+const { apiNewWine, apiBottleFields, apiBottleSize, apiAddedWine, registryWineIds, pick } = require('./apiNewWines');
+
+// What an add-on may not decide about a bottle. A rating is the member's own
+// judgement, and the wine check reads it back; a drink window set on a bottle
+// takes the place of the reviewed one.
+const ADDON_REFUSED_FIELDS = Object.freeze(['rating', 'ratingScale', 'drinkFrom', 'drinkTo']);
+
+// What an add-on is told of the bottle it added. A list of what goes out, so
+// that a field added to models/Bottle later does not go out with it.
+const ADDON_BOTTLE_FIELDS = Object.freeze(['_id', 'cellar', 'wineDefinition', 'vintage', 'bottleSize', 'status', 'createdAt']);
 
 /**
  * The documented parts of one bottle as a program sent it, and the first
  * reason it is refused before anything is read: no wine, a wine named both
  * ways, or a size Cellarion cannot read (the app's fallback to 750 ml would
- * store a magnum as a standard bottle). REST callers: POST /api/bottles and
- * each bottle of POST /api/bottles/bulk-add.
+ * store a magnum as a standard bottle). REST callers: POST /api/bottles
+ * (through addAddOnBottle for an add-on) and each bottle of POST
+ * /api/bottles/bulk-add.
  *
  * @returns {{ wineDefinition, newWine, fields: object, error?: string }}
  */
@@ -44,53 +54,56 @@ function apiBottleInput(body) {
  * Add one bottle from a checked input (apiBottleInput) to an ACCESS-CHECKED
  * cellar: resolve its wine (by id, or by description within today's
  * allowance of new wines), save the bottle, and answer as POST /api/bottles
- * documents it. `allowance` (newWineAllowance) is read when not given; a wine
- * this call creates is taken off it, so a batch can share one.
+ * documents it. `allowance` as in services/apiWineResolve.
  *
  * @returns {Promise<{ status: number, body: object, freesKey?: true, retryAfterS?: number }>}
- *   `freesKey`: nothing was applied, so the caller frees an Idempotency-Key
- *   (candidates, or a refusal past the allowance); `retryAfterS`: when the
- *   allowance is back.
+ *   for utils/apiAnswer.
  */
 async function addApiBottle(cellarDoc, { wineDefinition, newWine, fields }, req, { allowance = null } = {}) {
-  let wineDoc;
-  let created = false;
-  if (wineDefinition) {
-    if (!isValidId(wineDefinition)) return { status: 400, body: { error: 'Invalid wine definition ID' } };
-    // Visible to this caller (services/wineVisibility): their own wine that
-    // waits for a check, yes; a stranger's, the same 404 a missing id gets.
-    wineDoc = await findVisibleWine(wineDefinition, { userId: req.user.id, roles: req.user.roles });
-    if (!wineDoc) return { status: 404, body: { error: 'Wine definition not found' } };
-  } else {
+  if (newWine) {
     // The bottle's fields are checked BEFORE the mint: a 400 after it would
     // leave a wine with no bottle, counted against the allowance.
     const preCheck = validateBottleCommitFields(fields);
     if (preCheck.error) return { status: preCheck.error.status, body: { error: preCheck.error.message } };
-    // Past today's allowance a wine the registry has still resolves, and
-    // nothing new is created.
-    const today = allowance || await newWineAllowance(req.user.id);
-    const minted = await resolveOrMintWine(newWine, req, { via: 'api', unchecked: apiWinesWaitForCheck(), matchOnly: today.left === 0 });
-    if (minted.error) return { status: minted.error.status, body: { error: minted.error.message } };
-    if (minted.noMatch) {
-      // Waiting helps only when there is an allowance to come back to.
-      return { status: 429, body: newWineLimitBody(today.limit), freesKey: true, ...(today.limit > 0 ? { retryAfterS: today.resetsInS } : {}) };
-    }
-    if (minted.candidates) {
-      // Registry identities shown to a program are reads of the registry,
-      // counted for the daily readers report like any other.
-      await recordRead(readerFor(req), registryWineIds(minted.candidates.map((c) => c.wine)));
-      return { status: 200, body: { candidates: apiCandidates(minted.candidates) }, freesKey: true };
-    }
-    wineDoc = minted.wine;
-    created = minted.created;
-    if (created) today.left = Math.max(0, today.left - 1);
   }
+  const found = await resolveApiWine({ wineDefinition, newWine }, req, { allowance });
+  // Not the code's own sentence: a program may read these words, and they stay as they are.
+  if (found.notFound) return { status: 404, body: { ...errorBody('wine_not_found'), error: 'Wine definition not found' } };
+  if (found.answer) return found.answer;
 
-  const result = await addBottle(cellarDoc, wineDoc, fields, req, { via: 'api' });
+  const { wine, created } = found;
+  const result = await addBottle(cellarDoc, wine, fields, req, { via: 'api' });
   if (result.error) return { status: result.error.status, body: { error: result.error.message } };
-  if (!created) await recordRead(readerFor(req), registryWineIds([wineDoc]));
+  if (!created) await recordRead(readerFor(req), registryWineIds([wine]));
   // The bottle with its wine as an id, like the consume and move answers.
-  return { status: 201, body: { bottle: result.bottle, wine: apiAddedWine(wineDoc, created) } };
+  return { status: 201, body: { bottle: result.bottle, wine: apiAddedWine(wine, created) } };
 }
 
-module.exports = { apiBottleInput, addApiBottle };
+/**
+ * POST /api/bottles with an add-on's key: the same bottle, within what its
+ * member allowed. Only into a cellar the member owns, and every other one is
+ * answered as if it did not exist; none of ADDON_REFUSED_FIELDS; within the
+ * add-on's daily limits (services/addOnUsage); answered with
+ * ADDON_BOTTLE_FIELDS. `body` is the request's own. Returns as addApiBottle.
+ */
+async function addAddOnBottle(req, body) {
+  const input = apiBottleInput(body);
+  if (input.error) return { status: 400, body: { error: input.error } };
+  const field = ADDON_REFUSED_FIELDS.find((name) => input.fields[name] !== undefined);
+  if (field) return { status: 400, body: errorBody('addon_field_refused', { field }) };
+  const { error: fieldError } = validateBottleCommitFields(input.fields);
+  if (fieldError) return { status: fieldError.status, body: { error: fieldError.message } };
+  if (!body.cellar) return { status: 400, body: { error: 'A cellar is required' } };
+  if (!isValidId(body.cellar)) return { status: 400, body: { error: 'Invalid cellar ID' } };
+  const cellarDoc = await findOwnCellar(req.user.id, body.cellar);
+  if (!cellarDoc) return { status: 404, body: errorBody('cellar_not_found') };
+
+  const { refusal, newWines } = await takeOne(req, 'adds');
+  if (refusal) return refusal;
+  const allowance = input.newWine ? await addOnNewWineAllowance(req, newWines) : null;
+  const answer = await addApiBottle(cellarDoc, input, req, { allowance });
+  if (answer.status !== 201) return answer;
+  return { status: 201, body: { bottle: pick(answer.body.bottle, ADDON_BOTTLE_FIELDS), wine: answer.body.wine } };
+}
+
+module.exports = { apiBottleInput, addApiBottle, addAddOnBottle };

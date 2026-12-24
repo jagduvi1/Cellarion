@@ -199,7 +199,7 @@ describeWithMongo('connecting an add-on on the real app (real MongoDB)', () => {
   const connect = async (member, addOn, fields) => keyIn(await exchange(addOn, await codeFrom(member, addOn, fields)));
   const connectAi = async (member, assistant) => keyIn(await exchange(assistant, codeIn(await approve(member, assistant, { asked: ['read', 'write'], redirectUri: AI_REDIRECT }))));
 
-  /** A request that needs `right`. No right has a route in SCOPE_ALLOWLIST, so GET /api/cellars is lent to it meanwhile. */
+  /** A request that needs `right`: GET /api/cellars is lent to it meanwhile, so one route that changes nothing serves for all of them. */
   const use = async ({ key }, right = 'identity') => {
     const ownRules = SCOPE_ALLOWLIST[right];
     SCOPE_ALLOWLIST[right] = [{ method: 'GET', pattern: /^\/api\/cellars$/ }];

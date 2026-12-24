@@ -624,6 +624,7 @@ async function addBottle(cellarDoc, wineDoc, fields = {}, req, { via = null } = 
   if (to.value !== undefined) doc.drinkTo = to.value;
   if (pw.peakFrom !== undefined) doc.peakFrom = pw.peakFrom;
   if (pw.peakUntil !== undefined) doc.peakUntil = pw.peakUntil;
+  if (req?.apiToken?.addOn) doc.addOn = req.apiToken.addOn.clientId;
 
   const bottle = new Bottle(doc);
   // Backdate BEFORE seeding the journey, which anchors on the added date.

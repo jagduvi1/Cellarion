@@ -79,6 +79,11 @@ const ERROR_CODES = {
   addon_connections_full: 'You have connected {{max}} add-ons, which is the most an account can have. Remove one in Settings first.',
   addon_changed: 'This add-on changed while the page was open, so your answer was not saved. Read it again, and then choose again.',
   addon_not_connected: 'This add-on is not connected to your account.',
+  // Add-ons: the calls an add-on makes with its own key (middleware/apiTokenAuth.js, middleware/addOnKey.js, services/apiBottleAdd.js, services/addOnUsage.js)
+  addon_key_required: "This call is for an add-on: send the add-on's own key.",
+  addon_right_missing: 'The member has not allowed this: {{right}}',
+  addon_field_refused: 'An add-on cannot send this field: {{field}}',
+  addon_daily_limit: 'This add-on has used up its {{limit}} calls of this kind for today.',
   // Cellar lights: light controllers
   lights_controller_name_invalid: 'A light controller needs a name of at most {{max}} characters.',
   lights_controller_limit: 'You can have at most {{max}} light controllers. Remove one first.',
@@ -91,6 +96,8 @@ const ERROR_CODES = {
   lights_streams_full: 'The server cannot take another live connection right now. Try again in a minute.',
   // Cellars
   cellar_not_found: 'Cellar not found',
+  // Wines
+  wine_not_found: 'Wine not found',
   // Importing a reviewed file (POST /api/bottles/import/confirm, sent again with the same import key)
   import_already_started: 'This import was already sent and may still be running. Check the cellar before you import the file again.',
   import_already_done: 'This import was already added to the cellar.',

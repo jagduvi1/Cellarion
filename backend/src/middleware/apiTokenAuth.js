@@ -4,6 +4,7 @@ const User = require('../models/User');
 const { logAudit } = require('../services/audit');
 const { DEPRECATED_RULES, SUNSET } = require('../config/apiDeprecations');
 const { API_AUDIENCE, ADDON_BASE_SCOPE, ADDON_SCOPES } = require('../config/addOnRights');
+const { errorBody } = require('../config/errorCodes');
 const { isOpen } = require('../config/featureFlags');
 const { setDeprecationHeaders, recordDeprecatedUse } = require('../services/apiDeprecation');
 const { markTokenDeprecatedUse } = require('../services/apiDeprecationNotices');
@@ -61,9 +62,16 @@ const utcDay = (d) => d.toISOString().slice(0, 10);
  *             (routes/lightsDevice.js), nothing else. The controller itself
  *             is managed from a signed-in session under /api/lights.
  *
- * The rights of an add-on's key are listed in config/addOnRights, and
- * addOnScopes below decides which of them still count. None has a rule here, so
- * such a key reaches only SELF_REVOKE.
+ * The rights of an add-on's key (config/addOnRights; addOnScopes below decides
+ * which of them still count):
+ *   identity     — whom the add-on acts for.
+ *   bottles_add  — the names of the member's own cellars, and adding a bottle to
+ *                  one of them: POST /api/bottles, which bounds such a key
+ *                  further (services/apiBottleAdd addAddOnBottle). Never the
+ *                  bulk add.
+ *   wishlist_add — adding to the wishlist, never reading it.
+ *   wine_match   — asking about one wine.
+ * Every rule of theirs is exact-anchored and opens no AI money.
  */
 const SCOPE_ALLOWLIST = {
   read: [
@@ -145,6 +153,19 @@ const SCOPE_ALLOWLIST = {
     { method: 'GET', pattern: /^\/api\/lights\/stream$/ },
     { method: 'GET', pattern: /^\/api\/lights\/frame$/ },
     { method: 'POST', pattern: /^\/api\/lights\/status$/ },
+  ],
+  identity: [
+    { method: 'GET', pattern: /^\/api\/add-ons\/me$/ },
+  ],
+  bottles_add: [
+    { method: 'GET', pattern: /^\/api\/add-ons\/cellars$/ },
+    { method: 'POST', pattern: /^\/api\/bottles$/ },
+  ],
+  wishlist_add: [
+    { method: 'POST', pattern: /^\/api\/wishlist$/ },
+  ],
+  wine_match: [
+    { method: 'POST', pattern: /^\/api\/wines\/check$/ },
   ],
 };
 
@@ -293,9 +314,26 @@ async function addOnScopes(token) {
 }
 
 /**
+ * What an add-on's key is told on a route its rights do not open: the right it
+ * would take, when there is one. The builder can then ask for it, or leave the
+ * button out. Null while add-ons are switched off, and on a route no right
+ * opens: there the key gets the words every other token gets.
+ */
+function missingRight(method, path) {
+  if (!isOpen('addOns')) return null;
+  const right = ADDON_SCOPES.find((scope) => classifyRequest([scope], method, path) === 'allowed');
+  return right ? errorBody('addon_right_missing', { right }) : null;
+}
+
+/**
  * Authenticate a `cel_...` bearer credential. Called by requireAuth when the
  * credential carries the API-token prefix; sends the error response itself on
  * failure, calls next() with req.user + req.apiToken attached on success.
+ *
+ * req.apiToken is { id, scopes }. With an add-on's key it also has
+ * `addOn: { clientId, name }`, and `req.apiToken?.addOn` is the one way to ask
+ * whether an add-on is calling. The name is the one its member read when they
+ * allowed it.
  */
 async function authenticateApiToken(req, res, next, rawToken) {
   try {
@@ -333,7 +371,8 @@ async function authenticateApiToken(req, res, next, rawToken) {
     if (isAddOn && !scopes) return res.status(401).json({ error: 'Invalid token' });
     const verdict = classifyRequest(scopes, req.method, path);
     if (verdict === 'denied') {
-      return res.status(403).json({ error: 'API token scope insufficient for this request' });
+      const refused = isAddOn && missingRight(req.method, path);
+      return res.status(403).json(refused || { error: 'API token scope insufficient for this request' });
     }
     if (verdict === 'deprecated') {
       setDeprecationHeaders(res);
@@ -357,7 +396,11 @@ async function authenticateApiToken(req, res, next, rawToken) {
       plan: planExpired ? 'free' : (user.plan || 'free'),
       planExpiresAt: user.planExpiresAt || null,
     };
-    req.apiToken = { id: token._id.toString(), scopes };
+    req.apiToken = {
+      id: token._id.toString(),
+      scopes,
+      ...(isAddOn ? { addOn: { clientId: token.oauthClientId, name: token.consent?.name || token.name } } : {}),
+    };
 
     // Throttled usage bookkeeping — fire-and-forget, never blocks the request.
     // The daily audit is checked on its own, not only when the hour is up: a

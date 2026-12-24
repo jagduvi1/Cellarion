@@ -1,6 +1,7 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const { requireAuth } = require('../middleware/auth');
+const { idempotency } = require('../middleware/idempotency');
 const WishlistItem = require('../models/WishlistItem');
 const { escapeRegex } = require('../utils/sanitize');
 const asyncHandler = require('../utils/asyncHandler');
@@ -11,6 +12,8 @@ const { WINE_TYPES } = require('../services/wineProfileOps');
 // /api/bottles) — findOrCreateWine itself is lazy-required inside the service.
 const { resolveOrMintWine } = require('../services/wineCommit');
 const { findVisibleWine } = require('../services/wineVisibility');
+const { addApiWish } = require('../services/apiWishlistAdd');
+const { sendApiAnswer } = require('../utils/apiAnswer');
 const { MEMBER_WINE_HIDDEN_FIELDS } = require('../config/constants');
 const { errorBody } = require('../config/errorCodes');
 const {
@@ -212,9 +215,16 @@ const sendError = (res, error) => res.status(error.status).json(
  * same rule POST /api/bottles keeps for bottles. Shared implementation:
  * services/wineCommit (dedup soft zone → 200 { candidates }, nothing created;
  * wine.create audit + IndexNow on a real mint).
+ *
+ * With an add-on's key this is a documented operation of its own, with its own
+ * body and answer (services/apiWishlistAdd). Such a program sends its writes
+ * with an Idempotency-Key; the app sends none here, and without one nothing
+ * changes.
  */
-router.post('/', async (req, res) => {
+router.post('/', idempotency, async (req, res) => {
   try {
+    if (req.apiToken?.addOn) return await sendApiAnswer(req, res, await addApiWish(req, req.body));
+
     const { wineDefinitionId, newWine } = req.body;
 
     if ((!wineDefinitionId && !newWine) || (wineDefinitionId && newWine)) {
