@@ -8,14 +8,15 @@
  * no longer uses, and that every section the Help page shows exists here.
  */
 
-const { sections } = require('./helpContent');
+const { sections, sectionsFor } = require('./helpContent');
+const { FEATURE_KEYS } = require('../config/featureFlags');
 
 // SECTION_KEYS in frontend/src/utils/helpSections.js. Add a key here when the
 // Help page gets a new section, and give it a section in helpContent.js.
 const FRONTEND_SECTION_KEYS = [
   'cellars', 'bottles', 'notesAndReviews', 'vintagePage', 'openBottle', 'labelScan', 'barcode',
   'onOrder', 'selectMode', 'recentlyDeleted', 'sharing', 'racks', 'roomView',
-  'pickLists', 'wineLists', 'wishlist', 'restock', 'journal', 'recommendations',
+  'pickLists', 'wineLists', 'wishlist', 'restock', 'journal', 'tastings', 'recommendations',
   'cellarChat', 'analytics', 'dashboard', 'community', 'wineRequests', 'import',
   'settings', 'offline', 'earlyAccess', 'history', 'other',
 ];
@@ -43,6 +44,14 @@ describe('helpContent', () => {
       expect(s.route === null || (typeof s.route === 'string' && s.route.startsWith('/'))).toBe(true);
       expect(s).toHaveProperty('tourId');
     }
+  });
+
+  test('a section about a feature behind a flag names one there is, and is left out while that is not on', () => {
+    const flagged = sections.filter((s) => s.feature);
+    expect(flagged.map((s) => s.id)).toEqual(['tastings']);
+    for (const s of flagged) expect(FEATURE_KEYS).toContain(s.feature);
+    expect(sectionsFor(() => false)).toEqual(sections.filter((s) => !s.feature));
+    expect(sectionsFor((key) => key === 'tastings')).toEqual(sections);
   });
 
   test('section ids are unique, also after squashing', () => {
