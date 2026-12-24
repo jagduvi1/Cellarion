@@ -158,6 +158,7 @@ describe('GET /readers', () => {
       { _id: `key:${K1}`, kind: 'key', reads: 30, distinctMax: 12, distinctSum: 20, distinctToday: 2, days: 3, blockedDays: 0 },
       { _id: `user:${OWNER_ID}`, kind: 'user', reads: 15, distinctMax: 9, distinctSum: 9, distinctToday: 9, days: 1, blockedDays: 0 },
       { _id: `token:${T1}`, kind: 'token', reads: 2000, distinctMax: 1200, distinctSum: 1500, distinctToday: 300, days: 2, blockedDays: 0 },
+      { _id: 'addon:planner', kind: 'addon', reads: 400, distinctMax: 301, distinctSum: 301, distinctToday: 0, days: 1, blockedDays: 0 },
     ]);
     BridgeKey.find.mockImplementation(() => chain([{ _id: K1, name: 'Home NAS', instanceHost: 'cellar.example.org', user: { username: 'nasowner' }, revokedAt: null }]));
     User.find.mockImplementation(() => chain([{ _id: OWNER_ID, username: 'nasowner' }]));
@@ -172,6 +173,7 @@ describe('GET /readers', () => {
       expect.objectContaining({ readerKey: `key:${K1}`, kind: 'key', label: 'Home NAS (cellar.example.org)', owner: 'nasowner', keyId: K1, revoked: false, overAlert: false }),
       expect.objectContaining({ readerKey: `user:${OWNER_ID}`, kind: 'user', label: 'nasowner', owner: 'nasowner', overAlert: false }),
       expect.objectContaining({ readerKey: `token:${T1}`, kind: 'token', label: 'Claude desktop', owner: 'poweruser', distinctMax: 1200, overAlert: true }),
+      expect.objectContaining({ readerKey: 'addon:planner', kind: 'addon', distinctMax: 301, overAlert: true }),
     ]);
     // Only the ids that appeared are looked up, and only by id.
     expect(BridgeKey.find.mock.calls[0][0]).toEqual({ _id: { $in: [K1] } });

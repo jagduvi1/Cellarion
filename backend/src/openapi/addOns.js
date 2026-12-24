@@ -14,6 +14,7 @@
  * holds them to these schemas, key for key.
  */
 const { ADDON_BASE_SCOPE, REGISTRABLE_SCOPES, ADDON_LIMITS } = require('../config/addOnRights');
+const { LIMITS } = require('../utils/labelRanking');
 const { SHOP_URL_MAX_LENGTH } = require('../utils/shopUrl');
 
 // What each right is for. The rights are the scopes of the sign-in flow.
@@ -104,10 +105,26 @@ function schemasOf({ ref, OBJECT_ID, RATING_SCALE, candidate }) {
 
     WineCheckRequest: {
       type: 'object',
-      description: 'Name the wine with `wineDefinition` or describe it with `newWine`, never both. A field not listed here is ignored.',
+      description: 'Say which wine you mean in one of three ways: its id (`wineDefinition`), a description (`newWine`), or what your app read off its label (`label`). Send exactly one of them. A field not listed here is ignored.',
       properties: {
         wineDefinition: { ...OBJECT_ID, description: 'A wine you have the id of from an earlier answer, such as a candidate the member chose.' },
         newWine: ref('NewWine'),
+        label: {
+          type: 'object',
+          description: 'What your app read off a label, when it cannot tell which line is the name and which the producer. Send `lines`, `barcode` or both. The text is used for this search and is not kept.',
+          properties: {
+            lines: {
+              type: 'array',
+              items: { type: 'string' },
+              description: `The lines of text as they were read, capitals included, in any order. Lines of several photos of the bottle can go together, the front and the back too. Cellarion reads up to ${LIMITS.lines} lines, ${LIMITS.lineChars} characters of each and ${LIMITS.words} words in all, the lines with the fewest words first, and ignores the rest.`,
+            },
+            barcode: {
+              type: 'string',
+              examples: ['3012345678902'],
+              description: 'The digits of the barcode: EAN-13, EAN-8 or UPC-A. One with a digit wrong, or that belongs to no wine in the registry, is ignored.',
+            },
+          },
+        },
       },
     },
     WineCheck: {
@@ -116,10 +133,19 @@ function schemasOf({ ref, OBJECT_ID, RATING_SCALE, candidate }) {
       description: 'Every answer has these keys, and new ones may be added. Read each key by itself, and do not conclude from one what another holds: use `wine` when it is there, show `candidates` when there are any, and take a null as "not known".',
       properties: {
         wine: { oneOf: orNull('CheckedWine'), description: 'The wine in the registry. Null when it is not clear which one you mean, or when the registry does not have it.' },
-        candidates: { type: 'array', items: candidate, description: 'Wines of the registry that come close to the one you described. Empty when there are none to choose from.' },
+        candidates: { type: 'array', items: candidate, description: 'Wines of the registry that come close, the best first. Empty when there are none. After a `label` there are up to five, and they can stand beside a `wine`: they are then the others it could have been. There `score` says how much of the wine\'s name, producer and appellation was on the label. A better match can have a lower one, and a wrong wine can have 1, such as the plain wine when the label is that of its Riserva. So keep the order.' },
         owned: { oneOf: orNull('OwnedBottles'), description: 'The member\'s bottles of the wine. Null when the answer names no `wine`: they were not looked for, because they may be there under another spelling.' },
         rated: { oneOf: orNull('BottleRatings'), description: 'How the member\'s bottles of the wine are rated. Null when the answer names no `wine`.' },
-        fit: { oneOf: orNull('WineFit'), description: 'How close the wine is to the wines the member chooses. Null when nothing was compared, such as while the member has to choose between `candidates`.' },
+        fit: { oneOf: orNull('WineFit'), description: 'How close the wine is to the wines the member chooses. Null when nothing was compared, such as while the member has to choose between `candidates`, or when the registry does not have the wine of a `label`.' },
+        read: {
+          type: 'object',
+          required: ['by', 'vintage'],
+          description: 'Only after a `label`: what was read from it.',
+          properties: {
+            by: { type: 'string', enum: ['barcode', 'text'], description: '`barcode` when the barcode gave the `wine`, and `text` in every other case. Values may be added.' },
+            vintage: { type: ['string', 'null'], examples: ['2016'], description: 'A guess at the vintage: the year in the text, unless its line speaks of something else, such as "since 1952" or "bottled in 2019". Null when there is none, or more than one. Let the member confirm it. `owned` and `rated` have every vintage, whatever is read here.' },
+          },
+        },
       },
     },
     CheckedWine: {
@@ -226,6 +252,17 @@ function pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine }) {
           },
         },
         close: { summary: 'Several wines come close', value: { ...nothing, candidates } },
+        label: {
+          summary: 'A label: the wine, and another it could have been',
+          value: {
+            wine: { ...identity, url: addedWine.url },
+            candidates: [{ wine: { ...identity, _id: ID.wine2, name: 'Les Tours d\'Exemple', image: null }, score: 0.61 }],
+            owned: { bottles: 0, onOrder: 0, vintages: [] },
+            rated: { ratingScale: '5', vintages: [] },
+            fit: { percentile: 85, missing: null },
+            read: { by: 'text', vintage: '2016' },
+          },
+        },
         unknown: { summary: 'The registry does not have the wine', value: { ...nothing, fit: { percentile: 70, missing: null } } },
         withoutType: { summary: 'The same, and you did not say its type', value: { ...nothing, fit: { percentile: null, missing: 'type_needed' } } },
       },
@@ -296,11 +333,20 @@ function pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine }) {
         description: text(
           'How many bottles of a wine the member has (`owned`), how it is rated (`rated`), and how close it is to the wines they choose (`fit`). It only reads: nothing is created or changed, it takes no `Idempotency-Key`, and it does not count against the write limit.',
           [
-            'Name the wine with `wineDefinition`, or describe it with `newWine`, the same object you would add it with. A description leads to one of these:',
+            'Name the wine with `wineDefinition`, describe it with `newWine`, the same object you would add it with, or send what your app read off its label as `label`. A description leads to one of these:',
             '',
             '- **A `wine`:** the registry has it. Use its `_id` when you add it.',
             '- **`candidates`:** several wines come close. Let the member choose. Ask again with the `_id` of that one as `wineDefinition`, or with `newWine.confirmCreate: true` when it is none of them. Here that creates nothing.',
             '- **Neither:** the registry does not have the wine. When you add it with the same `newWine`, it is created.',
+          ].join('\n'),
+          [
+            'A `label` leads to one of these, and the answer has `read` as well:',
+            '',
+            '- **A `wine`:** the label names it. Always show which wine it is, and offer its `candidates` as "Not this wine?".',
+            '- **`candidates` and no `wine`:** the normal case for a real label. Show the first one large and the others below it, and ask again with the `_id` the member chooses as `wineDefinition`. When the barcode belongs to another wine than the text names, the wine of the barcode comes first.',
+            '- **Neither:** nothing comes close. Ask the member which line is the name and which the producer, and describe the wine with `newWine`.',
+            '',
+            'Always offer "None of these" too. When the registry does not have the wine, there are nearly always others that come close. The text is used for this search only, and Cellarion does not keep it.',
           ].join('\n'),
           'Send the producer and the type (`red`, `white` and so on) whenever you know them. Without a producer a wine is seldom recognised. Without a type, a wine the registry does not have gets no `fit`.',
           'An id you have stored can answer `404` with `code: wine_not_found` later: two records of one wine are sometimes made into one. Describe the wine again then.',

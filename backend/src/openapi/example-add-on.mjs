@@ -49,7 +49,7 @@ async function call(session, path, body) {
 
 const nameOf = ({ producer, name }) => esc([producer, name].filter(Boolean).join(' '));
 function resultOf(asked, { wine, candidates, owned, rated, fit }) {
-  if (candidates.length) {
+  if (!wine && candidates.length) {
     const choices = candidates.map((c) => `<li><a href="/?wine=${esc(c.wine._id)}">${nameOf(c.wine)}</a>`);
     const none = new URLSearchParams({ ...asked, none: 'yes' });
     return `<p>Which one is it?</p><ul>${choices.join('')}<li><a href="/?${esc(none)}">None of these</a></ul>`;

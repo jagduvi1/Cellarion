@@ -105,6 +105,7 @@ const ID = {
   cellar2: '66f0a1b2c3d4e5f6a7b8c90d',
   rack: '66f0a1b2c3d4e5f6a7b8c904',
   wine: '66f0a1b2c3d4e5f6a7b8c905',
+  wine2: '66f0a1b2c3d4e5f6a7b8c90f',
   bottle: '66f0a1b2c3d4e5f6a7b8c906',
   bottle2: '66f0a1b2c3d4e5f6a7b8c907',
   country: '66f0a1b2c3d4e5f6a7b8c908',
@@ -789,9 +790,10 @@ const schemas = {
                 type: WINE_TYPE,
                 country: { oneOf: [{ type: 'null' }, ref('NamedRef')] },
                 region: { oneOf: [{ type: 'null' }, ref('NamedRef')] },
+                image: { type: ['string', 'null'], description: 'The wine\'s registry photo as a thumbnail path on this server (see Images), or null.' },
               },
             },
-            score: { type: 'number', minimum: 0, maximum: 1, description: 'How close it is to what you described; 1 is the same identity.' },
+            score: { type: 'number', minimum: 0, maximum: 1, description: 'How close it is to what you sent, up to 1. Let the member choose also when it is 1.' },
           },
         },
       },
@@ -1081,7 +1083,7 @@ const paths = {
       responses: {
         201: ok('The bottle, with its wine as an id, and what became of the wine.', ref('AddBottleResponse'), exampleAdded),
         200: ok('Nothing was added: the registry has wines close to the one described.', ref('WineCandidates'), {
-          candidates: [{ wine: { _id: ID.wine, name: 'Château Exemple', producer: 'Château Exemple', appellation: 'Pauillac', type: 'red', country: { _id: ID.country, name: 'France' }, region: { _id: ID.region, name: 'Pauillac' } }, score: 0.82 }],
+          candidates: [{ wine: { _id: ID.wine, name: 'Château Exemple', producer: 'Château Exemple', appellation: 'Pauillac', type: 'red', country: { _id: ID.country, name: 'France' }, region: { _id: ID.region, name: 'Pauillac' }, image: THUMB }, score: 0.82 }],
         }),
         ...errors(400, 401, 403, 404, 409, 422, 429),
       },
@@ -1311,7 +1313,7 @@ const paths = {
       operationId: 'getThumbnail',
       tags: ['Images'],
       summary: 'A bottle or wine thumbnail',
-      description: 'The `image` paths in `GET /api/inventory` point here. No token needed: the file names are random. Fetch only paths of exactly this shape.',
+      description: 'The `image` paths in `GET /api/inventory`, and those of the wines among `candidates`, point here. No token needed: the file names are random. Fetch only paths of exactly this shape.',
       security: [],
       parameters: [
         { name: 'folder', in: 'path', required: true, schema: { type: 'string', enum: ['processed', 'originals'] } },

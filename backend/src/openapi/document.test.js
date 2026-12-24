@@ -18,6 +18,8 @@ const { TOKEN_SCOPES } = require('../models/ApiToken');
 const { TYPES: PERSONAL_TYPES } = require('../utils/personalDataTypes');
 const { CONSUMED_STATUSES } = require('../config/constants');
 const { CATEGORIES: SWEETNESS_CATEGORIES, BASES: SWEETNESS_BASES } = require('../services/sweetnessCategory');
+const { normalizeBarcode } = require('../utils/barcode');
+const { LIMITS: LABEL_LIMITS } = require('../utils/labelRanking');
 const { EFFECTS, LIMITS } = require('../utils/lightFrames');
 const LightController = require('../models/LightController');
 
@@ -232,6 +234,24 @@ describe('add-ons', () => {
       if (before === undefined) delete process.env.FRONTEND_URL;
       else process.env.FRONTEND_URL = before;
     }
+  });
+
+  test('a label is told by the limits it is read to, and what is said of it stands apart from the wine', () => {
+    const { WineCheckRequest, WineCheck } = build('beta').components.schemas;
+    const { lines, barcode } = WineCheckRequest.properties.label.properties;
+    for (const limit of [LABEL_LIMITS.lines, LABEL_LIMITS.lineChars, LABEL_LIMITS.words]) expect(lines.description).toMatch(new RegExp(`\\b${limit}\\b`));
+    for (const code of barcode.examples) expect(normalizeBarcode(code)).toBe(code);
+    // MongoDB writes a slow search to a log of its own, so no more is promised than that the text is not kept.
+    const { description } = operations('beta').checkWine.op;
+    expect(description).toMatch(/Cellarion does not keep it/);
+    expect(description).not.toMatch(/\blog\b/);
+    // A label's score is not the identity's: a wrong wine can have all of it.
+    expect(JSON.stringify(build('beta').components.schemas)).not.toMatch(/same identity/);
+    // Only a label is answered with it: a program that sends none may not wait for it.
+    expect(Object.keys(WineCheck.properties)).toEqual([...WineCheck.required, 'read']);
+    expect(WineCheck.properties.candidates.description).toMatch(/can stand beside a `wine`/);
+    const { examples } = operations('beta').checkWine.op.responses[200].content['application/json'];
+    for (const [name, { value }] of Object.entries(examples)) expect([name, 'read' in value]).toEqual([name, name === 'label']);
   });
 
   // On such a server it is neither the wine nor the moment, and asking again never helps.

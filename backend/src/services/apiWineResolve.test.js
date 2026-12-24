@@ -66,7 +66,7 @@ test('several that come close: their identity only, counted as reads, and nothin
   resolveOrMintWine.mockResolvedValue({ candidates: [{ wine, score: 0.9 }] });
   const { answer } = await resolveApiWine({ newWine }, SCRIPT, { allowance: allowance() });
   expect(answer).toMatchObject({ status: 200, freesKey: true });
-  expect(answer.body.candidates).toEqual([{ score: 0.9, wine: { _id: ID, name: 'Cuvée A', producer: null, appellation: null, type: null, country: null, region: null } }]);
+  expect(answer.body.candidates).toEqual([{ score: 0.9, wine: { _id: ID, name: 'Cuvée A', producer: null, appellation: null, type: null, country: null, region: null, image: null } }]);
   expect(recordRead).toHaveBeenCalledWith('the reader', [ID]);
 });
 

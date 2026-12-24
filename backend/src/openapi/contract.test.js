@@ -800,7 +800,7 @@ describeWithMongo('public API contract', () => {
     const NEW = (name, over = {}) => ({ name, producer: 'Domaine Nouveau', country: 'France', type: 'red', ...over });
     // Close to a wine the registry has, and not sure to be it.
     const UNSURE = { name: 'Exemple Blanc', producer: 'Domaine Exemple', country: 'France' };
-    const CANDIDATE_KEYS = ['score', 'wine._id', 'wine.appellation', 'wine.country._id', 'wine.country.name', 'wine.name', 'wine.producer', 'wine.region', 'wine.type'];
+    const CANDIDATE_KEYS = ['score', 'wine._id', 'wine.appellation', 'wine.country._id', 'wine.country.name', 'wine.image', 'wine.name', 'wine.producer', 'wine.region', 'wine.type'];
     const WINE_KEYS = ['wine._id', 'wine.created', 'wine.name', 'wine.producer', 'wine.url', 'wine.waitsForCheck'];
     let daves; let bobs; let red; let ardoise;
 
@@ -811,6 +811,8 @@ describeWithMongo('public API contract', () => {
       ardoise = String(world.addOn.wines.ardoise._id);
       await require('../models/IdempotencyRecord').createIndexes();
       await require('../models/AddOnUsageDay').createIndexes();
+      // The text index, which finds the wines of a label while there is no Meilisearch.
+      await require('../models/WineDefinition').createIndexes();
     });
 
     /** Run with a day's calls used up. */
@@ -932,7 +934,7 @@ describeWithMongo('public API contract', () => {
 
     test('check a wine: known, not sure and not known have the same five keys; refusals', async () => {
       const KNOWN = [
-        'wine._id', 'wine.appellation', 'wine.country._id', 'wine.country.name', 'wine.name', 'wine.producer', 'wine.region', 'wine.type', 'wine.url', 'candidates',
+        'wine._id', 'wine.appellation', 'wine.country._id', 'wine.country.name', 'wine.image', 'wine.name', 'wine.producer', 'wine.region', 'wine.type', 'wine.url', 'candidates',
         'owned.bottles', 'owned.onOrder', 'owned.vintages[].bottles', 'owned.vintages[].onOrder', 'owned.vintages[].vintage',
         'rated.ratingScale', 'rated.vintages[].average', 'rated.vintages[].count', 'rated.vintages[].vintage', 'fit.missing', 'fit.percentile',
       ];
@@ -964,6 +966,36 @@ describeWithMongo('public API contract', () => {
       await usedUp({ checks: ADDON_LIMITS.checksPerDay }, async () => {
         pastLimit(await ask('checkWine', 429, { body: { wineDefinition: red } }), ADDON_LIMITS.checksPerDay);
       });
+    });
+
+    test('check a wine by its label: sure, not sure and not known, each with what was read; refusals', async () => {
+      const READ = ['read.by', 'read.vintage'];
+      const { body: byId } = await ask('checkWine', 200, { body: { wineDefinition: ardoise } });
+      const sure = await ask('checkWine', 200, { body: { label: { lines: ['MIS EN BOUTEILLE PAR', 'ROCHE ET FILS', 'ARDOISE', '2015', '13 % vol'], barcode: '3010000000099' } } });
+      expect(sure.body).toEqual({ ...byId, candidates: expect.any(Array), read: { by: 'text', vintage: '2015' } });
+      const inCandidates = CANDIDATE_KEYS.map((k) => `candidates[].${k}`);
+      expect(keysIn(sure.body)).toEqual([...keysIn(byId).filter((k) => k !== 'candidates'), ...inCandidates, ...READ].sort());
+      expect(sure.body.candidates).toHaveLength(4);
+
+      const unsure = await ask('checkWine', 200, { body: { label: { lines: ['ROCHE ET FILS', 'CUVÉE DU FONDATEUR'] } } });
+      expect(keysIn(unsure.body)).toEqual([...inCandidates, 'fit', 'owned', 'rated', ...READ, 'wine'].sort());
+      expect(unsure.body).toMatchObject({ wine: null, owned: null, rated: null, fit: null, read: { by: 'text', vintage: null } });
+      expect(unsure.body.candidates).toHaveLength(5);
+
+      for (const label of [{ lines: ['Riesling Kabinett', 'Weingut Beispiel'] }, { barcode: '3010000000099' }]) {
+        const { body } = await ask('checkWine', 200, { body: { label } });
+        expect(body).toEqual({ wine: null, candidates: [], owned: null, rated: null, fit: null, read: { by: 'text', vintage: null } });
+      }
+
+      for (const body of [{ label: {} }, { label: { lines: 'ARDOISE' } }, { label: { lines: ['ARDOISE'] }, wineDefinition: ardoise }]) await ask('checkWine', 400, { body });
+    });
+
+    test('a barcode of the registry answers alone', async () => {
+      const WineDefinition = require('../models/WineDefinition');
+      const barcode = doc.components.schemas.WineCheckRequest.properties.label.properties.barcode.examples[0];
+      await WineDefinition.updateOne({ _id: ardoise }, { $set: { barcodes: [{ code: barcode, source: 'members' }] } });
+      const { body } = await ask('checkWine', 200, { body: { label: { barcode } } });
+      expect([body.wine._id, body.candidates, body.read]).toEqual([ardoise, [], { by: 'barcode', vintage: null }]);
     });
 
     test('the fit: why it is missing, and its number, for which the label of a wine without a vector is embedded once', async () => {

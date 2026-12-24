@@ -40,6 +40,7 @@ const WineDefinition = require('../models/WineDefinition');
 const { CONSUMED_STATUSES, NOT_IN_CELLAR_STATUSES, ORDERED_STATUS } = require('../config/constants');
 const { grapeSearchNames } = require('../utils/grapeDisplay');
 const { PRODUCER_SORT, producerOrderKey, compareProducerOrder } = require('../utils/producerOrder');
+const { editDistance } = require('../utils/textDistance');
 const { publishedValuesForBottles } = require('./registryDataOps');
 const { listForBottles } = require('./personalData');
 const { loadTerms } = require('./sweetnessOps');
@@ -142,35 +143,6 @@ const facetKey = (value) => String(value).trim().normalize('NFKD').toLowerCase()
 // ── Matching ────────────────────────────────────────────────────────────────
 
 const typoBudget = (length) => (length > MAX_TYPO_WORD_CHARS ? 0 : length >= 9 ? 2 : length >= 5 ? 1 : 0);
-
-/**
- * Optimal-string-alignment distance (swapping two neighbours is one edit)
- * between `a` and `b` — or, with `prefix`, between `a` and the closest prefix
- * of `b`, which is how a word still being typed matches. Gives up with
- * `max + 1` as soon as the distance must exceed `max`.
- */
-function editDistance(a, b, max, prefix) {
-  const n = a.length;
-  const m = b.length;
-  if (prefix ? m < n - max : Math.abs(n - m) > max) return max + 1;
-  let before = null;
-  let prev = Array.from({ length: m + 1 }, (_, j) => j);
-  for (let i = 1; i <= n; i++) {
-    const row = new Array(m + 1);
-    row[0] = i;
-    let rowMin = i;
-    for (let j = 1; j <= m; j++) {
-      let v = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, before[j - 2] + 1);
-      row[j] = v;
-      if (v < rowMin) rowMin = v;
-    }
-    if (rowMin > max) return max + 1;
-    before = prev;
-    prev = row;
-  }
-  return prefix ? Math.min(...prev) : prev[m];
-}
 
 const EXACT = { typos: 0, exact: true };
 const AS_PREFIX = { typos: 0, exact: false };
@@ -979,7 +951,7 @@ module.exports = {
   compareMatch,
   // Exported for unit tests.
   _internal: {
-    fold, toWords, tokenize, editDistance, matchWord, parseQuery, rankDocument, buildSearchDoc, countFacets, underBaseLabels,
+    fold, toWords, tokenize, matchWord, parseQuery, rankDocument, buildSearchDoc, countFacets, underBaseLabels,
     sortKey, parseSort, compareHits, typoBudget, FIELDS, DOCS_TTL_MS,
     MAX_QUERY_CHARS, MAX_WORD_CHARS, MAX_TYPO_WORD_CHARS,
     docBytes, factsText, FACT_TYPES, MAX_FACTS_CHARS,

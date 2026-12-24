@@ -11,11 +11,14 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { buildOpenApiDocument } = require('./document');
 const { guideMarkdown, codeSamples } = require('./guide');
 const { ADDON_BASE_SCOPE, REGISTRABLE_SCOPES, ADDON_LIMITS } = require('../config/addOnRights');
 const { ERROR_CODES } = require('../config/errorCodes');
 const { SCOPE_ALLOWLIST } = require('../middleware/apiTokenAuth');
 const { authServerMetadata } = require('../services/mcpOAuth');
+const { normalizeBarcode } = require('../utils/barcode');
+const { readLabel } = require('../utils/labelRanking');
 
 const SERVER = 'https://cellar.example.org';
 const guide = (addOns, base = SERVER) => guideMarkdown(base, { addOns });
@@ -103,16 +106,30 @@ test.each([
   ['a right that is not on the add-on is left out without an error', 'Connect a member', /only the rights you have ticked in \*Settings\*/],
   ['what to do when two refreshes meet', 'Keep the connection', /`invalid_grant` although the connection lives on: use the keys the other one got/],
   ['there is no bulk add and no rack', 'Check a wine and add it', /no bulk add, and no call that places a bottle in a rack/],
+  ['a label\'s wine can be the wrong one, so there is always a way out', 'Check a wine and add it', /Always offer "None of these", also beside a `wine`/],
+  ['what happens to the text of a label', 'Check a wine and add it', /The text is used for the search and not kept/],
+  ['the year that was read can be another one', 'Check a wine and add it', /`read\.vintage` is a guess at the vintage.+let the member confirm it/],
+  ['the check after a choice counts too', 'Limits and money', /so does the second check after a member has chosen a wine/],
   ['how long a member takes a place', 'Limits and money', new RegExp(`counts for ${ADDON_LIMITS.memberIdleDays} days after their keys were last issued or refreshed, also when the connection has ended`)],
 ])('the chapter says what a builder would not find out from an error: %s', (_what, heading, words) => {
   expect(section(heading)).toMatch(words);
 });
 
 // WineCheck: "Read each key by itself, and do not conclude from one what another holds."
-test('the sample of a wine check reads no key that can be null without looking', () => {
+test('the sample of a wine check reads no key that can be null without looking, and no candidates before the wine they may stand beside', () => {
   const { source } = codeSamples(SERVER).checkWine.find(({ lang }) => lang === 'Python');
   expect(source).toContain('answer["fit"] or {}');
+  expect(source.indexOf('answer["wine"]')).toBeLessThan(source.indexOf('answer["candidates"]'));
   expect(source).not.toMatch(/answer\["(?:wine|owned|rated|fit)"\]\[/);
+});
+
+test('the label in the chapter is one the call takes, with a barcode it can read', () => {
+  const { label } = JSON.parse(section('Check a wine and add it').match(/```json\n(.+)\n```/)[1]);
+  const documented = buildOpenApiDocument({ version: '1.0.0', serverUrl: SERVER, addOns: 'beta' }).components.schemas.WineCheckRequest.properties.label;
+  expect(Object.keys(label)).toEqual(Object.keys(documented.properties));
+  expect(normalizeBarcode(label.barcode)).toBe(label.barcode);
+  const { queries, vintage } = readLabel(label.lines);
+  expect([queries, vintage]).toEqual([['pauillac', 'chateau exemple'], '2016']);
 });
 
 test('every refusal the chapter names is one the server sends', () => {

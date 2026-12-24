@@ -9,7 +9,7 @@ const READ_RETENTION_DAYS = RegistryReadDay.RETENTION_DAYS || 14;
 const ApiToken = require('../../models/ApiToken');
 const User = require('../../models/User');
 const { KINDS, capsNow, importWindowActive } = require('../../services/bridgeQuota');
-const { limits, dayKey } = require('../../services/registryReadTracker');
+const { limits, alertLevel, dayKey } = require('../../services/registryReadTracker');
 const { logAudit } = require('../../services/audit');
 
 const router = express.Router();
@@ -208,7 +208,6 @@ router.get('/readers', async (req, res) => {
         const tk = tokenMap.get(id);
         if (tk) { label = tk.name; owner = tk.user?.username || null; }
       }
-      const alertAt = r.kind === 'ip' ? anonymousDailyDistinct : memberAlertDistinct;
       return {
         readerKey,
         kind: r.kind,
@@ -222,7 +221,7 @@ router.get('/readers', async (req, res) => {
         distinctToday: r.distinctToday || 0,
         days: r.days || 0,
         blockedDays: r.blockedDays || 0,
-        overAlert: (r.distinctMax || 0) > alertAt,
+        overAlert: (r.distinctMax || 0) > alertLevel(r.kind),
       };
     });
     res.json({ days, readDays, retentionDays: READ_RETENTION_DAYS, today, thresholds: { anonymousDailyDistinct, memberAlertDistinct }, readers });

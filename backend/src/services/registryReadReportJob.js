@@ -7,19 +7,19 @@
  * any reader passed the alert level, and is always logged so the numbers are
  * in the container log even on a quiet day. Anonymous readers past the hard
  * cap were already refused in real time (registryReadTracker); this catches
- * members and crawlers, which are counted but never refused.
+ * members, add-ons and crawlers, which are counted but never refused.
  */
 const RegistryReadDay = require('../models/RegistryReadDay');
 const User = require('../models/User');
 const { createNotifications } = require('./notifications');
-const { limits, dayKey } = require('./registryReadTracker');
+const { alertLevel, dayKey } = require('./registryReadTracker');
 
 const TOP_N = 10;
 
-/** Top readers for one day, distinct-wines descending. */
-async function topReaders(day, n = TOP_N) {
+/** Top readers for one day, of every kind or of one, distinct-wines descending. */
+async function topReaders(day, kind, n = TOP_N) {
   const rows = await RegistryReadDay.aggregate([
-    { $match: { day } },
+    { $match: { day, ...(kind ? { kind } : {}) } },
     { $project: { readerKey: 1, kind: 1, count: 1, blockedAt: 1, distinct: { $size: { $ifNull: ['$wines', []] } } } },
     { $sort: { distinct: -1, count: -1 } },
     { $limit: n },
@@ -36,9 +36,10 @@ function yesterday() {
  * @returns {Promise<{day:string, readers:Array, alerted:Array}>}
  */
 async function runRegistryReadReport(day = yesterday()) {
-  const { anonymousDailyDistinct, memberAlertDistinct } = limits();
-  const readers = await topReaders(day);
-  const alerted = readers.filter((r) => (r.kind === 'ip' ? r.distinct > anonymousDailyDistinct : r.distinct > memberAlertDistinct));
+  // The add-ons are asked for apart too: their level is so much lower that busy
+  // members could keep one out of the first ten.
+  const [readers, addOns] = await Promise.all([topReaders(day), topReaders(day, 'addon')]);
+  const alerted = [...readers.filter((r) => r.kind !== 'addon'), ...addOns].filter((r) => r.distinct > alertLevel(r.kind));
 
   const line = (r) => `${r.readerKey} (${r.kind}) ${r.distinct} distinct wines, ${r.reads} reads${r.blocked ? ', refused' : ''}`;
   console.log(`[registryRead] ${day}: top readers — ${readers.length ? readers.map(line).join('; ') : 'none'}`);
