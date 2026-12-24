@@ -92,6 +92,7 @@ function AdminModerationReports() {
 
   useEffect(() => { fetchReports(); }, [fetchReports]);
 
+  // With null: none is open, and what was said about the last one goes too.
   const openReport = (report) => {
     setSelected(report);
     setError(null);
@@ -137,15 +138,23 @@ function AdminModerationReports() {
     return { type: null, preview: null, author: null, link: null };
   };
 
-  // The report that is open, as the queue has it now.
-  const readAgain = async (at) => {
-    const now = await fetchReports(at);
-    setSelected((prev) => now?.find((report) => report._id === prev?._id) || prev);
+  // After a refusal: the report that is open, as the queue has it now. It is on this
+  // page, or on the first one, since new words put it at the front of the queue. One
+  // that is on neither closes: what it says here may be so no more. A queue that
+  // could not be read closes nothing.
+  const readAgain = async () => {
+    const { _id: id } = selected;
+    const isOpen = (report) => report._id === id;
+    let queue = await fetchReports();
+    if (queue && page > 1 && !queue.some(isOpen)) {
+      queue = await fetchReports(1);
+      if (queue) setPage(1);
+    }
+    if (queue) setSelected((prev) => (prev?._id === id ? queue.find(isOpen) || null : prev));
   };
 
   // PATCH — mark the report resolved or dismissed. Refused where it has new words
-  // since it was read here: with those it is at the front of the queue, on the
-  // first page, and opened from there to be read.
+  // since it was read here: those are there to read first.
   const handleResolve = async (status) => {
     setSubmitting(true);
     setError(null);
@@ -155,7 +164,7 @@ function AdminModerationReports() {
       const data = await res.json().catch(() => null);
       if (!res.ok) {
         setError(messageForResponse(res, data, t('moderationReports.failedAction'), t));
-        if (data?.code === 'report_changed') { await readAgain(1); setPage(1); }
+        if (data?.code === 'report_changed') await readAgain();
         return;
       }
       setSuccess(status === 'resolved'
@@ -270,7 +279,7 @@ function AdminModerationReports() {
             <button
               key={s}
               className={statusFilter === s ? 'active' : ''}
-              onClick={() => { setStatusFilter(s); setPage(1); setSelected(null); }}
+              onClick={() => { setStatusFilter(s); setPage(1); openReport(null); }}
             >
               {t(`moderationReports.status.${s}`)}
             </button>
@@ -447,11 +456,11 @@ function AdminModerationReports() {
                   })}
                 </p>
               )}
-
-              {error && <p className="amr-error">{error}</p>}
-              {success && <p className="amr-success">{success}</p>}
             </>
           )}
+          {/* Also where the report it is about has closed. */}
+          {error && <p className="amr-error">{error}</p>}
+          {success && <p className="amr-success">{success}</p>}
         </div>
       </div>
 

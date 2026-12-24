@@ -149,6 +149,87 @@ test('a report with new words is found though it was read on a later page: it is
   expect(screen.getByText('1 / 2')).toBeTruthy();
 });
 
+// Two pages of the queue with the report read on the second. What the moderator sends is answered by `act`, which may move the reports.
+const openOnPageTwo = async (pages, act) => {
+  auth.apiFetch = vi.fn(async (url, options) => {
+    if (options?.method) return act(JSON.parse(options.body));
+    const rows = pages[new URL(url, 'https://x.test').searchParams.get('page')];
+    return rows ? answer({ reports: rows, total: 21, pages: 2 }) : answer({ error: 'Failed to list reports' }, 500);
+  });
+  render(<MemoryRouter><AdminModerationReports /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole('button', { name: en.moderationReports.next }));
+  fireEvent.click(await screen.findByRole('button', { name: /Harassment/ }));
+};
+const newest = () => report({ _id: 'r3', reason: 'other', details: 'Newest', tasting: { ...report().tasting, _id: 't3', writeup: { text: 'All sound.', token: 'OTHEROTHEROTHEROTHEROT', editedAt: null } } });
+const EDITED = '2026-11-24T09:00:00.000Z';
+const edited = (over = {}) => report({ tasting: { ...report().tasting, writeup: { ...report().tasting.writeup, text: 'Eva fell asleep.', editedAt: EDITED } }, ...over });
+const textChanged = () => answer({ error: 'The tasting changed while you were working. Look again, then try once more.', code: 'tasting_changed' }, 409);
+
+test('a page is taken down from a later page of the queue too, once its new text and the new words about it have been read', async () => {
+  const pages = { 1: [newest()], 2: [report()] };
+  const sent = [];
+  await openOnPageTwo(pages, ({ shown }) => {
+    sent.push(shown.editedAt);
+    if (shown.editedAt === EDITED) return answer({ takenDown: true, reports: 1 });
+    // The host named somebody, and the member who reported the page wrote so: the report has come to the front.
+    pages[1] = [edited({ createdAt: '2026-11-24T10:00:00.000Z', details: 'Now it names Eva' })];
+    pages[2] = [newest()];
+    return textChanged();
+  });
+  await pressTakeDown();
+  expect(await screen.findByText(/^The tasting changed while you were working/)).toBeTruthy();
+  expect(screen.getAllByText('Eva fell asleep.')).toHaveLength(2);
+  expect(screen.getByText('Now it names Eva')).toBeTruthy();
+  expect(screen.queryByText('He fell asleep.')).toBeNull();
+  expect(screen.getByText('1 / 2')).toBeTruthy();
+  await pressTakeDown();
+  expect(await screen.findByText('Taken down. Its open reports are marked resolved.')).toBeTruthy();
+  expect(sent).toEqual(['2026-11-22T10:00:00.000Z', EDITED]);
+});
+
+test('a report that is where it was is read again there: the queue does not go to its first page', async () => {
+  const pages = { 1: [newest()], 2: [report()] };
+  await openOnPageTwo(pages, () => { pages[2] = [edited()]; return textChanged(); });
+  await pressTakeDown();
+  expect(await screen.findAllByText('Eva fell asleep.')).toHaveLength(2);
+  expect(screen.getByText('2 / 2')).toBeTruthy();
+});
+
+test('a report that waits no more is not left open with what it said: it closes, and why is still there to read', async () => {
+  const pages = { 1: [newest()], 2: [report()] };
+  await openOnPageTwo(pages, () => { pages[2] = []; return textChanged(); });
+  await pressTakeDown();
+  expect(await screen.findByText('Select a report to review')).toBeTruthy();
+  expect(screen.getByText(/^The tasting changed while you were working/)).toBeTruthy();
+  expect(screen.queryByText('He fell asleep.')).toBeNull();
+  fireEvent.click(await screen.findByRole('button', { name: 'Dismissed' }));
+  expect(screen.queryByText(/^The tasting changed while you were working/)).toBeNull();
+});
+
+test('a queue that cannot be read takes no report away from who is reading it', async () => {
+  const pages = { 1: [newest()], 2: [report()] };
+  await openOnPageTwo(pages, () => { pages[2] = null; return textChanged(); });
+  await pressTakeDown();
+  expect(await screen.findByText('Failed to list reports')).toBeTruthy();
+  expect(screen.getByText('He fell asleep.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Take down' })).toBeTruthy();
+});
+
+test('content that is deleted says so, though its report closes with it', async () => {
+  const thread = { _id: 'd1', title: 'Buy my wine', author: { _id: 'u8', username: 'sven' } };
+  queue = [report({ tasting: null, discussion: thread })];
+  auth.apiFetch.mockImplementation(async (url, options) => {
+    if (options?.method === 'DELETE') { queue = []; return answer({ message: 'Discussion deleted' }); }
+    return answer({ reports: queue, total: queue.length, pages: 1 });
+  });
+  await open();
+  fireEvent.click(screen.getByRole('button', { name: 'Delete content' }));
+  await act(async () => { fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete content' })); });
+  expect(auth.apiFetch).toHaveBeenCalledWith('/api/discussions/d1', expect.objectContaining({ method: 'DELETE' }));
+  expect(await screen.findByText('Content deleted. The report was removed with it.')).toBeTruthy();
+  expect(screen.queryByText('Buy my wine')).toBeNull();
+});
+
 test('a write-up that is published no more is content that was removed, and called nothing else', async () => {
   queue = [report({ tasting: null })];
   await open();
