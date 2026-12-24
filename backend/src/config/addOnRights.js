@@ -11,13 +11,14 @@
  *                  rating scale. Every add-on has it. No email address, nothing
  *                  from a cellar.
  *   wishlist_add — put a wine on the member's wishlist. Not read, change or
- *                  remove what is on it.
+ *                  remove what is on it, nor say that a wine was there already.
  *   bottles_add  — add a bottle to a cellar the member picks, and see the names
  *                  of their cellars to offer that choice. Not read, move, edit
  *                  or drink a bottle.
  *   wine_match   — ask about ONE wine at a time: how many bottles of it the
- *                  member has, how it is rated, how well it fits their taste.
- *                  Not list their wines.
+ *                  member has, how it is rated, how well it fits their taste,
+ *                  whether it is on their wishlist. Not list their wines or
+ *                  their wishes.
  *   cellar_read  — read the member's cellars, bottles, racks, notes and
  *                  statistics. The wide right, and a consent screen has to say
  *                  so. Not the scope `read`: that one also opens /api/mcp, the
@@ -25,7 +26,8 @@
  *                  and an add-on gets none of them.
  *
  * The cellars behind bottles_add and wine_match are those the member owns or may
- * edit (utils/cellarAccess editableCellars), never one they may only view.
+ * edit (utils/cellarAccess editableCellars), never one they may only view. The
+ * wishlist is only the member's own.
  *
  * Rules for all of them, and for any right added here:
  *  - each reads or adds; none edits or deletes, because an add-on adds to

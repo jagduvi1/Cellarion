@@ -25,7 +25,7 @@ export function addOnRightText(t, right) {
     case 'wishlist_add':
       return {
         label: t('addOns.rights.wishlist_add.label', 'Add wines to your wishlist'),
-        hint: t('addOns.rights.wishlist_add.hint', 'It cannot see, change or remove what is already on the list.'),
+        hint: t('addOns.rights.wishlist_add.hint', 'This does not let it see, change or remove what is already on the list.'),
       };
     case 'bottles_add':
       return {
@@ -34,7 +34,7 @@ export function addOnRightText(t, right) {
       };
     case 'wine_match':
       return {
-        label: t('addOns.rights.wine_match.label', 'Ask about one wine at a time: how many bottles of it you have, how it is rated, and how well it fits your taste'),
+        label: t('addOns.rights.wine_match.label', 'Ask about one wine at a time: how many bottles of it you have, how it is rated, how well it fits your taste, and whether it is on your wishlist'),
         hint: t('addOns.rights.wine_match.hint', 'This does not give it a list of your wines. Shared cellars you may change count too, so a rating can be somebody else’s.'),
       };
     default:

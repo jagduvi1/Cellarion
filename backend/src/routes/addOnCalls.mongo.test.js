@@ -510,13 +510,13 @@ describeWithMongo('what an add-on can do with its key (real MongoDB)', () => {
   // ── Asking about a wine ───────────────────────────────────────────────────
 
   describe('POST /api/wines/check', () => {
-    const FIVE = ['candidates', 'fit', 'owned', 'rated', 'wine'];
+    const SIX = ['candidates', 'fit', 'owned', 'rated', 'wine', 'wished'];
 
     test('answers in one shape whether the registry knows the wine, is not sure, or does not', async () => {
       const known = await check(plannerKey, { wineDefinition: red });
       const unsure = await check(plannerKey, { newWine: { name: 'Exemple Blanc', producer: 'Domaine Exemple', country: 'France' } });
       const unknown = await check(plannerKey, { newWine: newWine('Clos Inconnu') });
-      for (const res of [known, unsure, unknown]) expect([res.status, keysOf(res.body), res.headers.get('cache-control')]).toEqual([200, FIVE, 'no-store']);
+      for (const res of [known, unsure, unknown]) expect([res.status, keysOf(res.body), res.headers.get('cache-control')]).toEqual([200, SIX, 'no-store']);
       expect(known.body.wine._id).toBe(red);
       expect(known.text).not.toContain(String(alice()));
       expect([unsure.body.wine, unsure.body.candidates.length]).toEqual([null, 1]);
@@ -524,17 +524,39 @@ describeWithMongo('what an add-on can do with its key (real MongoDB)', () => {
       expect(answer(await check(plannerKey, { wineDefinition: NO_SUCH_ID }))).toEqual([404, { error: 'Wine not found', code: 'wine_not_found' }]);
     });
 
+    // The add says nothing of the list. The check does, with its own right, of the one wine.
+    test('says whether the wine is on the member\'s own wishlist, and leaves the wish out', async () => {
+      await models.WishlistItem.deleteMany({});
+      const wished = async (key, json = { wineDefinition: red }) => (await check(key, json)).body.wished;
+      expect(await wished(plannerKey)).toEqual({ onWishlist: false, vintages: [] });
+
+      await models.WishlistItem.create({ user: alice(), wineDefinition: oid(red), vintage: '2015', notes: 'Anna\'s tip', priority: 'high', shopUrl: 'https://own.example/' });
+      await addWish(plannerKey, { wineDefinition: red, vintage: '2010' });
+      for (const json of [{ wineDefinition: red }, { label: { lines: ['CHÂTEAU EXEMPLE', '2015', 'PAUILLAC'] } }]) {
+        const res = await check(mateKey, json); // whichever add-on asks, whoever made the wish
+        expect([res.body.wine._id, res.body.wished]).toEqual([red, { onWishlist: true, vintages: ['2010', '2015'] }]);
+        expect(res.text).not.toMatch(/Anna's tip|own\.example|"high"|addon_/);
+      }
+      expect(await wished(await connect('carol', planner))).toEqual({ onWishlist: false, vintages: [] });
+
+      const onlyAdds = await connect('alice', small, ['identity', 'wishlist_add']);
+      expect(answer(await check(onlyAdds, { wineDefinition: red })).at(0)).toBe(403);
+      expect(keysOf((await addWish(onlyAdds, { wineDefinition: red, vintage: '2015' })).body)).toEqual(['onWishlist', 'vintage', 'wine']);
+      await models.WishlistItem.updateMany({ user: alice() }, { $set: { status: 'bought' } });
+      expect(await wished(plannerKey)).toEqual({ onWishlist: false, vintages: [] });
+    });
+
     describe('with what a phone read off a label', () => {
       const LABEL = { lines: ['GRAND VIN', 'CHÂTEAU EXEMPLE', '2016', 'PAUILLAC', 'Mis en bouteille au château', '750 ml 13 % vol'] };
 
-      test('has the same five keys and `read`, whether it is sure, is not sure or knows nothing close', async () => {
+      test('has the same six keys and `read`, whether it is sure, is not sure or knows nothing close', async () => {
         const [sure, unsure, unknown] = [
           await check(plannerKey, { label: LABEL }),
           await check(plannerKey, { label: { lines: ['CHÂTEAU EXEMPLE DU PATRON', 'PAUILLAC'] } }),
           await check(plannerKey, { label: { lines: ['Zwyxig Riesling'], barcode: '7310000000003' } }),
         ];
         for (const res of [sure, unsure, unknown]) {
-          expect([res.status, keysOf(res.body), keysOf(res.body.read), res.headers.get('cache-control')]).toEqual([200, [...FIVE, 'read'].sort(), ['by', 'vintage'], 'no-store']);
+          expect([res.status, keysOf(res.body), keysOf(res.body.read), res.headers.get('cache-control')]).toEqual([200, [...SIX, 'read'].sort(), ['by', 'vintage'], 'no-store']);
         }
         const WINE = ['_id', 'appellation', 'country', 'image', 'name', 'producer', 'region', 'type'];
         expect([sure.body.wine._id, keysOf(sure.body.wine), sure.body.read]).toEqual([red, [...WINE, 'url'].sort(), { by: 'text', vintage: '2016' }]);
@@ -542,8 +564,8 @@ describeWithMongo('what an add-on can do with its key (real MongoDB)', () => {
         expect({ ...sure.body, candidates: [], read: undefined }).toEqual({ ...byId.body, read: undefined });
         for (const { wine, ...rest } of [...sure.body.candidates, ...unsure.body.candidates]) expect([keysOf(wine), keysOf(rest)]).toEqual([WINE, ['score']]);
         expect(unsure.body.candidates.map((c) => c.wine._id)).toContain(red);
-        expect({ ...unsure.body, candidates: [] }).toEqual({ wine: null, candidates: [], owned: null, rated: null, fit: null, read: { by: 'text', vintage: null } });
-        expect(unknown.body).toEqual({ wine: null, candidates: [], owned: null, rated: null, fit: null, read: { by: 'text', vintage: null } });
+        expect({ ...unsure.body, candidates: [] }).toEqual({ wine: null, candidates: [], owned: null, rated: null, wished: null, fit: null, read: { by: 'text', vintage: null } });
+        expect(unknown.body).toEqual({ wine: null, candidates: [], owned: null, rated: null, wished: null, fit: null, read: { by: 'text', vintage: null } });
         expect(await usage(planner)).toMatchObject({ checks: 4, adds: 0 });
       });
 

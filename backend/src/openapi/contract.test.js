@@ -932,12 +932,14 @@ describeWithMongo('public API contract', () => {
       });
     });
 
-    test('check a wine: known, not sure and not known have the same five keys; refusals', async () => {
+    test('check a wine: known, not sure and not known have the same six keys; refusals', async () => {
       const KNOWN = [
         'wine._id', 'wine.appellation', 'wine.country._id', 'wine.country.name', 'wine.image', 'wine.name', 'wine.producer', 'wine.region', 'wine.type', 'wine.url', 'candidates',
         'owned.bottles', 'owned.onOrder', 'owned.vintages[].bottles', 'owned.vintages[].onOrder', 'owned.vintages[].vintage',
-        'rated.ratingScale', 'rated.vintages[].average', 'rated.vintages[].count', 'rated.vintages[].vintage', 'fit.missing', 'fit.percentile',
+        'rated.ratingScale', 'rated.vintages[].average', 'rated.vintages[].count', 'rated.vintages[].vintage', 'wished.onWishlist', 'wished.vintages[]', 'fit.missing', 'fit.percentile',
       ];
+      await require('../models/WishlistItem').create(['2019', '2016'].map((vintage) => (
+        { user: world.users.dave._id, wineDefinition: ardoise, vintage, notes: 'For the summer', shopUrl: 'https://shop.example/ardoise' })));
       const known = await ask('checkWine', 200, { body: { wineDefinition: ardoise } });
       expect(keysIn(known.body)).toEqual([...KNOWN].sort());
       expect(known.headers['cache-control']).toBe('no-store');
@@ -945,15 +947,16 @@ describeWithMongo('public API contract', () => {
         wine: { _id: ardoise, name: 'Ardoise', url: expect.any(String) },
         owned: { bottles: 3, onOrder: 1, vintages: [{ vintage: '2015', bottles: 2, onOrder: 0 }, { vintage: '2018', bottles: 0, onOrder: 1 }, { vintage: 'NV', bottles: 1, onOrder: 0 }] },
         rated: { ratingScale: '5', vintages: [{ vintage: '2012', average: 3, count: 1 }, { vintage: '2015', average: 4.5, count: 2 }] },
+        wished: { onWishlist: true, vintages: ['2016', '2019'] },
       });
       // A wine he has nothing of: numbers, not nulls.
       expect((await ask('checkWine', 200, { body: { wineDefinition: String(world.wines.white._id) } })).body)
-        .toMatchObject({ owned: { bottles: 0, onOrder: 0, vintages: [] }, rated: { ratingScale: '5', vintages: [] } });
+        .toMatchObject({ owned: { bottles: 0, onOrder: 0, vintages: [] }, rated: { ratingScale: '5', vintages: [] }, wished: { onWishlist: false, vintages: [] } });
 
       const unsure = await ask('checkWine', 200, { body: { newWine: UNSURE } });
-      expect(keysIn(unsure.body)).toEqual([...CANDIDATE_KEYS.map((k) => `candidates[].${k}`), 'fit', 'owned', 'rated', 'wine']);
+      expect(keysIn(unsure.body)).toEqual([...CANDIDATE_KEYS.map((k) => `candidates[].${k}`), 'fit', 'owned', 'rated', 'wine', 'wished']);
       const notKnown = await ask('checkWine', 200, { body: { newWine: { ...UNSURE, confirmCreate: true } } });
-      expect(notKnown.body).toEqual({ wine: null, candidates: [], owned: null, rated: null, fit: { percentile: null, missing: expect.any(String) } });
+      expect(notKnown.body).toEqual({ wine: null, candidates: [], owned: null, rated: null, wished: null, fit: { percentile: null, missing: expect.any(String) } });
       expect(await require('../models/WineDefinition').countDocuments({ name: UNSURE.name, createdBy: world.users.dave._id })).toBe(0);
 
       await ask('checkWine', 400, { body: {} });
@@ -978,13 +981,13 @@ describeWithMongo('public API contract', () => {
       expect(sure.body.candidates).toHaveLength(4);
 
       const unsure = await ask('checkWine', 200, { body: { label: { lines: ['ROCHE ET FILS', 'CUVÉE DU FONDATEUR'] } } });
-      expect(keysIn(unsure.body)).toEqual([...inCandidates, 'fit', 'owned', 'rated', ...READ, 'wine'].sort());
-      expect(unsure.body).toMatchObject({ wine: null, owned: null, rated: null, fit: null, read: { by: 'text', vintage: null } });
+      expect(keysIn(unsure.body)).toEqual([...inCandidates, 'fit', 'owned', 'rated', ...READ, 'wine', 'wished'].sort());
+      expect(unsure.body).toMatchObject({ wine: null, owned: null, rated: null, wished: null, fit: null, read: { by: 'text', vintage: null } });
       expect(unsure.body.candidates).toHaveLength(5);
 
       for (const label of [{ lines: ['Riesling Kabinett', 'Weingut Beispiel'] }, { barcode: '3010000000099' }]) {
         const { body } = await ask('checkWine', 200, { body: { label } });
-        expect(body).toEqual({ wine: null, candidates: [], owned: null, rated: null, fit: null, read: { by: 'text', vintage: null } });
+        expect(body).toEqual({ wine: null, candidates: [], owned: null, rated: null, wished: null, fit: null, read: { by: 'text', vintage: null } });
       }
 
       for (const body of [{ label: {} }, { label: { lines: 'ARDOISE' } }, { label: { lines: ['ARDOISE'] }, wineDefinition: ardoise }]) await ask('checkWine', 400, { body });

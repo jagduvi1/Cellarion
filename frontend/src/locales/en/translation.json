@@ -7947,14 +7947,14 @@
       },
       "wishlist_add": {
         "label": "Add wines to your wishlist",
-        "hint": "It cannot see, change or remove what is already on the list."
+        "hint": "This does not let it see, change or remove what is already on the list."
       },
       "bottles_add": {
         "label": "See the names of your cellars, also shared ones you may change, and add bottles to the one you choose",
         "hint": "This does not let it see, move, change or remove the bottles you have."
       },
       "wine_match": {
-        "label": "Ask about one wine at a time: how many bottles of it you have, how it is rated, and how well it fits your taste",
+        "label": "Ask about one wine at a time: how many bottles of it you have, how it is rated, how well it fits your taste, and whether it is on your wishlist",
         "hint": "This does not give it a list of your wines. Shared cellars you may change count too, so a rating can be somebody else’s."
       }
     },
