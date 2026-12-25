@@ -40,6 +40,7 @@ describe('nameKey: two names that look the same share a key', () => {
 
   test.each([
     ['Cellar Planner', 'Cellar Scanner'],
+    ['Weiß', 'Weib'],
     ['Вино', 'Погреб'],
     ['ワイン', '葡萄酒'],
     ['Κρασί', 'Κελάρι'],
@@ -77,6 +78,7 @@ describe('nameProblem', () => {
 
   test.each([
     'Déjà Bu', 'deja bu', 'DEJA-BU', 'DejaBu', 'Déjà Bu™', 'D\u00e9\u0237\u00e0 Bu', 'Déjà Bu App', 'Déjà Bu for Android', 'Déjà Bu (official)', 'My Déjà Bu', 'D e j a B u',
+    'Déjà \u0181u', 'Déjà \u0253u', 'Déjà \u0182u', 'Déjà \u0184u', 'Déjà \ua796u', '\u018aéjà Bu', '\u0189éjà Bu', '\u018béjà Bu', 'Déjà \u00dfu', 'Déjà \u1e9eu',
   ])('reads as our own app: %s', (name) => {
     expect([nameProblem(name), readsAsOurApp(name)]).toEqual(['reserved', true]);
   });
@@ -91,7 +93,7 @@ describe('nameProblem', () => {
     'Marcel Larionov', 'Pascel Larion',
     // A flag is letters, and these three signs belong to names.
     '🇸🇪 Wine Notes', 'Wine Notes™', 'Wine® Notes', '© Wine Notes', 'Wine Notes #1', 'Wine → Home',
-    'Smørrebrød', 'Łódź Wines', 'Rượu vang', 'माँ', 'ไวน์ Wine', 'Wine יין', 'نبيذ Wine', 'वाइन Wine', 'ワインApp', '와인 App', 'Hawaiʻi Wines',
+    'Smørrebrød', 'Weißwein', 'Łódź Wines', 'Rượu vang', 'माँ', 'ไวน์ Wine', 'Wine יין', 'نبيذ Wine', 'वाइन Wine', 'ワインApp', '와인 App', 'Hawaiʻi Wines',
   ])('is a fine name: %s', (name) => {
     expect(nameProblem(name)).toBeNull();
   });

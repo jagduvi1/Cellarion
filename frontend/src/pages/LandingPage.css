@@ -416,7 +416,8 @@ button.btn-landing-ghost:disabled {
 
 .landing-footer-links {
   display: flex;
-  gap: 20px;
+  flex-wrap: wrap;
+  gap: 8px 20px;
 }
 
 .landing-footer-links a {
