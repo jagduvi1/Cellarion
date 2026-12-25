@@ -30,7 +30,7 @@ function PrivacyPolicy() {
       </Helmet>
       <div className="privacy-container">
         <h1>Privacy Policy</h1>
-        <p className="privacy-updated">Last updated: 25 December 2026 — Version 2026-12-25</p>
+        <p className="privacy-updated">Last updated: 28 December 2026 — Version 2026-12-28</p>
 
         <p>
           Cellarion ("we", "us", or "our") operates the Cellarion wine cellar management
@@ -50,9 +50,9 @@ function PrivacyPolicy() {
 
         <h2>2. Legal basis for processing</h2>
         <ul>
-          <li><strong>Contract performance (Art. 6(1)(b) GDPR):</strong> processing your account data, cellar data, preferences, and the tastings and tasting groups you host or take part in is necessary to provide the Cellarion service you signed up for. If you join a tasting as a guest, without an account, keeping your name and what you enter is necessary to give you the tasting you asked to join.</li>
-          <li><strong>Consent (Art. 6(1)(a) GDPR):</strong> we process your data for optional features (email notifications you turn on yourself, such as forum replies and mentions, label and receipt scanning via AI, connecting an external AI assistant) only with your explicit consent, which you can withdraw at any time.</li>
-          <li><strong>Legitimate interest (Art. 6(1)(f) GDPR):</strong> we maintain activity logs and security measures to protect the service and its users; we email members who own a wine a curator's question about it, so the shared wine registry stays accurate; and we email you about your own cellar (drink-window alerts, and one note two days after you join), so the cellar you set up stays useful to you (see section 4; you can object at any time, see section 8); and we email you before we delete an account nobody has used for a long time, so it is never deleted without warning (see section 7).</li>
+          <li><strong>Contract performance (Art. 6(1)(b) GDPR):</strong> processing your account data, cellar data, preferences, the tastings and tasting groups you host or take part in, and an add-on you build and register is necessary to provide the Cellarion service you signed up for. If you join a tasting as a guest, without an account, keeping your name and what you enter is necessary to give you the tasting you asked to join.</li>
+          <li><strong>Consent (Art. 6(1)(a) GDPR):</strong> we process your data for optional features (email notifications you turn on yourself, such as forum replies and mentions, label and receipt scanning via AI, connecting an external AI assistant or an add-on) only with your explicit consent, which you can withdraw at any time.</li>
+          <li><strong>Legitimate interest (Art. 6(1)(f) GDPR):</strong> we maintain activity logs and security measures to protect the service and its users; we count how much each add-on asks for and which wines of the shared registry each visitor is shown, to find misuse and copying; we email members who own a wine a curator's question about it, so the shared wine registry stays accurate; and we email you about your own cellar (drink-window alerts, and one note two days after you join), so the cellar you set up stays useful to you (see section 4; you can object at any time, see section 8); and we email you before we delete an account nobody has used for a long time, so it is never deleted without warning (see section 7).</li>
           <li><strong>Legitimate interest in tastings (Art. 6(1)(f) GDPR):</strong> we keep what a host writes down for a person without a phone, so that person counts in the results; the host's note of who shares the cost and who has paid, so the bill can be settled; an invitation, so a host can ask a member to come; that somebody said no, left or was taken out, so they are not asked again at once or let back in by mistake; the group's figures after a person is deleted, so the results stay right for the others; a write-up its host publishes, so the host can share the evening; and a report about a write-up, so we can deal with it. You can object to all of this (see section 8).</li>
         </ul>
 
@@ -68,6 +68,10 @@ function PrivacyPolicy() {
           <li><strong>Consent records:</strong> timestamps of when you accepted this privacy policy and consented to data processing.</li>
           <li><strong>How you found Cellarion:</strong> when you create an account we record, once, where your visit came from — the name of the referring website (for example reddit.com, never the full address), any campaign tags on the link you arrived through (such as <code>utm_source</code>), and which section of the site you landed on. It is used only to see which channels bring people who find Cellarion useful, is included in your data export, and is deleted with your account.</li>
           <li><strong>AI-connector records:</strong> if you connect an AI assistant (see section 5), we store the connection's metadata (name, permission scopes, a hashed credential — never the plain token — and last-used time) and an action log of what the assistant did in your account (which tool ran, what changed, and the undo snapshot).</li>
+          <li><strong>Wines you look at:</strong> for 14 days we keep which wines of the shared registry were shown to you on each day, also when an add-on or an AI assistant asked for you. Without an account, this is kept with your IP address. We use it only to find somebody who copies the registry.</li>
+          <li><strong>Add-on records:</strong> if you connect an add-on (see section 5), we store what you allowed and when, what the add-on said about itself at that moment, a hashed credential (never the plain key) and when it was last used. For each day we also count how many wines it asked about and how many things it added for you.</li>
+          <li><strong>Wines you tell us about:</strong> if you use an add-on to tell Cellarion about a wine it does not know, we store what was said about the wine, that you asked for it and, if you send one, a photo of the label (see section 5).</li>
+          <li><strong>If you build an add-on:</strong> what you register about it, a contact address for us, and which version of the add-on rules you accepted and when.</li>
         </ul>
 
         <h3 id="tastings">Tastings and their guests</h3>
@@ -128,7 +132,9 @@ function PrivacyPolicy() {
         <p>
           We do not sell, rent, or share your personal data with third parties for marketing
           purposes. Your cellar data is private by default and is only visible to you and
-          to anyone you explicitly share a cellar with. Everyone who can edit a cellar can publish a
+          to anyone you explicitly share a cellar with. An add-on or an AI assistant sees something only
+          if you connect it yourself (see below). Somebody you share a cellar with can use that cellar
+          with the add-ons and the AI assistants they have connected. Everyone who can edit a cellar can publish a
           wine list of it. Everyone with its link then sees the wines on it and what was chosen to
           show, including prices, what the people with access to the cellar wrote in their own data
           fields about its wines, and the notes on its bottles, whoever wrote them, until somebody
@@ -215,6 +221,26 @@ function PrivacyPolicy() {
           day — your browser does not contact those providers.
         </p>
 
+        <h3 id="add-ons">Add-ons you connect</h3>
+        <p>
+          An add-on is an app or a service that works together with Cellarion, for example an app that
+          looks up a wine in a shop. Most add-ons are made and run by somebody else. Nothing goes to an
+          add-on until you connect it yourself and choose what it may do.
+        </p>
+        <ul>
+          <li><strong>Who is responsible:</strong> whoever runs an add-on decides what happens with the data it receives. For that data they are the data controller, not Cellarion, and their own privacy policy applies. Before you allow anything, we show you who runs the add-on, its website and its privacy policy. An add-on can be run from a country outside the EU/EEA. If you connect such an add-on, it is you who sends your data there.</li>
+          <li><strong>What every add-on gets:</strong> your username, language, currency and rating scale, and an id for you that no other add-on has. Never your email address and never your password.</li>
+          <li><strong>What you can allow besides that,</strong> one by one, with nothing ticked beforehand: to add wines to your wishlist; to add bottles to your cellars, for which it sees the names of the cellars; to ask about one wine at a time, and be told how many bottles of it you have, how it is rated, how well it fits your taste and whether it is on your wishlist; and to tell Cellarion about a wine it does not know.</li>
+          <li><strong>Shared cellars:</strong> a cellar that somebody shares with you counts as well, if you may change it. So an add-on you connect can see its name, and count its bottles and their ratings.</li>
+          <li><strong>What an add-on asks about:</strong> we use the name of the wine, or the words read from its label, to find the wine, and do not keep them. We keep the number of questions for each day, and for 14 days which wines were shown (see section 3).</li>
+          <li><strong>A wine you tell us about:</strong> our curators check it, so that it can be added for everybody. They may use an AI assistant (Claude, from Anthropic) for this. They see what was said about the wine, the photo of the label, and how many members asked for it, but never who. The photo is not shown to anybody else, and we delete it at the latest a week after the wine is in Cellarion. If nobody could check the wine, everything about it is deleted 180 days after you last asked for it, unless you have added the wine to a cellar or your wishlist. We tell you when the wine is in Cellarion.</li>
+          <li><strong>How you stop it:</strong> remove the add-on in Settings, under "Connected add-ons". Its access ends at once. What it added for you stays until you delete it. What it has already received is with whoever runs it. Our rules say that they must delete it when you remove the add-on, and you can ask them to.</li>
+          <li><strong>When we stop it:</strong> we can stop an add-on that breaks our rules or is not safe. If you have connected it, we tell you, and why.</li>
+          <li><strong>If it costs money:</strong> you pay whoever runs the add-on. Cellarion takes no part in the payment and gets no payment details.</li>
+          <li><strong>Our own add-on:</strong> Déjà Bu is made by Cellarion, so for that one we are responsible. What the app itself does with your data is described at <a href="https://scan.cellarion.app/privacy">scan.cellarion.app/privacy</a>.</li>
+          <li><strong>If you build an add-on:</strong> its name, what it does, who runs it, what it costs, its website and its privacy policy are shown to everybody who is asked to connect it. Your contact address is only for us. You can remove the add-on at any time, and all of this goes with it.</li>
+        </ul>
+
         <h3>AI assistants you connect (MCP)</h3>
         <p>
           Cellarion lets you connect an AI assistant of your choice (for example Claude or
@@ -258,12 +284,13 @@ function PrivacyPolicy() {
           <li><strong>Notifications in the app:</strong> automatically deleted after 90 days.</li>
           <li><strong>Activity logs:</strong> automatically deleted after 90 days.</li>
           <li><strong>AI-connector action log:</strong> automatically deleted after 90 days. The connection itself (token metadata) remains until you revoke it or delete your account.</li>
+          <li><strong>Add-ons:</strong> the key of an add-on stops working as soon as you remove the add-on. The record of what you allowed, and when, stays until you delete your account, so that we can show that you agreed to it. The daily counts are deleted after 90 days. A wine you told us about, and its photo, are deleted as section 5 says.</li>
           <li><strong>Deleted cellars/racks:</strong> soft-deleted and permanently removed after 30 days.</li>
           <li><strong>Import records:</strong> when you import a cellar file, we keep a record of the wine rows it contained — producer, wine name, vintage, region, grapes and the like — for 30 days, so we can diagnose an import problem you report afterwards. Prices, purchase details, notes and ratings are <em>not</em> kept in this record. It is included in your data export, deleted with the cellar it belongs to, and expires automatically.</li>
           <li><strong>Account deletion:</strong> when you request account deletion, there is a 7-day cooling-off period. After that, your personal data (account, cellar, bottles, journal, settings, forum reactions, thread subscriptions, read-state markers, reports) is permanently and irreversibly deleted.</li>
           <li><strong>Forum content (discussions and replies):</strong> to preserve multi-party conversations for other users, your forum posts are <em>anonymised</em> rather than hard-deleted — your authorship is replaced with "[Deleted user]" and the personal-data link is severed (GDPR Art. 17 compliant). The post text remains visible. If you need a specific post fully removed, contact support before requesting account deletion.</li>
           <li><strong>Bottle photos approved as public:</strong> a photo of your bottle that we have approved as a public wine picture is part of the shared registry — other members see it on their own bottles of that wine and on the wine's page. Like forum content, it is <em>anonymised</em> rather than deleted when your account is deleted: your name is removed and the photo stays. Photos that were never approved as public, and every label scan, are deleted with your account. If you want an approved photo gone too, delete it from your bottle before requesting account deletion, or contact support.</li>
-          <li><strong>Offline sync records:</strong> when a change you made offline is sent (see "Offline mode" below), the server keeps the outcome of that one request for 8 days, so a change resent after a dropped connection is applied only once. The records are then deleted automatically, and with your account.</li>
+          <li><strong>Records against adding twice:</strong> when a change you made offline is sent (see "Offline mode" below), the server keeps the outcome of that one request for 8 days, so a change resent after a dropped connection is applied only once. The same is done for what an add-on or another program adds for you. The records are then deleted automatically, and with your account.</li>
           <li><strong>Backups:</strong> encrypted snapshots are kept on a rolling schedule — seven daily, four weekly and six monthly. Anything you delete is gone from the live service straight away, and then ages out of the backups as those snapshots rotate, within six months at the outside. Backups exist only to bring the service back after a failure; they are never browsed, and never used to answer questions about an individual account.</li>
         </ul>
 
@@ -276,7 +303,7 @@ function PrivacyPolicy() {
           <li><strong>Right to data portability (Art. 20):</strong> you can export all your data as JSON from Settings at any time.</li>
           <li><strong>Right to restrict processing (Art. 18):</strong> you can disable all notifications and set your profile to private to restrict how your data is used, or write to us and ask us to pause using it.</li>
           <li><strong>Right to object (Art. 21):</strong> you can opt out of all email and push notifications in Settings, or use the one-click unsubscribe link in our emails. Emailed answers to your support requests, emailed questions about a wine you own, and drink-window emails also carry a link that stops only those emails. A few emails are about your account itself and are sent even after you unsubscribe: the ones you ask for (confirming your email address, resetting your password), a security alert when your account is locked after failed sign-ins, the one thank-you when you start supporting Cellarion, and the two notices before an unused account is deleted (see Data retention). You can also object to anything we do because of a legitimate interest (section 2): write to us. We stop, unless we have a strong reason not to, and then we tell you which.</li>
-          <li><strong>Right to withdraw consent (Art. 7):</strong> you can withdraw consent for optional data processing at any time by disabling the relevant features, revoking a connected AI assistant in Settings, or deleting your account.</li>
+          <li><strong>Right to withdraw consent (Art. 7):</strong> you can withdraw consent for optional data processing at any time by disabling the relevant features, removing an add-on or a connected AI assistant in Settings, or deleting your account.</li>
         </ul>
         <p>
           <strong>Without an account you have the same rights.</strong> If you joined a tasting as a guest,
