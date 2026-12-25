@@ -85,6 +85,10 @@ const ADDON_LIMITS = Object.freeze({
   // Registry wines created by those adds. The member's own allowance
   // (services/apiNewWines) holds as well; the smaller one counts.
   newWinesPerDay: 20,
+  // Wines a member has told Cellarion about that still wait for a curator, by all
+  // their add-ons together (services/apiWineTell). Telling costs one tap, and each
+  // wine is work for a person.
+  toldWaiting: 30,
 });
 
 module.exports = { API_AUDIENCE, ADDON_BASE_SCOPE, ADDON_SCOPES, REGISTRABLE_SCOPES, ADDON_LIMITS };

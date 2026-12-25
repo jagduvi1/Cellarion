@@ -7,7 +7,9 @@
  * When the bottles are gone — an import redone, a cellar deleted, the bottles
  * removed one by one — and nothing else of a member's points at it, the row
  * has no owner left and never became registry content, but it still sits in
- * the curators' queue as work. This removes it.
+ * the curators' queue as work. This removes it. The same goes for a wine that a
+ * program added or told without a producer on a server that does not review
+ * contributions: it waits for its producer only (pendingIdentity).
  *
  * Conservative, through services/registryGc: a wine stays when ANY bottle
  * points at it, when a bottle in someone's "Recently deleted" may still be
@@ -38,7 +40,7 @@ const MAX_REMOVED = 2000;
 const MIN_AGE_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Remove the unchecked wines nothing points at. Called by the scheduler.
+ * Remove the waiting wines nothing points at. Called by the scheduler.
  * Walks every waiting wine by _id, a page at a time: a queue full of wines
  * that ARE held must not keep the ones behind them from being looked at.
  * The tips that are over go first, because a tip keeps its wine.
@@ -53,7 +55,7 @@ async function runUncheckedWineSweep({ now = new Date() } = {}) {
   let after = null;
   while (result.removed < MAX_REMOVED) {
     const page = await WineDefinition.find({
-      uncheckedIdentity: true,
+      $or: [{ uncheckedIdentity: true }, { pendingIdentity: true, createdVia: 'api' }],
       draft: { $ne: true },
       createdAt: { $lt: olderThan },
       ...(after ? { _id: { $gt: after } } : {}),
@@ -75,8 +77,10 @@ async function runUncheckedWineSweep({ now = new Date() } = {}) {
         const gc = await gcOrphanMintedWine(id, null, {
           action: 'wine.unchecked_orphan_delete', via: 'sweep',
           // Still waiting when it is deleted: a wine a curator published a
-          // moment ago is registry content, bottles or not.
-          onlyIf: { uncheckedIdentity: true },
+          // moment ago is registry content, bottles or not. Never a private
+          // draft, which waits too: the read above leaves them out, and no
+          // wine becomes one later.
+          onlyIf: { pendingIdentity: true },
         });
         if (gc.removed) result.removed += 1;
         else result.kept += 1;

@@ -57,6 +57,9 @@ test('past the allowance nothing is created, and the answer says when to come ba
   const { answer } = await resolveApiWine({ newWine }, ADD_ON, { allowance: allowance({ left: 0 }) });
   expect(resolveOrMintWine).toHaveBeenCalledWith(newWine, ADD_ON, { via: 'api', unchecked: true, matchOnly: true });
   expect(answer).toMatchObject({ status: 429, body: { code: 'new_wine_limit', limit: 20 }, freesKey: true, retryAfterS: 3600 });
+  // The caller's own words for it, when it has some.
+  const refusal = { status: 429, body: { code: 'told_wines_waiting' }, freesKey: true };
+  expect(await resolveApiWine({ newWine }, ADD_ON, { allowance: { left: 0, refusal } })).toEqual({ answer: refusal });
   // On a server that creates no wines, waiting does not help.
   expect((await resolveApiWine({ newWine }, SCRIPT, { allowance: allowance({ limit: 0, left: 0 }) })).answer).not.toHaveProperty('retryAfterS');
 });

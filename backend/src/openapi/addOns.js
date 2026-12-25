@@ -426,6 +426,7 @@ function pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine }) {
           ].join('\n'),
           'A `photo` of the label helps the curators most of all. They see it, and nobody else but the member does. It is deleted at the latest a week after the wine is in the registry, or together with the wine, which goes half a year after it was last told when no curator could settle it and the member has not added it. A wine keeps the first photo it is told with.',
           'A telling counts as an add, and as a new wine when it makes one, in the same daily limits. Send an `Idempotency-Key`, new for each wine, so that a retry after a lost answer is safe.',
+          `At most ${ADDON_LIMITS.toldWaiting} wines of one member can wait for the curators, told by all their add-ons together. Past that a new one answers \`429\` with \`code: told_wines_waiting\` and no \`Retry-After\`: there is room again when the curators have settled some. One that waits already can still be told again.`,
         ),
         security: right('wine_tell'),
         parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }],
@@ -457,8 +458,8 @@ function sharedTexts({ schemas, parameters, responses }) {
         ...error,
         properties: {
           ...error.properties,
-          code: saying(error.properties.code, ' An add-on also meets `addon_right_missing`, `addon_field_refused` and `addon_daily_limit`.'),
-          limit: saying(error.properties.limit, ' With `addon_daily_limit`: how many calls of this kind an add-on can make for one member in a day.'),
+          code: saying(error.properties.code, ' An add-on also meets `addon_right_missing`, `addon_field_refused`, `addon_daily_limit` and `told_wines_waiting`.'),
+          limit: saying(error.properties.limit, ' With `addon_daily_limit`: how many calls of this kind an add-on can make for one member in a day. With `told_wines_waiting`: how many wines a member told can wait for the curators.'),
           right: { type: 'string', description: 'With `addon_right_missing`: the right the member has not allowed.' },
           field: { type: 'string', description: 'With `addon_field_refused`: the field an add-on cannot send.' },
         },

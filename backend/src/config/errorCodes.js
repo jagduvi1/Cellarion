@@ -79,12 +79,13 @@ const ERROR_CODES = {
   addon_connections_full: 'You have connected {{max}} add-ons, which is the most an account can have. Remove one in Settings first.',
   addon_changed: 'This add-on changed while the page was open, so your answer was not saved. Read it again, and then choose again.',
   addon_not_connected: 'This add-on is not connected to your account.',
-  // Add-ons: the calls an add-on makes with its own key (middleware/apiTokenAuth.js, middleware/addOnKey.js, services/apiBottleAdd.js, services/addOnUsage.js)
+  // Add-ons: the calls an add-on makes with its own key (middleware/apiTokenAuth.js, middleware/addOnKey.js, services/apiBottleAdd.js, services/addOnUsage.js, services/apiWineTell.js)
   addon_key_required: "This call is for an add-on: send the add-on's own key.",
   addon_right_missing: 'The member has not allowed this: {{right}}',
   addon_field_refused: 'An add-on cannot send this field: {{field}}',
   addon_daily_limit: 'This add-on has used up its {{limit}} calls of this kind for today.',
   label_photo_invalid: 'The photo of the label must be a JPEG, PNG or WebP image.',
+  told_wines_waiting: 'Cellarion has {{limit}} wines from you to look at already. You can tell it about more when some of them are done.',
   // Cellar lights: light controllers
   lights_controller_name_invalid: 'A light controller needs a name of at most {{max}} characters.',
   lights_controller_limit: 'You can have at most {{max}} light controllers. Remove one first.',

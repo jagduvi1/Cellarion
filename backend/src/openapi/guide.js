@@ -151,6 +151,7 @@ A member who looked up a wine that is not in the registry can ask for it with on
 - **\`201\`** means that it is told, also when the member told it before. Say "Cellarion will look at it", not "added": the wine can still turn out to be another one.
 - **\`200\`** means that nothing was told: the answer has the \`wine\`, or \`candidates\` to choose from as in a wine check. Send \`newWine.confirmCreate: true\` when it is none of them. A \`wine\` without a \`url\` can be another one of the member's that waits under the same name, such as the red when they told the white.
 - **\`413\`** means that the photo is too large: at most about 600 kB before base64.
+- **\`429\` with \`code: told_wines_waiting\`** means that ${ADDON_LIMITS.toldWaiting} wines the member told are waiting for the curators, the most there can be. Say so: trying again the same day seldom helps.
 - Your privacy policy should say that your app sends the photo to Cellarion.
 
 ### Limits and money

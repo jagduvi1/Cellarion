@@ -336,6 +336,27 @@ describeWithMongo('telling Cellarion about a wine (real MongoDB)', () => {
     expect(await models.WineDefinition.countDocuments({ createdBy: dave._id, createdVia: 'api' })).toBe(1);
   });
 
+  test('a member with as many wines waiting as may wait tells no new one until a curator has done some', async () => {
+    const { toldWaiting } = ADDON_LIMITS;
+    await tell(dave, NEW('Clos Premier'));
+    const [{ words }] = await tipsOf(dave);
+    const others = Array.from({ length: toldWaiting - 2 }, () => ({ user: dave._id, wineDefinition: new mongoose.Types.ObjectId(), toldAt: new Date(), words }));
+    await models.WineTip.insertMany(others);
+    expect((await tell(dave, NEW('Clos Dernier'))).status).toBe(201);
+
+    const send = () => tell(dave, NEW('Clos de Trop'), { idempotencyKey: 'tell-suite-0000003' });
+    const over = await send();
+    expect([over.status, over.body, over.headers.get('retry-after')]).toEqual([429, { error: expect.stringContaining(String(toldWaiting)), code: 'told_wines_waiting', limit: toldWaiting }, null]);
+    expect(await rowOf(dave, 'Clos de Trop')).toBeNull();
+    // One of those that wait can be told again, one the registry has is told back, and another member tells what they like.
+    expect((await tell(dave, NEW('Clos Premier'))).status).toBe(201);
+    expect((await tell(dave, { name: 'Ardoise', producer: 'Roche et Fils', country: 'France' })).status).toBe(200);
+    expect((await tell(carol, NEW('Clos de Trop'))).status).toBe(201);
+
+    await publish((await rowOf(dave, 'Clos Premier'))._id);
+    expect((await send()).status).toBe(201);
+  });
+
   test('a request sent again under its Idempotency-Key is answered once', async () => {
     const send = () => tell(dave, NEW('Clos de la Clé'), { idempotencyKey: 'tell-suite-0000001' });
     const first = await send();
@@ -766,6 +787,23 @@ describeWithMongo('telling Cellarion about a wine (real MongoDB)', () => {
     await models.WineTip.deleteMany({});
     await runUncheckedWineSweep(tomorrow);
     expect([await rowOf(dave, 'Clos Oublié'), await scans(), await news(dave)]).toEqual([null, [], []]);
+  });
+
+  test('one that names no producer goes in the same way on a server that does not check its members\' wines', async () => {
+    const { runUncheckedWineSweep } = require('../services/uncheckedWineSweepJob');
+    const tomorrow = { now: new Date(Date.now() + 2 * 86400000) };
+    contributionReview.set({ enabled: false });
+    try {
+      await tell(dave, { name: 'Clos Sans Nom', country: 'France' }, { photo: await base64(label()) });
+      expect(await rowOf(dave, 'Clos Sans Nom')).toMatchObject({ pendingIdentity: true });
+      await runUncheckedWineSweep(tomorrow);
+      expect(await rowOf(dave, 'Clos Sans Nom')).not.toBeNull();
+      await models.WineTip.deleteMany({});
+      await runUncheckedWineSweep(tomorrow);
+      expect([await rowOf(dave, 'Clos Sans Nom'), await scans()]).toEqual([null, []]);
+    } finally {
+      contributionReview.set({ enabled: true });
+    }
   });
 
   test('a wine that became public some other way is told by the night\'s sweep, and one that is no wine by nobody', async () => {
