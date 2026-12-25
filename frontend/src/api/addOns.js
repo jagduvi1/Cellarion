@@ -58,6 +58,10 @@ export const uploadAddOnPicture = (apiFetch, id, kind, file) => {
 export const askForAddOnCheck = (apiFetch, id) => apiFetch(`/api/add-ons/${id}/check`, { method: 'POST' });
 export const takeBackAddOnCheck = (apiFetch, id) => apiFetch(`/api/add-ons/${id}/check`, { method: 'DELETE' });
 
+// GET /api/add-ons/guide — the API document with everything about add-ons in it, for the
+// super admin while only they have the feature (pages/Developers). 404 to others then.
+export const getAddOnGuide = (apiFetch) => apiFetch('/api/add-ons/guide');
+
 // GET /api/add-ons/consent — what the approve screen shows (pages/ConnectAddOn):
 // { addOn: { name, purpose, operator, website, privacyUrl, cost, checked, checkedAt },
 // version, rights, held, returnTo: { host, thisDevice }, blocked }. `rights` are

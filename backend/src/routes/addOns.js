@@ -1,5 +1,6 @@
 const express = require('express');
 const multer = require('multer');
+const { version } = require('../../package.json');
 const { requireAuth, requireNonDemo } = require('../middleware/auth');
 const { requireFeatureOpen } = require('../middleware/featureOpen');
 const { addOnCall } = require('../middleware/addOnKey');
@@ -9,7 +10,9 @@ const { PAGE_LIMITS } = require('../models/addOnPageSchema');
 const { errorBody } = require('../config/errorCodes');
 const rateLimitsConfig = require('../config/rateLimits');
 const { logAudit } = require('../services/audit');
+const { buildOpenApiDocument } = require('../openapi/document');
 const asyncHandler = require('../utils/asyncHandler');
+const { siteBaseUrl } = require('../utils/siteUrl');
 const { coerceStringQuery } = require('../utils/validation');
 const { registerAddOn, updateAddOn, replaceSecret, removeAddOn } = require('../services/addOnOps');
 const { savePage, addPicture, askForCheck, takeBackQuestion, listForBuilder } = require('../services/addOnPage');
@@ -86,8 +89,15 @@ router.get('/directory/:slug', asyncHandler(async (req, res) => {
 
 router.use(requireAuth, requireNonDemo);
 
-// The two answers that can hold a secret stay out of every cache.
+// The two answers that can hold a secret stay out of every cache, and so does the guide.
 const noStore = (req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); };
+
+// GET /api/add-ons/guide → the API document with everything about add-ons in it. The public
+// one (routes/openapi) is the same for everybody, so it has none of that while only the
+// super admin has the feature, and /developers shows them this one.
+router.get('/guide', noStore, (req, res) => {
+  res.json(buildOpenApiDocument({ version, serverUrl: siteBaseUrl(), addOns: 'everyone' }));
+});
 
 // GET /api/add-ons/consent?client_id=&redirect_uri=&scope= → { addOn, version, rights, held, returnTo, blocked }
 router.get('/consent', asyncHandler(async (req, res) => {
