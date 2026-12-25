@@ -1330,7 +1330,7 @@ describe('an add-on consent is an explicit choice inside its own rights', () => 
     const r = await jsonPost('/approve', {
       client_id: ADDON_CLIENT.clientId, redirect_uri: ADDON_CLIENT.redirectUris[0], state: 'xyz', approved: false,
     }, signedIn());
-    expect([r.status, await r.json()]).toEqual([200, { redirect: 'https://addon.example/callback?error=access_denied&state=xyz' }]);
+    expect([r.status, await r.json()]).toEqual([200, { redirect: 'https://addon.example/callback?error=access_denied&state=xyz&iss=https%3A%2F%2Fcellarion.app' }]);
     for (const step of Object.values(addOnConnections)) expect(step).not.toHaveBeenCalled();
   });
 });

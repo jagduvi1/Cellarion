@@ -423,7 +423,7 @@ describeWithMongo('add-on keys and AI connections on the real app (real MongoDB)
     expect(await OAuthAuthCode.countDocuments({ user: refused._id })).toBe(0);
 
     const cancelled = await approve(refused, clientId, ADDON_REDIRECT, { approved: false, state: 'xyz' });
-    expect([cancelled.status, cancelled.body]).toEqual([200, { redirect: `${ADDON_REDIRECT}?error=access_denied&state=xyz` }]);
+    expect([cancelled.status, cancelled.body]).toEqual([200, { redirect: `${ADDON_REDIRECT}?error=access_denied&state=xyz&iss=${encodeURIComponent(process.env.FRONTEND_URL)}` }]);
     // Whoever is in can connect another device.
     expect((await connectTo(last, clientId)).status).toBe(200);
   });

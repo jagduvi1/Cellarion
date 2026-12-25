@@ -35,6 +35,10 @@ const oauthAuthCodeSchema = new mongoose.Schema({
   // On an add-on's code only: what the member agreed to. /token copies it to the
   // key.
   consent: { type: addOnConsentSchema },
+  // Too: whether its library asked for an ID token (services/idToken), and the word it
+  // wants to find in there.
+  openId: { type: Boolean },
+  nonce: { type: String },
   consumedAt: { type: Date, default: null },
   expiresAt: { type: Date, required: true },
   createdAt: { type: Date, default: Date.now },

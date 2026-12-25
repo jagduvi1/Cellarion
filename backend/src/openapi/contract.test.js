@@ -842,7 +842,7 @@ describeWithMongo('public API contract', () => {
     test('who the member is, and what they allowed', async () => {
       const me = await ask('whoAmIAddOn', 200);
       expect(me.body).toStrictEqual({
-        id: expect.any(String), username: 'dave', language: 'en', currency: 'USD', ratingScale: '5', rights: ['identity', ...REGISTRABLE_SCOPES],
+        id: expect.any(String), sub: expect.any(String), username: 'dave', language: 'en', currency: 'USD', ratingScale: '5', rights: ['identity', ...REGISTRABLE_SCOPES],
       });
       expect(me.body.id).not.toBe(String(world.users.dave._id));
       expect(me.headers['cache-control']).toBe('no-store');

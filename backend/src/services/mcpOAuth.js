@@ -88,6 +88,30 @@ function authServerMetadata() {
 }
 
 /**
+ * What a sign-in library reads to let members sign in with Cellarion (OpenID Connect
+ * Discovery) — served at /.well-known/openid-configuration, while add-ons are open.
+ * It holds all of the document above: some assistants read this one instead.
+ */
+function openIdMetadata() {
+  const server = authServerMetadata();
+  return {
+    ...server,
+    userinfo_endpoint: `${issuer()}/api/add-ons/me`,
+    jwks_uri: `${OAUTH_BASE()}/keys`,
+    scopes_supported: ['openid', ...server.scopes_supported, ADDON_BASE_SCOPE],
+    // The same member has another `sub` in every add-on.
+    subject_types_supported: ['pairwise'],
+    id_token_signing_alg_values_supported: ['RS256'],
+    claims_supported: ['iss', 'sub', 'aud', 'exp', 'iat', 'nonce', 'preferred_username', 'locale'],
+    prompt_values_supported: ['consent'],
+    request_parameter_supported: false,
+    request_uri_parameter_supported: false,
+    authorization_response_iss_parameter_supported: true,
+    service_documentation: `${issuer()}/developers`,
+  };
+}
+
+/**
  * RFC 9728 Protected Resource Metadata — served at
  * /.well-known/oauth-protected-resource/api/mcp. `resource` MUST equal the URL
  * the user typed into their client, and authorization_servers[0] is the AS.
@@ -408,6 +432,7 @@ module.exports = {
   apiResourceUrl,
   ADDON_CONSENT_PATH,
   authServerMetadata,
+  openIdMetadata,
   protectedResourceMetadata,
   s256,
   verifyPkce,
