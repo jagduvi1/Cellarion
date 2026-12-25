@@ -73,6 +73,7 @@ const AdminBlog            = lazy(() => import('./pages/AdminBlog'));
 const AdminStats           = lazy(() => import('./pages/AdminStats'));
 const AdminMcp             = lazy(() => import('./pages/AdminMcp'));
 const AdminBridge          = lazy(() => import('./pages/AdminBridge'));
+const AdminAddOns          = lazy(() => import('./pages/AdminAddOns'));
 const AdminBlogEditor      = lazy(() => import('./pages/AdminBlogEditor'));
 const NfcRedirect          = lazy(() => import('./pages/NfcRedirect'));
 const Wishlist             = lazy(() => import('./pages/Wishlist'));
@@ -672,6 +673,14 @@ function AppRoutes() {
           element={
             <ProtectedRoute requireAdmin>
               <Layout><AdminBridge /></Layout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/add-ons"
+          element={
+            <ProtectedRoute requireAdmin>
+              <Layout><AdminAddOns /></Layout>
             </ProtectedRoute>
           }
         />

@@ -429,7 +429,7 @@ describe('the connected add-ons', () => {
     const [entry, ...rest] = (await listConnected(ME)).connected;
     expect(rest).toEqual([]);
     expect(entry).toEqual({
-      ...WHO, clientId: 'addon_planner', name: 'Cellar Radio',
+      ...WHO, clientId: 'addon_planner', name: 'Cellar Radio', stopped: null,
       // wine_match is on the keys and not on the row any more.
       rights: ['identity', 'wishlist_add', 'bottles_add'],
       connectedAt: expect.any(Date), lastUsedAt: expect.any(Date), gone: false,
@@ -471,7 +471,7 @@ describe('the connected add-ons', () => {
     db.OAuthClient = [];
     expect((await listConnected(ME)).connected).toEqual([
       expect.objectContaining({ ...WHO, clientId: 'addon_half', rights: ['identity'], gone: true }),
-      { clientId: 'addon_bare', name: 'Bare Planner', operator: null, website: null, privacyUrl: null, rights: ['identity'], connectedAt: expect.any(Date), lastUsedAt: null, gone: true },
+      { clientId: 'addon_bare', name: 'Bare Planner', operator: null, website: null, privacyUrl: null, rights: ['identity'], stopped: null, connectedAt: expect.any(Date), lastUsedAt: null, gone: true },
       expect.objectContaining({ ...WHO, clientId: 'addon_gone', name: 'Old Planner', operator: 'Anna Example', rights: ['identity'], gone: true }),
     ]);
   });

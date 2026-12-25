@@ -623,6 +623,24 @@ export const adminRevokeBridgeKey = (apiFetch, id, reason) =>
     body: JSON.stringify({ reason }),
   });
 
+// ── Add-ons (stopping one, starting it again, removing it) ───────────────────
+export const adminGetAddOns = (apiFetch, days = 30) =>
+  apiFetch(`/api/admin/add-ons?days=${days}`);
+
+// The reason is mandatory: the builder and the members who have it connected read it.
+export const adminStopAddOn = (apiFetch, clientId, reason) =>
+  apiFetch(`/api/admin/add-ons/${encodeURIComponent(clientId)}/stop`, {
+    method: 'POST',
+    headers: J,
+    body: JSON.stringify({ reason }),
+  });
+
+export const adminStartAddOn = (apiFetch, clientId) =>
+  apiFetch(`/api/admin/add-ons/${encodeURIComponent(clientId)}/start`, { method: 'POST' });
+
+export const adminRemoveAddOn = (apiFetch, clientId) =>
+  apiFetch(`/api/admin/add-ons/${encodeURIComponent(clientId)}`, { method: 'DELETE' });
+
 // "This is THE photo of this wine's vintage".
 export const adminSetVintageOfficialImage = (apiFetch, id) =>
   apiFetch(`/api/admin/images/${id}/set-vintage-official`, { method: 'PUT' });

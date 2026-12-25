@@ -432,6 +432,13 @@ test('one that was removed in another tab leaves the card as well', async () => 
   expect(await screen.findByText('You have no add-ons yet.')).toBeInTheDocument();
 });
 
+test('one that Cellarion has stopped says why, and can still be edited', async () => {
+  renderWith({ 'GET /api/add-ons': () => listOf(addOn({ stopped: { at: '2026-12-20T09:00:00.000Z', reason: 'It sells what it reads.' } })) });
+  const listed = await row('Label printer');
+  expect(within(listed).getByRole('note')).toHaveTextContent('Cellarion has stopped this add-on. The reason: It sells what it reads. Put it right, and write to us on the support page.');
+  expect(button(listed, 'Edit')).toBeEnabled();
+});
+
 describe('a refusal is shown inside the dialog, which stays open', () => {
   const cases = [
     ['registering', null, 'Register add-on', 'POST /api/add-ons'],
@@ -450,7 +457,7 @@ describe('a refusal is shown inside the dialog, which stays open', () => {
     fireEvent.click(button(dialog, submit));
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(WRONG_PASSWORD);
-    expect(within(dialog).getByRole('alert')).toHaveFocus();
+    await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveFocus());
     expect(screen.getByRole('dialog')).toBe(dialog);
     expect(button(dialog, submit)).toBeEnabled();
     expect(screen.getAllByText(WRONG_PASSWORD)).toHaveLength(1); // not on the card as well

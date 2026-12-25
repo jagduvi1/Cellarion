@@ -35,7 +35,7 @@ const { connectionFilter, isAllowedRedirectUri, issuer } = require('./mcpOAuth')
 const { MAX_PER_OWNER, LIMITS, URL_MAX } = AddOn;
 const MAX_REDIRECT_URIS = 5;
 const REDIRECT_URI_MAX = 500;
-const CLIENT_FIELDS = 'clientId tokenEndpointAuthMethod scopes redirectUris';
+const CLIENT_FIELDS = 'clientId clientName tokenEndpointAuthMethod scopes redirectUris stopped';
 
 // Where an add-on runs decides how it proves itself: a server can keep a
 // secret, an app on a phone or a computer cannot. Fixed at registration.
@@ -51,6 +51,7 @@ const coded = (status, body) => {
 const notFound = () => coded(404, errorBody('addon_not_found'));
 const limitReached = () => coded(400, errorBody('addon_limit', { max: MAX_PER_OWNER }));
 const incomplete = () => coded(409, errorBody('addon_incomplete'));
+const ownerStopped = () => coded(409, errorBody('addon_owner_stopped'));
 const fieldInvalid = (field) => coded(400, errorBody('addon_field_invalid', { field }));
 const addressesInvalid = () => coded(400, errorBody('addon_return_addresses_invalid', { max: MAX_REDIRECT_URIS }));
 
@@ -190,6 +191,8 @@ function addOnView(addOn, client) {
     createdAt: addOn.createdAt,
     updatedAt: addOn.updatedAt,
     incomplete: !client,
+    // When Cellarion stopped it and why (services/addOnAdmin), or null.
+    stopped: client?.stopped ? { at: client.stopped.at, reason: client.stopped.reason } : null,
   };
 }
 
@@ -279,6 +282,8 @@ async function registerAddOn({ req }, userId, body = {}) {
     return err(403, 'Your account is scheduled for deletion. Cancel the deletion first, then register the add-on.');
   }
   if (await AddOn.countDocuments({ owner: userId }) >= MAX_PER_OWNER) return limitReached();
+  // Or a stopped add-on would be back in a minute under another name.
+  if ((await listAddOns(userId)).addOns.some((addOn) => addOn.stopped)) return ownerStopped();
 
   const { rights, redirectUris, ...own } = read.values;
   // The AddOn row first: only it can be refused (the name), and a client row
@@ -406,7 +411,8 @@ async function replaceSecret({ req }, userId, id, body = {}) {
 }
 
 /**
- * Remove an add-on: everyone who connected it loses the connection at once.
+ * Remove an add-on: everyone who connected it loses the connection at once. Not one
+ * that is stopped: its name and the reason would go with it.
  * REST: DELETE /api/add-ons/:id. Returns { message }.
  */
 async function removeAddOn({ req }, userId, id, body = {}) {
@@ -414,6 +420,7 @@ async function removeAddOn({ req }, userId, id, body = {}) {
   if (!addOn) return notFound();
   const refused = await refuseUnconfirmed(req, userId, body.password);
   if (refused) return refused;
+  if ((await findClient(addOn))?.stopped) return ownerStopped();
 
   const keysEnded = await endAddOn(addOn);
   logAudit(req, 'addon.removed', { type: 'addOn', id: addOn._id }, { name: addOn.name, clientId: addOn.clientId, keysEnded });
@@ -422,7 +429,8 @@ async function removeAddOn({ req }, userId, id, body = {}) {
 
 /**
  * Take an add-on away with everything that works through it. Called by
- * removeAddOn, by a registration that failed or went past the cap, and by the
+ * removeAddOn, by an admin (services/addOnAdmin), by a registration that failed or
+ * went past the cap, and by the
  * erasure of its owner's account (services/userData/credentialsAndUsage), which is why it
  * writes no audit row and does not ask whether the feature is open. Returns how
  * many live keys it ended.

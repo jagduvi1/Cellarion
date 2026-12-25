@@ -73,12 +73,17 @@ const ERROR_CODES = {
   addon_rights_invalid: 'An add-on cannot ask for this right: {{right}}',
   addon_no_secret: 'This add-on has no secret.',
   addon_incomplete: 'This add-on was not removed completely. Remove it again.',
+  addon_owner_stopped: 'Cellarion has stopped one of your add-ons. Until that is settled you cannot add or remove one. Write to us on the support page.',
   // Add-ons: connecting one and removing it again (/api/add-ons/consent, /api/add-ons/connected, /api/mcp/oauth/approve; services/addOnConnections.js)
   addon_link_invalid: 'This link is not complete, or the add-on is not there any more. Go back to the add-on and connect again.',
   addon_full: 'This add-on can have {{max}} members until Cellarion has checked it, and it has that many now.',
   addon_connections_full: 'You have connected {{max}} add-ons, which is the most an account can have. Remove one in Settings first.',
   addon_changed: 'This add-on changed while the page was open, so your answer was not saved. Read it again, and then choose again.',
   addon_not_connected: 'This add-on is not connected to your account.',
+  // Add-ons: stopping one (middleware/apiTokenAuth.js, services/addOnConnections.js, /api/admin/add-ons; services/addOnAdmin.js)
+  addon_stopped: 'Cellarion has stopped this add-on, so it does not work now.',
+  addon_not_stopped: 'This add-on is not stopped.',
+  addon_stop_reason: 'Give a reason of {{min}} to {{max}} characters. The builder and the members read it.',
   // Add-ons: the calls an add-on makes with its own key (middleware/apiTokenAuth.js, middleware/addOnKey.js, services/apiBottleAdd.js, services/addOnUsage.js, services/apiWineTell.js)
   addon_key_required: "This call is for an add-on: send the add-on's own key.",
   addon_right_missing: 'The member has not allowed this: {{right}}',

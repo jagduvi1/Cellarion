@@ -160,6 +160,7 @@ A member who looked up a wine that is not in the registry can ask for it with on
 - The *Rate limits* above count for each address, so all members of an add-on on a server share them.
 - Your add-on can have ${ADDON_LIMITS.membersUnchecked} members until Cellarion has checked it, and you cannot ask for a check yet. A member counts for ${ADDON_LIMITS.memberIdleDays} days after their keys were last issued or refreshed, also when the connection has ended. So refreshing for someone who has stopped using your add-on keeps their place taken.
 - One member can have ${ADDON_LIMITS.keysPerConnection} connections to it, such as a phone and a tablet. One more ends the oldest.
+- Cellarion can stop an add-on that breaks the rules or is not safe. Its calls then answer \`403\` with \`code: addon_stopped\`, and you read the reason in *Settings → AI & connections*. Keep the keys: when the add-on is started again, they work again.
 - An add-on may cost money. Say what it costs when you register it. Payment is between you and your members.
 
 ### An example
