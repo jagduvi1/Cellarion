@@ -4,7 +4,6 @@ const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const cookieParser = require('cookie-parser');
-const { rateLimitKey } = require('./utils/clientIp');
 const { requireAuth } = require('./middleware/auth');
 const { uploadsGuard, uploadsCacheHeaders, convertedPhotoFallback, isPublicUploadRead, allowCrossOriginEmbedding } = require('./middleware/uploadsStatic');
 const { thumbnailHandler } = require('./services/thumbnails');
@@ -104,6 +103,8 @@ const mcpOAuthRoute = require('./routes/mcpOAuth');
 const wellKnownOAuthRoute = require('./routes/wellKnownOAuth');
 const rateLimitsConfig = require('./config/rateLimits');
 const { logAudit, logger } = require('./services/audit');
+const { errorBody } = require('./config/errorCodes');
+const { trafficKey, totalPerAddOn } = require('./services/addOnTraffic');
 const { drainingConnectionClose } = require('./services/shutdown');
 
 const app = express();
@@ -358,12 +359,13 @@ const lightSetUpStep = (req) => {
 const LIGHT_SCENE = /^\/api\/cellars\/[a-f0-9]{24}\/lights\/scene$/;
 const isLightScene = (req) => req.method === 'POST' && LIGHT_SCENE.test(req.originalUrl.split('?')[0]);
 
-// Global API rate limiter — default 200 requests per 15 min per IP (admin-configurable).
+// Global API rate limiter — default 200 requests per 15 min per IP (admin-configurable),
+// or for each member an add-on calls for (services/addOnTraffic trafficKey).
 // Reads of the public uploads mount don't count (isPublicUploadRead says why).
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: () => rateLimitsConfig.get().api.max,
-  keyGenerator: (req) => rateLimitKey(req),
+  keyGenerator: trafficKey,
   standardHeaders: true,
   legacyHeaders: false,
   skip: (req) => isStripeWebhook(req) || isMcp(req) || isPublicUploadRead(req) || lightSetUpStep(req) === 'probe' || isLightScene(req),
@@ -372,6 +374,18 @@ const apiLimiter = rateLimit({
     res.status(429).json({ error: 'Too many requests, please try again later' });
   }
 });
+// What one add-on may ask for all its members together. It writes no RateLimit
+// headers: those a program reads are the member's.
+app.use('/api/', rateLimit({
+  ...totalPerAddOn,
+  standardHeaders: false,
+  legacyHeaders: false,
+  handler: (req, res, next, { windowMs }) => {
+    logAudit(req, 'system.rate_limit_exceeded', {}, { limiter: 'addon', limit: totalPerAddOn.max });
+    const seconds = Math.ceil((req.rateLimit.resetTime ? req.rateLimit.resetTime - Date.now() : windowMs) / 1000);
+    res.set('Retry-After', String(Math.max(1, seconds))).status(429).json(errorBody('addon_busy'));
+  },
+}));
 app.use('/api/', apiLimiter);
 
 // A session probe with no refresh cookie is not a write: the app sends one on
@@ -388,7 +402,7 @@ const isCookielessRefresh = (req) =>
 const writeLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: () => rateLimitsConfig.get().write.max,
-  keyGenerator: (req) => rateLimitKey(req),
+  keyGenerator: trafficKey,
   standardHeaders: true,
   legacyHeaders: false,
   // /api/analytics/query and /api/wines/check are READS that use POST for

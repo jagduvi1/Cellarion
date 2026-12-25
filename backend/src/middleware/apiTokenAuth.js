@@ -7,6 +7,7 @@ const { API_AUDIENCE, ADDON_BASE_SCOPE, ADDON_SCOPES } = require('../config/addO
 const { errorBody } = require('../config/errorCodes');
 const { setDeprecationHeaders, recordDeprecatedUse } = require('../services/apiDeprecation');
 const { markTokenDeprecatedUse } = require('../services/apiDeprecationNotices');
+const { rememberKey } = require('../services/addOnTraffic');
 const { isAddOnOpenFor } = require('../services/featureAccess');
 const { touchLastActive } = require('../services/lastActive');
 
@@ -375,6 +376,7 @@ async function authenticateApiToken(req, res, next, rawToken) {
     const scopes = isAddOn ? await addOnScopes(token, open) : token.scopes;
     // The key of an add-on that is gone is answered like a revoked one.
     if (isAddOn && !scopes) return res.status(401).json({ error: 'Invalid token' });
+    if (isAddOn) rememberKey(token);
     const verdict = classifyRequest(scopes, req.method, path);
     if (verdict === 'denied') {
       const refused = open && missingRight(req.method, path);

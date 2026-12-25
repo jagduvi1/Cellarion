@@ -1,0 +1,67 @@
+/**
+ * Whose requests are counted together when an add-on calls.
+ *
+ * The limiters in app.js count by address, before anybody is signed in. An add-on that
+ * runs on a server calls for all its members from one address, so they would share the
+ * allowance of one. Its requests are counted by add-on and member instead, and all of
+ * them together against a limit of the add-on's own.
+ *
+ * Only while add-ons are open to members, and only for a key that was found good:
+ * middleware/apiTokenAuth and /token (routes/mcpOAuth) say so here, and it is
+ * remembered as long as the key lasts. A request that merely looks like an add-on's is
+ * counted by its address, or a made-up key for each request would be a fresh allowance
+ * for each. What is remembered is in memory: after a restart the first call of each key
+ * counts by its address once more.
+ */
+const ApiToken = require('../models/ApiToken');
+const { ADDON_LIMITS } = require('../config/addOnRights');
+const { builtInAddOn } = require('../config/builtInAddOn');
+const { isOpen } = require('../config/featureFlags');
+const { rateLimitKey } = require('../utils/clientIp');
+
+// A bound on the memory and not a limit: past it the key heard of longest ago is
+// counted by its address again.
+const MOST_KEYS = 20000;
+const known = new Map(); // the hash of a key → { clientId, member, until }
+
+/** This key is an add-on's, and good until `expiresAt`. `token`: its ApiToken row. */
+function rememberKey({ tokenHash, oauthClientId, user, expiresAt }) {
+  known.delete(tokenHash);
+  known.set(tokenHash, { clientId: oauthClientId, member: String(user), until: new Date(expiresAt).getTime() });
+  if (known.size > MOST_KEYS) known.delete(known.keys().next().value);
+}
+
+/** The add-on and the member a request is for, or null when it is counted like any other. */
+function addOnBehind(req) {
+  if (!isOpen('addOns')) return null;
+  const credential = /^Bearer (cel_.+)$/.exec(req.headers.authorization || '')?.[1];
+  const hash = credential && ApiToken.hashToken(credential);
+  const found = hash && known.get(hash);
+  if (!found) return null;
+  if (found.until > Date.now()) return found;
+  known.delete(hash);
+  return null;
+}
+
+/** The key the limiters of app.js count a request under. */
+function trafficKey(req) {
+  const found = addOnBehind(req);
+  return found ? `addon:${found.clientId}:${found.member}` : rateLimitKey(req);
+}
+
+/**
+ * The options of the limiter that holds one add-on to its total (app.js). Our own app
+ * has none: it is on each member's own phone, and no server of anybody's stands
+ * behind it.
+ */
+const totalPerAddOn = Object.freeze({
+  windowMs: 15 * 60 * 1000,
+  max: ADDON_LIMITS.requestsPerWindow,
+  keyGenerator: (req) => addOnBehind(req).clientId,
+  skip: (req) => {
+    const found = addOnBehind(req);
+    return !found || builtInAddOn(found.clientId) !== null;
+  },
+});
+
+module.exports = { rememberKey, trafficKey, totalPerAddOn };

@@ -157,7 +157,7 @@ A member who looked up a wine that is not in the registry can ask for it with on
 ### Limits and money
 
 - For each member, your add-on can make ${ADDON_LIMITS.checksPerDay} wine checks and ${ADDON_LIMITS.addsPerDay} adds a day, and ${ADDON_LIMITS.newWinesPerDay} of the adds can create a new wine. A wine that is told counts as an add. An add that answers \`candidates\` counts too, and so does the second check after a member has chosen a wine. Past a limit you get \`429\`, and \`Retry-After\` is the time to the next day (UTC).
-- The *Rate limits* above count for each address, so all members of an add-on on a server share them.
+- The *Rate limits* above count for each member your add-on calls for, not for its address. All its members together can make ${ADDON_LIMITS.requestsPerWindow} requests in 15 minutes; past that a call answers \`429\` with \`code: addon_busy\` and \`Retry-After\`.
 - Your add-on can have ${ADDON_LIMITS.membersUnchecked} members until Cellarion has checked it, and you cannot ask for a check yet. A member counts for ${ADDON_LIMITS.memberIdleDays} days after their keys were last issued or refreshed, also when the connection has ended. So refreshing for someone who has stopped using your add-on keeps their place taken.
 - One member can have ${ADDON_LIMITS.keysPerConnection} connections to it, such as a phone and a tablet. One more ends the oldest.
 - An add-on may cost money. Say what it costs when you register it. Payment is between you and your members.
