@@ -174,6 +174,26 @@ describeWithMongo('a connection, from its first key to its last (real MongoDB)',
     expect(await isAlive(user)).toBe(false);
   });
 
+  // When a key was last used is written once an hour, and a key lives an hour.
+  test('the first use of a renewed key counts at once, also when the one before was used a moment ago', async () => {
+    const { client, user, first } = await connect('addOn');
+    const me = (key) => fetch(`${base}/api/add-ons/me`, { headers: { Authorization: `Bearer ${key}` } }).then((r) => r.status);
+    const written = async (since) => { for (let i = 0; i < 50 && !((await rowOf(user)).lastUsedAt > since); i += 1) await new Promise((r) => setTimeout(r, 50)); };
+    expect(await me(first.access_token)).toBe(200);
+    await written(new Date(0));
+    const second = (await refresh(client, first.refresh_token)).body;
+    const { refreshRotatedAt } = await rowOf(user);
+    expect(await me(second.access_token)).toBe(200);
+    await written(refreshRotatedAt);
+    const row = await rowOf(user);
+    expect(row.lastUsedAt.getTime()).toBeGreaterThan(refreshRotatedAt.getTime());
+    // Past the minute, by moving both back.
+    const back = (at) => new Date(at.getTime() - 2 * 60 * 1000);
+    await ApiToken.collection.updateOne({ user }, { $set: { lastUsedAt: back(row.lastUsedAt), refreshRotatedAt: back(refreshRotatedAt) } });
+    expect(answer(await refresh(client, first.refresh_token))).toEqual(GONE);
+    expect(await isAlive(user)).toBe(false);
+  });
+
   test('for an assistant nothing changes: past the minute a spent token ends the connection, used or not', async () => {
     const { client, user, first } = await connect('assistant');
     await refresh(client, first.refresh_token);
@@ -196,6 +216,15 @@ describeWithMongo('a connection, from its first key to its last (real MongoDB)',
     const got = answers.filter(({ status }) => status === 200).length;
     expect(got).toBeLessThanOrEqual(1);
     expect((await ApiToken.distinct('user', { oauthClientId: client })).length).toBe(membersUnchecked - 1 + got);
+  });
+
+  test('two codes of one member, exchanged at once, do not vouch for each other', async () => {
+    const client = await newClient('addOn');
+    await ApiToken.collection.insertMany(Array.from({ length: ADDON_LIMITS.membersUnchecked - 1 }, () => ({ user: oid(), name: 'x', scopes: ['identity'], origin: 'oauth', audience: 'api', oauthClientId: client, tokenHash: crypto.randomUUID(), expiresAt: new Date(Date.now() + 3600000), revokedAt: null, createdAt: new Date() })));
+    const people = await Promise.all(Array.from({ length: 4 }, newMember));
+    const codes = await Promise.all([...people, ...people].map((user) => newCode(client, user, ['identity', 'wine_match'])));
+    await Promise.all(codes.map((code) => exchange(client, code)));
+    expect((await ApiToken.distinct('user', { oauthClientId: client })).length).toBeLessThanOrEqual(ADDON_LIMITS.membersUnchecked);
   });
 
   test('whoever uses it keeps it, also when it has lost its mark with more members than fit: a second device is no new member', async () => {
@@ -229,8 +258,25 @@ describeWithMongo('a connection, from its first key to its last (real MongoDB)',
 
     await revokeOAuthConnectionsForUser(user);
     expect(await approve(before)).toEqual({ status: 401, body: { error: 'Token expired' } });
-    expect((await approve(sessionOf(user))).status).toBe(200);
+    // Issued in the same second, it can be from before.
+    const { connectionsEndedAt } = await User.collection.findOne({ _id: user });
+    const secondsAgo = (at) => Math.floor(Date.now() / 1000) - at;
+    const second = Math.floor(connectionsEndedAt.getTime() / 1000);
+    expect((await approve(sessionOf(user, secondsAgo(second)))).status).toBe(401);
+    expect((await approve(sessionOf(user, secondsAgo(second + 1)))).status).toBe(200);
     expect(answer(await exchange(client, code))).toEqual(GONE);
+  });
+
+  test('a password change that comes while an approval runs leaves no code behind', async () => {
+    const { revokeOAuthConnectionsForUser } = require('../services/mcpOAuth');
+    const [client, user] = [await newClient('assistant'), await newMember()];
+    const create = jest.spyOn(OAuthAuthCode, 'create').mockImplementationOnce(async (doc) => {
+      await revokeOAuthConnectionsForUser(user);
+      create.mockRestore();
+      return OAuthAuthCode.create(doc);
+    });
+    const { status } = await call('/api/mcp/oauth/approve', { session: sessionOf(user, 5), json: { client_id: client, redirect_uri: REDIRECT, code_challenge: CHALLENGE, code_challenge_method: 'S256', scope: 'read', approved: true, scopes: ['read'] } });
+    expect([status, await OAuthAuthCode.countDocuments({ user })]).toEqual([401, 0]);
   });
 
   test('an add-on is told which server answers', async () => {

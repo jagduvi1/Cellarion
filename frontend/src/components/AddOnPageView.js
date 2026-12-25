@@ -50,7 +50,7 @@ export default function AddOnPageView({ addOn, connected = false, heading: Headi
     addOn.platforms.map((platform) => platformLabel(t, platform)).join(', '),
     addOn.cost,
   ].filter(Boolean);
-  const outside = { target: '_blank', rel: 'noopener noreferrer' };
+  const outside = { target: '_blank', rel: 'noopener noreferrer nofollow ugc' };
 
   return (
     <article className="add-on-page">
@@ -107,7 +107,7 @@ export default function AddOnPageView({ addOn, connected = false, heading: Headi
             <Section>{t('addOns.page.never', 'What it never gets')}</Section>
             <ul>
               <li>{t('addOns.page.neverAccount', 'Your email address or your password')}</li>
-              {!['cellar_read', 'wine_similar'].some((right) => addOn.rights.includes(right)) && <li>{t('addOns.page.neverList', 'A list of your wines')}</li>}
+              {!['cellar_read', 'wine_similar', 'wishlist_read'].some((right) => addOn.rights.includes(right)) && <li>{t('addOns.page.neverList', 'A list of your wines')}</li>}
             </ul>
           </section>
           <p className="add-on-page-quiet">

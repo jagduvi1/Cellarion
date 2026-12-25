@@ -54,11 +54,50 @@ async function deleteUnused(before, after) {
   await Promise.all([...new Set(picturesOf(before))].filter((name) => !kept.has(name)).map(deletePicture));
 }
 
-/** Delete the files no add-on names, an hour old or more: of an upload that stopped half-way. Daily (services/imageProcessor cleanupOrphanedImages). Returns how many. */
+/** The part of a row that names files (`page` or `shown`), with `names` in place of the old ones. */
+const renamed = (part, names) => ({
+  ...(part.logo ? { logo: names.get(part.logo) } : {}), ...(part.pictures ? { pictures: part.pictures.map((name) => names.get(name)) } : {}),
+});
+
+/**
+ * Give the pictures of an add-on new addresses. What was public stays in link previews and
+ * search engines under the old ones, and when an admin takes a page down, those must be
+ * gone. The builder keeps the pictures. Callers: services/addOnCheck takeMarkBack and
+ * services/addOnAdmin stopAddOn, which do not fail when this does: it is logged.
+ */
+async function moveAway(addOnId) {
+  const AddOn = require('../models/AddOn'); // here: the model of the page needs nothing of this file
+  try {
+    for (let tries = 0; tries < 5; tries += 1) {
+      const addOn = await AddOn.findOne({ _id: addOnId }).lean();
+      const old = [...new Set(picturesOf(addOn))];
+      if (!old.length) return;
+      const names = new Map(old.map((name) => [name, `${crypto.randomUUID()}.webp`]));
+      await Promise.all(old.map((name) => fs.promises.copyFile(path.join(DIR, path.basename(name)), path.join(DIR, names.get(name)))));
+      const set = Object.fromEntries(['page', 'shown'].filter((part) => addOn[part])
+        .flatMap((part) => Object.entries(renamed(addOn[part], names)).map(([field, value]) => [`${part}.${field}`, value])));
+      // A builder who changes the page at this moment wins, and it is tried again.
+      const { modifiedCount } = await AddOn.updateOne({ _id: addOnId, updatedAt: addOn.updatedAt }, { $set: set }, { timestamps: false });
+      await Promise.all((modifiedCount ? old : [...names.values()]).map(deletePicture));
+      if (modifiedCount) return;
+    }
+    logger.warn({ addOnId }, 'The pictures of an add-on that was taken down kept their addresses: it was changed again and again');
+  } catch (err) {
+    logger.warn({ err, addOnId }, 'The pictures of an add-on that was taken down kept their addresses');
+  }
+}
+
+/**
+ * Delete the files no add-on names, an hour old or more: of an upload that stopped half-way.
+ * Runs with the other sweeps (services/imageProcessor cleanupOrphanedImages). Returns how
+ * many. On a database without a single member nothing is deleted: that is a new or a wrong
+ * one, or one that is still being restored, and not a server where nobody has an add-on.
+ */
 async function sweepPictures() {
   const files = await fs.promises.readdir(DIR).catch((err) => { if (err.code === 'ENOENT') return []; throw err; });
   if (!files.length) return 0;
-  const AddOn = require('../models/AddOn'); // here: the model of the page needs nothing of this file
+  const [AddOn, User] = ['AddOn', 'User'].map((name) => require(`../models/${name}`)); // here: as above
+  if (!(await User.exists({}))) return 0;
   const named = new Set((await AddOn.find().select('page.logo page.pictures shown.logo shown.pictures').lean()).flatMap(picturesOf));
   let removed = 0;
   for (const file of files.filter((name) => !named.has(name))) {
@@ -70,4 +109,4 @@ async function sweepPictures() {
   return removed;
 }
 
-module.exports = { DIR, urlOf, savePicture, deletePicture, deleteUnused, sweepPictures };
+module.exports = { DIR, urlOf, savePicture, deletePicture, deleteUnused, moveAway, sweepPictures };

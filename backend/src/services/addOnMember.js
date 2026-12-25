@@ -30,9 +30,10 @@ const preference = (user, name) => user.preferences?.[name] || User.schema.path(
 
 /**
  * Who the add-on acts for, and the rights that count now.
- * REST: GET /api/add-ons/me. Returns { id, sub, username, language, currency, ratingScale,
- * rights }. `sub` is the id once more, under the name a sign-in library looks for
- * (services/idToken).
+ * REST: GET /api/add-ons/me. Returns { id, sub, clientId, username, language, currency,
+ * ratingScale, rights }. `sub` is the id once more, under the name a sign-in library looks
+ * for (services/idToken). `clientId` is the add-on's own, for one whose server is handed a
+ * key: it tells the key from another add-on's.
  */
 async function describeMember(userId, { clientId, rights }) {
   const [id, user] = await Promise.all([
@@ -42,6 +43,7 @@ async function describeMember(userId, { clientId, rights }) {
   return {
     id,
     sub: id,
+    clientId,
     username: user.username,
     language: preference(user, 'language'),
     currency: preference(user, 'currency'),

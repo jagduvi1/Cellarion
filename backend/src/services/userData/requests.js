@@ -43,11 +43,11 @@ module.exports = [
     exportFragment: async (ctx) => ({
       toldWines: markTrunc(ctx, 'toldWines', await WineTip.find({ user: ctx.userId })
         .populate('wineDefinition', 'name producer pendingIdentity draft createdBy').limit(EXPORT_MAX).lean())
-        .map(({ wineDefinition, toldAt }) => {
+        .map(({ wineDefinition, toldAt, addOn }) => {
           // An admin can have merged the row into another member's that still
           // waits: how that one is described is not this member's to read.
           const wine = canSeeWine(wineDefinition, { userId: ctx.userId }) ? wineDefinition : null;
-          return { name: wine?.name || null, producer: wine?.producer || null, toldAt };
+          return { name: wine?.name || null, producer: wine?.producer || null, toldAt, addOn: addOn || null };
         }),
     }),
   },

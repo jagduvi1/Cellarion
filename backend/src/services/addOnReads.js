@@ -11,10 +11,13 @@
  * answers are written out field by field, never passed on as they were loaded: what
  * the app or a personal token learns to read later is not for add-ons by itself.
  * Never in them: a year of a drink window (the phase is), the name of another
- * person, and that an add-on wrote something.
+ * person, and that an add-on wrote something. The phase of a wine without a vintage is
+ * counted from the day it was bought. An add-on could try one day after the other and
+ * read the years from the phases, so it gets none for a bottle whose day an add-on wrote.
  */
 const { ADDON_LIMITS } = require('../config/addOnRights');
 const { isOnlyForSuperAdmin } = require('../config/featureFlags');
+const Bottle = require('../models/Bottle');
 const WishlistItem = require('../models/WishlistItem');
 const { addOnReadableCellars } = require('../utils/cellarAccess');
 const { apiWineIdentity, publicWineUrl } = require('./apiNewWines');
@@ -73,13 +76,19 @@ const inventoryTagFor = (req, include) => snapshotTag(req.user.id, Date.now(), {
 async function inventoryFor(req, include) {
   const all = await buildInventory(req.user.id, { attachBottleImageUrls, include, cellarFilter: addOnReadableCellars(req.user.id) });
   const withDetails = hasDetails(req);
+  const datedByAddOns = new Set((await Bottle.distinct('_id', {
+    cellar: { $in: all.cellars.map((cellar) => cellar.id) },
+    vintage: { $in: ['NV', null, ''] },
+    $or: [{ addOn: { $type: 'string' } }, { editedAddOn: { $type: 'string' } }],
+  })).map(String));
+  const phaseOf = (b) => (datedByAddOns.has(String(b.id)) ? { maturity: null } : {});
   return {
     schema: INVENTORY_SCHEMA,
     generatedAt: all.generatedAt,
     cellars: all.cellars.map(({ id, name, role }) => ({ id, name, role })),
     racks: all.racks.map(({ id, cellar, name }) => ({ id, cellar, name })),
     wines: all.wines,
-    bottles: all.bottles.map((b) => ({ ...bottleOf(b), ...(withDetails ? detailsOf(b) : {}) })),
+    bottles: all.bottles.map((b) => ({ ...bottleOf(b), ...phaseOf(b), ...(withDetails ? detailsOf(b) : {}) })),
     ...(include.includes('consumed') ? { consumedTotal: all.consumedTotal, consumedTruncated: all.consumedTruncated } : {}),
   };
 }

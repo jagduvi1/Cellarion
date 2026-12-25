@@ -32,7 +32,7 @@ jest.setTimeout(60000);
 
 describeWithMongo('what an add-on changes (real MongoDB)', () => {
   const oid = () => new mongoose.Types.ObjectId();
-  const [ANNA, BEN, HERS, SHELF, WINE, FRANCE] = [oid(), oid(), oid(), oid(), oid(), oid()];
+  const [ANNA, BEN, HERS, SECOND, SHELF, WINE, FRANCE] = [oid(), oid(), oid(), oid(), oid(), oid(), oid()];
   let Bottle; let AuditLog; let Rack; let change; let drinkBottle; let mcp; let bottleOps;
   const PLANNER = { clientId: 'addon_planner', name: 'Shelf Planner' };
   const request = (user = ANNA, addOn = PLANNER) => ({ user: { id: String(user), roles: ['user'] }, headers: {}, ip: '127.0.0.1', get: () => undefined, ...(addOn ? { apiToken: { id: String(oid()), scopes: [], addOn } } : {}) });
@@ -66,7 +66,9 @@ describeWithMongo('what an add-on changes (real MongoDB)', () => {
     featureFlags.set({ addOns: { state: 'beta' } });
     const db = mongoose.connection.db;
     await db.collection('users').insertMany([{ _id: ANNA, username: 'anna', email: 'anna@example.org' }, { _id: BEN, username: 'ben', email: 'ben@example.org' }]);
-    await db.collection('cellars').insertOne({ _id: HERS, name: 'Hers', user: ANNA, members: [{ user: BEN, role: 'editor' }], deletedAt: null });
+    await db.collection('cellars').insertMany([
+      { _id: HERS, name: 'Hers', user: ANNA, members: [{ user: BEN, role: 'editor' }], deletedAt: null }, { _id: SECOND, name: 'Second', user: ANNA, members: [], deletedAt: null },
+    ]);
     await db.collection('countries').insertOne({ _id: FRANCE, name: 'France', normalizedName: 'france' });
     await db.collection('winedefinitions').insertOne({ _id: WINE, name: 'Exemple', producer: 'Domaine Exemple', type: 'red', country: FRANCE, normalizedKey: 'exemple', createdBy: BEN });
     await db.collection('racks').insertOne({ _id: SHELF, cellar: HERS, user: ANNA, name: 'Shelf', type: 'grid', rows: 2, cols: 3, slots: [], deletedAt: null, __v: 0 });
@@ -113,6 +115,50 @@ describeWithMongo('what an add-on changes (real MongoDB)', () => {
     expect(await Bottle.collection.findOne({ _id: new mongoose.Types.ObjectId(id) })).not.toHaveProperty('consumedAddOn');
     await bottleOps.consumeBottle(await Bottle.findById(id), { note: 'Now it is' }, request(ANNA, null));
     expect((await told(id)).data.consumed).not.toHaveProperty('by_add_on');
+  });
+
+  test('the log says where the bottle lay, whichever way the add-on took it from there', async () => {
+    const [a, b, c] = [await add(), await add(), await add()];
+    const at = (position) => ({ rack: String(SHELF), position });
+    for (const [id, position] of [[a, 1], [b, 2], [c, 3]]) await change.placeBottle(request(), id, at(position));
+    const lay = (position) => ({ fromRack: String(SHELF), previousPosition: position });
+    await change.placeBottle(request(), a, at(6));
+    const rows = await AuditLog.find({ action: 'rack.slot_assign', 'detail.bottleId': a }).sort({ _id: 1 }).lean();
+    expect(rows.at(-1).detail).toMatchObject({ position: 6, previousPosition: 1 });
+    await drinkBottle(request(), b, {});
+    expect(await logged('bottle.consume', b)).toMatchObject(lay(2));
+    expect((await change.placeBottle(request(), c, { cellar: String(SECOND) })).status).toBe(200);
+    expect(await logged('bottle.move.out', c)).toMatchObject(lay(3));
+    // A bottle that lay nowhere, and one the member drinks themselves, say nothing of a place.
+    const loose = await add();
+    await drinkBottle(request(), loose, {});
+    expect(await logged('bottle.consume', loose)).not.toHaveProperty('previousPosition');
+    await Rack.updateOne({ _id: SHELF }, { $set: { slots: [] } });
+  });
+
+  test('a place is judged before anything moves: its number as text is the number, and one that is none leaves the bottle where it was', async () => {
+    const [there, wants] = [await add(), await add()];
+    expect((await change.placeBottle(request(), there, { rack: String(SHELF), position: 4 })).status).toBe(200);
+    const now = async () => (await Rack.findById(SHELF).lean()).slots.map((slot) => [slot.position, String(slot.bottle)]);
+    expect((await change.placeBottle(request(), wants, { rack: String(SHELF), position: '4' })).body).toMatchObject({ code: 'addon_slot_taken' });
+    for (const position of [0, 7, 'first', null, undefined]) {
+      expect([position, (await change.placeBottle(request(), there, { cellar: String(HERS), rack: String(SHELF), position })).status]).toEqual([position, 400]);
+    }
+    const other = await add({ cellar: SECOND });
+    expect((await change.placeBottle(request(), other, { cellar: String(HERS), rack: String(SHELF), position: 99 })).status).toBe(400);
+    expect(String((await Bottle.findById(other).lean()).cellar)).toBe(String(SECOND));
+    expect(await now()).toEqual([[4, there]]);
+    await Rack.updateOne({ _id: SHELF }, { $set: { slots: [] } });
+  });
+
+  test('the answer says nothing of what stood there before', async () => {
+    const [same, another] = [await add({ price: 30 }), await add({ price: 12, rating: 4, ratingScale: '5' })];
+    const sent = { price: 30, currency: 'EUR' };
+    const answers = [await change.changeBottle(request(), same, sent), await change.changeBottle(request(), another, sent)];
+    expect(answers.map(({ body }) => body.changed)).toEqual([['price', 'currency'], ['price', 'currency']]);
+    // A scale alone would be refused for an unrated bottle and taken for a rated one.
+    const scales = await Promise.all([same, another, String(oid())].map((id) => change.changeBottle(request(), id, { ratingScale: '100' })));
+    expect(scales.map(({ status }) => status)).toEqual([400, 400, 400]);
   });
 
   test('two that ask for the same place at once: one gets it and the other is still where it was', async () => {

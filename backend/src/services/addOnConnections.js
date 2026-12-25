@@ -114,7 +114,9 @@ async function whyBlocked(userId, client) {
 
 /**
  * The refusal `addon_full` when an unchecked add-on has no place for this member, or
- * null. Also asked by /token (routes/mcpOAuth), which names the key it has just made.
+ * null. Also asked by /token (routes/mcpOAuth) once more after it has made a key:
+ * `newKey` is that key and `since` when the request came, because a key of the same member
+ * that was made meanwhile has not got a place either.
  *
  * A member takes one of the places for memberIdleDays after a key of theirs was last
  * issued or refreshed: both write `expiresAt`. Whether the key is still alive does not
@@ -124,12 +126,12 @@ async function whyBlocked(userId, client) {
  * to be counted: its row goes only with its member's account. An add-on with the mark,
  * and our own app, are not limited in this way.
  */
-async function isFullFor(userId, client, newKey = null) {
+async function isFullFor(userId, client, { newKey = null, since = new Date() } = {}) {
   const { clientId } = client;
   const { membersUnchecked: max, memberIdleDays } = ADDON_LIMITS;
   const inUse = { expiresAt: { $gt: new Date(Date.now() - memberIdleDays * DAY_MS) } };
   // More than fit can have it, when it had the mark: they all keep it.
-  if (await ApiToken.exists({ ...keysOf(userId, clientId), ...inUse, _id: { $ne: newKey } })) return null;
+  if (await ApiToken.exists({ ...keysOf(userId, clientId), ...inUse, _id: { $ne: newKey }, createdAt: { $lt: since } })) return null;
   if (checkedAtOf(await factsOf(clientId), client)) return null;
   const others = await ApiToken.distinct('user', allKeys({ oauthClientId: clientId, ...inUse, user: { $ne: userId } }));
   return others.length >= max ? errorBody('addon_full', { max }) : null;
@@ -157,8 +159,11 @@ async function consentRecord(client, rights, version) {
   const addOn = await factsOf(client.clientId);
   if (!addOn) return { error: 'unknown' };
   if (version !== versionOf(addOn)) return { error: 'changed' };
-  const { name, operator, website, privacyUrl, cost } = addOn;
-  return { consent: { at: new Date(), rights, name, operator, website, privacyUrl, cost, checked: !!checkedAtOf(addOn, client) } };
+  const { name, operator, website, privacyUrl } = addOn;
+  const checked = !!checkedAtOf(addOn, client);
+  // The price the member read (consentView).
+  const { cost } = (checked && addOn.shown) || addOn;
+  return { consent: { at: new Date(), rights, name, operator, website, privacyUrl, cost, checked } };
 }
 
 /**

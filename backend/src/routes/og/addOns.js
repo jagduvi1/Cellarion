@@ -51,7 +51,7 @@ const breadcrumbs = (...steps) => ({
   itemListElement: [['Cellarion', SITE_URL], ...steps].map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })),
 });
 
-const send = (res, html) => res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=3600' }).send(html);
+const send = (res, html) => res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=3600', Vary: 'User-Agent' }).send(html);
 const gone = (res) => res.status(404).send('Not found');
 
 const router = express.Router();

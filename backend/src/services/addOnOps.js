@@ -88,10 +88,11 @@ function readText(field, raw) {
 
 // An address on this server's own host, or on that of our own app, would let an
 // add-on show Cellarion's name as its own website, or as the place a member is
-// sent back to. With the port: on one computer at home the add-on may be the next
-// service.
-const bareHost = ({ host }) => host.replace(/^www\./, '').replace(/\.+(?=:|$)/, '');
-const isOurHost = (url) => [issuer(), DEJA_BU.website].some((ours) => bareHost(url) === bareHost(new URL(ours)));
+// sent back to. On another port too, unless this server has a port of its own: on one
+// computer at home the add-on may be the next service.
+const bareHost = (host) => host.replace(/^www\./, '').replace(/\.+(?=:|$)/, '');
+const isOurHost = (url) => [issuer(), DEJA_BU.website].map((address) => new URL(address))
+  .some((ours) => (ours.port ? bareHost(url.host) === bareHost(ours.host) : bareHost(url.hostname) === bareHost(ours.hostname)));
 
 // Stored as the parser writes it: a look-alike host becomes punycode, and a
 // character that turns the text around is escaped.

@@ -410,6 +410,17 @@ router.get('/consent', oauthLimiter, requireAuth, requireNonDemo, asyncHandler(a
   res.set('Cache-Control', 'no-store').json({ name: client.clientName || null });
 }));
 
+/**
+ * Whether a session was issued before a password change that ended every connection. It
+ * lives on for some minutes and must not make a new one. The page renews its token and
+ * asks again; whoever only has the old token cannot. A token says the second it was
+ * issued in, so one of the same second counts as before.
+ */
+async function isFromBeforeTheEnd({ id, issuedAt }) {
+  const account = await User.findById(id).select('connectionsEndedAt').lean();
+  return !!account?.connectionsEndedAt && !(issuedAt * 1000 >= account.connectionsEndedAt.getTime());
+}
+
 // ── POST /approve — the logged-in user's consent decision ────────────────────
 // JWT-only (requireAuth + requireNonDemo): the consenting party is a real
 // logged-in user, never a cel_ token or a demo account. Re-validates the whole
@@ -419,13 +430,7 @@ router.post('/approve', oauthLimiter, requireAuth, requireNonDemo, async (req, r
   try {
     const { client_id, redirect_uri, code_challenge, code_challenge_method, scope, state, resource, approved } = req.body || {};
 
-    // A session token lives on for some minutes after a password change that ended every
-    // connection. It must not make a new one. The page renews its token and asks again;
-    // whoever only has the old token cannot.
-    const account = await User.findById(req.user.id).select('connectionsEndedAt').lean();
-    if (account?.connectionsEndedAt && !(req.user.issuedAt >= Math.floor(account.connectionsEndedAt.getTime() / 1000))) {
-      return res.status(401).json({ error: 'Token expired' });
-    }
+    if (await isFromBeforeTheEnd(req.user)) return res.status(401).json({ error: 'Token expired' });
 
     // typeof guard before the query: this body is JSON, so an object value
     // (`{"$ne":null}`) would otherwise reach Mongo as an operator. Same guard as
@@ -466,7 +471,7 @@ router.post('/approve', oauthLimiter, requireAuth, requireNonDemo, async (req, r
     const { scopes } = choice;
 
     const rawCode = OAuthAuthCode.generateCode();
-    await OAuthAuthCode.create({
+    const code = await OAuthAuthCode.create({
       codeHash: OAuthAuthCode.hashCode(rawCode),
       clientId: client_id,
       user: req.user.id,
@@ -478,6 +483,11 @@ router.post('/approve', oauthLimiter, requireAuth, requireNonDemo, async (req, r
       ...(addOn ? { consent: addOn.consent, ...idTokenWish(req.body) } : {}),
       expiresAt: new Date(Date.now() + OAuthAuthCode.AUTH_CODE_TTL_MS),
     });
+    // Once more: a password change that came while this ran has deleted the codes before this one.
+    if (await isFromBeforeTheEnd(req.user)) {
+      await OAuthAuthCode.deleteOne({ _id: code._id });
+      return res.status(401).json({ error: 'Token expired' });
+    }
 
     logAudit(req, 'oauth.consent_granted', { type: 'user', id: req.user.id }, {
       clientId: client_id, scopes, ...(addOn ? { name: addOn.consent.name, declined: addOn.declined } : {}),
@@ -595,6 +605,7 @@ router.post('/token', oauthLimiter, async (req, res) => {
     }
 
     if (grantType === 'authorization_code') {
+      const since = new Date();
       const { code, code_verifier, redirect_uri, resource } = req.body;
       // typeof, not truthiness. The urlencoded parser above only ever
       // yields strings, but app.js mounts express.json() on the /api/mcp
@@ -665,12 +676,12 @@ router.post('/token', oauthLimiter, async (req, res) => {
       }
       // Codes that are exchanged together have all found room above. Asked once more now that
       // the key is there; it goes without a trace, or it would keep the place it did not get.
-      const full = terms.audience && await isFullFor(codeDoc.user, client, token._id);
+      const full = terms.audience && await isFullFor(codeDoc.user, client, { newKey: token._id, since });
       if (full) {
         await ApiToken.deleteOne({ _id: token._id });
         return refuse(client, 400, 'invalid_grant', full.error);
       }
-      if (terms.audience) rememberKey(token);
+      if (terms.audience) rememberKey(token, client);
       // Mark used → make the client permanent (drop the never-used TTL).
       OAuthClient.updateOne({ _id: client._id }, { $set: { lastUsedAt: new Date() }, $unset: { expiresAt: '' } }).catch(() => {});
       logAudit(req, 'oauth.token_issued', { type: 'apiToken', id: token._id }, { clientId: client.clientId, scopes, ...(keysEnded ? { keysEnded } : {}) });
@@ -759,7 +770,7 @@ router.post('/token', oauthLimiter, async (req, res) => {
         { new: true }
       );
       if (!rotated) return refuse(client, 400, 'invalid_grant', 'refresh token is invalid or revoked');
-      if (clientTerms(client).audience) rememberKey(rotated);
+      if (clientTerms(client).audience) rememberKey(rotated, client);
       logAudit(req, 'oauth.token_refreshed', { type: 'apiToken', id: token._id }, { clientId: client.clientId, ...(graced ? { graced: true } : {}) });
       res.setHeader('Cache-Control', 'no-store');
       return res.json(tokenResponse(cred.raw.access, cred.raw.refresh, scopesLeft(client, rotated.scopes)));

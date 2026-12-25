@@ -11,11 +11,13 @@
 // and star-scale rating normalization. This file only translates envelopes.
 const { z } = require('zod');
 const { registerTool } = require('../registry');
-const { ok, fail } = require('../toolUtil');
+const { ok, fail, writtenByOthers } = require('../toolUtil');
 
 // MCP responses land in a model's context — clamp rows harder than the REST
 // cap (the engine allows 200; a model rarely benefits past a few dozen).
 const MCP_ROWS_MAX = 50;
+
+const OTHERS_WORDS = Object.freeze(['bottle.location', 'purchase.location']);
 
 registerTool({
   name: 'list_analytics_fields',
@@ -133,7 +135,9 @@ registerTool({
       const summary = mode === 'grouped'
         ? `${out.buckets.length} bucket(s) over ${out.dimensionKeys.join(' × ')} — scope: ${out.scope.bottles} bottles, ${out.scope.cellars.length} cellar(s)`
         : `${out.page.returned} of ${out.total} row(s) — scope: ${out.scope.bottles} bottles, ${out.scope.cellars.length} cellar(s)`;
-      return ok(summary, out);
+      // An add-on, or somebody a cellar is shared with, can have written these.
+      const words = OTHERS_WORDS.filter((key) => [...(q.columns || []), ...(q.dimensions || [])].includes(key));
+      return ok(summary, out, words.length ? writtenByOthers(...words) : {});
     } catch (err) {
       if (err instanceof QueryError) {
         return fail('invalid_input', err.message);

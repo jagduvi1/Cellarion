@@ -222,6 +222,10 @@ describeWithMongo('the page of an add-on (real MongoDB)', () => {
       await models.OAuthClient.updateOne({ clientId: addOn.clientId }, { $set: change });
       expect(refusal(await asAdmin('POST', addOn, '/check', { version }))).toEqual([409, 'addon_changed']);
     }
+    // Two edits in one moment have one date.
+    const { version } = await inAdminList(addOn);
+    await models.AddOn.collection.updateOne({ clientId: addOn.clientId }, { $set: { 'page.getUrl': 'https://elsewhere.example/get' } });
+    expect(refusal(await asAdmin('POST', addOn, '/check', { version }))).toEqual([409, 'addon_changed']);
     expect(refusal(await seen('late-change'))).toEqual([404, 'addon_not_found']);
   });
 
@@ -362,6 +366,30 @@ describeWithMongo('the page of an add-on (real MongoDB)', () => {
     expect(ok(await seen('half-empty')).addOn.name).toBe('Half Empty');
   });
 
+  test('pictures that were public are gone from their addresses once the page is taken down, and the builder still has them', async () => {
+    for (const [name, takeDown] of [['Taken Back', (addOn) => asAdmin('DELETE', addOn, '/check', { reason: REASON })], ['Stopped Short', (addOn) => asAdmin('POST', addOn, '/stop', { reason: REASON })]]) {
+      const addOn = await newAddOn(name);
+      await addOn.fillIn();
+      ok(await addOn.ask());
+      ok(await sayYes(addOn));
+      const addresses = async () => { const { page } = await addOn.now(); return [page.logoUrl, ...page.pictures.map((picture) => picture.url)].map((url) => path.basename(url)); };
+      const [were, count] = [await addresses(), files().length];
+      ok(await takeDown(addOn));
+      const are = await addresses();
+      expect([name, are.length, are.filter((file) => were.includes(file))]).toEqual([name, 2, []]);
+      expect(files()).toEqual(expect.arrayContaining(are));
+      expect([name, files().filter((file) => were.includes(file)), files().length]).toEqual([name, [], count]);
+    }
+  });
+
+  test('nothing can be put on the page of a stopped add-on', async () => {
+    const addOn = await newAddOn('Shut Down');
+    ok(await asAdmin('POST', addOn, '/stop', { reason: REASON }));
+    const count = files().length;
+    for (const kind of ['logo', 'picture']) expect(refusal(await addOn.upload(kind))).toEqual([409, 'addon_stopped']);
+    expect(files()).toHaveLength(count);
+  });
+
   test('two names can want one address, and a name can have none in Latin letters', async () => {
     const slugs = [];
     for (const name of ['Vin Café', 'Vin-Cafè 2 go', 'ワイン帳', 'Connect']) {
@@ -424,6 +452,12 @@ describeWithMongo('the page of an add-on (real MongoDB)', () => {
     expect(await sweepPictures()).toBe(1);
     expect(files().sort()).toEqual([...kept, 'on-its-way.webp'].sort());
     fs.rmSync(path.join(DIR, 'on-its-way.webp'));
+    // A database that is still empty, or the wrong one, names no file: nothing is deleted then.
+    put('left-behind.webp', 2);
+    const nobody = jest.spyOn(models.User, 'exists').mockResolvedValue(null);
+    expect(await sweepPictures()).toBe(0);
+    nobody.mockRestore();
+    expect(await sweepPictures()).toBe(1);
   });
 
   test('somebody else\'s add-on is not there for a builder, and an ordinary member checks nothing', async () => {

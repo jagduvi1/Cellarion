@@ -16,18 +16,20 @@
 const Bottle = require('../models/Bottle');
 const Rack = require('../models/Rack');
 const { errorBody } = require('../config/errorCodes');
-const { isValidId } = require('../utils/validation');
+const { isValidId, parseSlotPosition } = require('../utils/validation');
 const { findEditableCellar } = require('./addOnMember');
 const { takeOne } = require('./addOnUsage');
 const { apiBottleSize, pick } = require('./apiNewWines');
 const { updateBottleFields } = require('./bottleOps');
-const { placeBottleInRack, clearRackSlot, moveBottleToCellar } = require('./rackOps');
+const { placeBottleInRack, placeProblem, placeOf, clearRackSlot, moveBottleToCellar } = require('./rackOps');
 
 const CHANGEABLE = Object.freeze(['vintage', 'bottleSize', 'price', 'currency', 'rating', 'ratingScale', 'notes', 'location', 'purchaseDate', 'purchaseLocation', 'purchaseUrl']);
 // The member's plans for the bottle, and the code that teaches the shared registry.
 const REFUSED = Object.freeze(['drinkFrom', 'drinkTo', 'peakFrom', 'peakUntil', 'occasion', 'reservedFor', 'reservedUntil', 'barcode', 'expectedArrival', 'wineDefinition']);
 // Text an assistant of the owner reads later: whose words they are is kept (models/Bottle).
-const WORDS = Object.freeze(['notes', 'location', 'purchaseLocation', 'purchaseUrl']);
+// The date of purchase too: the phase of a wine without a vintage is counted from it, and an
+// add-on that wrote it is not told that phase (services/addOnReads).
+const WORDS = Object.freeze(['notes', 'location', 'purchaseLocation', 'purchaseUrl', 'purchaseDate']);
 const TOLD = Object.freeze(['_id', 'cellar', 'wineDefinition', 'vintage', 'bottleSize', 'status']);
 
 const refuse = (status, body) => ({ status, body });
@@ -47,6 +49,8 @@ async function changeBottle(req, id, sent) {
   if (refused) return refuse(400, errorBody('addon_field_refused', { field: refused }));
   const fields = pick(sent, CHANGEABLE.filter((name) => sent[name] !== undefined));
   if (!Object.keys(fields).length) return refuse(400, { error: 'Nothing to change was sent' });
+  // Here and not where it is stored: there the answer would say whether the bottle is rated.
+  if (fields.ratingScale !== undefined && fields.rating === undefined) return refuse(400, { error: 'Send rating together with ratingScale' });
   if (fields.bottleSize) {
     const size = apiBottleSize(fields.bottleSize);
     if (size.error) return refuse(400, { error: size.error });
@@ -61,9 +65,10 @@ async function changeBottle(req, id, sent) {
     bottle.editedAddOn = req.apiToken.addOn.clientId;
     bottle.markModified('editedAddOn');
   }
-  const { error, changes } = await updateBottleFields(bottle, fields, req);
+  const { error } = await updateBottleFields(bottle, fields, req);
   if (error) return failed(error);
-  return { status: 200, body: { bottle: pick(bottle, TOLD), changed: Object.keys(changes) } };
+  // What was sent, and not what differed: that would tell what stood there before.
+  return { status: 200, body: { bottle: pick(bottle, TOLD), changed: Object.keys(fields) } };
 }
 
 const slotOf = (rack, bottle) => rack.slots.find((slot) => String(slot.bottle) === String(bottle._id));
@@ -74,7 +79,7 @@ const slotOf = (rack, bottle) => rack.slots.find((slot) => String(slot.bottle) =
  * at before anything is moved, so a refusal leaves the bottle where it was. Returns
  * { status, body, retryAfterS? }.
  */
-async function placeBottle(req, id, { cellar: toCellar, rack: toRack, position }) {
+async function placeBottle(req, id, { cellar: toCellar, rack: toRack, position: sent }) {
   if (toCellar === undefined && toRack === undefined) return refuse(400, { error: 'A cellar or a rack is required' });
   const { bottle, cellar, answer } = await findBottle(req, id);
   if (answer) return answer;
@@ -84,9 +89,12 @@ async function placeBottle(req, id, { cellar: toCellar, rack: toRack, position }
   if (String(target.user) !== String(cellar.user)) return refuse(409, errorBody('addon_other_owner'));
 
   let rack = null;
+  const position = parseSlotPosition(sent);
   if (toRack) {
     rack = isValidId(toRack) ? await Rack.findOne({ _id: toRack, cellar: target._id, deletedAt: null }) : null;
     if (!rack) return refuse(404, errorBody('rack_not_found'));
+    const { message } = placeProblem(rack, position) || {};
+    if (message) return refuse(400, { error: message });
     const taken = rack.slots.find((slot) => slot.position === position);
     if (taken && String(taken.bottle) !== String(bottle._id)) return refuse(409, errorBody('addon_slot_taken'));
   }
@@ -94,7 +102,7 @@ async function placeBottle(req, id, { cellar: toCellar, rack: toRack, position }
   if (refusal) return refusal;
 
   if (target !== cellar) {
-    const { error } = await moveBottleToCellar(bottle, cellar, target, req);
+    const { error } = await moveBottleToCellar(bottle, cellar, target, req, { from: await placeOf(bottle) });
     if (error) return failed(error);
   }
   if (rack) {

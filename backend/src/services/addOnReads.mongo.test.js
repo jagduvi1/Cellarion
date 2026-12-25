@@ -102,6 +102,22 @@ describeWithMongo('what an add-on reads (real MongoDB)', () => {
     expect(whole).not.toMatch(/addon_somebody|example\.org|"ben"|"anna"/);
   });
 
+  test('the phase of a wine without a vintage is not told for a bottle whose day of purchase an add-on may have written', async () => {
+    const bought = new Date(Date.now() - 400 * 24 * 3600e3);
+    const nv = (over) => bottle(HERS, wines.b, { vintage: 'NV', purchaseDate: bought, ...over });
+    const rows = [nv(), nv({ addOn: 'addon_1' }), nv({ editedAddOn: 'addon_somebody' }), nv({ vintage: '2015', editedAddOn: 'addon_1' })];
+    const profile = (vintage, over) => ({ _id: oid(), wineDefinition: wines.b._id, vintage, status: 'reviewed', ...over });
+    await db().collection('winevintageprofiles').insertMany([
+      profile('NV', { relative: true, peakFrom: 0, peakUntil: 5 }), profile('2015', { peakFrom: 2016, peakUntil: 2200 }),
+    ]);
+    await db().collection('bottles').insertMany(rows);
+    const { bottles } = await reads.inventoryFor(request(['cellar_read']), []);
+    const phases = rows.map((row) => bottles.find((b) => String(b.id) === String(row._id)).maturity);
+    expect(phases).toEqual([expect.any(String), null, null, expect.any(String)]);
+    await db().collection('bottles').deleteMany({ _id: { $in: rows.map((row) => row._id) } });
+    await db().collection('winevintageprofiles').deleteMany({});
+  });
+
   test('the ETag is another one for each kind of answer, and the same for the same', async () => {
     const tag = (rights, include = []) => reads.inventoryTagFor(request(rights), include);
     const tags = [await tag(['cellar_read']), await tag(['cellar_read', 'cellar_details']), await tag(['cellar_read'], ['consumed'])];

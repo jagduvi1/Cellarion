@@ -77,10 +77,11 @@ async function savePage({ req }, userId, id, body = {}) {
   return viewOf(saved);
 }
 
-/** Put an uploaded picture on the page: as the `logo`, in place of the one before, or as one more `picture`. */
+/** Put an uploaded picture on the page: as the `logo`, in place of the one before, or as one more `picture`. Not for a stopped add-on: nobody is going to see its page. */
 async function addPicture({ req }, userId, id, kind, buffer) {
   const addOn = await findOwn(userId, id);
   if (!addOn) return notFound();
+  if ((await findClient(addOn))?.stopped) return coded(409, errorBody('addon_stopped'));
   const isFull = () => coded(400, errorBody('addon_pictures_full', { max: PAGE_LIMITS.pictures }));
   if (kind !== 'logo' && (addOn.page?.pictures || []).length >= PAGE_LIMITS.pictures) return isFull();
   const name = buffer ? await savePicture(kind, buffer) : null;

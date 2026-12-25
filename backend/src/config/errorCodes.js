@@ -73,7 +73,7 @@ const ERROR_CODES = {
   addon_rights_invalid: 'An add-on cannot ask for this right: {{right}}',
   addon_no_secret: 'This add-on has no secret.',
   addon_incomplete: 'This add-on was not removed completely. Remove it again.',
-  addon_owner_stopped: 'Cellarion has stopped one of your add-ons. Until that is settled you cannot add or remove one. Write to us on the support page.',
+  addon_owner_stopped: 'Cellarion has stopped one of your add-ons. Until that is settled you cannot add another one, or remove the stopped one. Write to us on the support page.',
   // Add-ons: connecting one and removing it again (/api/add-ons/consent, /api/add-ons/connected, /api/mcp/oauth/approve; services/addOnConnections.js)
   addon_link_invalid: 'This link is not complete, or the add-on is not there any more. Go back to the add-on and connect again.',
   addon_full: 'This add-on can have {{max}} members until Cellarion has checked it, and it has that many now.',

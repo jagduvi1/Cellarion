@@ -842,7 +842,7 @@ describeWithMongo('public API contract', () => {
     test('who the member is, and what they allowed', async () => {
       const me = await ask('whoAmIAddOn', 200);
       expect(me.body).toStrictEqual({
-        id: expect.any(String), sub: expect.any(String), username: 'dave', language: 'en', currency: 'USD', ratingScale: '5', rights: ['identity', ...REGISTRABLE_SCOPES],
+        id: expect.any(String), sub: expect.any(String), clientId: expect.stringMatching(/^addon_/), username: 'dave', language: 'en', currency: 'USD', ratingScale: '5', rights: ['identity', ...REGISTRABLE_SCOPES],
       });
       expect(me.body.id).not.toBe(String(world.users.dave._id));
       expect(me.headers['cache-control']).toBe('no-store');
@@ -1108,7 +1108,7 @@ describeWithMongo('public API contract', () => {
         expect(body).toEqual({ bottle: { _id: id(first), cellar: daves, wineDefinition: ardoise, vintage: '2009', bottleSize: '1500ml', status: 'active' }, changed: expect.any(Array) });
         expect(body.changed.sort()).toEqual(['bottleSize', 'notes', 'price', 'vintage']);
         expect(await stored(first)).toMatchObject({ price: 45, currency: 'EUR', notes: 'From the add-on', status: 'active', user: world.users.dave._id, editedAddOn: world.addOn.clientId });
-        expect((await change(200, first, { price: 45 })).body.changed).toEqual([]);
+        expect((await change(200, first, { price: 45 })).body.changed).toEqual(['price']); // what was sent, whatever stood there
         await change(200, second, { rating: 4, ratingScale: '5' });
         expect(await stored(second)).not.toHaveProperty('editedAddOn'); // a figure is nobody's words
 

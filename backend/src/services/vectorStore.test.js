@@ -212,6 +212,19 @@ describe('search', () => {
   });
 });
 
+test('a search through many rows lets other requests run in between, and finds the same', async () => {
+  for (let n = 0; n < 400; n += 1) ROWS.push(row(`more-${n}`, '2020', near(C, 300 + n, 0.9)));
+  const alone = await vectorStore.search(A, { ...scope, limit: 5 });
+  let clock = 0;
+  jest.spyOn(performance, 'now').mockImplementation(() => { clock += 10; return clock; }); // every look is a turn
+  let ran = 0;
+  let working = true;
+  const work = vectorStore.search(A, { ...scope, limit: 5 }).finally(() => { working = false; });
+  while (working) { await new Promise((r) => { setImmediate(r); }); ran += 1; }
+  expect(ran).toBeGreaterThan(5);
+  expect(await work).toEqual(alone);
+});
+
 describe('getVector', () => {
   test('the given vintage, else the newest vintage; null when the wine has none', async () => {
     const exact = await vectorStore.getVector('wineA', '2016', scope);

@@ -19,6 +19,7 @@ const { errorBody } = require('../config/errorCodes');
 const { utcDayKey } = require('../utils/utcDay');
 const { CLIENT_FIELDS, addOnView, endAddOn } = require('./addOnOps');
 const { versionOf } = require('./addOnChecked');
+const { moveAway } = require('./addOnPictures');
 const { logAudit, logger } = require('./audit');
 const { connectionFilter } = require('./mcpOAuth');
 const { createNotifications } = require('./notifications');
@@ -147,6 +148,7 @@ async function stopAddOn({ req }, clientId, { reason: raw } = {}) {
   const stopped = { at: new Date(), reason };
   const { modifiedCount } = await OAuthClient.updateOne({ clientId, audience: API_AUDIENCE, stopped: null }, { $set: { stopped } });
   if (!modifiedCount) return refusal(409, errorBody('addon_stopped'));
+  if (found.addOn) await moveAway(found.addOn._id);
   logAudit(req, 'addon.stopped', audited(found), { clientId, name: found.client.clientName, reason });
   tell(found.client, found.addOn, 'addon_stopped', 'stopped', reason);
   return { stopped };
