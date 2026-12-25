@@ -67,7 +67,7 @@ test('only waiting wines older than a day are read, never a draft', async () => 
   await runUncheckedWineSweep({ now: NOW });
 
   expect(WineDefinition.find.mock.calls[0][0]).toEqual({
-    uncheckedIdentity: true,
+    $or: [{ uncheckedIdentity: true }, { pendingIdentity: true, createdVia: 'api' }],
     draft: { $ne: true },
     createdAt: { $lt: new Date(NOW.getTime() - MIN_AGE_MS) },
   });
@@ -78,7 +78,7 @@ test('a wine is deleted only while it still waits, under the sweep\'s own audit 
   await runUncheckedWineSweep({ now: NOW });
 
   expect(gcOrphanMintedWine).toHaveBeenCalledWith('w00000', null, {
-    action: 'wine.unchecked_orphan_delete', via: 'sweep', onlyIf: { uncheckedIdentity: true },
+    action: 'wine.unchecked_orphan_delete', via: 'sweep', onlyIf: { pendingIdentity: true },
   });
 });
 
