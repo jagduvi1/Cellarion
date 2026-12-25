@@ -13,7 +13,7 @@
  * its bare name.
  */
 export const BASE_RIGHT = 'identity';
-export const ADD_ON_RIGHTS = [BASE_RIGHT, 'wishlist_add', 'bottles_add', 'wine_match', 'wine_tell'];
+export const ADD_ON_RIGHTS = [BASE_RIGHT, 'wishlist_add', 'bottles_add', 'wine_match', 'wine_tell', 'taste_read', 'wishlist_read', 'cellar_read', 'cellar_details'];
 
 export function addOnRightText(t, right) {
   switch (right) {
@@ -41,6 +41,26 @@ export function addOnRightText(t, right) {
       return {
         label: t('addOns.rights.wine_tell.label', 'Tell Cellarion about a wine it does not know, with a photo of the label if you add one'),
         hint: t('addOns.rights.wine_tell.hint', 'Cellarion checks the wine and can add it for everybody. It uses the photo only for the check. Nothing is added to your cellars or your wishlist.'),
+      };
+    case 'taste_read':
+      return {
+        label: t('addOns.rights.taste_read.label', 'See a summary of your taste: the kinds of wine, countries, regions, grapes and producers you have most, and how you rate them'),
+        hint: t('addOns.rights.taste_read.hint', 'It counts your wines and does not name them.'),
+      };
+    case 'wishlist_read':
+      return {
+        label: t('addOns.rights.wishlist_read.label', 'See your wishlist, with your notes and shop links'),
+        hint: t('addOns.rights.wishlist_read.hint', 'This does not let it change or remove what is on the list.'),
+      };
+    case 'cellar_read':
+      return {
+        label: t('addOns.rights.cellar_read.label', 'See your cellars, racks and bottles: every wine you have, where it lies, and what you have drunk'),
+        hint: t('addOns.rights.cellar_read.hint', 'Cellars that others share with you too. This does not show it your prices, ratings or notes, and it cannot change anything.'),
+      };
+    case 'cellar_details':
+      return {
+        label: t('addOns.rights.cellar_details.label', 'See what you paid, your ratings, your notes and your own data fields'),
+        hint: t('addOns.rights.cellar_details.hint', 'Only for the bottles it can already see: it needs the right to see your cellars too.'),
       };
     default:
       return { label: right, hint: '' };

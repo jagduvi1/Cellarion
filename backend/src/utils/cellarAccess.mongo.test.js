@@ -1,6 +1,7 @@
 /**
- * editableCellars (utils/cellarAccess), the filter that says which cellars
- * count as a member's own, on REAL documents in a REAL MongoDB.
+ * editableCellars and readableCellars (utils/cellarAccess), the filters that say
+ * which cellars count as a member's own and which they can see, on REAL documents
+ * in a REAL MongoDB.
  *
  * WHY THIS TEST EXISTS:
  * getCellarRole decides about one cellar that was read, the filter decides
@@ -17,7 +18,7 @@
 const mongoose = require('mongoose');
 const { assertContractDb } = require('../openapi/contract.fixtures');
 const Cellar = require('../models/Cellar');
-const { editableCellars, getCellarRole } = require('./cellarAccess');
+const { editableCellars, readableCellars, getCellarRole } = require('./cellarAccess');
 
 const BASE_URI = process.env.CONTRACT_MONGO_URI;
 const URI = BASE_URI ? (() => { const u = new URL(BASE_URI); u.pathname = '/cellarion_contract_cellar_access'; return u.toString(); })() : null;
@@ -66,6 +67,8 @@ describeWithMongo('editableCellars (real MongoDB)', () => {
     for (const user of [ANNA, BEN, CARL]) {
       const byRole = all.filter((cellar) => ['owner', 'editor'].includes(getCellarRole(cellar, user))).map(({ name }) => name).sort();
       expect(await namesFor(user)).toEqual(byRole);
+      const seen = (await Cellar.find(readableCellars(user)).lean()).map(({ name }) => name).sort();
+      expect(seen).toEqual(all.filter((cellar) => getCellarRole(cellar, user)).map(({ name }) => name).sort());
     }
   });
 

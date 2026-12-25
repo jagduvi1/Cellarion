@@ -6988,6 +6988,22 @@
       "wine_tell": {
         "label": "Tipsa Cellarion om ett vin som inte finns där, med ett foto av etiketten om du lägger till ett",
         "hint": "Cellarion kontrollerar vinet och kan lägga till det för alla. Fotot används bara till kontrollen. Inget läggs till i dina källare eller på din önskelista."
+      },
+      "taste_read": {
+        "label": "Se en sammanfattning av din smak: vilka vintyper, länder, regioner, druvor och producenter du har mest av, och vilka betyg du ger dem",
+        "hint": "Den räknar dina viner men säger inte vilka de är."
+      },
+      "wishlist_read": {
+        "label": "Se din önskelista, med dina anteckningar och butikslänkar",
+        "hint": "Det kan inte ändra eller ta bort det som finns på listan."
+      },
+      "cellar_read": {
+        "label": "Se dina källare, ställ och flaskor: varje vin du har, var det ligger och vad du har druckit",
+        "hint": "Även källare som andra delar med dig. Det ser inte dina priser, betyg eller anteckningar och kan inte ändra något."
+      },
+      "cellar_details": {
+        "label": "Se vad du har betalat, dina betyg, dina anteckningar och dina egna datafält",
+        "hint": "Bara för flaskor som det redan får se: det behöver också rätten att se dina källare."
       }
     },
     "consent": {

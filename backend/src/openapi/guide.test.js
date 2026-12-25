@@ -71,7 +71,7 @@ test('the table of rights names the calls each right opens, and every call', () 
   const calls = Object.fromEntries(rows.map(([, right, text]) => [right, [...text.matchAll(/`([A-Z]+) (\/api\/[\w/-]+)`/g)].map(([, method, address]) => ({ method, address }))]));
   expect(Object.keys(calls).sort()).toEqual([ADDON_BASE_SCOPE, ...REGISTRABLE_SCOPES].sort());
   for (const [right, named] of Object.entries(calls)) {
-    const rules = SCOPE_ALLOWLIST[right];
+    const rules = SCOPE_ALLOWLIST[right] || []; // a right can open nothing by itself
     expect([right, named.length]).toEqual([right, rules.length]);
     for (const rule of rules) expect([right, named.some((c) => c.method === rule.method && rule.pattern.test(c.address))]).toEqual([right, true]);
   }

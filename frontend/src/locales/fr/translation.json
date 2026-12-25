@@ -7179,6 +7179,22 @@
       "wine_tell": {
         "label": "Faire connaître à Cellarion un vin qui n'y figure pas encore, avec une photo de l'étiquette si vous en ajoutez une",
         "hint": "Cellarion vérifie le vin et peut l'ajouter pour tout le monde. La photo ne sert qu'à cette vérification. Rien n'est ajouté à vos caves ni à votre liste d'envies."
+      },
+      "taste_read": {
+        "label": "Voir un résumé de vos goûts : les types de vin, pays, régions, cépages et producteurs que vous avez le plus, et comment vous les notez",
+        "hint": "Il compte vos vins, mais ne dit pas lesquels ce sont."
+      },
+      "wishlist_read": {
+        "label": "Voir votre liste d'envies, avec vos notes et vos liens de boutiques",
+        "hint": "Cela ne lui permet ni de modifier ni de retirer ce qui est dans la liste."
+      },
+      "cellar_read": {
+        "label": "Voir vos caves, casiers et bouteilles : chaque vin que vous avez, où il se trouve et ce que vous avez bu",
+        "hint": "Y compris les caves que d'autres partagent avec vous. Cela ne lui montre ni vos prix, ni vos évaluations, ni vos notes, et il ne peut rien modifier."
+      },
+      "cellar_details": {
+        "label": "Voir ce que vous avez payé, vos évaluations, vos notes et vos propres champs de données",
+        "hint": "Seulement pour les bouteilles qu'il peut déjà voir : il lui faut aussi le droit de voir vos caves."
       }
     }
   },

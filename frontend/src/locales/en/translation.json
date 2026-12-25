@@ -8027,6 +8027,22 @@
       "wine_tell": {
         "label": "Tell Cellarion about a wine it does not know, with a photo of the label if you add one",
         "hint": "Cellarion checks the wine and can add it for everybody. It uses the photo only for the check. Nothing is added to your cellars or your wishlist."
+      },
+      "taste_read": {
+        "label": "See a summary of your taste: the kinds of wine, countries, regions, grapes and producers you have most, and how you rate them",
+        "hint": "It counts your wines and does not name them."
+      },
+      "wishlist_read": {
+        "label": "See your wishlist, with your notes and shop links",
+        "hint": "This does not let it change or remove what is on the list."
+      },
+      "cellar_read": {
+        "label": "See your cellars, racks and bottles: every wine you have, where it lies, and what you have drunk",
+        "hint": "Cellars that others share with you too. This does not show it your prices, ratings or notes, and it cannot change anything."
+      },
+      "cellar_details": {
+        "label": "See what you paid, your ratings, your notes and your own data fields",
+        "hint": "Only for the bottles it can already see: it needs the right to see your cellars too."
       }
     },
     "consent": {

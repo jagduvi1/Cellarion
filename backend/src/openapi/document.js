@@ -1455,7 +1455,7 @@ function buildOpenApiDocument({ version, serverUrl = 'https://cellarion.app', ad
     components,
   };
   if (addOns === 'off') return doc;
-  return withAddOns(doc, { ref, json, ok, errors, OBJECT_ID, RATING_SCALE, ID, serverUrl, withSamples, early: addOns === 'beta' });
+  return withAddOns(doc, { ref, json, ok, errors, OBJECT_ID, RATING_SCALE, ID, serverUrl, withSamples, early: addOns === 'beta', rateLimitHeaders });
 }
 
 /**

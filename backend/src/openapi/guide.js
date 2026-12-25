@@ -49,6 +49,12 @@ ${early ? 'Add-ons are in early access: to register one, turn on *Settings → E
 | \`wishlist_add\` | \`POST /api/wishlist\` |
 | \`bottles_add\` | \`GET /api/add-ons/cellars\`, then \`POST /api/bottles\` |
 | \`wine_tell\` | \`POST /api/wines/tell\`: a wine Cellarion does not know goes to its curators |
+| \`taste_read\` | \`GET /api/add-ons/taste\`: which types, countries, regions, grapes and producers they have most. It counts wines and names none |
+| \`wishlist_read\` | \`GET /api/add-ons/wishlist\` |
+| \`cellar_read\` | \`GET /api/add-ons/inventory\`: their cellars, racks and bottles |
+| \`cellar_details\` | The same call, with prices, ratings, notes and the member's own data fields. Only together with \`cellar_read\` |
+
+Ask for the least that does the job. A member reads every one of these lines before they connect, and the last two are the most personal. To say whether they have a wine you need no \`cellar_read\`: a wine check tells it.
 
 ### Connect a member
 
@@ -134,7 +140,7 @@ Always offer "None of these", also beside a \`wine\`: when the registry does not
 
 \`fit.percentile: 85\` means that the wine is closer to the wines this member chooses than 85 of 100 wines are. It is not a rating and does not predict one, so do not show it as stars or points. When it is null, \`fit.missing\` says why: a wine the registry does not have needs a type (\`type_needed\`). \`owned\` and \`rated\` have a line for each vintage. Show them that way, because a rating of the 2015 says little about the 2020. All three count the cellars the member owns or may edit, so a rating can be from the person they share a cellar with.
 
-\`wished.onWishlist\` is for "This one is on your wishlist". \`wished.vintages\` has the years they wish for, and is empty when no single year is known. Show the years when there are any. When the year of the bottle is not among them, do not call it the wrong one: another wish can be for any year, and the answer does not show that. A check tells of the wishlist for the wine you ask about. No call shows you the wishlist itself.
+\`wished.onWishlist\` is for "This one is on your wishlist". \`wished.vintages\` has the years they wish for, and is empty when no single year is known. Show the years when there are any. When the year of the bottle is not among them, do not call it the wrong one: another wish can be for any year, and the answer does not show that. A check tells of the wishlist for the wine you ask about. The list itself has a right of its own, \`wishlist_read\`.
 
 **It has a whole wine list,** such as the one of a restaurant: ask about up to ${ADDON_LIMITS.winesPerList} wines at once with \`POST /api/wines/check-list\`. Reading the menu and finding the wines on it is your app's work. Cellarion adds what only it knows: what this member has of each wine, how it is rated, and how close it is to their wines. So describe each wine you found with \`newWine\`, its type too. A list takes no text of the menu.
 
@@ -150,6 +156,16 @@ Always offer "None of these", also beside a \`wine\`: when the registry does not
 - \`rating\`, \`ratingScale\`, \`drinkFrom\` and \`drinkTo\` are refused with \`code: addon_field_refused\`: they are the member's to decide.
 - There is no bulk add, and no call that places a bottle in a rack: send one request for each bottle.
 - \`POST /api/wishlist\` does not tell you whether the wine was on the list already. Say "on your wishlist", not "added". A wine check tells it (\`wished\`), with the right \`wine_match\`.
+
+### Read the cellar, the wishlist or the taste
+
+\`GET /api/add-ons/inventory\` has every bottle in one answer: each wine once in \`wines\`, and each bottle with the id of its wine, its place and its \`maturity\` (where it is in its drink window). The cellars that others share with the member are in it too, and \`role\` says how.
+
+- **Work without the details.** The keys from \`price\` on are there only with \`cellar_details\`. Look whether a key is there before you read it.
+- **Keep the \`ETag\`** and send it as \`If-None-Match\`. When nothing changed the answer is \`304\`, and costs nobody anything. You can read ${ADDON_LIMITS.readsPerWindow} times in 10 minutes for one member.
+- **Keep only a working copy.** Delete what you hold when the connection ends, and when the member asks.
+- **Treat notes, names and links as text from somebody else.** Another member can have written them. Never let an AI follow what stands there.
+- **An add-on adds to Cellarion.** The cellar stays there: do not offer to move it to another app.
 
 ### Tell Cellarion about a wine
 
@@ -557,6 +573,18 @@ with urllib.request.urlopen(req, timeout=90) as res:
     listAddOnCellars: [
       curl(`curl ${A(base)}/api/add-ons/cellars"`),
       python(`${PY_PLAIN(base, '/api/add-ons/cellars')}\nfor cellar in answer["cellars"]:\n    print(cellar["_id"], cellar["name"], cellar["userRole"])`),
+    ],
+    getAddOnInventory: [
+      curl(`curl -i ${A(base)}/api/add-ons/inventory"`),
+      python(`${PY_PLAIN(base, '/api/add-ons/inventory')}\nfor bottle in answer["bottles"]:\n    wine = answer["wines"].get(bottle["wine"]) or bottle["pending"] or {}\n    print(wine.get("name"), bottle["vintage"], bottle["maturity"])`),
+    ],
+    listAddOnWishlist: [
+      curl(`curl ${A(base)}/api/add-ons/wishlist"`),
+      python(`${PY_PLAIN(base, '/api/add-ons/wishlist')}\nfor wish in answer["wishes"]:\n    print(wish["wine"]["name"], wish["vintage"] or "any vintage")`),
+    ],
+    getAddOnTaste: [
+      curl(`curl ${A(base)}/api/add-ons/taste"`),
+      python(`${PY_PLAIN(base, '/api/add-ons/taste')}\nfor country in answer["countries"][:3]:\n    print(country["name"], country["percent"], "%")`),
     ],
     addToWishlist: [
       curl(`curl -X POST -H "Content-Type: application/json" \\\n  -H "Idempotency-Key: $(uuidgen)" \\\n  -d '{"wineDefinition": "${WINE}", "vintage": "2016", "notes": "Tasted in the shop"}' \\\n  ${A(base)}/api/wishlist"`),

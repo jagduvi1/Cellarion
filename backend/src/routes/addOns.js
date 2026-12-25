@@ -1,4 +1,5 @@
 const express = require('express');
+const rateLimit = require('express-rate-limit');
 const multer = require('multer');
 const { version } = require('../../package.json');
 const { requireAuth, requireNonDemo } = require('../middleware/auth');
@@ -7,6 +8,7 @@ const { addOnCall } = require('../middleware/addOnKey');
 const { passwordConfirmLimiter } = require('../middleware/passwordConfirmLimiter');
 const liveWindowLimiter = require('../middleware/liveWindowLimiter');
 const { PAGE_LIMITS } = require('../models/addOnPageSchema');
+const { ADDON_LIMITS } = require('../config/addOnRights');
 const { errorBody } = require('../config/errorCodes');
 const rateLimitsConfig = require('../config/rateLimits');
 const { logAudit } = require('../services/audit');
@@ -19,6 +21,9 @@ const { savePage, addPicture, askForCheck, takeBackQuestion, listForBuilder } = 
 const { listDirectory, directoryPage } = require('../services/addOnDirectory');
 const { consentView, listConnected, disconnect } = require('../services/addOnConnections');
 const { describeMember, listEditableCellars } = require('../services/addOnMember');
+const { inventoryFor, inventoryTagFor, wishlistFor } = require('../services/addOnReads');
+const { tasteOf } = require('../services/addOnTaste');
+const { parseInclude } = require('../services/integrationInventory');
 
 // Add-ons, from four sides. The list everybody can look through (services/
 // addOnDirectory). The add-ons a member builds: registering one and looking after it
@@ -72,6 +77,38 @@ router.get('/me', addOnCall, asyncHandler(async (req, res) => {
 // GET /api/add-ons/cellars → { cellars: [{ _id, name, userRole }] }
 router.get('/cellars', addOnCall, asyncHandler(async (req, res) => {
   res.json(await listEditableCellars(req.user.id));
+}));
+
+// Reading is the heaviest an add-on can ask for, so it is slower than the rest: counted
+// for each member and add-on, a 304 too.
+const readLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: ADDON_LIMITS.readsPerWindow,
+  keyGenerator: (req) => `${req.user.id}:${req.apiToken.addOn.clientId}`,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) => res.status(429).json(errorBody('addon_busy')),
+});
+
+// GET /api/add-ons/inventory?include=consumed → { schema, generatedAt, cellars, racks, wines, bottles, … }, 304 for its ETag
+router.get('/inventory', addOnCall, readLimiter, asyncHandler(async (req, res) => {
+  const { include, error } = parseInclude(req.query.include);
+  if (error) return res.status(400).json({ error });
+  // Read before the answer is built: a change that lands meanwhile moves the tag on.
+  const tag = await inventoryTagFor(req, include);
+  res.set('ETag', tag);
+  if (req.get('If-None-Match') === tag) return res.status(304).end();
+  return res.json(await inventoryFor(req, include));
+}));
+
+// GET /api/add-ons/wishlist → { total, wishes: [{ id, wine, vintage, priority, notes, shopUrl, addedAt }] }
+router.get('/wishlist', addOnCall, readLimiter, asyncHandler(async (req, res) => {
+  res.json(await wishlistFor(req));
+}));
+
+// GET /api/add-ons/taste → { wines, ratedWines, ratingScale, types, countries, regions, grapes, producers, style }
+router.get('/taste', addOnCall, readLimiter, asyncHandler(async (req, res) => {
+  res.json(await tasteOf(req.user.id));
 }));
 
 // ── Closed while the feature is off ─────────────────────────────────────────

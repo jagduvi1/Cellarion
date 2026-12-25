@@ -97,7 +97,10 @@ const ADDON_CALLS = {
   wishlist_add: ['POST /api/wishlist'],
   wine_match: ['POST /api/wines/check', 'POST /api/wines/check-list'],
   wine_tell: ['POST /api/wines/tell'],
-  cellar_read: [],
+  taste_read: ['GET /api/add-ons/taste'],
+  wishlist_read: ['GET /api/add-ons/wishlist'],
+  cellar_read: ['GET /api/add-ons/inventory'],
+  cellar_details: [],
 };
 const SELF_REVOKE = ['DELETE /api/tokens/self'];
 // Signed-in sessions only. The first four lie under a prefix the deprecated
