@@ -486,6 +486,13 @@ describeWithMongo('public API contract', () => {
     await expectContract('moveBottle', 404, { token: 'write', params: { bottleId: id }, body: { toCellarId: String(viewed._id) } });
   });
 
+  /** How many adds to a cellar the audit log says came through the API. A row is written after the answer, so ask until `wanted` are there. */
+  const auditedAdds = async (cellar, wanted) => {
+    const count = () => require('../models/AuditLog').countDocuments({ action: 'bottle.add', 'resource.cellarId': cellar, 'detail.via': 'api' });
+    for (let i = 0; i < 100 && (await count()) < wanted; i++) await new Promise((resolve) => setTimeout(resolve, 50));
+    return count();
+  };
+
   // Adds go to a cellar of their own, so no other case's counts move.
   test('add: by id, by description, a new wine that waits, candidates, the daily allowance, a replay; refusals', async () => {
     const contributionReview = require('../config/contributionReview');
@@ -670,9 +677,8 @@ describeWithMongo('public API contract', () => {
     expect([noCellar.body.code, noWine.body.code]).toEqual(['cellar_not_found', 'wine_not_found']);
 
     // Every add above was stamped 'api' in the audit log.
-    const AuditLog = require('../models/AuditLog');
-    const adds = await AuditLog.countDocuments({ action: 'bottle.add', 'resource.cellarId': box, 'detail.via': 'api' });
-    expect(adds).toBe(await Bottle.countDocuments({ cellar: box }));
+    const added = await Bottle.countDocuments({ cellar: box });
+    expect(await auditedAdds(box, added)).toBe(added);
   });
 
   // Bob's adds, into a cellar of his own and from an address of their own:
@@ -682,7 +688,6 @@ describeWithMongo('public API contract', () => {
     const Bottle = require('../models/Bottle');
     const WineDefinition = require('../models/WineDefinition');
     const IdempotencyRecord = require('../models/IdempotencyRecord');
-    const AuditLog = require('../models/AuditLog');
     const rateLimitsConfig = require('../config/rateLimits');
     const { newWineAllowance, BULK_ADD_MAX } = require('../services/apiNewWines');
     const bob = world.users.bob._id;
@@ -785,8 +790,7 @@ describeWithMongo('public API contract', () => {
     expect(await inCrate()).toBe(5);
 
     // Each bottle added has its own audit row, stamped 'api'.
-    const adds = await AuditLog.countDocuments({ action: 'bottle.add', 'resource.cellarId': crate, 'detail.via': 'api' });
-    expect(adds).toBe(5);
+    expect(await auditedAdds(crate, 5)).toBe(5);
   });
 
   // ── With an add-on's key ──────────────────────────────────────────────────

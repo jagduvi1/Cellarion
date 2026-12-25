@@ -169,6 +169,16 @@ connectDB().then(async () => {
     console.error('[migration] Owner-question answer window failed (will retry next boot):', err.message);
   }
 
+  // Migration: a wine list that prints € or £ is in that currency, also when its
+  // stored currency says something else. Idempotent.
+  try {
+    const { matchCurrencyToSymbol } = require('./src/services/wineListCurrency');
+    const n = await matchCurrencyToSymbol();
+    if (n > 0) console.log(`[migration] Currency set from the printed symbol on ${n} wine list(s)`);
+  } catch (err) {
+    console.error('[migration] Wine list currency failed (will retry next boot):', err.message);
+  }
+
   // Migration: new accounts get drink-window email and push on by default.
   // Older accounts with nothing stored for them get it stored off, so the new
   // default never switches anyone on. Idempotent.

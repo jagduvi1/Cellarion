@@ -63,8 +63,8 @@ function averagePrice(prices, currency, rates) {
  * — one foreign currency or several — gets the count-weighted average
  * converted into `currency` with today's rates, or null when a rate is
  * missing: no price beats a SEK figure printed as euros, or EUR and SEK added
- * up as one number. Without a `currency` (the editor's picker) an entry in
- * one currency keeps its plain average and a mixed one has none.
+ * up as one number. Without a `currency` an entry in one currency keeps its
+ * plain average and a mixed one has none.
  *
  * @param {any} cellarId
  * @param {{ currency?: string }} [options]
@@ -307,11 +307,12 @@ async function loadWineMap(wineList, cellar, { notes = !!wineList.layout?.showNo
  * list would show — the editor's picker data. Another member's private draft is
  * not among them (listableWineFilter); the caller has checked
  * their access to the cellar.
- * The picker belongs to no list, so it has no currency to convert into: a
- * wine whose bottles were bought in several currencies has no average here.
+ *
+ * @param {{ currency?: string }} [options]  the currency of the list the wines
+ *   are picked for: the average is the price a wine gets there (loadStockMap)
  */
-async function loadCellarWines(cellarId, userId) {
-  const [stockMap, noteOf] = await Promise.all([loadStockMap(cellarId), loadNotes(cellarId)]);
+async function loadCellarWines(cellarId, userId, { currency } = {}) {
+  const [stockMap, noteOf] = await Promise.all([loadStockMap(cellarId, { currency }), loadNotes(cellarId)]);
 
   const wineIds = new Set();
   for (const key of stockMap.keys()) {

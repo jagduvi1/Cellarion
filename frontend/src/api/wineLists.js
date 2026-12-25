@@ -17,8 +17,9 @@ export const getWineList = (apiFetch, id) =>
 export const getWineListOwnFields = (apiFetch, id) =>
   apiFetch(`/api/wine-lists/${id}/own-fields`);
 
-export const getCellarWines = (apiFetch, cellarId) =>
-  apiFetch(`/api/wine-lists/cellar-wines?cellar=${cellarId}`);
+/** The wines of a cellar to pick for a list, `avgPrice` in `currency`: the list's own. */
+export const getCellarWines = (apiFetch, cellarId, currency) =>
+  apiFetch(`/api/wine-lists/cellar-wines?cellar=${cellarId}&currency=${encodeURIComponent(currency)}`);
 
 /**
  * Saves a list. `data.expectVersion`, the `__v` of the list as it was read or as

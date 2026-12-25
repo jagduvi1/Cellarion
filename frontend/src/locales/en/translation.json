@@ -5412,6 +5412,7 @@
     "language": "Language",
     "pageSize": "Page size",
     "currencySymbol": "Currency symbol",
+    "currencyHint": "What you paid is converted into this currency when a wine gets its price. Prices already on the list are not converted.",
     "glassToggle": "Glass",
     "glassToggleTitle": "Also available by the glass",
     "glassSuggestedTitle": "Suggested from the glass pricing rule — edit to override",

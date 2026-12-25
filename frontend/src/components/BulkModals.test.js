@@ -28,7 +28,7 @@ vi.mock('../contexts/AuthContext', () => ({
 }));
 
 const { bulkUpdateBottles, bulkConsumeBottles, bulkRestoreBottles } = await import('../api/bottles');
-const { getWineLists, getWineList, addBottlesToWineList } = await import('../api/wineLists');
+const { getWineLists, getWineList, createWineList, addBottlesToWineList } = await import('../api/wineLists');
 const BulkPurchaseModal = (await import('./BulkPurchaseModal')).default;
 const BulkConsumeModal = (await import('./BulkConsumeModal')).default;
 const BulkReserveModal = (await import('./BulkReserveModal')).default;
@@ -208,6 +208,17 @@ describe('BulkAddToListModal', () => {
     expect(await screen.findByText('bulk.doneInfo:{"count":1}')).toBeTruthy();
     expect(screen.getByText('bulk.listSkippedInfo:{"count":1}')).toBeTruthy();
     expect(screen.getByText('Dinner menu')).toBeTruthy();
+  });
+
+  test('a new list prints the symbol of the currency it is made in', async () => {
+    getWineLists.mockResolvedValue(okResult([]));
+    createWineList.mockResolvedValue(okResult({ _id: 'l9' }));
+    addBottlesToWineList.mockResolvedValue(okResult({ added: 1, skipped: [], list: { _id: 'l9', name: 'Terrace' } }));
+    render(<BulkAddToListModal bottleIds={['b1']} cellarId="c1" onClose={() => {}} onDone={() => {}} />);
+    fireEvent.change(await screen.findByRole('textbox'), { target: { value: 'Terrace' } });
+    fireEvent.click(screen.getByText('bulk.listSubmit'));
+    await waitFor(() => expect(addBottlesToWineList).toHaveBeenCalledWith(apiFetch, 'l9', ['b1'], undefined));
+    expect(createWineList.mock.calls).toEqual([[apiFetch, { cellar: 'c1', name: 'Terrace', currency: 'SEK', currencySymbol: 'kr' }]]);
   });
 
   const LISTS = [{ _id: 'l1', name: 'Dinner menu', structureMode: 'auto' }];

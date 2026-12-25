@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { getWineLists, getWineList, createWineList, addBottlesToWineList } from '../api/wineLists';
 import { apiJson } from '../utils/apiJson';
 import { friendlyError } from '../utils/friendlyError';
+import { listCurrency } from '../config/currencies';
 import Modal from './Modal';
 import BulkOutcome from './BulkOutcome';
 
@@ -76,7 +77,7 @@ export default function BulkAddToListModal({ bottleIds, cellarId, onClose, onDon
         const created = await apiJson(createWineList(apiFetch, {
           cellar: cellarId,
           name: newName.trim(),
-          currency: user?.preferences?.currency || undefined,
+          ...listCurrency(user?.preferences?.currency),
         }));
         listId = created._id;
       }
