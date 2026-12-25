@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { getWineLists, getWineList, createWineList, addBottlesToWineList } from '../api/wineLists';
+import { apiJson } from '../utils/apiJson';
+import { friendlyError } from '../utils/friendlyError';
 import Modal from './Modal';
 import BulkOutcome from './BulkOutcome';
 
@@ -11,9 +13,10 @@ const NEW_LIST = '__new__';
  * Bulk "Add to a wine list": the wines of every selected bottle go on one of
  * this cellar's lists (or a list created right here). Entries are wine +
  * vintage + size, so a case collapses into one line; wines already on the
- * list come back as skipped (a wine still awaiting identification is the
- * owner's wine and goes on like any other). A custom-structured list needs a
- * section — pick one, or type a new name.
+ * list come back as skipped, and so does another member's private draft (a wine
+ * still awaiting identification goes on like any other). A custom-structured
+ * list needs a section — pick one, or type a new name. For the cellar's owner
+ * and editors: they alone reach the select mode this opens from.
  */
 export default function BulkAddToListModal({ bottleIds, cellarId, onClose, onDone }) {
   const { t } = useTranslation();
@@ -30,8 +33,7 @@ export default function BulkAddToListModal({ bottleIds, cellarId, onClose, onDon
 
   useEffect(() => {
     let active = true;
-    getWineLists(apiFetch, cellarId)
-      .then((r) => r.json())
+    apiJson(getWineLists(apiFetch, cellarId))
       .then((data) => {
         if (!active) return;
         const arr = Array.isArray(data) ? data : [];
@@ -71,21 +73,23 @@ export default function BulkAddToListModal({ bottleIds, cellarId, onClose, onDon
     try {
       let listId = target;
       if (target === NEW_LIST) {
-        const created = await createWineList(apiFetch, {
+        const created = await apiJson(createWineList(apiFetch, {
           cellar: cellarId,
           name: newName.trim(),
           currency: user?.preferences?.currency || undefined,
-        });
-        const createdData = await created.json().catch(() => ({}));
-        if (!created.ok) throw new Error(createdData.error || t('bulk.failed'));
-        listId = createdData._id;
+        }));
+        listId = created._id;
       }
-      const res = await addBottlesToWineList(apiFetch, listId, bottleIds, isCustom ? section.trim() : undefined);
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || t('bulk.failed'));
-      setResult({ added: data.added ?? 0, skipped: (data.skipped || []).length, listName: data.list?.name || newName.trim() || chosen?.name || '' });
+      const data = await apiJson(addBottlesToWineList(apiFetch, listId, bottleIds, isCustom ? section.trim() : undefined));
+      const skipped = data.skipped || [];
+      setResult({
+        added: data.added ?? 0,
+        skipped: skipped.length,
+        skippedKey: skipped.every((s) => s.reason === 'already_on_list') ? 'bulk.listSkippedInfo' : 'bulk.listSkippedMixed',
+        listName: data.list?.name || newName.trim() || chosen?.name || '',
+      });
     } catch (err) {
-      setError(err.message || t('bulk.failed'));
+      setError(friendlyError(err, t));
       setSubmitting(false);
     }
   };
@@ -96,7 +100,7 @@ export default function BulkAddToListModal({ bottleIds, cellarId, onClose, onDon
         title={t('bulk.listDoneTitle')}
         done={result.added}
         skipped={result.skipped}
-        skippedKey="bulk.listSkippedInfo"
+        skippedKey={result.skippedKey}
         extra={<p className="move-bottle-wine"><strong>{result.listName}</strong></p>}
         onClose={onDone}
       />
@@ -111,7 +115,7 @@ export default function BulkAddToListModal({ bottleIds, cellarId, onClose, onDon
           <p className="loading">{t('moveBottle.loading')}</p>
         ) : (
           <>
-            {lists.length === 0 && <p className="empty-state">{t('bulk.listNone')}</p>}
+            {lists.length === 0 && !error && <p className="empty-state">{t('bulk.listNone')}</p>}
             {lists.length > 0 && (
               <label className="form-group">
                 <span>{t('bulk.listLabel')}</span>

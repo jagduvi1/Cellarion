@@ -7,8 +7,8 @@
  * is the heading depth (0 = section, 1 and 2 = nested headings) and wines
  * sit only under the deepest heading of their branch.
  *
- * `ownKeys` (reference → key, utils/wineListFields) are the list owner's own
- * data fields. The note under a wine (layout.showNotes) comes with the wine's
+ * `ownKeys` (reference → key, utils/wineListFields) are the members' own data
+ * fields. The note under a wine (layout.showNotes) comes with the wine's
  * row, chosen and cut by the server. Both renderers are held to
  * backend/src/services/wineListSections.fixture.json.
  */
@@ -101,13 +101,13 @@ export function groupingLevels(grouping = {}, ownKeys = NO_OWN_KEYS) {
 
 const DEFAULT_SORT = 'country-region-name';
 
-/** The sort in force under the deepest heading: an own field the owner no longer has falls back to the default. */
+/** The sort in force under the deepest heading: an own field that is gone falls back to the default. */
 export function sortInForce(grouping = {}, ownKeys = NO_OWN_KEYS) {
   const sort = grouping.withinGroup || DEFAULT_SORT;
   return isFieldRef(sort) && !ownKeys.has(sort) ? DEFAULT_SORT : sort;
 }
 
-const keyOf = (e) =>
+export const keyOf = (e) =>
   `${e.wine?._id || e.wine}|${e.vintage || 'NV'}|${e.bottleSize || '750ml'}`;
 
 // A taxonomy row's name in the LIST's language where it carries one, else
@@ -307,7 +307,7 @@ function buildAutoSections(wineList, winesByKey, ownKeys) {
  * @param {Object} wineList - wine list state (entries in wine+vintage+size form)
  * @param {Map<string, Object>} winesByKey - Map of entry key → picker item
  *   ({ wine, vintage, bottleSize, stock, avgPrice, fieldValues, note })
- * @param {Map<string, Object>} [ownKeys] - the owner's own fields, reference → key.
+ * @param {Map<string, Object>} [ownKeys] - the members' own fields, reference → key.
  *   A wine then has `fieldsBefore` / `fieldsBelow`, the printed texts of the
  *   fields the list shows on it, each only when there is one. Its note is the
  *   last text in `fieldsBelow` when the list shows notes.

@@ -255,7 +255,11 @@
       "addon_link_invalid": "This link is not complete, or the add-on is not there any more. Go back to the add-on and connect again.",
       "addon_full": "You cannot connect this add-on now. It can have {{max}} members until Cellarion has checked it, and it has that many.",
       "addon_connections_full": "You have connected {{max}} add-ons, which is the most an account can have. Remove one in Settings first.",
-      "addon_changed": "This add-on changed while the page was open, so your answer was not saved. Read it again, and then choose again."
+      "addon_changed": "This add-on changed while the page was open, so your answer was not saved. Read it again, and then choose again.",
+      "wine_list_not_found": "This wine list is not here any more, or you no longer have access to it.",
+      "wine_list_read_only": "You can look at this cellar's wine lists, but only its owner and editors can change them.",
+      "wine_list_changed": "This wine list was changed somewhere else in the meantime. Open it again, then make your change once more.",
+      "wine_list_private_wine": "One of the wines is still a private draft of another member, so only they can put it on a wine list."
     }
   },
   "auth": {
@@ -2415,6 +2419,8 @@
     "listDoneTitle": "Added to the list",
     "listSkippedInfo_one": "{{count}} bottle was skipped — its wine is already on the list.",
     "listSkippedInfo_other": "{{count}} bottles were skipped — their wine is already on the list.",
+    "listSkippedMixed_one": "{{count}} bottle was skipped — its wine is already on the list, or cannot be put on one yet.",
+    "listSkippedMixed_other": "{{count}} bottles were skipped — their wine is already on the list, or cannot be put on one yet.",
     "listLoadError": "Couldn't load your wine lists.",
     "windowAction": "Drink window",
     "windowTitle_one": "Drink window for {{count}} bottle",
@@ -3525,7 +3531,7 @@
   "personalData": {
     "title": "Your wine data",
     "add": "+ Add",
-    "intro": "Notes about your own bottles — provenance, where you bought it, cork condition. Visible to everyone who shares this cellar. Never published, unless you put the field on a wine list that you publish. Facts about the wine itself, like ABV, belong in the wine record, where every owner sees them.",
+    "intro": "Notes about your own bottles — provenance, where you bought it, cork condition. Visible to everyone who shares this cellar. Never published, unless somebody who can edit a cellar you have access to puts the field on a wine list there and publishes it. Facts about the wine itself, like ABV, belong in the wine record, where every owner sees them.",
     "empty": "Nothing recorded yet.",
     "bottleSection": "This bottle",
     "wineSection": "This wine (all bottles of it)",
@@ -4533,9 +4539,9 @@
       "sharing": {
         "title": "Sharing",
         "summary": "Share cellars with friends or send a link to a specific bottle.",
-        "d1": "Share a cellar: open the cellar and tap ⋮ → Share. Invite someone by email as Viewer (can browse bottles and racks) or Editor (can also add and remove bottles). Only the cellar owner can share.",
+        "d1": "Share a cellar: open the cellar and tap ⋮ → Share. Invite someone by email as Viewer (can look at the bottles, racks and wine lists) or Editor (can also add and remove bottles, and change the wine lists and publish them). Only the cellar owner can share.",
         "d2": "Share a bottle: on any bottle detail page, click the share icon to send a direct link to someone.",
-        "d3": "\"Make owner\" hands the whole cellar, with its bottles and racks, to someone you share it with. You stay on as an editor, but you cannot take it back."
+        "d3": "\"Make owner\" hands the whole cellar, with its bottles, racks and wine lists, to someone you share it with. You stay on as an editor, but you cannot take it back."
       },
       "racks": {
         "title": "Racks",
@@ -4570,13 +4576,13 @@
       "wineLists": {
         "title": "Wine lists",
         "summary": "Turn a cellar's bottles into a wine menu: a printable PDF and a web page.",
-        "d1": "Open a cellar and tap ⋮ → Wine Lists, or Wine Lists on the Overview tab. Only the cellar's owner can make them.",
+        "d1": "Open a cellar and tap ⋮ → Wine Lists, or Wine Lists on the Overview tab. Everyone the cellar is shared with can look at its wine lists; the owner and the editors can make, change and publish them.",
         "d2": "Tap \"New Wine List\" and name it. Start with every wine in the cellar, priced from what you paid, or pick the wines yourself.",
         "d3": "The editor's tabs: Wines (which wines, their sections and prices), Preview, Branding (name, tagline, logo), Layout (style, font, page size and display options), Dashboard (stock, revenue and margin) and Share.",
         "d4": "\"Preview PDF\" shows the printable menu. Changes are saved as you go.",
         "d5": "Publish it under Share to get a public link; the PDF then carries a QR code that opens the web menu. \"Unpublish\" takes it down again.",
         "d6": "From the bottle list, Select → List adds the ticked bottles to a wine list.",
-        "d7": "What you noted under \"Your wine data\" can be on the list too: as headings and for the sort order (Wines tab), and on each wine (Layout tab). Everyone who opens the list sees the fields you choose. \"Show my notes under each wine\" (Layout tab) puts the notes on your bottles there too."
+        "d7": "What you and the others in the cellar noted under \"Your wine data\" can be on the list too: as headings and for the sort order (Wines tab), and on each wine (Layout tab). Everyone who opens the list sees the fields that are chosen. \"Show the notes on the bottles under each wine\" (Layout tab) puts those there too, whoever wrote them."
       },
       "wishlist": {
         "title": "Wishlist",
@@ -5348,6 +5354,7 @@
     "namePlaceholder": "e.g. Spring Menu 2026",
     "nameLabel": "Wine list name",
     "emptyState": "No wine lists yet. Create one to generate a PDF menu for your restaurant.",
+    "emptyStateViewer": "No wine lists in this cellar yet.",
     "published": "Published",
     "draft": "Draft",
     "edit": "Edit",
@@ -5380,7 +5387,7 @@
     "noSubGroup": "— no further level —",
     "groupByAppellation": "Appellation",
     "collapseSingle": "Skip a heading that would hold only one group (one dessert wine reads “Dessert”, not Dessert › France › Sauternes)",
-    "ownFields": "Your fields",
+    "ownFields": "Own fields",
     "ownFieldsPublic": "The fields you choose here are shown to everyone who opens the list.",
     "headingOrder": "Order of the headings: {{field}}",
     "headingWines_one": "{{count}} wine",
@@ -5388,7 +5395,7 @@
     "orderAZ": "A–Z",
     "orderChoices": "Order of its choices",
     "orderYesFirst": "Yes first",
-    "orderReset": "{{order}}: undo your own order of {{field}}",
+    "orderReset": "{{order}}: undo the order made here for {{field}}",
     "headingMoved": "{{heading}}: number {{place}} of {{total}}",
     "selectAll": "Select all",
     "deselectAll": "Deselect all",
@@ -5424,10 +5431,10 @@
     "hidePrices": "Hide prices on the shared page and the PDF (the figures stay on the entries)",
     "markLastBottle": "Mark wines with only one bottle left as “Last bottle”",
     "showStock": "Show how many bottles there are of each wine",
-    "showNotes": "Show my notes under each wine",
-    "showNotesHint": "Everyone who opens the list then reads the notes on your bottles, also notes written later or by others who share the cellar. On a published list they show at once.",
+    "showNotes": "Show the notes on the bottles under each wine",
+    "showNotesHint": "Everyone who opens the list then reads the notes on the cellar's bottles, whoever wrote them, also notes written later. On a published list they show at once.",
     "newPageEachSection": "PDF: start each section (wine type) on a new page",
-    "wineFields": "Your fields on each wine",
+    "wineFields": "Own fields on each wine",
     "wineField": "Field {{number}}",
     "wineFieldNone": "— none —",
     "wineFieldPlace": "Place",
@@ -5473,12 +5480,18 @@
     "savedState": "Saved",
     "autosaveFailed": "Autosave failed — check your connection",
     "saveRefused": "Not saved: {{reason}}",
+    "notSavedOnLeaving": "Your last changes to \"{{name}}\" were not saved. {{reason}}",
+    "changedElsewhere": "This list was changed somewhere else after you opened it, so your latest changes are not saved. They stay here only until you load the newer list or leave this page.",
+    "loadNewer": "Load the newer list",
+    "othersDraft_one": "\"{{wines}}\" is still a private draft of another member, so only they can put it on a wine list. Take it off this list, and the rest is saved.",
+    "othersDraft_other": "These wines are still private drafts of other members, so only they can put them on a wine list: {{wines}}. Take them off this list, and the rest is saved.",
     "duplicate": "Duplicate",
     "duplicating": "Duplicating...",
     "saveFailed": "Failed to save",
     "uploadFailed": "Upload failed",
     "publishFailed": "Failed to publish",
     "pdfFailed": "Failed to generate PDF preview",
+    "tabBlocked": "Your browser did not let Cellarion open a new tab. Allow pop-ups for this site, then try again.",
     "networkError": "Network error"
   },
   "unsubscribed": {
@@ -6826,8 +6839,8 @@
     "addFailed": "Could not add this person.",
     "roleFailed": "Could not change the role.",
     "removeFailed": "Could not remove this person.",
-    "viewerHint": "can browse bottles and racks.",
-    "editorHint": "can also add and remove bottles.",
+    "viewerHint": "can look at the bottles, racks and wine lists.",
+    "editorHint": "can also add and remove bottles, and change the wine lists and publish them.",
     "sharedWith": "Shared with",
     "empty": "Not shared with anyone yet.",
     "remove": "Remove",
@@ -6837,7 +6850,7 @@
     "transferConfirm": "Confirm — give away this cellar",
     "transferring": "Transferring…",
     "transferFailed": "Failed to transfer ownership",
-    "transferHint": "You can also hand a cellar over entirely: \"Make owner\" transfers it, along with its bottles and racks, to that person. You stay on as an editor — but you cannot take it back.",
+    "transferHint": "You can also hand a cellar over entirely: \"Make owner\" transfers it, along with its bottles, racks and wine lists, to that person. You stay on as an editor — but you cannot take it back.",
     "transferWarning": "You cannot undo this yourself — afterwards only the new owner can transfer it back. Export a copy first if you want your own record of this cellar.",
     "transferExportLink": "Export this cellar",
     "transferCancel": "Cancel"

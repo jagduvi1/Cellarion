@@ -281,7 +281,18 @@
 }
 
 /* Giving a cellar away is not a routine action — the confirm step takes the
-   full row and states the consequence before offering the button. */
+   full row and states the consequence before offering the button. The rows
+   around it wrap for that: beside the member's controls the dialog would cut
+   its text off. */
+.share-member-item:has(.share-transfer-confirm),
+.share-member-controls:has(.share-transfer-confirm) {
+  flex-wrap: wrap;
+}
+
+.share-member-controls:has(.share-transfer-confirm) {
+  flex-shrink: 1;
+}
+
 .share-transfer-confirm {
   flex-basis: 100%;
   margin-top: 8px;

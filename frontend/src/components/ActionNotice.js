@@ -10,20 +10,29 @@ import './ActionNotice.css';
 //
 // It floats, so it never moves anything on the page. No timer: an error that
 // vanishes on its own can be missed; the next failure replaces it.
-export default function ActionNotice({ message, onDismiss }) {
+//
+// `children` stand under the message: what the person can do about it. Without
+// `onDismiss` there is no close button, for something that stays true until
+// they do.
+export default function ActionNotice({ message, onDismiss, children }) {
   const { t } = useTranslation();
   if (!message) return null;
   return (
     <div className="action-notice" role="alert">
-      <span className="action-notice__text">{message}</span>
-      <button
-        type="button"
-        className="action-notice__close"
-        onClick={onDismiss}
-        aria-label={t('common.close', 'Close')}
-      >
-        <Icon icon={X} />
-      </button>
+      <div className="action-notice__text">
+        {message}
+        {children && <div className="action-notice__more">{children}</div>}
+      </div>
+      {onDismiss && (
+        <button
+          type="button"
+          className="action-notice__close"
+          onClick={onDismiss}
+          aria-label={t('common.close', 'Close')}
+        >
+          <Icon icon={X} />
+        </button>
+      )}
     </div>
   );
 }

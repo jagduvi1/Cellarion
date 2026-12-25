@@ -1,5 +1,5 @@
 /**
- * The list owner's own data fields on a wine list, for the editor's live
+ * The members' own data fields on a wine list, for the editor's live
  * preview: which reference is a field, which field may be a heading, how
  * several values of one line are ordered, and how a value is printed.
  *
@@ -8,7 +8,7 @@
  * both packages, so a rule changed here and not there fails a test.
  *
  * A field is referred to as `personal.<key id>`. A KEY is the definition
- * ({ name, type, unit, enumOptions }, a row of GET /api/personal-data/keys);
+ * ({ name, type, unit, enumOptions }, a row of GET /api/wine-lists/:id/own-fields);
  * `keys` is a Map from reference to key. The VALUES of a line are the
  * `fieldValues` of a row of GET /api/wine-lists/cellar-wines:
  * `{ <key id>: [{ value, count }] }`, each distinct value once with the number
@@ -116,7 +116,7 @@ function valuesText(key, values, lang) {
 }
 
 /**
- * The owner's own texts on one wine, as printed: the fields the list shows
+ * The members' own texts on one wine, as printed: the fields the list shows
  * (layout.wineFields) and, last under the wine and without a label, `note`:
  * the note on its bottles, given only when the list shows notes.
  * `{ fieldsBefore: [String], fieldsBelow: [String] }`, each present only when
@@ -140,7 +140,7 @@ export function shownFields(wineFields, keys, values, lang, note) {
   };
 }
 
-/** Heading order: the values the owner placed, as placed, then the field's own order. `order` holds String(value). */
+/** Heading order: the values that were placed, as placed, then the field's own order. `order` holds String(value). */
 function compareHeadings(key, order, lang) {
   const placed = [...(order || [])];
   const rank = (v) => { const i = placed.indexOf(String(v)); return i === -1 ? placed.length : i; };
@@ -157,7 +157,7 @@ function compareHeadings(key, order, lang) {
  * @param {Array<{ fieldValues }>} wines
  * @param {string} ref    the level, `personal.<id>`
  * @param {Object} key    its definition
- * @param {string[]} order  the owner's own order (autoGrouping.headingOrder), String(value)
+ * @param {string[]} order  the list's own order (autoGrouping.headingOrder), String(value)
  */
 export function fieldGroups(wines, ref, key, order, lang, otherTitle) {
   const byHeading = compareHeadings(key, order, lang);
@@ -181,7 +181,7 @@ export function fieldGroups(wines, ref, key, order, lang, otherTitle) {
     const at = headings.findIndex((h) => h.title === otherTitle);
     const other = at === -1 ? { key: otherTitle, title: otherTitle, wines: [] } : headings[at];
     other.wines.push(...without);
-    // Where the owner placed it, when they did; else at the end.
+    // Where it was placed, when it was; else at the end.
     if (at === -1) headings.push(other);
     else if (!(order || []).includes(other.key)) headings.push(...headings.splice(at, 1));
   }

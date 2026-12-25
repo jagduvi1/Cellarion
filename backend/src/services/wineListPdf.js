@@ -104,9 +104,9 @@ const DEFAULT_TYPE_ORDER = ['sparkling', 'white', 'rosé', 'red', 'dessert', 'fo
 /**
  * The grouping levels in force for an auto-mode list: the explicit `levels`
  * (unknown fields and repeats dropped, capped at three) or, for lists saved
- * before nested grouping existed, the single legacy `groupBy`. One of the
- * list owner's own fields counts when `ownKeys` (reference → key) has it and
- * its type can be a heading; without `ownKeys` none does.
+ * before nested grouping existed, the single legacy `groupBy`. An own field
+ * counts when `ownKeys` (reference → key) has it and its type can be a heading;
+ * without `ownKeys` none does.
  */
 function groupingLevels(grouping = {}, ownKeys = NO_OWN_FIELDS.keys) {
   const wanted = Array.isArray(grouping.levels) && grouping.levels.length
@@ -122,7 +122,7 @@ function groupingLevels(grouping = {}, ownKeys = NO_OWN_FIELDS.keys) {
 
 const DEFAULT_SORT = 'country-region-name';
 
-/** The sort in force under the deepest heading: an own field the owner no longer has falls back to the default. */
+/** The sort in force under the deepest heading: an own field that is gone falls back to the default. */
 function sortInForce(withinGroup, ownKeys) {
   return isFieldRef(withinGroup) && !ownKeys.has(withinGroup) ? DEFAULT_SORT : withinGroup;
 }
@@ -175,8 +175,8 @@ function orderedGroups(wines, level, typeOrder, parentKey) {
  * and the by-the-glass lead section are always level 0.
  *
  * `ownFields` ({ keys, values }, wineListFieldValues.loadOwnFields) carries the
- * list owner's own data fields the list uses; without it they are left out. A
- * wine then has `fieldsBefore` / `fieldsBelow`, the printed texts of the
+ * own data fields the list uses; without it they are left out. A wine then has
+ * `fieldsBefore` / `fieldsBelow`, the printed texts of the
  * fields the list shows on it, each only when there is one. The note of a wine
  * is the last text in `fieldsBelow` when the list shows notes
  * (layout.showNotes), whatever the map carries.
@@ -384,6 +384,11 @@ const MAX_WAITING = 20;
 let rendering = Promise.resolve();
 let waiting = 0;
 
+/** For a caller that has work to do before the render: throws what generateWineListPdf would reject with now. */
+function refuseWhenPdfLineIsFull() {
+  if (waiting >= MAX_WAITING) throw Object.assign(new Error('Too many wine list PDFs are waiting'), { code: 'busy' });
+}
+
 /**
  * Generate a wine list PDF and return a readable stream.
  *
@@ -395,8 +400,8 @@ let waiting = 0;
  *   when whoever asked left before its turn; rejects with code 'busy' when
  *   MAX_WAITING others are waiting
  */
-function generateWineListPdf(wineList, wineMap, opts = {}) {
-  if (waiting >= MAX_WAITING) return Promise.reject(Object.assign(new Error('Too many wine list PDFs are waiting'), { code: 'busy' }));
+async function generateWineListPdf(wineList, wineMap, opts = {}) {
+  refuseWhenPdfLineIsFull();
   waiting++;
   const render = rendering.then(() => {
     waiting--;
@@ -464,9 +469,9 @@ async function renderWineListPdf(wineList, wineMap, opts) {
   // so no heading is ever orphaned at the foot of a page. Heading heights
   // are measured with the font renderHeading uses plus its spacing; the
   // first entry gets the room of an entry with two lines, or its own height
-  // when the owner's texts make it taller.
+  // when the members' own texts make it taller.
   const FIRST_ENTRY_HEIGHT = 26;
-  /** A heading as printed. A field gives it any text its owner wrote, a section made by hand too. */
+  /** A heading as printed. A field gives it any text a member wrote, a section made by hand too. */
   const headingTitle = (section, continued) => {
     let title = String(section.title);
     if (continued) title += ` (${continuedLabel})`;
@@ -557,7 +562,7 @@ async function renderWineListPdf(wineList, wineMap, opts) {
       // The wine before the headings: renderHeading's spacing goes by the font
       // that was measured with last.
       let need = Math.max(FIRST_ENTRY_HEIGHT, firstWine ? entryLayout(doc, firstWine, entryStyle).height : 0);
-      // Its run-in "country — region" line. A list without texts of its owner
+      // Its run-in "country — region" line. A list without own texts
       // breaks its pages without counting that line, and keeps the pages it has.
       if (legacySubHeaders && ownTexts && !sections[last].isGlassSection) need += 20;
       for (let k = i; k <= last; k++) need += headingHeight(sections[k]);
@@ -670,7 +675,7 @@ function entryName(wine) {
 
 const ENTRY_INDENT = 20;
 const PRICE_COLUMN = 100;
-// The most lines the owner's texts take of one entry: before the name, a text
+// The most lines the own texts take of one entry: before the name, a text
 // of the longest length a field holds; under the wine, three such texts in
 // ordinary letters, for its fields and its note together. What is longer is cut
 // with "…", so that an entry always fits on a page of its own and 500 of them
@@ -723,7 +728,7 @@ function wrapLines(doc, text, width, maxLines) {
  * is. Both the page-break check and renderWineEntry use this one answer, so
  * what is measured is what is printed.
  *
- * An entry without texts of the owner's has fixed positions, made for a name of
+ * An entry without own texts has fixed positions, made for a name of
  * one line, unless the list shows notes or own fields (`measureEvery`): there a
  * long name keeps clear of its producer line and stays on one page, with a text
  * under it or without. Else every line is measured: `before` stands left of the name, or
@@ -882,6 +887,6 @@ function renderWineEntry(doc, wine, box, style) {
 }
 
 module.exports = {
-  generateWineListPdf, buildSections, resolveEntry, groupingLevels, priceWithSymbol,
+  generateWineListPdf, refuseWhenPdfLineIsFull, buildSections, resolveEntry, groupingLevels, priceWithSymbol,
   LEVEL_FIELDS, MAX_LEVELS, LAST_BOTTLE_LABEL, BOTTLE_COUNT_LABEL, bottleCountText,
 };

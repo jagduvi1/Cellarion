@@ -62,7 +62,7 @@ describe('WineListMenu', () => {
   });
 });
 
-describe('the owner’s own fields on a wine', () => {
+describe('own fields on a wine', () => {
   const nameOf = (container, i) => container.querySelectorAll('.wlm-wine-name')[i].textContent;
 
   test('stand in front of its name, and each on a line of its own under the producer line', () => {

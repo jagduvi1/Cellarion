@@ -1,29 +1,28 @@
 /**
- * The owner's own data fields in the wine list editor: which of them its
- * selects offer, and what a choice writes to the list. How the fields order,
- * group and print the wines is utils/wineListFields.
+ * The own data fields in the wine list editor, those of everyone who has access
+ * to the cellar: which of them its selects offer, and what a choice writes to
+ * the list. How the fields order, group and print the wines is
+ * utils/wineListFields.
  *
  * `ownKeys` is a Map from reference (`personal.<key id>`) to key; every
  * function that writes returns a new object.
  */
-import { getPersonalDataKeys } from '../api/personalData';
+import { getWineListOwnFields } from '../api/wineLists';
+import { apiJson } from './apiJson';
 import { fieldRef, isFieldRef, keyIdOf } from './wineListFields';
 
 // The server's caps (backend models/WineList): a list over one is refused as a whole.
 export const MAX_WINE_FIELDS = 3;
 export const MAX_ORDERED_HEADINGS = 200;
 
-/** The member's own fields as `ownKeys`, by name; null when they could not be read. */
-export async function loadOwnKeys(apiFetch) {
-  try {
-    const res = await getPersonalDataKeys(apiFetch);
-    if (!res.ok) return null;
-    const { keys } = await res.json();
-    return new Map((keys || []).map((key) => [fieldRef(key._id), key]));
-  } catch {
-    return null;
-  }
+/** The own fields the list can use, as `ownKeys`, by name. Throws when they cannot be read. */
+export async function loadOwnKeys(apiFetch, listId) {
+  const { keys } = await apiJson(getWineListOwnFields(apiFetch, listId));
+  return new Map(keys.map((key) => [fieldRef(key._id), key]));
 }
+
+/** What the editor calls a field: two members' fields can have one name, and then it says whose each is. */
+export const fieldLabel = (key) => (key.member ? `${key.name} (${key.member})` : key.name);
 
 /**
  * Does the list refer to an own field? Without `ownKeys` its selects cannot
