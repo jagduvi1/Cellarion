@@ -19,9 +19,9 @@
  *    authored by CURRENT members of that bottle's cellar are returned, so a
  *    departed member's wine-level entries stop being visible automatically,
  *    and nobody's wine-level data is ever browsable outside a shared bottle.
- *  - the one way out is the author's own choice: the owner of a wine list may
- *    put their own fields on it, for everyone who can open that list
- *    (services/wineListFieldValues reads nobody else's entries).
+ *  - the one way out is a wine list: whoever can edit a cellar may put the
+ *    fields of everyone who has access to it on a list of that cellar, for all
+ *    who can open the list (services/wineListFieldValues).
  */
 const PersonalDataKey = require('../models/PersonalDataKey');
 const PersonalDataEntry = require('../models/PersonalDataEntry');
@@ -34,6 +34,7 @@ const Cellar = require('../models/Cellar');
 const { isValidId } = require('../utils/validation');
 const { validateValue, validateKeyDefinition, TYPES } = require('../utils/personalDataTypes');
 const { fieldRef } = require('../utils/wineListFields');
+const { editableCellars } = require('../utils/cellarAccess');
 const { bumpDataVersion } = require('./dataVersion');
 
 // Caps — this is user-writable storage (GDPR data-minimisation + abuse bound).
@@ -633,19 +634,20 @@ async function updateKey(userId, keyId, { name, unit, enumOptions } = {}) {
 }
 
 /**
- * The member's wine lists that would silently lose a heading, their sort or a
- * line on every wine without the field `ref`, on a menu that may be public.
+ * The wine lists that would silently lose a heading, their sort or a line on
+ * every wine without the member's field `ref`, on a menu that may be public:
+ * those of every cellar the member can edit, whoever put the field there. In a
+ * cellar they may only view they could not take it off the list first.
  *
- * Only uses the member can see and take away count, or the key could never be
- * deleted: not the grouping stored on a list whose sections are made by hand
- * (the editor hides it and nothing renders it), and not a list whose cellar is
- * deleted or has another owner (it cannot be opened).
+ * Only a use that does something counts, or the key could never be deleted: not
+ * the grouping stored on a list whose sections are made by hand (the editor
+ * hides it and nothing renders it).
  */
 async function wineListsUsing(userId, ref) {
   const uses = (path) => ({ [path]: ref });
+  const cellars = await Cellar.distinct('_id', editableCellars(userId));
   return WineList.find({
-    user: userId,
-    cellar: { $in: await Cellar.distinct('_id', { user: userId, deletedAt: null }) },
+    cellar: { $in: cellars },
     $or: [
       uses('layout.wineFields.field'),
       {
@@ -654,6 +656,34 @@ async function wineListsUsing(userId, ref) {
       },
     ],
   }).select('name').lean();
+}
+
+/**
+ * Take a member's own words off the wine lists again: the order of the headings
+ * that one of these fields of theirs gave (models/WineList, headingOrder). On
+ * every list, or with `cellarId` on those of one cellar. The version goes up with
+ * it, so that a list open in an editor is not saved back over this.
+ *
+ * Called before the fields themselves go (deleteKey, and the erasure of an
+ * account in services/userData/accountAndCellar): without its field nothing says
+ * any more whose words they are, and a try that failed can be repeated.
+ */
+async function dropHeadingOrders(keyIds, cellarId) {
+  const field = { $in: keyIds.map(fieldRef) };
+  await WineList.updateMany(
+    { 'autoGrouping.headingOrder.field': field, ...(cellarId ? { cellar: cellarId } : {}) },
+    { $pull: { 'autoGrouping.headingOrder': { field } }, $inc: { __v: 1 } }
+  );
+}
+
+/**
+ * What a member who no longer has access to a cellar wrote goes off its wine
+ * lists: their fields show nothing there any more, and this is the one place on a
+ * list that keeps their words. Called once the membership is gone
+ * (routes/cellarMembers), or a save of theirs could put them back.
+ */
+async function dropWordsOfFormerMember(userId, cellarId) {
+  await dropHeadingOrders(await PersonalDataKey.distinct('_id', { user: userId }), cellarId);
 }
 
 /**
@@ -688,6 +718,7 @@ async function deleteKey(userId, keyId) {
     _id: String(key._id), name: key.name, type: key.type,
     unit: key.unit || undefined, enumOptions: key.enumOptions || undefined,
   };
+  await dropHeadingOrders([key._id]);
   await PersonalDataKey.deleteOne({ _id: key._id, user: userId });
   // Compensate the count→delete window: an entry written in between would
   // otherwise dangle without a key. Put the key back
@@ -716,6 +747,7 @@ module.exports = {
   listKeys,
   updateKey,
   deleteKey,
-  // exported for tests
+  dropHeadingOrders,
+  dropWordsOfFormerMember,
   cellarMemberIds,
 };

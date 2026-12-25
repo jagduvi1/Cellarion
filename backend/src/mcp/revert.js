@@ -375,22 +375,45 @@ async function revertLedgerRow(row, ctx, { ok, fail }) {
     return ok(envelope.summary, envelope.data);
   }
 
-  // Wine-list curation — entry add/pricing on the caller's own list. The list
-  // is re-loaded user-scoped; the entry is located by the wine+vintage+size
-  // key recorded in detail (entries have no _id).
+  // Wine-list curation — entry add/pricing, undone by the one who made it for as
+  // long as they can edit the list's cellar. The entry is located by the
+  // wine+vintage+size key recorded in detail (entries have no _id).
   if (row.action === 'winelist_add' || row.action === 'winelist_price') {
     const WineList = require('../models/WineList');
+    const { wineListAccess } = require('../services/wineListAccess');
     const d = row.detail || {};
-    const list = await WineList.findOne({ _id: d.listId, user: ctx.user.id });
+    const access = await wineListAccess(ctx.user.id, d.listId, 'editor');
+    // A list that was deleted is one thing, a list out of the user's reach another:
+    // that one still has the change, and the undo works again if access comes back.
+    if (!access?.allowed && await WineList.exists({ _id: d.listId })) {
+      return fail('conflict', 'The cellar of that wine list is not one you can edit now; nothing was changed.');
+    }
+    const list = access?.wineList ?? null;
 
     const matches = (e) => String(e.wine) === String(d.wineId)
       && (e.vintage || 'NV') === (d.vintage || 'NV')
       && (e.bottleSize || '750ml') === (d.bottleSize || '750ml');
-    const containers = list
-      ? [...(list.sections || []).map((s) => s.entries), list.autoGroupEntries || []]
-      : [];
+    // What the action answered then: where it wrote, and the prices it left.
+    const left = row.result?.data || {};
+    // A list keeps the wines of the way it is not grouped now, so the same wine
+    // can stand in both places. The one to undo is where the action wrote: a
+    // section (it has a title), or the wines the list groups by itself. Any
+    // section will do, for one can be renamed and a wine moved to another.
+    const wroteIn = left.section !== undefined ? left.section : d.section;
+    const containers = list ? [
+      ...(wroteIn !== null ? (list.sections || []).map((s) => s.entries) : []),
+      ...(wroteIn == null ? [list.autoGroupEntries || []] : []),
+    ] : [];
+    // Has the entry still the prices this action gave it? Several people can edit
+    // one list: what one of them saved since stays.
+    const pricedSince = (e) => (e.listPrice ?? null) !== (left.list_price ?? null)
+      || !!e.byGlass !== !!left.by_glass
+      || (!!e.byGlass && (e.glassPrice ?? null) !== (left.glass_price ?? null));
+    const MSG_PRICED_SINCE = 'The prices of that wine were changed on the list since; nothing was changed.';
 
     if (row.action === 'winelist_add') {
+      const line = containers.flatMap((entries) => entries.filter(matches))[0];
+      if (line && pricedSince(line)) return fail('conflict', MSG_PRICED_SINCE);
       // Missing list or entry → the added line is already gone; claiming the
       // row as reversed is the honest terminal state (same as attach_image).
       const claimed = await McpActionLog.findOneAndUpdate({ _id: row._id, reversed: false }, { $set: { reversed: true, idempotencyKey: null } });
@@ -409,6 +432,7 @@ async function revertLedgerRow(row, ctx, { ok, fail }) {
           throw err;
         }
       }
+      if (removed) logAudit(ctx.req, 'winelist.entry.update', { type: 'winelist', id: list._id, cellarId: list.cellar }, { wine: String(d.wineId), removed: true, via: 'undo' });
       const envelope = {
         summary: `Undid add to "${d.listName || 'wine list'}"${removed ? ' — entry removed' : ' — entry was already gone'}`,
         data: { undone: 'add_to_list', list_id: d.listId, entry_removed: removed },
@@ -424,6 +448,7 @@ async function revertLedgerRow(row, ctx, { ok, fail }) {
       entry = entries.find(matches) || entry;
     }
     if (!entry) return fail('conflict', 'That wine-list entry no longer exists; nothing was changed.');
+    if (pricedSince(entry)) return fail('conflict', MSG_PRICED_SINCE);
     const claimed = await McpActionLog.findOneAndUpdate({ _id: row._id, reversed: false }, { $set: { reversed: true, idempotencyKey: null } });
     if (!claimed) return fail('conflict', 'That action is already being undone by another request.');
     const prev = row.prev || {};
@@ -438,6 +463,7 @@ async function revertLedgerRow(row, ctx, { ok, fail }) {
       if (err?.name === 'VersionError') return fail('conflict', 'The list changed mid-undo — retry.');
       throw err;
     }
+    logAudit(ctx.req, 'winelist.entry.update', { type: 'winelist', id: list._id, cellarId: list.cellar }, { wine: String(d.wineId), via: 'undo' });
     const envelope = {
       summary: `Undid pricing change on "${d.listName || 'wine list'}" — previous prices restored`,
       data: { undone: 'update_list_pricing', list_id: d.listId, restored: prev },

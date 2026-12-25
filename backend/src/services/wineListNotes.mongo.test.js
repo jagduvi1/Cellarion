@@ -1,17 +1,16 @@
 /**
- * The owner's bottle notes on a wine list (layout.showNotes), from the stored
+ * The notes on a cellar's bottles on a wine list (layout.showNotes), from the stored
  * bottles to the answers of the real routes — on a REAL MongoDB.
  *
  * WHY THIS TEST EXISTS:
- * A published list is read without a sign-in: that only the notes on the list
- * owner's own active bottles in the list's cellar count is in the query, so only
- * a real query over the bottles of several people proves it. The same goes for a
- * list that shows no notes, for a cellar that was handed over, and for what the
- * notes cost.
+ * A published list is read without a sign-in: that only the notes on the active
+ * bottles in the list's cellar count is in the query, so only a real query over
+ * several cellars proves it. The same goes for a list that shows no notes, for a
+ * cellar that was handed over, and for what the notes cost.
  *
- * The bottles are written straight into the collection. The one here in the other
- * member's name is not what that member adds through the app: a bottle added to a
- * shared cellar is the cellar owner's (services/bottleOps.addBottle).
+ * The bottles are written straight into the collection. Some are in the other
+ * member's name, which no bottle added through the app is (it is the cellar
+ * owner's, services/bottleOps.addBottle): it makes no difference to a list.
  *
  * Which of several notes a line shows, and how much of it, is pinned in detail in
  * utils/wineListNote.test.js.
@@ -41,7 +40,7 @@ if (!URI) console.warn('services/wineListNotes.mongo.test.js skipped: set CONTRA
 
 const oid = () => new mongoose.Types.ObjectId();
 const [OWNER, MEMBER] = [oid(), oid()];
-const [HOME, OTHER_CELLAR, HANDED_OVER] = [oid(), oid(), oid()];
+const [HOME, OTHER_CELLAR, MEMBERS_CELLAR] = [oid(), oid(), oid()];
 const [ALDER, BIRCH, CEDAR] = [oid(), oid(), oid()];
 const day = (n) => new Date(Date.UTC(2020, 0, n));
 
@@ -65,14 +64,15 @@ describeWithMongo('bottle notes on a wine list (real MongoDB)', () => {
   const NOTES = {
     [lineId(ALDER, '2019')]: 'Lovely with lamb',
     [lineId(ALDER, '2019', '1.5L')]: 'For the big table',
+    [lineId(ALDER, '2020')]: 'The other member says',
     [lineId(BIRCH, 'NV')]: 'Opened last week',
     [lineId(CEDAR, '2016')]: CUT,
   };
-  // Never on any list of the owner's, whatever it shows.
-  const HIDDEN = ['The other member', 'Drunk already', 'Still on its way', 'In the other cellar', 'Only one of them', 'Opened long ago', 'Handed over'];
+  // Never on a list of HOME, whatever it shows.
+  const HIDDEN = ['Drunk already', 'Still on its way', 'In the other cellar', 'Only one of them', 'Opened long ago', 'Handed over'];
 
   let made = 0;
-  /** A published list of the owner's, straight into the collection; returns its id and share token. */
+  /** A published list of HOME, straight into the collection; returns its id and share token. */
   const newList = async (over = {}) => {
     const shareToken = `token-${++made}`;
     const { insertedId } = await WineList.collection.insertOne({
@@ -82,6 +82,7 @@ describeWithMongo('bottle notes on a wine list (real MongoDB)', () => {
     });
     return { id: String(insertedId), shareToken };
   };
+  const home = { _id: HOME, user: OWNER, members: [{ user: MEMBER, role: 'editor' }] };
   const showing = (over = {}) => ({ user: OWNER, cellar: HOME, structureMode: 'auto', autoGroupEntries: LINES, layout: { currency: 'EUR', showNotes: true }, ...over });
   const call = async (method, path, { as, body } = {}) => {
     const headers = { 'Content-Type': 'application/json' };
@@ -110,7 +111,7 @@ describeWithMongo('bottle notes on a wine list (real MongoDB)', () => {
     }
     return written.join(' ');
   };
-  const noNote = (text) => { for (const note of [...HIDDEN, 'Lovely', 'big table', 'Opened', 'Slow roast']) expect(text).not.toContain(note); };
+  const noNote = (text) => { for (const note of [...HIDDEN, 'Lovely', 'big table', 'The other member', 'Opened', 'Slow roast']) expect(text).not.toContain(note); };
 
   beforeAll(async () => {
     // The indexes the queries need are built below; the rest would be built in
@@ -132,8 +133,7 @@ describeWithMongo('bottle notes on a wine list (real MongoDB)', () => {
     await Cellar.collection.insertMany([
       { _id: HOME, name: 'Home', user: OWNER, members: [{ user: MEMBER, role: 'editor' }], deletedAt: null },
       { _id: OTHER_CELLAR, name: 'Second', user: OWNER, members: [], deletedAt: null },
-      // Was the owner's; the other member has it now, and the owner stayed on.
-      { _id: HANDED_OVER, name: 'Third', user: MEMBER, members: [{ user: OWNER, role: 'editor' }], deletedAt: null },
+      { _id: MEMBERS_CELLAR, name: 'Third', user: MEMBER, members: [{ user: OWNER, role: 'editor' }], deletedAt: null },
     ]);
     await WineDefinition.collection.insertMany([
       { _id: ALDER, name: 'Alder', producer: 'Fern Hill', type: 'red', normalizedKey: 'alder' },
@@ -142,19 +142,18 @@ describeWithMongo('bottle notes on a wine list (real MongoDB)', () => {
     ]);
     const { vintage: _none, ...noVintage } = bottle(BIRCH, 'NV', 'Opened last week', { createdAt: day(20) });
     await Bottle.collection.insertMany([
-      // Two of three bottles say the same, written differently; the third is newer.
+      // Three of five bottles say the same, written differently, one of them the other member's; the rest are newer.
       bottle(ALDER, '2019', 'Lovely with lamb'),
       bottle(ALDER, '2019', ' Lovely  with\r\nlamb '),
+      bottle(ALDER, '2019', 'Lovely with lamb', { user: MEMBER }),
       bottle(ALDER, '2019', 'Only one of them', { createdAt: day(28) }),
       bottle(ALDER, '2019'),
-      bottle(ALDER, '2019', 'The other member says', { user: MEMBER, createdAt: day(29) }),
-      bottle(ALDER, '2019', 'The other member says', { user: MEMBER, createdAt: day(29) }),
-      bottle(ALDER, '2019', 'The other member says', { user: MEMBER, createdAt: day(29) }),
+      bottle(ALDER, '2019', 'Only one of them, too', { user: MEMBER, createdAt: day(29) }),
       ...['drank', 'gifted', 'sold'].map((status) => bottle(ALDER, '2019', 'Drunk already', { status })),
       bottle(ALDER, '2019', 'Still on its way', { status: 'ordered' }),
       ...[1, 2, 3].map(() => bottle(ALDER, '2019', 'In the other cellar', { cellar: OTHER_CELLAR })),
       bottle(ALDER, '2019', 'For the big table', { bottleSize: '1.5L' }),
-      // The only note on this line is on a bottle of the other member's.
+      // The only note on this line is on a bottle in the other member's name.
       bottle(ALDER, '2020', undefined),
       bottle(ALDER, '2020', 'The other member says', { user: MEMBER }),
       // Nothing to print is no note.
@@ -167,8 +166,7 @@ describeWithMongo('bottle notes on a wine list (real MongoDB)', () => {
       // Sold out: the last bottle was drunk.
       bottle(CEDAR, '2015', 'Drunk already', { status: 'drank' }),
       bottle(CEDAR, '2016', LONG),
-      // The owner is a member of this cellar now, with a bottle of their own in it.
-      bottle(ALDER, '2019', 'Handed over', { cellar: HANDED_OVER }),
+      bottle(ALDER, '2019', 'Handed over', { cellar: MEMBERS_CELLAR }),
     ]);
 
     const app = express();
@@ -189,8 +187,8 @@ describeWithMongo('bottle notes on a wine list (real MongoDB)', () => {
   const notesOf = (wineMap) => Object.fromEntries([...wineMap].filter(([, info]) => 'note' in info).map(([key, info]) => [key, info.note]));
 
   describe('which note a line has', () => {
-    test('the one most of the owner\'s active bottles of it in this cellar have; a bottle of someone else\'s, a drunk, an ordered and another cellar\'s bottle never count', async () => {
-      const wineMap = await loadWineMap(showing());
+    test('the one most of its active bottles in this cellar have, whoever they name; a drunk, an ordered and another cellar\'s bottle never count', async () => {
+      const wineMap = await loadWineMap(showing(), home);
       expect(wineMap.size).toBe(LINES.length);
       expect(notesOf(wineMap)).toEqual(NOTES);
     });
@@ -203,7 +201,7 @@ describeWithMongo('bottle notes on a wine list (real MongoDB)', () => {
       await Bottle.collection.insertMany([bottle(wine, '2018', 'The higher', { _id: high }), bottle(wine, '2018', 'The lower', { _id: low })]);
       try {
         for (let i = 0; i < 5; i++) {
-          expect(notesOf(await loadWineMap(showing({ autoGroupEntries: [line(wine, '2018')] })))).toEqual({ [lineId(wine, '2018')]: 'The higher' });
+          expect(notesOf(await loadWineMap(showing({ autoGroupEntries: [line(wine, '2018')] }), home))).toEqual({ [lineId(wine, '2018')]: 'The higher' });
         }
       } finally {
         await Promise.all([Bottle.collection.deleteMany({ wineDefinition: wine }), WineDefinition.collection.deleteOne({ _id: wine })]);
@@ -218,37 +216,39 @@ describeWithMongo('bottle notes on a wine list (real MongoDB)', () => {
   });
 
   describe('what it costs', () => {
-    const EXTRA = ['bottles.find', 'cellars.findOne'];
+    const EXTRA = ['bottles.find'];
     const ops = (queries) => queries.map((q) => q.op).sort();
 
-    test('nothing for a list that does not show them; two queries for one that does, for 500 lines as for one', async () => {
+    test('nothing for a list that does not show them; one query for one that does, for 500 lines as for one', async () => {
       const many = Array.from({ length: 500 - LINES.length }, (_, i) => line(oid(), String(1900 + (i % 120))));
-      const without = ops(await queriesOf(() => loadWineMap(showing({ layout: { currency: 'EUR' } }))));
-      expect(ops(await queriesOf(() => loadWineMap(showing(), { notes: false })))).toEqual(without);
+      const without = ops(await queriesOf(() => loadWineMap(showing({ layout: { currency: 'EUR' } }), home)));
+      expect(ops(await queriesOf(() => loadWineMap(showing(), home, { notes: false })))).toEqual(without);
       for (const lines of [LINES.slice(0, 1), [...LINES, ...many]]) {
-        expect(ops(await queriesOf(() => loadWineMap(showing({ autoGroupEntries: lines }))))).toEqual([...without, ...EXTRA].sort());
+        expect(ops(await queriesOf(() => loadWineMap(showing({ autoGroupEntries: lines }), home)))).toEqual([...without, ...EXTRA].sort());
       }
     });
 
-    test('the notes are asked for by whose bottle it is, on the index of owner, cellar and wine', async () => {
+    test('the notes are asked for by cellar and status, on the index of the two', async () => {
       const readsNotes = ({ op, query }) => op === 'bottles.find' && 'notes' in query;
       const queries = [
-        ...(await queriesOf(() => loadWineMap(showing()))).filter(readsNotes),
+        ...(await queriesOf(() => loadWineMap(showing(), home))).filter(readsNotes),
         ...(await queriesOf(() => loadCellarWines(HOME, OWNER))).filter(readsNotes),
       ];
       expect(queries).toHaveLength(2);
       for (const { query } of queries) {
-        expect(query).toMatchObject({ user: OWNER, cellar: HOME, status: 'active' });
-        const plan = JSON.stringify(await Bottle.collection.find(query).explain());
-        expect(plan).toContain('"indexName":"user_1_cellar_1_wineDefinition_1"');
+        expect(query).toMatchObject({ cellar: HOME, status: 'active' });
+        expect(query).not.toHaveProperty('user');
+        const { winningPlan } = (await Bottle.collection.find(query).explain()).queryPlanner;
+        const plan = JSON.stringify(winningPlan);
+        expect(plan).toContain('IXSCAN');
         expect(plan).not.toContain('COLLSCAN');
       }
-    });
-
-    test('a cellar that is someone else\'s now is not read at all', async () => {
-      const queries = await queriesOf(() => loadWineMap(showing({ cellar: HANDED_OVER })));
-      expect(queries.length).toBeGreaterThan(0);
-      expect(queries.map((q) => q.op)).not.toContain('bottles.find');
+      // Enough of other cellars to matter: the planner takes the index of cellar and status.
+      const others = Array.from({ length: 2000 }, (_, i) => bottle([ALDER, BIRCH, CEDAR][i % 3], '2019', 'Not here', { cellar: oid(), user: oid(), status: i % 2 ? 'active' : 'drank' }));
+      await Bottle.collection.insertMany(others);
+      const plan = JSON.stringify((await Bottle.collection.find(queries[0].query).explain()).queryPlanner.winningPlan);
+      await Bottle.collection.deleteMany({ _id: { $in: others.map((b) => b._id) } });
+      expect(plan).toContain('"indexName":"cellar_1_status_1"');
     });
   });
 
@@ -263,7 +263,8 @@ describeWithMongo('bottle notes on a wine list (real MongoDB)', () => {
       expect(shown('Alder', '2019', '1.5L')).toEqual(['For the big table']);
       expect(shown('Birch', 'NV')).toEqual(['Opened last week']);
       expect(shown('Cedar', '2016')).toEqual([CUT]);
-      for (const without of [['Alder', '2020'], ['Alder', '2021'], ['Cedar', '2015']]) expect(shown(...without)).toBeUndefined();
+      expect(shown('Alder', '2020')).toEqual(['The other member says']);
+      for (const without of [['Alder', '2021'], ['Cedar', '2015']]) expect(shown(...without)).toBeUndefined();
 
       for (const hidden of HIDDEN) expect(text).not.toContain(hidden);
       expect(text).not.toMatch(/showNotes|"note"|"notes"/);
@@ -281,14 +282,12 @@ describeWithMongo('bottle notes on a wine list (real MongoDB)', () => {
       }
     });
 
-    test('once the cellar is someone else\'s the list shows no notes, the owner\'s own included', async () => {
-      const { id, shareToken } = await newList({ cellar: HANDED_OVER, layout: { currency: 'EUR', showNotes: true } });
-      const { status, body, text } = await call('GET', `/public/${shareToken}`);
+    test('a list shows the notes of its cellar\'s bottles, whoever has the cellar now and whoever the row names', async () => {
+      const { id, shareToken } = await newList({ cellar: MEMBERS_CELLAR, user: MEMBER, layout: { currency: 'EUR', showNotes: true } });
+      const { status, body } = await call('GET', `/public/${shareToken}`);
       expect(status).toBe(200);
-      expect(body.sections.flatMap((s) => s.wines)).toHaveLength(LINES.length);
-      noNote(text);
-      expect(text).not.toContain('fields');
-      noNote(await printed([`/public/${shareToken}/pdf`], [`/${id}/preview-pdf`, OWNER]));
+      expect(body.sections.flatMap((s) => s.wines).flatMap((w) => w.fieldsBelow || [])).toEqual(['Handed over']);
+      expect(await printed([`/public/${shareToken}/pdf`], [`/${id}/preview-pdf`, OWNER])).toContain('Handed over');
     });
 
     test('both PDFs, which work on the hydrated list, print the notes the web menu shows', async () => {
@@ -301,14 +300,14 @@ describeWithMongo('bottle notes on a wine list (real MongoDB)', () => {
     });
   });
 
-  describe("the owner's own endpoints", () => {
+  describe("the editor's endpoints", () => {
     const rowsWithNote = (rows) => Object.fromEntries(rows.filter((r) => 'note' in r).map((r) => [lineId(r.wine._id, r.vintage, r.bottleSize), r.note]));
 
     test('the picker rows and resolvedWines carry the notes, also of a list that does not show them: the preview may', async () => {
       const { status, body: picker, text } = await call('GET', `/cellar-wines?cellar=${HOME}`, { as: OWNER });
       expect(status).toBe(200);
       expect(rowsWithNote(picker)).toEqual(NOTES);
-      expect(Object.keys(picker.find((r) => r.vintage === '2020')).sort()).toEqual(['avgPrice', 'bottleSize', 'stock', 'vintage', 'wine']);
+      expect(Object.keys(picker.find((r) => r.vintage === '2021')).sort()).toEqual(['avgPrice', 'bottleSize', 'stock', 'vintage', 'wine']);
       for (const hidden of HIDDEN) expect(text).not.toContain(hidden);
 
       for (const layout of [{ currency: 'EUR' }, { currency: 'EUR', showNotes: true }]) {
@@ -349,7 +348,7 @@ describeWithMongo('bottle notes on a wine list (real MongoDB)', () => {
   test("the owner's account export says which of their lists show notes", async () => {
     await WineList.deleteMany({});
     await newList({ layout: { currency: 'EUR', showNotes: true } });
-    const exported = await REGISTRY.find((e) => e.model === WineList).exportFragment({ userId: OWNER, truncated: {} });
+    const exported = await REGISTRY.find((e) => e.model === WineList).exportFragment({ userId: OWNER, cellarIds: [HOME], truncated: {} });
     expect(exported.wineLists.map((l) => l.layout.showNotes)).toEqual([true]);
   });
 });

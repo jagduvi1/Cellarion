@@ -36,6 +36,7 @@ jest.mock('../models/AuditLog', () => ({}));
 jest.mock('../models/PendingShare', () => ({ findOne: jest.fn(), countDocuments: jest.fn(), create: jest.fn() }));
 jest.mock('../models/ClimateDevice', () => ({ updateMany: jest.fn() }));
 jest.mock('../services/lightControllerOps', () => ({ detachFromCellar: jest.fn() }));
+jest.mock('../services/personalData', () => ({ dropWordsOfFormerMember: jest.fn() }));
 jest.mock('../models/WineRequest', () => ({}));
 jest.mock('../models/Country', () => ({}));
 jest.mock('../models/Region', () => ({}));

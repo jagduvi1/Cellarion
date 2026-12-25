@@ -1,17 +1,20 @@
 /**
- * What the owner sees when a save does not go through: the reason the
- * server gave, never a generic "check your connection" for a save the
- * server refused.
+ * What the member sees when a save does not go through: why, never a generic
+ * "check your connection" for a save the server refused.
  *
- *   - the server answered with a reason → that reason, under the header
- *   - the server answered without one → "Failed to save", no banner
- *   - the request never got through → "check your connection", no banner
+ *   - the server refused it → its reason, wherever on the page they are
+ *   - the server could not answer → that, in the same place
+ *   - the request never got through → "check your connection", no notice
+ *
+ * A save the server refuses because the list or the member's access to it
+ * changed is WineListEditor.shared.test.js.
  */
 import { render, screen, fireEvent, act } from '@testing-library/react';
 
 vi.mock('../api/wineLists', () => ({
   getWineList: vi.fn(),
   getCellarWines: vi.fn(),
+  getWineListOwnFields: vi.fn(async () => ({ ok: true, json: async () => ({ keys: [] }) })),
   updateWineList: vi.fn(),
   publishWineList: vi.fn(),
   unpublishWineList: vi.fn(),
@@ -40,13 +43,14 @@ const WineListEditor = (await import('./WineListEditor')).default;
 
 const res = (body, ok = true, status = 200) => ({ ok, status, json: async () => body });
 const LIST = {
-  _id: 'l1', name: 'Stock', structureMode: 'auto', language: 'en',
+  _id: 'l1', __v: 0, userRole: 'owner', name: 'Stock', structureMode: 'auto', language: 'en',
   autoGrouping: { groupBy: 'type', withinGroup: 'name' },
   autoGroupEntries: [], sections: [], branding: {}, layout: {},
 };
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubGlobal('alert', vi.fn()); // the last try, on leaving, says when it fails too
   api.getWineList.mockResolvedValue(res({ ...LIST, resolvedWines: [] }));
   api.getCellarWines.mockResolvedValue(res([]));
 });
@@ -69,13 +73,13 @@ describe('WineListEditor save failures', () => {
     expect(screen.queryByText(/check your connection/)).not.toBeInTheDocument();
   });
 
-  test('a server answer without a reason is still not a connection problem', async () => {
+  test('a server that could not answer is still not a connection problem', async () => {
     api.updateWineList.mockResolvedValue(res({}, false, 500));
 
     await editTitleAndSave();
 
     expect(await screen.findByText('Failed to save')).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Not saved: Cellarion could not answer just now. Try again in a moment.');
   });
 
   test('a request that never got through is the connection message, and a later success clears everything', async () => {

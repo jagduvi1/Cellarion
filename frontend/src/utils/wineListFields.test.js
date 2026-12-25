@@ -1,5 +1,5 @@
 /**
- * The list owner's own data fields in the editor's preview: the headings, the
+ * The members' own data fields in the editor's preview: the headings, the
  * sort and the texts on each wine (utils/wineListFields through
  * utils/wineListSections).
  *
@@ -61,7 +61,7 @@ test('a date is the day that was entered, also west of Greenwich', async () => {
 const entries = fixture.lines.map((l) => ({ wine: l.wine._id, vintage: l.vintage, bottleSize: l.bottleSize }));
 const listOf = (autoGrouping, over = {}) => ({ structureMode: 'auto', language: 'en', autoGrouping, autoGroupEntries: entries, layout: {}, ...over });
 
-describe('a list without the owner’s keys', () => {
+describe('a list without the members’ keys', () => {
   test('leaves an own field out of the levels, the sort and the wines', () => {
     const list = listOf({ levels: [ref('Shelf')], withinGroup: ref('Bin') }, { layout: { wineFields: [{ field: ref('ABV'), place: 'below' }] } });
     expect(groupingLevels(list.autoGrouping)).toEqual(['type']);

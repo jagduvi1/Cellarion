@@ -2,11 +2,13 @@
 // list_wine_lists / get_wine_list [read] + add_to_list / update_list_pricing
 // [write].
 //
-// Wine lists are USER-OWNED documents (routes/wineLists.js is requireAuth
-// only, no somm role) — so these are scope-gated personal tools, not
-// role-gated like somm.js. Layout/branding/publishing stay in the app; the
-// MCP slice is the curation workflow: "what's on my list?", "add the 2019
-// Barolo at 95", "make the Riesling by-glass at 14".
+// A wine list belongs to its cellar: everyone the cellar is shared with can
+// read it, its owner and editors can change it (services/wineListAccess, the
+// rule of routes/wineLists.js too). No somm role is asked, so these are
+// scope-gated personal tools, not role-gated like somm.js.
+// Layout/branding/publishing stay in the app; the MCP slice is the curation
+// workflow: "what's on my list?", "add the 2019 Barolo at 95", "make the
+// Riesling by-glass at 14".
 //
 // An entry lives in ONE of two containers depending on structureMode:
 // custom → sections[].entries, auto → autoGroupEntries (the UI keeps the
@@ -18,18 +20,29 @@ const WineList = require('../../models/WineList');
 const WineDefinition = require('../../models/WineDefinition');
 const { registerTool } = require('../registry');
 const { logAudit } = require('../../services/audit');
-const { ok, fail, objectId, pageParams, wineSummary } = require('../toolUtil');
+const { ok, fail, objectId, pageParams, wineSummary, accessibleCellars, writtenByOthers } = require('../toolUtil');
 const { logAction, replay } = require('../actionLedger');
 // Single source for the glass-price rule — identical to the web
 // editor's, and floored at one step so a cheap wine never suggests 0.
 const { suggestGlassPrice } = require('../../utils/glassPrice');
+const { getCellarRole } = require('../../utils/cellarAccess');
+const { wineListAccess } = require('../../services/wineListAccess');
 // get_wine_list reads the SAME rendered structure the app and the PDF use —
 // nested auto-mode headings and live per-entry stock, so a client sees the
 // grouping of the menu it is reading.
-const { loadWineMap, entryKey, ownerWineFilter } = require('../../services/wineListData');
+const { loadWineMap, entryKey, addableWineFilter } = require('../../services/wineListData');
 const { buildSections, groupingLevels } = require('../../services/wineListPdf');
-const { loadOwnFields } = require('../../services/wineListFieldValues');
+const { loadOwnFields, withMemberNames } = require('../../services/wineListFieldValues');
 const { isFieldRef, keyIdOf, valuesText } = require('../../utils/wineListFields');
+
+// A list that is not there and one the user has no access to read alike. Where a
+// tool changes the list, so does one they may only look at, as on the rack tools.
+const MSG_LIST_NOT_FOUND = 'No such wine list. Use list_wine_lists for valid ids.';
+const MSG_LIST_NOT_EDITABLE = 'No such wine list, or the user may only look at it. list_wine_lists gives valid ids, with can_edit.';
+
+// Both reading tools always name their texts in written_by_others: nothing says
+// who wrote one, and somebody who did may have left the cellar since, so an
+// unshared cellar is no sign that the user wrote them all.
 
 // The active entry container for writes; [{ section, entries }] for reads.
 function activeContainers(list) {
@@ -45,10 +58,11 @@ function countEntries(list) {
     : (list.autoGroupEntries || []).length;
 }
 
-// The grouping of an auto-mode list, as stored: one of the user's own fields
-// reads `personal.<key id>` and own_fields says what it is called, null when the
-// menu leaves it out (the field is gone, or the cellar has another owner).
-function groupingOut(grouping, keys) {
+// The grouping of an auto-mode list, as stored: an own field reads
+// `personal.<key id>` and own_fields says what it is called (`nameOf`, reference
+// → name), null when the menu leaves it out (the field is gone, or its owner has
+// no access to the cellar any more).
+function groupingOut(grouping, nameOf) {
   const levels = grouping.levels?.length ? grouping.levels : groupingLevels(grouping);
   const within = grouping.withinGroup || 'country-region-name';
   const refs = [...new Set([...levels, within].filter(isFieldRef))];
@@ -56,7 +70,7 @@ function groupingOut(grouping, keys) {
     levels,
     collapse_single_group: grouping.collapseSingle !== false,
     within_group: within,
-    ...(refs.length ? { own_fields: Object.fromEntries(refs.map((ref) => [ref, keys.get(ref)?.name ?? null])) } : {}),
+    ...(refs.length ? { own_fields: Object.fromEntries(refs.map((ref) => [ref, nameOf.get(ref) ?? null])) } : {}),
   };
 }
 
@@ -93,11 +107,12 @@ function findEntries(list, wineId, { vintage, bottleSize } = {}) {
 
 registerTool({
   name: 'list_wine_lists',
-  title: 'List my wine lists',
+  title: 'List the wine lists of the user\'s cellars',
   description:
-    'Lists the caller\'s wine lists (restaurant/menu lists built from cellar stock): name, cellar, entry count, ' +
-    'published state, currency. Newest-updated first. Use the returned list_id with get_wine_list, add_to_list ' +
-    'and update_list_pricing.',
+    'Lists the wine lists (restaurant/menu lists built from cellar stock) of every cellar the user has access to, ' +
+    'shared ones included: name, cellar, entry count, published state, currency, and can_edit (false in a cellar the ' +
+    'user may only view). Newest-updated first. Use the returned list_id with get_wine_list, and with add_to_list ' +
+    'and update_list_pricing where can_edit is true.',
   scope: 'read',
   annotations: { readOnlyHint: true, openWorldHint: false },
   inputSchema: {
@@ -106,9 +121,11 @@ registerTool({
   },
   handler: async (args, ctx) => {
     const { limit, offset } = pageParams(args, 20, 50);
+    const cellars = new Map((await accessibleCellars(ctx.user.id)).map((c) => [String(c._id), c]));
+    const filter = { cellar: { $in: [...cellars.keys()] } };
     const [total, lists] = await Promise.all([
-      WineList.countDocuments({ user: ctx.user.id }),
-      WineList.find({ user: ctx.user.id })
+      WineList.countDocuments(filter),
+      WineList.find(filter)
         .sort({ updatedAt: -1 }).skip(offset).limit(limit)
         .select('name cellar structureMode sections autoGroupEntries isPublished layout.currency updatedAt')
         .lean(),
@@ -117,13 +134,16 @@ registerTool({
       list_id: l._id,
       name: l.name,
       cellar_id: l.cellar,
+      cellar_name: cellars.get(String(l.cellar)).name,
+      can_edit: getCellarRole(cellars.get(String(l.cellar)), ctx.user.id) !== 'viewer',
       structure_mode: l.structureMode,
       entry_count: countEntries(l),
       is_published: !!l.isPublished,
       currency: l.layout?.currency || 'USD',
       updated_at: l.updatedAt,
     }));
-    return ok(`${total} wine list(s)${data.length ? ` (showing ${data.length})` : ''}`, data, { page: { limit, offset, total } });
+    return ok(`${total} wine list(s)${data.length ? ` (showing ${data.length})` : ''}`, data,
+      { page: { limit, offset, total }, ...(data.length ? writtenByOthers('name', 'cellar_name') : {}) });
   },
 });
 
@@ -135,24 +155,30 @@ registerTool({
     'and last_bottle) grouped exactly as the menu renders them — custom-mode sections by title, auto-mode ' +
     'headings by their path (e.g. "Red Wines › Italy › Piedmont", from the list\'s grouping levels) — plus the ' +
     'grouping, the glass-pricing rule, currency and whether prices are hidden on the shared menu. A list that uses ' +
-    'the user\'s own data fields has their values per entry in own_fields, one that shows the user\'s bottle notes ' +
-    '(show_notes) the note under each wine in note. Publishing, ' +
+    'own data fields (of anyone with access to the cellar) has their values per entry in own_fields, one that shows ' +
+    'the notes on the bottles (show_notes) the note under each wine in note. Publishing, ' +
     'share links, branding, grouping and PDF layout are managed in the app, not over MCP.',
   scope: 'read',
   annotations: { readOnlyHint: true, openWorldHint: false },
   inputSchema: { list_id: objectId.describe('From list_wine_lists') },
   handler: async (args, ctx) => {
-    const list = await WineList.findOne({ _id: args.list_id, user: ctx.user.id }).lean();
-    if (!list) return fail('not_found', 'No such wine list. Use list_wine_lists for valid ids.');
+    const access = await wineListAccess(ctx.user.id, args.list_id);
+    if (!access) return fail('not_found', MSG_LIST_NOT_FOUND);
+    const { cellar } = access;
+    const list = access.wineList.toObject();
 
     // Wine names and stock come from the list's cellar, keyed like the
     // renderer; an entry whose wine is gone keeps its bare wine_id.
-    const [wineMap, ownFields] = await Promise.all([loadWineMap(list), loadOwnFields(list)]);
+    const [wineMap, ownFields] = await Promise.all([loadWineMap(list, cellar), loadOwnFields(list, cellar)]);
     const lang = list.language || 'en';
+    // Reference → what the field is called, with whose it is only where two members' fields have one name.
+    const refs = [...ownFields.keys.keys()];
+    const nameOf = new Map((await withMemberNames([...ownFields.keys.values()]))
+      .map((k, i) => [refs[i], k.member ? `${k.name} (${k.member})` : k.name]));
     // { "<field name>": the value(s) as the menu prints them }, for the fields the list uses.
     const ownFieldsOf = (key) => {
       const values = ownFields.values.get(key);
-      const texts = [...ownFields.keys].map(([ref, k]) => [k.name, valuesText(k, values?.[keyIdOf(ref)], lang)]).filter(([, text]) => text);
+      const texts = [...ownFields.keys].map(([ref, k]) => [nameOf.get(ref), valuesText(k, values?.[keyIdOf(ref)], lang)]).filter(([, text]) => text);
       return texts.length ? { own_fields: Object.fromEntries(texts) } : {};
     };
     const liveEntry = (e) => {
@@ -205,13 +231,15 @@ registerTool({
       }
       const unresolved = (list.autoGroupEntries || []).filter((e) => !seen.has(entryKey(e)));
       if (unresolved.length) groups.push({ section: null, entries: unresolved.map(liveEntry) });
-      grouping = groupingOut(list.autoGrouping || {}, ownFields.keys);
+      grouping = groupingOut(list.autoGrouping || {}, nameOf);
     }
 
     const data = {
       list_id: list._id,
       name: list.name,
       cellar_id: list.cellar,
+      cellar_name: cellar.name,
+      can_edit: access.role !== 'viewer',
       structure_mode: list.structureMode,
       grouping,
       is_published: !!list.isPublished,
@@ -227,7 +255,8 @@ registerTool({
       },
       sections: groups,
     };
-    return ok(`"${list.name}" — ${countEntries(list)} entries in ${groups.length} group(s)`, data);
+    return ok(`"${list.name}" — ${countEntries(list)} entries in ${groups.length} group(s)`, data,
+      writtenByOthers('name', 'cellar_name', 'sections.section', 'sections.entries.own_fields', 'sections.entries.note'));
   },
 });
 
@@ -235,7 +264,8 @@ registerTool({
   name: 'add_to_list',
   title: 'Add a wine to a wine list',
   description:
-    'Adds one wine (by wine_id from search_bottles/search_registry results) to a wine list at a bottle price. In a ' +
+    'Adds one wine (by wine_id from search_bottles/search_registry results) to a wine list the user can edit, at a ' +
+    'bottle price. In a ' +
     'custom-structured list, name the section (created if new; omit it when the list has exactly one). by_glass with ' +
     'no glass_price derives the suggested glass price from the list\'s pricing rule. Duplicate wine+vintage+size on ' +
     'the list → use update_list_pricing instead. Reversible via undo_last. Pass an idempotency_key when retrying.',
@@ -256,16 +286,17 @@ registerTool({
     const replayed = await replay(ctx, args.idempotency_key, 'add_to_list');
     if (replayed) return replayed;
 
-    const [list, wine] = await Promise.all([
-      WineList.findOne({ _id: args.list_id, user: ctx.user.id }),
-      // The same rule the renderer applies (services/wineListData): every
-      // published wine, plus the caller's OWN pending-identity rows — created
-      // by them or held in a cellar of theirs. A stranger's hidden row reads
-      // as not_found, so what can be added is exactly what will render.
-      ownerWineFilter(ctx.user.id, [args.wine_id])
+    const [access, wine] = await Promise.all([
+      wineListAccess(ctx.user.id, args.list_id, 'editor'),
+      // The rule of the app's editor (services/wineListData): every published
+      // wine, plus the caller's OWN pending-identity rows — created by them or
+      // held in a cellar they can edit. A stranger's hidden row, and another
+      // member's private draft, read as not_found.
+      addableWineFilter(ctx.user.id, [args.wine_id])
         .then((filter) => WineDefinition.findOne(filter).select('+sweetnessStyle').populate(['country', 'region', { path: 'labelSweetness', select: 'name band scale regulated -_id' }, { path: 'sweetnessStyle.term', select: 'name band scale regulated' }])),
     ]);
-    if (!list) return fail('not_found', 'No such wine list. Use list_wine_lists for valid ids.');
+    if (!access?.allowed) return fail('not_found', MSG_LIST_NOT_EDITABLE);
+    const list = access.wineList;
     if (!wine) return fail('not_found', 'No such registry wine. Find the wine_id via search_registry or a bottle\'s wine.');
 
     // Trim to match the schema (trim: true) BEFORE we save and record the
@@ -365,7 +396,8 @@ registerTool({
   name: 'update_list_pricing',
   title: 'Update a wine-list entry\'s pricing',
   description:
-    'Changes the bottle price and/or by-glass availability+price of one existing wine-list entry. Identify the entry ' +
+    'Changes the bottle price and/or by-glass availability+price of one existing entry on a wine list the user can ' +
+    'edit. Identify the entry ' +
     'by list_id + wine_id (add vintage / bottle_size only if the wine appears more than once). Setting by_glass ' +
     'without glass_price derives the suggested glass price from the list\'s rule; glass_price null clears the manual ' +
     'override. Reversible via undo_last.',
@@ -388,8 +420,9 @@ registerTool({
     const replayed = await replay(ctx, args.idempotency_key, 'update_list_pricing');
     if (replayed) return replayed;
 
-    const list = await WineList.findOne({ _id: args.list_id, user: ctx.user.id });
-    if (!list) return fail('not_found', 'No such wine list. Use list_wine_lists for valid ids.');
+    const access = await wineListAccess(ctx.user.id, args.list_id, 'editor');
+    if (!access?.allowed) return fail('not_found', MSG_LIST_NOT_EDITABLE);
+    const list = access.wineList;
 
     const hits = findEntries(list, args.wine_id, {
       ...(args.vintage !== undefined ? { vintage: args.vintage.trim() } : {}),

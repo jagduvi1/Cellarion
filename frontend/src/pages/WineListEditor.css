@@ -4,6 +4,11 @@
   padding: 1.5rem 1rem;
 }
 
+/* Room to scroll the end of the page clear of the notice that floats over it. */
+.wle-page:has(> .action-notice) {
+  padding-bottom: 11rem;
+}
+
 .wle-header {
   margin-bottom: 1rem;
 }

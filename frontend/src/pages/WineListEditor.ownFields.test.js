@@ -1,6 +1,6 @@
 /**
- * The owner's own data fields in the wine list editor: offered as headings and
- * sort under "Your fields", the order of the headings, the block on the Layout
+ * The members' own data fields in the wine list editor: offered as headings and
+ * sort under "Own fields", the order of the headings, the block on the Layout
  * tab, what the preview shows of it, and what is saved. The wines and fields
  * are those of the fixture both renderers are held to.
  */
@@ -11,6 +11,7 @@ import fixture from '../../../backend/src/services/wineListSections.fixture.json
 vi.mock('../api/wineLists', () => ({
   getWineList: vi.fn(),
   getCellarWines: vi.fn(),
+  getWineListOwnFields: vi.fn(),
   updateWineList: vi.fn(async () => ({ ok: true, json: async () => ({}) })),
   publishWineList: vi.fn(),
   unpublishWineList: vi.fn(),
@@ -18,7 +19,6 @@ vi.mock('../api/wineLists', () => ({
   getWineListStats: vi.fn(),
   previewWineListPdf: vi.fn(),
 }));
-vi.mock('../api/personalData', () => ({ getPersonalDataKeys: vi.fn() }));
 const { authState } = vi.hoisted(() => ({ authState: { apiFetch: vi.fn(), user: { _id: 'me' } } }));
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => authState }));
 vi.mock('react-router-dom', () => ({
@@ -27,7 +27,6 @@ vi.mock('react-router-dom', () => ({
 }));
 
 const api = await import('../api/wineLists');
-const { getPersonalDataKeys } = await import('../api/personalData');
 const WineListEditor = (await import('./WineListEditor')).default;
 
 const res = (body, ok = true) => ({ ok, status: ok ? 200 : 500, json: async () => body });
@@ -39,7 +38,7 @@ const soldOut = fixture.lines.filter((l) => l.stock === 0)
   .map((l) => ({ ...l, key: `${l.wine._id}|${l.vintage}|${l.bottleSize}` }));
 
 const listOf = ({ autoGrouping, ...over } = {}) => ({
-  _id: 'l1', name: 'Spring menu', structureMode: 'auto', language: 'en',
+  _id: 'l1', __v: 0, userRole: 'owner', name: 'Spring menu', structureMode: 'auto', language: 'en',
   autoGrouping: { groupBy: 'type', levels: [], withinGroup: 'name', collapseSingle: true, headingOrder: [], ...autoGrouping },
   autoGroupEntries: fixture.lines.map((l, i) => ({ wine: l.wine._id, vintage: l.vintage, bottleSize: l.bottleSize, listPrice: 40, sortOrder: i })),
   sections: [], branding: {}, layout: { wineFields: [] },
@@ -49,18 +48,18 @@ const listOf = ({ autoGrouping, ...over } = {}) => ({
 async function open(list = listOf(), { keys = res({ keys: KEYS }), wines = inCellar, resolvedWines = soldOut } = {}) {
   api.getWineList.mockResolvedValue(res({ ...list, resolvedWines }));
   api.getCellarWines.mockResolvedValue(res(wines));
-  getPersonalDataKeys.mockResolvedValue(keys);
+  api.getWineListOwnFields.mockResolvedValue(keys);
   const view = render(<WineListEditor />);
   await screen.findByRole('button', { name: 'Layout' });
   return view;
 }
 const tab = (name) => act(async () => { fireEvent.click(screen.getByRole('button', { name })); });
 const pick = (control, value) => fireEvent.change(control, { target: { value } });
-/** The options of a select under "Your fields"; null when it has no such group. */
+/** The options of a select under "Own fields"; null when it has no such group. */
 const ownOptions = (select) => {
   const group = select.querySelector('optgroup');
   if (!group) return null;
-  expect(group).toHaveAttribute('label', 'Your fields');
+  expect(group).toHaveAttribute('label', 'Own fields');
   return [...group.children].map((o) => o.textContent);
 };
 const headingsOf = (name) => {
@@ -78,7 +77,7 @@ const saved = async () => {
 
 beforeEach(() => { vi.clearAllMocks(); });
 
-describe('a member without own fields', () => {
+describe('a cellar whose members have no own fields', () => {
   test.each([
     ['has none', res({ keys: [] })],
     ['has one, but no wine of this cellar has a value for it', res({ keys: [SPARE] })],
@@ -90,7 +89,7 @@ describe('a member without own fields', () => {
     expect(container.querySelector('optgroup')).toBeNull();
     expect(screen.queryByText(/Order of the headings|shown to everyone/)).not.toBeInTheDocument();
     await tab('Layout');
-    expect(screen.queryByText('Your fields on each wine')).not.toBeInTheDocument();
+    expect(screen.queryByText('Own fields on each wine')).not.toBeInTheDocument();
     expect(container.querySelector('optgroup')).toBeNull();
   });
 });
@@ -127,7 +126,7 @@ describe('grouping and sorting by an own field', () => {
   test('moving a heading writes the whole order, the preview follows, and A–Z clears it', async () => {
     await open(listOf({ autoGrouping: { levels: [ref('Style')] } }));
     expect(headingsOf('Style')).toEqual(['Crisp (2 wines)', 'Round (1 wine)', 'Bold (1 wine)', 'Other (3 wines)']);
-    const reset = () => screen.getByRole('button', { name: 'Order of its choices: undo your own order of Style' });
+    const reset = () => screen.getByRole('button', { name: 'Order of its choices: undo the order made here for Style' });
     expect(reset()).toHaveTextContent('Order of its choices');
     expect(isOff(reset())).toBe(true);
     expect(isOff(screen.getByRole('button', { name: 'Move up: Crisp' }))).toBe(true);
@@ -165,7 +164,7 @@ describe('grouping and sorting by an own field', () => {
     fireEvent.click(up);
     expect(headingsOf('Style')).toEqual(['Round (1 wine)', 'Crisp (2 wines)', 'Bold (1 wine)', 'Other (3 wines)']);
 
-    const reset = press(group.getByRole('button', { name: /undo your own order/ }));
+    const reset = press(group.getByRole('button', { name: /undo the order made here/ }));
     expect(isOff(reset)).toBe(true);
     expect(reset).toHaveFocus();
     expect(group.getByRole('status')).toBeEmptyDOMElement();
@@ -208,14 +207,14 @@ describe('grouping and sorting by an own field', () => {
   });
 });
 
-describe('your fields on each wine', () => {
+describe('own fields on each wine', () => {
   const row = (n) => screen.getByRole('group', { name: `Field ${n}` });
   const field = (n) => screen.getByRole('combobox', { name: `Field ${n}` });
 
   test('rows are added one by one, up to three, each with its place, and are saved', async () => {
     await open();
     await tab('Layout');
-    expect(screen.getByText('Your fields on each wine')).toBeInTheDocument();
+    expect(screen.getByText('Own fields on each wine')).toBeInTheDocument();
     expect(screen.getByText('The fields you choose here are shown to everyone who opens the list.')).toBeInTheDocument();
     expect(within(row(1)).queryByLabelText('Place')).not.toBeInTheDocument();
 
@@ -256,7 +255,7 @@ describe('your fields on each wine', () => {
     await tab('Layout');
     expect(field(1)).toHaveValue(ref('Spare'));
     pick(field(1), '');
-    expect(screen.queryByText('Your fields on each wine')).not.toBeInTheDocument();
+    expect(screen.queryByText('Own fields on each wine')).not.toBeInTheDocument();
     expect((await saved()).layout.wineFields).toEqual([]);
   });
 });
@@ -265,31 +264,31 @@ describe('when the fields could not be read', () => {
   const load = (list) => {
     api.getWineList.mockResolvedValue(res({ ...list, resolvedWines: soldOut }));
     api.getCellarWines.mockResolvedValue(res(inCellar));
-    getPersonalDataKeys.mockReset().mockRejectedValueOnce(new Error('offline'));
+    api.getWineListOwnFields.mockReset().mockRejectedValueOnce(new Error('offline'));
     return () => render(<WineListEditor />);
   };
 
   test('a list that uses them asks once more, and opens when that works', async () => {
     const show = load(listOf({ autoGrouping: { levels: [ref('Shelf')] } }));
-    getPersonalDataKeys.mockResolvedValue(res({ keys: KEYS }));
+    api.getWineListOwnFields.mockResolvedValue(res({ keys: KEYS }));
     show();
     expect(await screen.findByLabelText('Group by')).toHaveValue(ref('Shelf'));
-    expect(getPersonalDataKeys).toHaveBeenCalledTimes(2);
+    expect(api.getWineListOwnFields).toHaveBeenCalledTimes(2);
   });
 
   test('it does not open without them: a change of its grouping would be saved without them', async () => {
     const show = load(listOf({ autoGrouping: { levels: [ref('Shelf')] } }));
-    getPersonalDataKeys.mockRejectedValue(new Error('offline'));
+    api.getWineListOwnFields.mockRejectedValue(new Error('offline'));
     show();
-    expect(await screen.findByText('Failed to load wine list.')).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load wine list.');
     expect(screen.queryByLabelText('Group by')).not.toBeInTheDocument();
-    expect(getPersonalDataKeys).toHaveBeenCalledTimes(2);
+    expect(api.getWineListOwnFields).toHaveBeenCalledTimes(2);
   });
 
   test('a list that uses none opens and does not ask again', async () => {
     load(listOf())();
     expect(await screen.findByLabelText('Group by')).toHaveValue('type');
-    expect(getPersonalDataKeys).toHaveBeenCalledTimes(1);
+    expect(api.getWineListOwnFields).toHaveBeenCalledTimes(1);
   });
 });
 

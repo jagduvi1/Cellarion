@@ -1,11 +1,12 @@
 /**
- * The list owner's own data fields on a wine list, from the stored entries to
+ * The members' own data fields on a wine list, from the stored entries to
  * the answers of the real routes — on a REAL MongoDB.
  *
  * WHY THIS TEST EXISTS:
- * A published list is read without a sign-in, and a cellar can be shared: the
- * rule that only the list owner's entries under the list owner's keys count is
- * in the queries, so only real queries over rows of several members prove it.
+ * A published list is read without a sign-in. The rule that the fields of
+ * everyone who has access to its cellar count, of each only what they wrote
+ * under their own keys, and of nobody else anything, is in the queries, so only
+ * real queries over rows of several people prove it.
  * The same goes for which level wins (bottle, vintage, wine), for what the
  * public answer leaves out, and for the number of queries a list costs.
  *
@@ -33,14 +34,14 @@ const describeWithMongo = URI ? describe : describe.skip;
 if (!URI) console.warn('services/wineListFieldValues.mongo.test.js skipped: set CONTRACT_MONGO_URI to run it');
 
 const oid = () => new mongoose.Types.ObjectId();
-const [OWNER, MEMBER] = [oid(), oid()];
-const [HOME, OTHER_CELLAR, HANDED_OVER, DELETED] = [oid(), oid(), oid(), oid()];
-const [ALDER, BIRCH, CEDAR] = [oid(), oid(), oid()];
-const K = { section: oid(), bin: oid(), abv: oid(), paidTo: oid(), membersSection: oid() };
+const [OWNER, MEMBER, STRANGER] = [oid(), oid(), oid()];
+const [HOME, OTHER_CELLAR, MEMBERS_CELLAR, DELETED, STRANGERS_CELLAR] = [oid(), oid(), oid(), oid(), oid()];
+const [ALDER, BIRCH, CEDAR, DOGWOOD] = [oid(), oid(), oid(), oid()];
+const K = { section: oid(), bin: oid(), abv: oid(), paidTo: oid(), elsewhere: oid(), membersSection: oid(), strangers: oid() };
 const ref = (keyId) => `personal.${keyId}`;
 
 describeWithMongo('own data fields on a wine list (real MongoDB)', () => {
-  let WineList; let PersonalDataEntry; let Bottle; let personalData; let allTools; let REGISTRY;
+  let WineList; let PersonalDataEntry; let Bottle; let Cellar; let personalData; let allTools; let REGISTRY;
   let loadOwnFields; let loadAllFieldValues;
   let server; let baseUrl;
 
@@ -51,6 +52,10 @@ describeWithMongo('own data fields on a wine list (real MongoDB)', () => {
   const drunk = bottle(ALDER, '2019', { status: 'drank' });
   const elsewhere = bottle(ALDER, '2019', { cellar: OTHER_CELLAR });
   const { vintage: _none, ...birchNoVintage } = bottle(BIRCH, 'NV');
+  // Of Cedar there was one, of 2015. Dogwood is in the owner's other cellar only.
+  const lastCedar = bottle(CEDAR, '2015', { status: 'drank' });
+  const dogwood = bottle(DOGWOOD, '2018', { cellar: OTHER_CELLAR });
+  const alderAtTheMembers = bottle(ALDER, '2020', { cellar: MEMBERS_CELLAR, user: MEMBER });
 
   const onWine = (key, wine, value, over = {}) => ({ author: OWNER, key, targetType: 'wine', wineDefinition: wine, vintage: null, value, createdAt: new Date(), ...over });
   const onBottle = (key, b, value, over = {}) => ({ author: OWNER, key, targetType: 'bottle', bottle: b._id, value, createdAt: new Date(), ...over });
@@ -60,7 +65,7 @@ describeWithMongo('own data fields on a wine list (real MongoDB)', () => {
   const LINES = [line(ALDER, '2019'), line(ALDER, '2020'), line(ALDER, '2019', '1.5L'), line(BIRCH, 'NV'), line(CEDAR, '2015'), line(CEDAR, '2016')];
 
   let made = 0;
-  /** A published list of the owner's, straight into the collection; returns its id and share token. */
+  /** A published list of HOME, straight into the collection; returns its id and share token. */
   const newList = async (over = {}) => {
     const shareToken = `token-${++made}`;
     const { insertedId } = await WineList.collection.insertOne({
@@ -97,7 +102,7 @@ describeWithMongo('own data fields on a wine list (real MongoDB)', () => {
     Bottle = require('../models/Bottle');
     const PersonalDataKey = require('../models/PersonalDataKey');
     const WineDefinition = require('../models/WineDefinition');
-    const Cellar = require('../models/Cellar');
+    Cellar = require('../models/Cellar');
     const Country = require('../models/Country');
     personalData = require('./personalData');
     ({ loadOwnFields, loadAllFieldValues } = require('./wineListFieldValues'));
@@ -111,23 +116,30 @@ describeWithMongo('own data fields on a wine list (real MongoDB)', () => {
     await Cellar.collection.insertMany([
       { _id: HOME, name: 'Home', user: OWNER, members: [{ user: MEMBER, role: 'editor' }], deletedAt: null },
       { _id: OTHER_CELLAR, name: 'Second', user: OWNER, members: [], deletedAt: null },
-      // Was the owner's; the other member has it now, and the owner stayed on.
-      { _id: HANDED_OVER, name: 'Third', user: MEMBER, members: [{ user: OWNER, role: 'editor' }], deletedAt: null },
+      // The other member's, and the owner of HOME may look at it.
+      { _id: MEMBERS_CELLAR, name: 'Third', user: MEMBER, members: [{ user: OWNER, role: 'viewer' }], deletedAt: null },
+      { _id: STRANGERS_CELLAR, name: 'Fifth', user: STRANGER, members: [], deletedAt: null },
       { _id: DELETED, name: 'Fourth', user: OWNER, members: [], deletedAt: new Date() },
     ]);
     await WineDefinition.collection.insertMany([
       { _id: ALDER, name: 'Alder', producer: 'Fern Hill', type: 'red', country: italy, normalizedKey: 'alder' },
       { _id: BIRCH, name: 'Birch', producer: 'Stone Yard', type: 'white', country: italy, normalizedKey: 'birch' },
       { _id: CEDAR, name: 'Cedar', producer: 'Low Tide', type: 'red', country: italy, normalizedKey: 'cedar' },
+      { _id: DOGWOOD, name: 'Dogwood', producer: 'High Gate', type: 'red', country: italy, normalizedKey: 'dogwood' },
     ]);
     await PersonalDataKey.collection.insertMany([
       { _id: K.section, user: OWNER, name: 'Menu section', nameKey: 'menu section', type: 'text' },
       { _id: K.bin, user: OWNER, name: 'Bin', nameKey: 'bin', type: 'integer' },
       { _id: K.abv, user: OWNER, name: 'ABV', nameKey: 'abv', type: 'decimal', unit: '%' },
       { _id: K.paidTo, user: OWNER, name: 'Paid to', nameKey: 'paid to', type: 'text' },
-      { _id: K.membersSection, user: MEMBER, name: 'Menu section', nameKey: 'menu section', type: 'text' },
+      { _id: K.elsewhere, user: OWNER, name: 'Hidden from the family', nameKey: 'hidden from the family', type: 'text' },
+      { _id: K.membersSection, user: MEMBER, name: 'menu Section', nameKey: 'menu section', type: 'text' },
+      { _id: K.strangers, user: STRANGER, name: 'Bin', nameKey: 'bin', type: 'integer' },
     ]);
-    await Bottle.collection.insertMany([...alder19, alder20, alderMagnum, drunk, elsewhere, birchNoVintage]);
+    await Bottle.collection.insertMany([...alder19, alder20, alderMagnum, drunk, elsewhere, birchNoVintage, lastCedar, dogwood, alderAtTheMembers]);
+    await require('../models/User').collection.insertMany([
+      { _id: OWNER, username: 'olivia', email: 'olivia@example.com' }, { _id: MEMBER, username: 'edwin', displayName: 'Edwin', email: 'edwin@example.com' },
+    ]);
     await PersonalDataEntry.collection.insertMany([
       onWine(K.section, ALDER, 'Every year'),
       onWine(K.section, ALDER, 'The 2019', { vintage: '2019' }),
@@ -143,10 +155,17 @@ describeWithMongo('own data fields on a wine list (real MongoDB)', () => {
       // Two entries of one key on one bottle: the bottle page shows both.
       onBottle(K.bin, alder20, 7),
       onBottle(K.bin, alder20, 8),
+      // A field of the owner's with values that no bottle page in HOME shows: on a
+      // wine of their other cellar, and on a vintage HOME never had.
+      onWine(K.elsewhere, DOGWOOD, 'From the other cellar'),
+      onWine(K.elsewhere, DOGWOOD, 'From the other cellar, 2018', { vintage: '2018' }),
+      onWine(K.elsewhere, CEDAR, 'Of another year', { vintage: '2016' }),
       // The other member of the cellar: under their own key, under the owner's
       // key (nothing writes such a row, and it must not count if one exists),
-      // and the owner's entry under a key that is not theirs.
+      // and the owner's entry under a key that is not theirs. And somebody
+      // without access, on the same wine.
       onWine(K.membersSection, ALDER, 'The member says', { author: MEMBER }),
+      onWine(K.strangers, ALDER, 4711, { author: STRANGER }),
       onBottle(K.membersSection, alder19[1], 'The member says', { author: MEMBER }),
       onBottle(K.section, alder19[1], 'Written by the member', { author: MEMBER }),
       onWine(K.section, BIRCH, 'Written by the member', { author: MEMBER }),
@@ -168,6 +187,7 @@ describeWithMongo('own data fields on a wine list (real MongoDB)', () => {
     await mongoose.disconnect();
   }, 60000);
 
+  const home = { _id: HOME, user: OWNER, members: [{ user: MEMBER, role: 'editor' }] };
   const listUsing = (over = {}) => ({
     user: OWNER, cellar: HOME, structureMode: 'auto', autoGroupEntries: LINES,
     autoGrouping: { levels: [ref(K.section)] }, layout: { wineFields: [{ field: ref(K.bin), place: 'before' }] }, ...over,
@@ -176,7 +196,7 @@ describeWithMongo('own data fields on a wine list (real MongoDB)', () => {
 
   describe('which value a line has', () => {
     test('per bottle: its own entry, else the one for exactly its vintage, else the one for every vintage', async () => {
-      const { values } = await loadOwnFields(listUsing());
+      const { values } = await loadOwnFields(listUsing(), home);
       expect(sorted(values.get(lineId(ALDER, '2019'))[K.section])).toEqual([{ value: 'The 2019', count: 2 }, { value: 'This bottle', count: 1 }]);
       expect(values.get(lineId(ALDER, '2020'))[K.section]).toEqual([{ value: 'Every year', count: 1 }]);
       // The magnum is a line of its own; the entry on a 75 cl bottle is not its.
@@ -185,14 +205,35 @@ describeWithMongo('own data fields on a wine list (real MongoDB)', () => {
       expect(values.get(lineId(BIRCH, 'NV'))[K.section]).toEqual([{ value: 'No year', count: 1 }]);
     });
 
-    test('a line without a bottle in the cellar uses the two wine levels, for no bottles', async () => {
-      const { values } = await loadOwnFields(listUsing());
+    test('a line that is sold out uses the two wine levels, for no bottles', async () => {
+      const { values } = await loadOwnFields(listUsing(), home);
       expect(values.get(lineId(CEDAR, '2015'))[K.section]).toEqual([{ value: 'Sold out 2015', count: 0 }]);
       expect(values.get(lineId(CEDAR, '2016'))[K.section]).toEqual([{ value: 'Sold out', count: 0 }]);
     });
 
+    test('a wine entry counts only where a bottle of the cellar has it on its page: none for a wine or a vintage kept elsewhere', async () => {
+      const lines = [line(DOGWOOD, '2018'), line(DOGWOOD, 'NV'), line(CEDAR, '2016')];
+      const uses = { autoGroupEntries: lines, autoGrouping: { levels: [ref(K.elsewhere)] }, layout: { wineFields: [{ field: ref(K.elsewhere), place: 'below' }] } };
+      expect([...(await loadOwnFields(listUsing(uses), home)).values]).toEqual([]);
+      expect([...(await loadAllFieldValues(home, lines)).values()]).toEqual([{ [K.section]: [{ value: 'Sold out', count: 0 }] }]);
+
+      // Whoever asks, and also on the menu for guests.
+      const { id, shareToken } = await newList(uses);
+      for (const as of [OWNER, MEMBER]) {
+        const { text, body } = await call('GET', `/${id}`, { as });
+        expect(body.resolvedWines.map((w) => w.wine.name).sort()).toEqual(['Cedar', 'Dogwood', 'Dogwood']);
+        expect(text).not.toMatch(/other cellar|another year/);
+      }
+      expect((await call('GET', `/public/${shareToken}`)).text).not.toMatch(/other cellar|another year/);
+
+      // In the cellar those bottles are in, it does count.
+      const there = await loadAllFieldValues({ _id: OTHER_CELLAR, user: OWNER, members: [] }, lines);
+      expect(there.get(lineId(DOGWOOD, '2018'))[K.elsewhere]).toEqual([{ value: 'From the other cellar, 2018', count: 1 }]);
+      expect(there.get(lineId(DOGWOOD, 'NV'))[K.elsewhere]).toEqual([{ value: 'From the other cellar', count: 0 }]);
+    });
+
     test('several entries of one field on one bottle all count', async () => {
-      const { values } = await loadOwnFields(listUsing());
+      const { values } = await loadOwnFields(listUsing(), home);
       expect(sorted(values.get(lineId(ALDER, '2020'))[K.bin])).toEqual([{ value: 7, count: 1 }, { value: 8, count: 1 }]);
     });
 
@@ -204,8 +245,8 @@ describeWithMongo('own data fields on a wine list (real MongoDB)', () => {
         onBottle(K.section, bottles[2], 'Caf\u00e9 shelf'),
       ]);
       await Bottle.collection.insertMany(bottles);
-      const { values } = await loadOwnFields(listUsing({ autoGroupEntries: [line(wine, '2018')] }));
-      const all = await loadAllFieldValues({ ownerId: OWNER, cellarId: HOME, lines: [line(wine, '2018')] });
+      const { values } = await loadOwnFields(listUsing({ autoGroupEntries: [line(wine, '2018')] }), home);
+      const all = await loadAllFieldValues(home, [line(wine, '2018')]);
       await Promise.all([
         Bottle.collection.deleteMany({ wineDefinition: wine }),
         PersonalDataEntry.collection.deleteMany({ _id: { $in: Object.values(insertedIds) } }),
@@ -213,23 +254,33 @@ describeWithMongo('own data fields on a wine list (real MongoDB)', () => {
       for (const from of [values, all]) expect(from.get(lineId(wine, '2018'))).toEqual({ [K.section]: [{ value: 'Caf\u00e9 shelf', count: 3 }] });
     });
 
-    test("another member's entry, another member's key, a drunk bottle and a bottle of another cellar never count", async () => {
-      const own = await loadOwnFields(listUsing({ autoGrouping: { levels: [ref(K.section), ref(K.membersSection)] } }));
-      expect([...own.keys.keys()].sort()).toEqual([ref(K.section), ref(K.bin)].sort());
-      const all = await loadAllFieldValues({ ownerId: OWNER, cellarId: HOME, lines: LINES });
+    test("the fields of everyone who has access count alike, of each only what they wrote under their own keys", async () => {
+      const refs = [ref(K.section), ref(K.membersSection), ref(K.strangers)];
+      const own = await loadOwnFields(listUsing({ autoGrouping: { levels: refs } }), home);
+      expect([...own.keys.keys()].sort()).toEqual([ref(K.section), ref(K.membersSection), ref(K.bin)].sort());
+      const all = await loadAllFieldValues(home, LINES);
       for (const values of [own.values, all]) {
+        expect(values.get(lineId(ALDER, '2019'))[K.membersSection]).toEqual([{ value: 'The member says', count: 3 }]);
         const seen = JSON.stringify([...values.values()]);
-        for (const text of ['member', 'wrong key', 'Drunk', 'other cellar', String(K.membersSection)]) expect(seen).not.toContain(text);
+        for (const text of ['Written by the member', 'wrong key', 'Drunk', 'other cellar', '4711', String(K.strangers)]) expect(seen).not.toContain(text);
       }
+      // A viewer has access too; the field of a member who left is a field that is gone.
+      const viewed = await loadOwnFields(listUsing({ autoGrouping: { levels: refs } }), { ...home, members: [{ user: MEMBER, role: 'viewer' }] });
+      expect(viewed.keys.has(ref(K.membersSection))).toBe(true);
+      const left = await loadOwnFields(listUsing({ autoGrouping: { levels: refs } }), { ...home, members: [] });
+      expect([...left.keys.keys()].sort()).toEqual([ref(K.section), ref(K.bin)].sort());
+      expect(JSON.stringify([...left.values.values()])).not.toContain('member');
     });
 
-    test('the entries are asked for by their author and the keys by their owner', async () => {
-      const sent = await queriesOf(() => loadOwnFields(listUsing()));
-      expect(sent.map((q) => q.op).sort()).toEqual(['bottles.find', 'cellars.findOne', 'personaldataentries.find', 'personaldataentries.find', 'personaldatakeys.find']);
+    test('the keys are asked for by who has access; the bottles and wines are named once, however many members have fields', async () => {
+      const sent = await queriesOf(() => loadOwnFields(listUsing({ autoGrouping: { levels: [ref(K.section), ref(K.membersSection)] } }), home));
+      expect(sent.map((q) => q.op).sort()).toEqual(['bottles.find', 'personaldataentries.find', 'personaldataentries.find', 'personaldatakeys.find']);
       for (const { op, filter } of sent) {
-        if (op === 'cellars.findOne') expect(String(filter.user)).toBe(String(OWNER));
-        if (op === 'personaldatakeys.find') expect(String(filter.user)).toBe(String(OWNER));
-        if (op === 'personaldataentries.find') expect(String(filter.author)).toBe(String(OWNER));
+        if (op === 'personaldatakeys.find') expect(filter.user.$in.map(String)).toEqual([OWNER, MEMBER].map(String));
+        if (op === 'personaldataentries.find') {
+          expect(Object.keys(filter).sort()).toEqual([filter.targetType === 'wine' ? 'wineDefinition' : 'bottle', 'key', 'targetType'].sort());
+          expect(filter.key.$in.map(String).sort()).toEqual([K.bin, K.section, K.membersSection].map(String).sort());
+        }
       }
     });
   });
@@ -237,21 +288,21 @@ describeWithMongo('own data fields on a wine list (real MongoDB)', () => {
   describe('what it costs', () => {
     test('nothing for a list that uses no own field, whatever its mode', async () => {
       const without = listUsing({ autoGrouping: { levels: ['type'], withinGroup: 'name', headingOrder: [] }, layout: { wineFields: [] } });
-      expect(await queriesOf(() => loadOwnFields(without))).toEqual([]);
+      expect(await queriesOf(() => loadOwnFields(without, home))).toEqual([]);
       // Sections made by hand do not use the grouping, stored or not.
-      expect(await queriesOf(() => loadOwnFields(listUsing({ structureMode: 'custom', sections: [{ entries: LINES }], layout: {} })))).toEqual([]);
+      expect(await queriesOf(() => loadOwnFields(listUsing({ structureMode: 'custom', sections: [{ entries: LINES }], layout: {} }), home))).toEqual([]);
     });
 
     test('no entry is read for a list whose only field is gone', async () => {
       const gone = listUsing({ autoGrouping: { levels: [ref(oid())] }, layout: {} });
-      expect((await queriesOf(() => loadOwnFields(gone))).map((q) => q.op).sort()).toEqual(['cellars.findOne', 'personaldatakeys.find']);
+      expect((await queriesOf(() => loadOwnFields(gone, home))).map((q) => q.op)).toEqual(['personaldatakeys.find']);
     });
 
     test('the same queries for 500 lines as for one, each on an index', async () => {
       const many = Array.from({ length: 494 }, (_, i) => line(oid(), String(1900 + (i % 120))));
-      const few = await queriesOf(() => loadOwnFields(listUsing({ autoGroupEntries: LINES.slice(0, 1) })));
-      const lots = await queriesOf(() => loadOwnFields(listUsing({ autoGroupEntries: [...LINES, ...many] })));
-      expect(lots).toHaveLength(5);
+      const few = await queriesOf(() => loadOwnFields(listUsing({ autoGroupEntries: LINES.slice(0, 1) }), home));
+      const lots = await queriesOf(() => loadOwnFields(listUsing({ autoGroupEntries: [...LINES, ...many] }), home));
+      expect(lots).toHaveLength(4);
       expect(lots.map((q) => q.op).sort()).toEqual(few.map((q) => q.op).sort());
       for (const { op, filter } of lots) {
         const plan = JSON.stringify((await mongoose.connection.db.collection(op.split('.')[0]).find(filter).explain()).queryPlanner.winningPlan);
@@ -290,15 +341,19 @@ describeWithMongo('own data fields on a wine list (real MongoDB)', () => {
       for (const hidden of ['fields', 'personal.', '1203', '13.5', 'The 2019']) expect(text).not.toContain(hidden);
     });
 
-    test('once the cellar is someone else\'s, the owner\'s notes are off the list: they could not take them off themselves', async () => {
+    test('a list uses the fields of whoever has access to its cellar now, whoever owns the cellar or the row names', async () => {
       const uses = {
         autoGrouping: { levels: [ref(K.section)], withinGroup: ref(K.bin) },
         layout: { wineFields: [{ field: ref(K.bin), place: 'before' }, { field: ref(K.abv), place: 'below' }] },
       };
-      const theirs = await call('GET', `/public/${(await newList(uses)).shareToken}`);
-      expect(theirs.text).toContain('1203');
+      const { shareToken } = await newList({ ...uses, cellar: MEMBERS_CELLAR, user: MEMBER });
+      const shown = await call('GET', `/public/${shareToken}`);
+      expect(shown.body.sections.map((s) => s.title)).toContain('Every year');
+      expect(shown.text).toContain('1203');
 
-      const { status, body, text } = await call('GET', `/public/${(await newList({ ...uses, cellar: HANDED_OVER })).shareToken}`);
+      await Cellar.collection.updateOne({ _id: MEMBERS_CELLAR }, { $pull: { members: { user: OWNER } } });
+      const { status, body, text } = await call('GET', `/public/${shareToken}`);
+      await Cellar.collection.updateOne({ _id: MEMBERS_CELLAR }, { $push: { members: { user: OWNER, role: 'viewer' } } });
       expect(status).toBe(200);
       expect(body.sections.map((s) => s.title)).toEqual(['White Wines', 'Red Wines']);
       for (const note of ['1203', '13.5', 'Every year', 'The 2019', 'fields']) expect(text).not.toContain(note);
@@ -325,8 +380,41 @@ describeWithMongo('own data fields on a wine list (real MongoDB)', () => {
     });
   });
 
-  describe("the owner's own endpoints", () => {
-    test('the picker stays an array; a row carries the values of every field of the owner, one without values nothing new', async () => {
+  describe("the editor's endpoints", () => {
+    test('own-fields has every field with a value on a line of the cellar or the list, or that the list refers to, and no other', async () => {
+      const gone = ref(oid());
+      const read = async (over, as = MEMBER) => (await call('GET', `/${(await newList(over)).id}/own-fields`, { as })).body.keys;
+      const keys = await read();
+      const field = (_id, name, over) => ({ _id: String(_id), name, type: 'text', unit: null, enumOptions: null, ...over });
+      // By name; whose a field is only where two have one name, whatever its case.
+      expect(keys).toEqual([
+        field(K.abv, 'ABV', { type: 'decimal', unit: '%' }),
+        field(K.bin, 'Bin', { type: 'integer' }),
+        field(K.section, 'Menu section', { member: 'olivia' }),
+        field(K.membersSection, 'menu Section', { member: 'Edwin' }),
+        field(K.paidTo, 'Paid to'),
+      ]);
+      expect(await read({}, OWNER)).toEqual(keys);
+      // A wine from elsewhere on the list does not bring the fields its owner has on it there.
+      expect(await read({ autoGroupEntries: [...LINES, line(DOGWOOD, '2018')] })).toEqual(keys);
+
+      const referring = await read({ structureMode: 'custom', autoGrouping: { levels: ['type'], withinGroup: ref(K.elsewhere) }, layout: { wineFields: [{ field: gone, place: 'below' }] } });
+      expect(referring.map((k) => k.name)).toContain('Hidden from the family');
+      expect(referring).toHaveLength(keys.length + 1);
+    });
+
+    test('own-fields costs the same few queries whatever the list and the cellar hold, and none but one without own fields', async () => {
+      const { id } = await newList();
+      const ops = (await queriesOf(() => call('GET', `/${id}/own-fields`, { as: OWNER }))).map((q) => q.op).filter((op) => !/^(winelists|cellars)/.test(op)).sort();
+      expect(ops).toEqual(['bottles.aggregate', 'bottles.find', 'personaldataentries.find', 'personaldataentries.find', 'personaldatakeys.find', 'users.find']);
+      const { id: other } = await newList({ cellar: STRANGERS_CELLAR, user: STRANGER });
+      await require('../models/PersonalDataKey').collection.updateOne({ _id: K.strangers }, { $set: { user: oid() } });
+      const none = await call('GET', `/${other}/own-fields`, { as: STRANGER });
+      await require('../models/PersonalDataKey').collection.updateOne({ _id: K.strangers }, { $set: { user: STRANGER } });
+      expect(none.body).toEqual({ keys: [] });
+    });
+
+    test('the picker stays an array; a row carries the values of every member\'s fields, one without values nothing new', async () => {
       const birchEntries = await PersonalDataEntry.collection.find({ wineDefinition: BIRCH, author: OWNER }).toArray();
       await PersonalDataEntry.collection.deleteMany({ wineDefinition: BIRCH, author: OWNER });
       const { body } = await call('GET', `/cellar-wines?cellar=${HOME}`, { as: OWNER });
@@ -334,7 +422,7 @@ describeWithMongo('own data fields on a wine list (real MongoDB)', () => {
 
       expect(Array.isArray(body)).toBe(true);
       const row = (vintage, size = '750ml') => body.find((w) => w.wine.name === 'Alder' && w.vintage === vintage && w.bottleSize === size);
-      expect(row('2019')).toMatchObject({ stock: 3, fieldValues: { [K.bin]: [{ value: 1203, count: 3 }], [K.abv]: [{ value: 13.5, count: 3 }], [K.paidTo]: [{ value: 'A private name', count: 3 }] } });
+      expect(row('2019')).toMatchObject({ stock: 3, fieldValues: { [K.membersSection]: [{ value: 'The member says', count: 3 }], [K.bin]: [{ value: 1203, count: 3 }], [K.abv]: [{ value: 13.5, count: 3 }], [K.paidTo]: [{ value: 'A private name', count: 3 }] } });
       expect(sorted(row('2019').fieldValues[K.section])).toEqual([{ value: 'The 2019', count: 2 }, { value: 'This bottle', count: 1 }]);
       expect(Object.keys(body.find((w) => w.wine.name === 'Birch')).sort()).toEqual(['avgPrice', 'bottleSize', 'stock', 'vintage', 'wine']);
     });
@@ -395,15 +483,42 @@ describeWithMongo('own data fields on a wine list (real MongoDB)', () => {
       expect(await personalData.deleteKey(OWNER, spare._id)).toMatchObject({ ok: true });
     });
 
-    test('a use its owner cannot see or reach does not keep a field from being deleted', async () => {
+    test('a list in any cellar its owner can edit keeps a field from being deleted, whoever put it there; in one they may only view they could not take it off', async () => {
+      const PersonalDataKey = require('../models/PersonalDataKey');
+      const spare = await PersonalDataKey.create({ user: OWNER, name: 'Spare', type: 'text' });
+      const { id } = await newList({ name: 'Edwin\'s menu', cellar: MEMBERS_CELLAR, user: MEMBER, layout: { wineFields: [{ field: ref(spare._id), place: 'below' }] } });
+      const roleOfOwner = (role) => Cellar.collection.updateOne({ _id: MEMBERS_CELLAR }, { $set: { 'members.0.role': role } });
+      await roleOfOwner('editor');
+      expect(await personalData.deleteKey(OWNER, spare._id)).toEqual({
+        ok: false, code: 'in_use', message: '"Spare" is used by a wine list (Edwin\'s menu) — remove it there first',
+      });
+      await roleOfOwner('viewer');
+      expect(await personalData.deleteKey(OWNER, spare._id)).toMatchObject({ ok: true });
+      await WineList.deleteOne({ _id: id });
+    });
+
+    test('a use that does nothing, or that is out of reach, does not keep a field from being deleted', async () => {
       const PersonalDataKey = require('../models/PersonalDataKey');
       const using = (field) => ({ autoGrouping: { levels: [field], withinGroup: field, headingOrder: [{ field, values: ['A'] }] } });
-      for (const over of [{ structureMode: 'custom' }, { cellar: DELETED }, { cellar: HANDED_OVER }]) {
+      for (const over of [{ structureMode: 'custom' }, { cellar: DELETED }, { cellar: STRANGERS_CELLAR }]) {
         const spare = await PersonalDataKey.create({ user: OWNER, name: 'Spare', type: 'text' });
         const { id } = await newList({ ...using(ref(spare._id)), ...over });
         expect({ over, res: await personalData.deleteKey(OWNER, spare._id) }).toEqual({ over, res: expect.objectContaining({ ok: true }) });
         await WineList.deleteOne({ _id: id });
       }
+    });
+
+    test('the order of headings a deleted field gave goes off the lists that no longer keep it, also one its owner cannot open any more', async () => {
+      const PersonalDataKey = require('../models/PersonalDataKey');
+      const spare = await PersonalDataKey.create({ user: OWNER, name: 'Spare', type: 'text' });
+      const others = { field: ref(K.section), values: ['By the door'] };
+      const uses = { autoGrouping: { levels: [ref(spare._id), ref(K.section)], headingOrder: [{ field: ref(spare._id), values: ['Words of Olivia'] }, others] } };
+      const lists = [await newList({ ...uses, cellar: STRANGERS_CELLAR }), await newList({ ...uses, structureMode: 'custom' }), await newList()];
+      expect(await personalData.deleteKey(OWNER, spare._id)).toMatchObject({ ok: true });
+      const after = await Promise.all(lists.map(({ id }) => WineList.findById(id).lean()));
+      // The version goes up: a list that is open in an editor is not saved back over it.
+      expect(after.map((l) => [l.autoGrouping.headingOrder, l.__v])).toEqual([[[others], 1], [[others], 1], [undefined, 0]]);
+      await WineList.deleteMany({ _id: { $in: lists.map(({ id }) => id) } });
     });
 
     test('an order of headings left behind by a client that changes only the levels is not kept', async () => {
@@ -445,7 +560,7 @@ describeWithMongo('own data fields on a wine list (real MongoDB)', () => {
       await WineList.deleteMany({});
       const headingOrder = [{ field: ref(K.section), values: ['The 2019', 'Every year'] }];
       await newList({ autoGrouping: { levels: [ref(K.section)], headingOrder }, layout: { wineFields: [{ field: ref(K.bin), place: 'before' }] } });
-      const exported = await REGISTRY.find((e) => e.model === WineList).exportFragment({ userId: OWNER, truncated: {} });
+      const exported = await REGISTRY.find((e) => e.model === WineList).exportFragment({ userId: OWNER, cellarIds: [HOME], truncated: {} });
       expect(exported.wineLists).toHaveLength(1);
       expect(exported.wineLists[0].autoGrouping).toEqual({ levels: [ref(K.section)], headingOrder });
       expect(exported.wineLists[0].layout.wineFields).toEqual([{ field: ref(K.bin), place: 'before' }]);

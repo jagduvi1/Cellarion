@@ -1,9 +1,9 @@
 /**
  * Cellar ownership transfer.
  *
- * The failure this guards is silent and delayed: `user` on Cellar, Bottle and
- * Rack each mean "whose is this", and account deletion purges all three BY THAT
- * FIELD. A transfer that moves only the cellar therefore hands someone a
+ * The failure this guards is silent and delayed: `user` on Cellar, Bottle, Rack
+ * and WineList each mean "whose is this", and account deletion purges bottles BY
+ * THAT FIELD. A transfer that moves only the cellar therefore hands someone a
  * collection that is still scheduled for destruction when the previous owner
  * closes their account — and nothing looks wrong until that day. So the tests
  * that matter are about what moves, and in what order.
@@ -18,6 +18,8 @@ const mockCellarExists = jest.fn();
 const mockUserFindById = jest.fn();
 const mockTrashDistinct = jest.fn();
 const mockTrashUpdateMany = jest.fn();
+const mockListDistinct = jest.fn();
+const mockListUpdateMany = jest.fn();
 
 jest.mock('../models/Cellar', () => ({
   findOne: (...a) => mockCellarFindOne(...a),
@@ -35,6 +37,11 @@ jest.mock('../models/User', () => ({ findById: (...a) => mockUserFindById(...a) 
 jest.mock('../models/DeletedBottle', () => ({
   updateMany: (...a) => mockTrashUpdateMany(...a),
   find: () => ({ distinct: (...a) => mockTrashDistinct(...a) }),
+}));
+
+jest.mock('../models/WineList', () => ({
+  updateMany: (...a) => mockListUpdateMany(...a),
+  find: (filter) => ({ distinct: (...a) => mockListDistinct(filter, ...a) }),
 }));
 
 const { transferCellarOwnership } = require('./cellarTransfer');
@@ -65,6 +72,8 @@ beforeEach(() => {
   mockRackDistinct.mockResolvedValue([]);
   mockTrashDistinct.mockResolvedValue([]);
   mockTrashUpdateMany.mockResolvedValue({ modifiedCount: 0 });
+  mockListDistinct.mockResolvedValue([]);
+  mockListUpdateMany.mockResolvedValue({ modifiedCount: 0 });
   mockCellarExists.mockResolvedValue(null); // no name clash unless a test says so
   mockUserFindById.mockReturnValue({ select: () => ({ lean: async () => ({ _id: CLIENT, username: 'client', email: 'c@example.com' }) }) });
 });
@@ -104,6 +113,15 @@ describe('what moves', () => {
     );
   });
 
+  test("the cellar's wine lists move too, matched on the old owner", async () => {
+    mockCellarFindOne.mockResolvedValue(cellarStub());
+    mockListDistinct.mockResolvedValue(['l1', 'l2']);
+    const res = await transferCellarOwnership(CELLAR, CLIENT, OWNER);
+    expect(mockListDistinct).toHaveBeenCalledWith({ cellar: CELLAR, user: OWNER }, '_id');
+    expect(mockListUpdateMany).toHaveBeenCalledWith({ _id: { $in: ['l1', 'l2'] } }, { $set: { user: CLIENT } });
+    expect(res.wineListsMoved).toBe(2);
+  });
+
   test('bottles and racks are matched on the OLD owner, so a re-run is a no-op', async () => {
     // Idempotency is the only recovery mechanism available: production Mongo is
     // standalone, so a partial transfer cannot be rolled back, only completed.
@@ -130,10 +148,12 @@ describe('ordering — the cellar flips LAST', () => {
     const order = [];
     mockBottleUpdateMany.mockImplementation(async () => { order.push('bottles'); return { modifiedCount: 1 }; });
     mockRackUpdateMany.mockImplementation(async () => { order.push('racks'); return { modifiedCount: 1 }; });
+    mockListDistinct.mockResolvedValue(['l1']);
+    mockListUpdateMany.mockImplementation(async () => { order.push('wine lists'); return { modifiedCount: 1 }; });
     mockCellarFindOne.mockResolvedValue(cellarStub({}, order));
 
     await transferCellarOwnership(CELLAR, CLIENT, OWNER);
-    expect(order).toEqual(['bottles', 'racks', 'cellar']);
+    expect(order).toEqual(['bottles', 'racks', 'wine lists', 'cellar']);
   });
 
   test('a failure moving bottles leaves ownership untouched', async () => {
@@ -200,6 +220,13 @@ describe('a refused save leaves no trace', () => {
       { _id: { $in: ['t1'] } },
       { $set: { user: OWNER, 'snapshot.bottle.user': OWNER } },
     );
+  });
+
+  test('wine lists moved before a refused save go back too', async () => {
+    withMoved({ save: jest.fn().mockRejectedValue(new Error('mongo went away')) });
+    mockListDistinct.mockResolvedValue(['l1']);
+    await expect(transferCellarOwnership(CELLAR, CLIENT, OWNER)).rejects.toThrow('mongo went away');
+    expect(mockListUpdateMany).toHaveBeenLastCalledWith({ _id: { $in: ['l1'] } }, { $set: { user: OWNER } });
   });
 
   test('a duplicate-key save is reported as a 409, not a 500', async () => {

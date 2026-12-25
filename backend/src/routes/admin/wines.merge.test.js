@@ -255,9 +255,9 @@ describe('reassignWineRefs', () => {
     expect(Tasting.updateMany).toHaveBeenCalledWith(
       { 'wines.wineDefinition': S }, { $set: { 'wines.$[e].wineDefinition': K } }, { arrayFilters: [{ 'e.wineDefinition': S }], timestamps: false });
     expect(WineList.updateMany).toHaveBeenCalledWith(
-      { 'autoGroupEntries.wine': S }, { $set: { 'autoGroupEntries.$[e].wine': K } }, { arrayFilters: [{ 'e.wine': S }] });
+      { 'autoGroupEntries.wine': S }, { $set: { 'autoGroupEntries.$[e].wine': K }, $inc: { __v: 1 } }, { arrayFilters: [{ 'e.wine': S }] });
     expect(WineList.updateMany).toHaveBeenCalledWith(
-      { 'sections.entries.wine': S }, { $set: { 'sections.$[].entries.$[e].wine': K } }, { arrayFilters: [{ 'e.wine': S }] });
+      { 'sections.entries.wine': S }, { $set: { 'sections.$[].entries.$[e].wine': K }, $inc: { __v: 1 } }, { arrayFilters: [{ 'e.wine': S }] });
 
     // The keeper joins similarWineIds before the source leaves, so it is never duplicated.
     const similar = RestockAlert.updateMany.mock.calls.filter(([filter]) => 'similarWineIds' in filter);

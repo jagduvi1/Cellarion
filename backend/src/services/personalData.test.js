@@ -25,7 +25,7 @@ jest.mock('../models/Bottle', () => ({ distinct: jest.fn(async () => []) }));
 jest.mock('../models/User', () => ({ findById: jest.fn() }));
 jest.mock('../models/SavedDashboard', () => ({ find: jest.fn() }));
 jest.mock('../models/SavedView', () => ({ find: jest.fn() }));
-jest.mock('../models/WineList', () => ({ find: jest.fn() }));
+jest.mock('../models/WineList', () => ({ find: jest.fn(), updateMany: jest.fn() }));
 
 const PersonalDataKey = require('../models/PersonalDataKey');
 const PersonalDataEntry = require('../models/PersonalDataEntry');
@@ -592,10 +592,11 @@ describe('audit 2026-09-14 findings on the key vocabulary', () => {
     Cellar.distinct.mockResolvedValueOnce([oid('9')]);
     const res = await svc.deleteKey(ME, KEY_ID);
     expect(res).toEqual({ ok: false, code: 'in_use', message: '"Falstaff" is used by wine lists (Spring, Summer, Autumn, …) — remove it there first' });
-    // Only the caller's own lists are asked about, in cellars that are theirs
-    // and not deleted: another list cannot be opened to take the field off it.
-    expect(WineList.find).toHaveBeenCalledWith(expect.objectContaining({ user: ME, cellar: { $in: [oid('9')] } }));
-    expect(Cellar.distinct).toHaveBeenLastCalledWith('_id', { user: ME, deletedAt: null });
+    // The lists of every cellar the caller can edit are asked about, whoever put
+    // the field on them; a deleted cellar's are not.
+    expect(WineList.find).toHaveBeenCalledWith(expect.objectContaining({ cellar: { $in: [oid('9')] } }));
+    expect(WineList.find.mock.calls[0][0]).not.toHaveProperty('user');
+    expect(Cellar.distinct).toHaveBeenLastCalledWith('_id', { $or: [{ user: ME }, { members: { $elemMatch: { user: ME, role: 'editor' } } }], deletedAt: null });
     expect(PersonalDataKey.deleteOne).not.toHaveBeenCalled();
   });
 

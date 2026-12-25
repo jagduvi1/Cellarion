@@ -18,7 +18,7 @@ const HEADINGS = ['h2', 'h3', 'h4'];
  * Restaurant-facing wine list rendering — shared by the public /menu/:token
  * page and the editor's live preview tab.
  *
- * A wine's `fieldsBefore` and `fieldsBelow` are the owner's own data fields the
+ * A wine's `fieldsBefore` and `fieldsBelow` are the own data fields the
  * list shows, already printed in the list's language, and last below the note
  * on its bottles when the list shows notes: put there by the server for the
  * public page, by utils/wineListSections for the preview.

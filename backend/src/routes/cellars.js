@@ -1252,6 +1252,7 @@ router.post('/:id/transfer-ownership', requireNonDemo, async (req, res) => {
         to: result.newOwner,
         bottlesMoved: result.bottlesMoved,
         racksMoved: result.racksMoved,
+        wineListsMoved: result.wineListsMoved,
       },
     );
 

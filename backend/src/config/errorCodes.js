@@ -98,6 +98,11 @@ const ERROR_CODES = {
   cellar_not_found: 'Cellar not found',
   // Wines
   wine_not_found: 'Wine not found',
+  // Wine lists (/api/wine-lists; middleware/wineListAccess.js)
+  wine_list_not_found: 'Wine list not found',
+  wine_list_read_only: 'Only the owner and the editors of a cellar can change its wine lists.',
+  wine_list_changed: 'This wine list has changed since it was loaded, so nothing was saved. Load it again, then make the change once more.',
+  wine_list_private_wine: "A wine that is still another member's private draft cannot be put on a wine list.",
   // Importing a reviewed file (POST /api/bottles/import/confirm, sent again with the same import key)
   import_already_started: 'This import was already sent and may still be running. Check the cellar before you import the file again.',
   import_already_done: 'This import was already added to the cellar.',
