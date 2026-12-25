@@ -249,8 +249,8 @@ describe('add-ons', () => {
     expect(description).not.toMatch(/\blog\b/);
     // A label's score is not the identity's: a wrong wine can have all of it.
     expect(JSON.stringify(build('beta').components.schemas)).not.toMatch(/same identity/);
-    // Only a label is answered with it: a program that sends none may not wait for it.
-    expect(Object.keys(WineCheck.properties)).toEqual([...WineCheck.required, 'read']);
+    // One has a right of its own, and only a label is answered with the other: a program without them may not wait for them.
+    expect(Object.keys(WineCheck.properties)).toEqual([...WineCheck.required, 'similar', 'read']);
     expect(WineCheck.properties.candidates.description).toMatch(/can stand beside a `wine`/);
     const { examples } = operations('beta').checkWine.op.responses[200].content['application/json'];
     for (const [name, { value }] of Object.entries(examples)) expect([name, 'read' in value]).toEqual([name, name === 'label']);

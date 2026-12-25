@@ -24,7 +24,7 @@ const DEJA_BU = Object.freeze({
   website: 'https://scan.cellarion.app',
   privacyUrl: 'https://scan.cellarion.app/privacy',
   cost: 'Free',
-  rights: Object.freeze(['wishlist_add', 'bottles_add', 'wine_match', 'wine_tell']),
+  rights: Object.freeze(['wishlist_add', 'bottles_add', 'wine_match', 'wine_similar', 'wine_tell']),
 });
 
 // Its page in the list of add-ons (services/addOnDirectory), beside the facts above. It has

@@ -7177,6 +7177,10 @@
         "label": "Demander, pour un vin ou pour toute une liste de vins, combien de bouteilles vous en avez, comment ils sont notés, à quel point ils correspondent à vos goûts et s'ils sont dans votre liste d'envies",
         "hint": "Il doit nommer lui-même les vins et ne reçoit pas la liste des vôtres. Les caves partagées que vous pouvez modifier comptent aussi : une note peut donc venir de quelqu'un d'autre."
       },
+      "wine_similar": {
+        "label": "Citer jusqu'à trois vins de vos caves qui ressemblent le plus à celui sur lequel il vous interroge, avec le nombre de bouteilles et leur note",
+        "hint": "Il lui faut aussi le droit de poser des questions sur des vins. Un module complémentaire qui interroge sur beaucoup de vins peut ainsi connaître une grande partie de votre cave."
+      },
       "wine_tell": {
         "label": "Faire connaître à Cellarion un vin qui n'y figure pas encore, avec une photo de l'étiquette si vous en ajoutez une",
         "hint": "Cellarion vérifie le vin et peut l'ajouter pour tout le monde. La photo ne sert qu'à cette vérification. Rien n'est ajouté à vos caves ni à votre liste d'envies."

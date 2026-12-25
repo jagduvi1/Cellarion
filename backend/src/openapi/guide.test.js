@@ -120,6 +120,7 @@ test.each([
   ['a year that is not wished for by name is not a wrong one', 'Check a wine and add it', /When the year of the bottle is not among them, do not call it the wrong one: another wish can be for any year, and the answer does not show that/],
   ['nothing is told without the member', 'Tell Cellarion about a wine', /\*\*Never send it on your own\.\*\* Looking a wine up keeps nothing/],
   ['what a told wine is not yet', 'Tell Cellarion about a wine', /Say "Cellarion will look at it", not "added"/],
+  ['what a wine at home that is like it does not say', 'Check a wine and add it', /`similar`.+there only when the member allowed `wine_similar`.+An empty list means that nothing at home is much like it\. Null means that it cannot be told.+do not say that it is as good/],
   ['the check after a choice counts too', 'Limits and money', /so does the second check after a member has chosen a wine/],
   ['how long a member takes a place', 'Limits and money', new RegExp(`counts for ${ADDON_LIMITS.memberIdleDays} days after their keys were last issued or refreshed, also when the connection has ended`)],
 ])('the chapter says what a builder would not find out from an error: %s', (_what, heading, words) => {

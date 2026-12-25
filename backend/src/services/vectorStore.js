@@ -286,6 +286,9 @@ async function getVector(wineDefinitionId, vintage, { model, indexVersion }) {
   return v ? Float32Array.from(v) : null;
 }
 
+/** A vector as encodeVector gives it, as floats for a query. Caller: services/wineFit. */
+const asQuery = (stored) => Float32Array.from(int8Of(stored));
+
 // ── Closeness ──────────────────────────────────────────────────────────────
 
 /**
@@ -401,5 +404,5 @@ function forget() {
 }
 
 module.exports = {
-  encodeVector, storeVector, search, getVector, rowsOf, closeness, stats, forget, _internal: { int8Of, unit, FRESH_MS },
+  encodeVector, storeVector, search, getVector, asQuery, rowsOf, closeness, stats, forget, _internal: { int8Of, unit, FRESH_MS },
 };

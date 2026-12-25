@@ -46,6 +46,7 @@ ${early ? 'Add-ons are in early access: to register one, turn on *Settings → E
 |---|---|
 | \`identity\` | \`GET /api/add-ons/me\`: who the member is, and which rights you have now |
 | \`wine_match\` | \`POST /api/wines/check\`: how many bottles of a wine they have, how it is rated, whether it is on their wishlist, and how close it is to their wines. \`POST /api/wines/check-list\`: the same for a whole list |
+| \`wine_similar\` | The same two calls, with up to three wines the member has at home that are most like the asked one. Only together with \`wine_match\` |
 | \`wishlist_add\` | \`POST /api/wishlist\` |
 | \`bottles_add\` | \`GET /api/add-ons/cellars\`, then \`POST /api/bottles\` |
 | \`wine_tell\` | \`POST /api/wines/tell\`: a wine Cellarion does not know goes to its curators |
@@ -173,6 +174,8 @@ Always offer "None of these", also beside a \`wine\`: when the registry does not
 \`fit.percentile: 85\` means that the wine is closer to the wines this member chooses than 85 of 100 wines are. It is not a rating and does not predict one, so do not show it as stars or points. When it is null, \`fit.missing\` says why: a wine the registry does not have needs a type (\`type_needed\`). \`owned\` and \`rated\` have a line for each vintage. Show them that way, because a rating of the 2015 says little about the 2020. All three count the cellars the member owns or may edit, so a rating can be from the person they share a cellar with.
 
 \`wished.onWishlist\` is for "This one is on your wishlist". \`wished.vintages\` has the years they wish for, and is empty when no single year is known. Show the years when there are any. When the year of the bottle is not among them, do not call it the wrong one: another wish can be for any year, and the answer does not show that. A check tells of the wishlist for the wine you ask about. The list itself has a right of its own, \`wishlist_read\`.
+
+\`similar\` is for "You have something like this at home", and is there only when the member allowed \`wine_similar\`. It names up to three wines in their cellars, with how many they have and how each is rated, the nearest first. An empty list means that nothing at home is much like it. Null means that it cannot be told. It speaks of the kind of wine, so do not say that it is as good.
 
 **It has a whole wine list,** such as the one of a restaurant: ask about up to ${ADDON_LIMITS.winesPerList} wines at once with \`POST /api/wines/check-list\`. Reading the menu and finding the wines on it is your app's work. Cellarion adds what only it knows: what this member has of each wine, how it is rated, and how close it is to their wines. So describe each wine you found with \`newWine\`, its type too. A list takes no text of the menu.
 

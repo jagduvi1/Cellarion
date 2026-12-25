@@ -6913,6 +6913,10 @@
         "label": "Zu Weinen, einem einzelnen oder einer ganzen Liste, abfragen, wie viele Flaschen du davon hast, wie sie bewertet sind, wie gut sie zu deinem Geschmack passen und ob sie auf deiner Wunschliste stehen",
         "hint": "Es muss die Weine selbst nennen und bekommt keine Liste deiner Weine. Geteilte Keller, die du ändern darfst, zählen mit, eine Bewertung kann also von jemand anderem sein."
       },
+      "wine_similar": {
+        "label": "Bis zu drei Weine in deinen Kellern nennen, die dem angefragten Wein am ähnlichsten sind, mit der Anzahl deiner Flaschen und ihrer Bewertung",
+        "hint": "Dafür braucht es auch das Recht, nach Weinen zu fragen. Ein Add-on, das nach vielen Weinen fragt, kann so einen großen Teil deines Kellers kennenlernen."
+      },
       "wine_tell": {
         "label": "Cellarion auf einen Wein hinweisen, den es noch nicht kennt, mit einem Foto des Etiketts, wenn du eines hinzufügst",
         "hint": "Cellarion prüft den Wein und kann ihn für alle aufnehmen. Das Foto dient nur dieser Prüfung. Deinen Kellern und deiner Wunschliste wird nichts hinzugefügt."

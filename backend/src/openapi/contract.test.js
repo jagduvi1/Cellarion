@@ -967,11 +967,11 @@ describeWithMongo('public API contract', () => {
       expect(await require('../models/WineDefinition').countDocuments({ name: 'Clos Flou' })).toBe(0);
     });
 
-    test('check a wine: known, not sure and not known have the same six keys; refusals', async () => {
+    test('check a wine: known, not sure and not known have the same seven keys; refusals', async () => {
       const KNOWN = [
         'wine._id', 'wine.appellation', 'wine.country._id', 'wine.country.name', 'wine.image', 'wine.name', 'wine.producer', 'wine.region', 'wine.type', 'wine.url', 'candidates',
         'owned.bottles', 'owned.onOrder', 'owned.vintages[].bottles', 'owned.vintages[].onOrder', 'owned.vintages[].vintage',
-        'rated.ratingScale', 'rated.vintages[].average', 'rated.vintages[].count', 'rated.vintages[].vintage', 'wished.onWishlist', 'wished.vintages[]', 'fit.missing', 'fit.percentile',
+        'rated.ratingScale', 'rated.vintages[].average', 'rated.vintages[].count', 'rated.vintages[].vintage', 'wished.onWishlist', 'wished.vintages[]', 'fit.missing', 'fit.percentile', 'similar',
       ];
       await require('../models/WishlistItem').create(['2019', '2016'].map((vintage) => (
         { user: world.users.dave._id, wineDefinition: ardoise, vintage, notes: 'For the summer', shopUrl: 'https://shop.example/ardoise' })));
@@ -989,9 +989,9 @@ describeWithMongo('public API contract', () => {
         .toMatchObject({ owned: { bottles: 0, onOrder: 0, vintages: [] }, rated: { ratingScale: '5', vintages: [] }, wished: { onWishlist: false, vintages: [] } });
 
       const unsure = await ask('checkWine', 200, { body: { newWine: UNSURE } });
-      expect(keysIn(unsure.body)).toEqual([...CANDIDATE_KEYS.map((k) => `candidates[].${k}`), 'fit', 'owned', 'rated', 'wine', 'wished']);
+      expect(keysIn(unsure.body)).toEqual([...CANDIDATE_KEYS.map((k) => `candidates[].${k}`), 'fit', 'owned', 'rated', 'similar', 'wine', 'wished']);
       const notKnown = await ask('checkWine', 200, { body: { newWine: { ...UNSURE, confirmCreate: true } } });
-      expect(notKnown.body).toEqual({ wine: null, candidates: [], owned: null, rated: null, wished: null, fit: { percentile: null, missing: expect.any(String) } });
+      expect(notKnown.body).toEqual({ wine: null, candidates: [], owned: null, rated: null, wished: null, fit: { percentile: null, missing: expect.any(String) }, similar: null });
       expect(await require('../models/WineDefinition').countDocuments({ name: UNSURE.name, createdBy: world.users.dave._id })).toBe(0);
 
       await ask('checkWine', 400, { body: {} });
@@ -1179,13 +1179,13 @@ describeWithMongo('public API contract', () => {
       expect(sure.body.candidates).toHaveLength(4);
 
       const unsure = await ask('checkWine', 200, { body: { label: { lines: ['ROCHE ET FILS', 'CUVÉE DU FONDATEUR'] } } });
-      expect(keysIn(unsure.body)).toEqual([...inCandidates, 'fit', 'owned', 'rated', ...READ, 'wine', 'wished'].sort());
+      expect(keysIn(unsure.body)).toEqual([...inCandidates, 'fit', 'owned', 'rated', ...READ, 'similar', 'wine', 'wished'].sort());
       expect(unsure.body).toMatchObject({ wine: null, owned: null, rated: null, wished: null, fit: null, read: { by: 'text', vintage: null } });
       expect(unsure.body.candidates).toHaveLength(5);
 
       for (const label of [{ lines: ['Riesling Kabinett', 'Weingut Beispiel'] }, { barcode: '3010000000099' }]) {
         const { body } = await ask('checkWine', 200, { body: { label } });
-        expect(body).toEqual({ wine: null, candidates: [], owned: null, rated: null, wished: null, fit: null, read: { by: 'text', vintage: null } });
+        expect(body).toEqual({ wine: null, candidates: [], owned: null, rated: null, wished: null, fit: null, similar: null, read: { by: 'text', vintage: null } });
       }
 
       for (const body of [{ label: {} }, { label: { lines: 'ARDOISE' } }, { label: { lines: ['ARDOISE'] }, wineDefinition: ardoise }]) await ask('checkWine', 400, { body });
@@ -1199,7 +1199,8 @@ describeWithMongo('public API contract', () => {
       expect([body.wine._id, body.candidates, body.read]).toEqual([ardoise, [], { by: 'barcode', vintage: null }]);
     });
 
-    test('the fit: why it is missing, and its number, for which the label of a wine without a vector is embedded once', async () => {
+    test('the fit: why it is missing, and its number, for which the label of a wine without a vector is embedded once; and what is like it at home', async () => {
+      const similarTo = async (body) => (await ask('checkWine', 200, { body })).body.similar;
       const fitOf = async (body, token = 'addOn') => (await ask('checkWine', 200, { token, body })).body.fit;
       /** As after a restart: what is stored counts at once. */
       const afresh = async (seed) => {
@@ -1220,13 +1221,18 @@ describeWithMongo('public API contract', () => {
       // A wine with a vector of its own, and one whose type nobody said, need no embedding.
       expect(await fitOf({ wineDefinition: ardoise })).toEqual({ percentile: 100, missing: null });
       expect(await fitOf({ newWine: NEW('Clos Lointain', { type: undefined }) })).toEqual(none('type_needed'));
+      const [nearest, ...others] = await similarTo({ wineDefinition: ardoise });
+      expect(keysIn(nearest)).toEqual(expect.arrayContaining(['wine._id', 'wine.name', 'wine.url', 'owned.bottles', 'rated.ratingScale']));
+      expect([nearest, ...others].map(({ wine }) => wine._id)).not.toContain(ardoise);
+      expect(others.length).toBeLessThan(3);
       expect(mockAiCalls).toEqual([]);
 
       mockLabelVector = vectorAt(14);
       try {
         expect(await fitOf(label)).toEqual({ percentile: 85, missing: null });
-        // Asked again, the vector is remembered.
+        // Asked again, the vector is remembered. Other wines lie much nearer to this one than his do.
         expect(await fitOf(label)).toEqual({ percentile: 85, missing: null });
+        expect(await similarTo(label)).toEqual([]);
         expect(mockAiCalls).toEqual([mockOneEmbedding]);
       } finally {
         mockLabelVector = null;

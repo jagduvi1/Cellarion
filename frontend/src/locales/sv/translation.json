@@ -6986,6 +6986,10 @@
         "label": "Fråga om viner, ett eller en hel lista: hur många flaskor du har av varje, vilka betyg de har, hur väl de passar din smak och om de finns på din önskelista",
         "hint": "Det måste självt säga vilka viner det gäller och får ingen lista över dina. Delade källare som du får ändra i räknas också, så ett betyg kan vara någon annans."
       },
+      "wine_similar": {
+        "label": "Nämna upp till tre viner i dina källare som är mest lika det vin det frågar om, med hur många du har och vilket betyg de har fått",
+        "hint": "Det behöver också rättigheten att fråga om viner. Ett tillägg som frågar om många viner kan på det sättet lära känna mycket av din källare."
+      },
       "wine_tell": {
         "label": "Tipsa Cellarion om ett vin som inte finns där, med ett foto av etiketten om du lägger till ett",
         "hint": "Cellarion kontrollerar vinet och kan lägga till det för alla. Fotot används bara till kontrollen. Inget läggs till i dina källare eller på din önskelista."
