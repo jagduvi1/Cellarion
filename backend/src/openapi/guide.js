@@ -32,7 +32,7 @@ const longDate = (d) => d.toLocaleDateString('en-GB', { day: 'numeric', month: '
 const addOnChapter = (base, early) => `
 ## Build an add-on
 
-An add-on is an app or a service of your own that other members connect to their Cellarion account. For example, a phone app that reads a label in a shop, and shows whether the member has the wine, whether it is on their wishlist, and how close it is to the wines they choose. An add-on can ask about one wine at a time, add to the wishlist or to a cellar, and tell Cellarion about a wine it does not know. It cannot read a cellar, and it cannot change or remove anything.
+An add-on is an app or a service of your own that other members connect to their Cellarion account. For example, a phone app that reads a label in a shop, and shows whether the member has the wine, whether it is on their wishlist, and how close it is to the wines they choose. With the member's yes to each of these, an add-on can ask about one wine or a whole list, add to the wishlist or to a cellar, tell Cellarion about a wine it does not know, read the wishlist, the taste and the cellars, mark a bottle as drunk, and change and move bottles. It can never delete a bottle, a rack or a cellar, and it never gets an email address.
 
 ### Register it
 
