@@ -804,7 +804,7 @@ describeWithMongo('public API contract', () => {
     const NEW = (name, over = {}) => ({ name, producer: 'Domaine Nouveau', country: 'France', type: 'red', ...over });
     // Close to a wine the registry has, and not sure to be it.
     const UNSURE = { name: 'Exemple Blanc', producer: 'Domaine Exemple', country: 'France' };
-    const CANDIDATE_KEYS = ['score', 'wine._id', 'wine.appellation', 'wine.country._id', 'wine.country.name', 'wine.image', 'wine.name', 'wine.producer', 'wine.region', 'wine.type'];
+    const CANDIDATE_KEYS = ['score', 'wine._id', 'wine.appellation', 'wine.country._id', 'wine.country.name', 'wine.image', 'wine.name', 'wine.otherProducers', 'wine.producer', 'wine.region', 'wine.type'];
     const WINE_KEYS = ['wine._id', 'wine.created', 'wine.name', 'wine.producer', 'wine.url', 'wine.waitsForCheck'];
     let daves; let bobs; let red; let ardoise;
 
@@ -969,7 +969,7 @@ describeWithMongo('public API contract', () => {
 
     test('check a wine: known, not sure and not known have the same seven keys; refusals', async () => {
       const KNOWN = [
-        'wine._id', 'wine.appellation', 'wine.country._id', 'wine.country.name', 'wine.image', 'wine.name', 'wine.producer', 'wine.region', 'wine.type', 'wine.url', 'candidates',
+        'wine._id', 'wine.appellation', 'wine.country._id', 'wine.country.name', 'wine.image', 'wine.name', 'wine.otherProducers', 'wine.producer', 'wine.region', 'wine.type', 'wine.url', 'candidates',
         'owned.bottles', 'owned.onOrder', 'owned.vintages[].bottles', 'owned.vintages[].onOrder', 'owned.vintages[].vintage',
         'rated.ratingScale', 'rated.vintages[].average', 'rated.vintages[].count', 'rated.vintages[].vintage', 'wished.onWishlist', 'wished.vintages[]', 'fit.missing', 'fit.percentile', 'similar',
       ];

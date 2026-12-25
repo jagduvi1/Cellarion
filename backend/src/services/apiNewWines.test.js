@@ -116,7 +116,7 @@ test('candidates carry the identity and the score, never the whole record', () =
   expect(out).toEqual([{
     score: 0.81,
     wine: {
-      _id: 'w1', name: 'Cuvée A', producer: 'Domaine B', appellation: null, type: 'red',
+      _id: 'w1', name: 'Cuvée A', producer: 'Domaine B', otherProducers: [], appellation: null, type: 'red',
       country: { _id: 'c1', name: 'France' }, region: null, image: '/api/uploads/thumbs/processed/a-1.png.webp',
     },
   }]);

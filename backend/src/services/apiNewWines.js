@@ -128,6 +128,7 @@ function apiWineIdentity(wine) {
     _id: wine._id,
     name: wine.name,
     producer: wine.producer || null,
+    otherProducers: (wine.otherProducers || []).map(({ name, kind, lastVintage }) => ({ name, kind, lastVintage: lastVintage ?? null })),
     appellation: wine.appellation || null,
     type: wine.type || null,
     country: namedRef(wine.country),

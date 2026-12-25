@@ -42,9 +42,9 @@ describeWithMongo('what an add-on changes (real MongoDB)', () => {
     return String(row._id);
   };
   /** Ask until there is one: the audit log is written after the answer. */
-  const logged = async (action, id) => {
+  const logged = async (action, id, also = {}) => {
     for (let tries = 0; tries < 60; tries += 1) {
-      const row = await AuditLog.findOne({ action, $or: [{ 'resource.id': new mongoose.Types.ObjectId(id) }, { 'detail.bottleId': id }] }).lean();
+      const row = await AuditLog.findOne({ action, ...also, $or: [{ 'resource.id': new mongoose.Types.ObjectId(id) }, { 'detail.bottleId': id }] }).lean();
       if (row) return row.detail;
       await new Promise((r) => setTimeout(r, 50));
     }
@@ -123,8 +123,7 @@ describeWithMongo('what an add-on changes (real MongoDB)', () => {
     for (const [id, position] of [[a, 1], [b, 2], [c, 3]]) await change.placeBottle(request(), id, at(position));
     const lay = (position) => ({ fromRack: String(SHELF), previousPosition: position });
     await change.placeBottle(request(), a, at(6));
-    const rows = await AuditLog.find({ action: 'rack.slot_assign', 'detail.bottleId': a }).sort({ _id: 1 }).lean();
-    expect(rows.at(-1).detail).toMatchObject({ position: 6, previousPosition: 1 });
+    expect(await logged('rack.slot_assign', a, { 'detail.position': 6 })).toMatchObject({ position: 6, previousPosition: 1 });
     await drinkBottle(request(), b, {});
     expect(await logged('bottle.consume', b)).toMatchObject(lay(2));
     expect((await change.placeBottle(request(), c, { cellar: String(SECOND) })).status).toBe(200);

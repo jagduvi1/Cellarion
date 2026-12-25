@@ -8,6 +8,7 @@
  */
 
 const { combinedSimilarity, normalizeString, normalizeWineName, normalizeProducerKey } = require('../utils/normalize');
+const { producerNamesOf } = require('../utils/producerNames');
 
 const WEIGHTS = { name: 0.45, producer: 0.45, appellation: 0.10 };
 
@@ -66,7 +67,8 @@ function producerSimilarity(a, b) {
  */
 function scoreWineMatch(candidate, query, { redistribute = true } = {}) {
   const nameScore     = nameSimilarity(candidate.name, query.name);
-  const producerScore = producerSimilarity(candidate.producer, query.producer);
+  // A producer can have several names, and the query one of them.
+  const producerScore = Math.max(...producerNamesOf(candidate).map((name) => producerSimilarity(name, query.producer)));
 
   let score = nameScore * WEIGHTS.name + producerScore * WEIGHTS.producer;
 

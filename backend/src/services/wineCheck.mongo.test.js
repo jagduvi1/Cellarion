@@ -168,7 +168,7 @@ describeWithMongo('the wine check (real MongoDB)', () => {
   // The same wine and producer from another country is never linked silently: it comes close.
   const ELSEWHERE = { name: 'Les Crais', producer: 'Domaine Exemple', country: 'Spain', type: 'red' };
   const RANK = { percentile: expect.any(Number), missing: null };
-  const WINE_KEYS = ['_id', 'name', 'producer', 'appellation', 'type', 'country', 'region', 'image'];
+  const WINE_KEYS = ['_id', 'name', 'producer', 'otherProducers', 'appellation', 'type', 'country', 'region', 'image'];
   // What a phone reads off a label of Les Crais, and of a wine of the same house with more than the known name on it.
   const LES_CRAIS = ['DOMAINE EXEMPLE', 'LES CRAIS', 'FIXIN', '2015', 'Mis en bouteille au domaine'];
   const CRAIS_CHENES = ['DOMAINE EXEMPLE', 'LES CRAIS DE CHENE ZWYXIG', '2015'];
@@ -205,7 +205,7 @@ describeWithMongo('the wine check (real MongoDB)', () => {
     const { slug } = await WineDefinition.findById(wines.crais._id).select('slug').lean();
     expect(JSON.parse(JSON.stringify(data))).toEqual({
       wine: {
-        _id: String(wines.crais._id), name: 'Les Crais', producer: 'Domaine Exemple', appellation: 'Fixin', type: 'red',
+        _id: String(wines.crais._id), name: 'Les Crais', producer: 'Domaine Exemple', otherProducers: [], appellation: 'Fixin', type: 'red',
         country: { _id: expect.any(String), name: 'France' }, region: { _id: expect.any(String), name: 'Burgundy' },
         image: '/api/uploads/thumbs/processed/crais-1.webp.webp',
         url: `https://cellarion.example/wines/${slug}`,
@@ -299,7 +299,7 @@ describeWithMongo('the wine check (real MongoDB)', () => {
       // Not the asked one, one she has drunk, has on order or may only look at, nor one of another type.
       expect(names(list)).toEqual(['Plateau Nearest', 'Plateau Second', 'Plateau Third']);
       expect(JSON.parse(JSON.stringify(list[0]))).toEqual({
-        wine: { _id: String(alike.Nearest._id), name: 'Plateau Nearest', producer: 'Mas Nearest', appellation: null, type: 'red', image: null, country: expect.objectContaining({ name: 'France' }), region: expect.objectContaining({ name: 'Burgundy' }), url: expect.any(String) },
+        wine: { _id: String(alike.Nearest._id), name: 'Plateau Nearest', producer: 'Mas Nearest', otherProducers: [], appellation: null, type: 'red', image: null, country: expect.objectContaining({ name: 'France' }), region: expect.objectContaining({ name: 'Burgundy' }), url: expect.any(String) },
         owned: { bottles: 2, onOrder: 0, vintages: [{ vintage: '2019', bottles: 2, onOrder: 0 }] },
         rated: { ratingScale: '20', vintages: [{ vintage: '2019', average: 17.5, count: 1 }] },
       });

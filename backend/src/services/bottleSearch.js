@@ -49,7 +49,7 @@ const { CATEGORY_WINE_SELECT, parseSweetnessFilter, sweetnessFilterValue } = req
 // Searchable fields, most important first — the order is the field ranking.
 // `facts` sits below the wine's own fields and above the notes: a curated
 // fact says more about the bottle than free text does.
-const FIELDS = ['wineName', 'producer', 'appellation', 'countryName', 'regionName', 'grapeNames', 'type', 'facts', 'notes', 'location', 'vintage'];
+const FIELDS = ['wineName', 'producer', 'appellation', 'countryName', 'regionName', 'grapeNames', 'type', 'facts', 'notes', 'location', 'vintage', 'otherProducers'];
 const FACETS = ['type', 'countryName', 'regionName', 'appellation', 'vintage', 'countryId', 'regionId', 'grapeIds', 'sweetnessCategory'];
 // 'other' = the non-wine category (WineDefinition.nonWine): a cider in the
 // cellar is filtered and counted as Other, never as the type it was typed with.
@@ -360,6 +360,7 @@ function buildSearchDoc(bottle, wine) {
   const values = {
     wineName: w.name || '',
     producer: w.producer || '',
+    otherProducers: (w.otherProducers || []).map((other) => other.name).join(', '),
     appellation: w.appellation || '',
     countryName: populatedName(w.country),
     regionName: populatedName(w.region),

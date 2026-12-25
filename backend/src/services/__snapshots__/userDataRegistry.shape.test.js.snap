@@ -75,6 +75,7 @@ exports[`the user-data registry lists its entries in this order, with these fiel
   "Classification [creator-ref] createdBy, reviewedBy | purge, no export, note",
   "SweetnessTerm [creator-ref] createdBy, reviewedBy | purge, no export, note",
   "Appellation [creator-ref] createdBy | purge, no export, note",
+  "ProducerNames [creator-ref] others.connectedBy | purge, no export, note",
   "AppellationReviewSkip [creator-ref] skippedBy | purge, no export, note",
   "ProfileAuditSample [creator-ref] recordedBy | purge, no export, note",
   "SiteConfig [creator-ref] updatedBy | purge, no export, note",

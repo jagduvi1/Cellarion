@@ -41,6 +41,7 @@ import DialogBox from '../components/DialogBox';
 import JournalPrompt, { journalPromptOptedOut } from '../components/JournalPrompt';
 import { formatVintage } from '../utils/vintage';
 import { DOT } from '../utils/dot';
+import { producerOnLabel, otherProducerWords } from '../utils/producerNames';
 import useTaxonomyNames from '../hooks/useTaxonomyNames';
 import { taxonomyName } from '../utils/taxonomyName';
 import './BottleDetail.css';
@@ -392,7 +393,8 @@ function BottleDetail() {
   const wine = bottle?.wineDefinition;
   const isPending = !wine && !!bottle?.pendingWineRequest;
   const displayName = wine?.name || bottle?.pendingWineRequest?.wineName;
-  const displayProducer = wine?.producer || bottle?.pendingWineRequest?.producer;
+  const displayProducer = producerOnLabel(wine, bottle?.vintage) || bottle?.pendingWineRequest?.producer;
+  const otherNames = otherProducerWords(wine, displayProducer, t);
   // On order = bought, not delivered yet: editable and movable, but nothing
   // can be opened, drunk or racked until it is marked as arrived.
   const onOrderNow = isOnOrder(bottle);
@@ -633,6 +635,7 @@ function BottleDetail() {
       origin={<>
         {/* A pending-identity wine has no producer yet: say so (see below). */}
         {displayProducer || <em className="bd-producer-pending">{t('bottleDetail.producerPending')}</em>}
+        {otherNames && ` (${otherNames})`}
         {[taxonomyName(wine?.region, taxonomyNames), taxonomyName(wine?.country, taxonomyNames)].filter(Boolean).map((part) => `${DOT}${part}`).join('')}
       </>}
       kind={t('bottleDetail.kind', 'Bottle')}

@@ -13,6 +13,12 @@ const { SITE_URL, API_URL, esc, serializeJsonLd, ogLimiter } = require('./shared
 
 const router = express.Router();
 
+/** " (formerly Château de Santenay)", or nothing. */
+function formerly(wine) {
+  const names = (wine.otherProducers || []).filter((other) => other.kind === 'former').map((other) => other.name);
+  return names.length ? ` (formerly ${names.join(', ')})` : '';
+}
+
 // GET /og/wines/:idOrSlug — Full server-rendered HTML for search engine crawlers.
 // Nginx routes crawler user-agents here; real users get the SPA.
 // Accepts both ObjectId and slug. When given an ObjectId for a wine that has a slug,
@@ -36,7 +42,7 @@ router.get('/wines/:idOrSlug', ogLimiter, async (req, res) => {
 
     const wine = await WineDefinition.findOne(filter)
       .populate(['country', 'region', 'grapes'])
-      .select('name producer slug country region appellation classification grapes type image communityRating canary aiProfile registryId registrySlug registryRemovedAt')
+      .select('name producer otherProducers slug country region appellation classification grapes type image communityRating canary aiProfile registryId registrySlug registryRemovedAt')
       .lean();
 
     if (!wine) {
@@ -268,7 +274,7 @@ router.get('/wines/:idOrSlug', ogLimiter, async (req, res) => {
 <body>
   <header>
     <h1>${esc(wine.name)}</h1>
-    <p>${esc(wine.producer)}</p>
+    <p>${esc(wine.producer)}${esc(formerly(wine))}</p>
   </header>
   <main>
     <p>${esc(proseParagraph)}</p>

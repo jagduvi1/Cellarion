@@ -561,7 +561,7 @@ describeWithMongo('what an add-on can do with its key (real MongoDB)', () => {
         for (const res of [sure, unsure, unknown]) {
           expect([res.status, keysOf(res.body), keysOf(res.body.read), res.headers.get('cache-control')]).toEqual([200, [...SIX, 'read'].sort(), ['by', 'vintage'], 'no-store']);
         }
-        const WINE = ['_id', 'appellation', 'country', 'image', 'name', 'producer', 'region', 'type'];
+        const WINE = ['_id', 'appellation', 'country', 'image', 'name', 'otherProducers', 'producer', 'region', 'type'];
         expect([sure.body.wine._id, keysOf(sure.body.wine), sure.body.read]).toEqual([red, [...WINE, 'url'].sort(), { by: 'text', vintage: '2016' }]);
         const byId = await check(plannerKey, { wineDefinition: red });
         expect({ ...sure.body, candidates: [], read: undefined }).toEqual({ ...byId.body, read: undefined });
