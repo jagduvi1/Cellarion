@@ -1,24 +1,34 @@
 const express = require('express');
+const multer = require('multer');
 const { requireAuth, requireNonDemo } = require('../middleware/auth');
 const { requireFeatureOpen } = require('../middleware/featureOpen');
 const { addOnCall } = require('../middleware/addOnKey');
 const { passwordConfirmLimiter } = require('../middleware/passwordConfirmLimiter');
+const liveWindowLimiter = require('../middleware/liveWindowLimiter');
+const { PAGE_LIMITS } = require('../models/addOnPageSchema');
+const { errorBody } = require('../config/errorCodes');
+const rateLimitsConfig = require('../config/rateLimits');
+const { logAudit } = require('../services/audit');
 const asyncHandler = require('../utils/asyncHandler');
 const { coerceStringQuery } = require('../utils/validation');
-const { listAddOns, registerAddOn, updateAddOn, replaceSecret, removeAddOn } = require('../services/addOnOps');
+const { registerAddOn, updateAddOn, replaceSecret, removeAddOn } = require('../services/addOnOps');
+const { savePage, addPicture, askForCheck, takeBackQuestion, listForBuilder } = require('../services/addOnPage');
+const { listDirectory, directoryPage } = require('../services/addOnDirectory');
 const { consentView, listConnected, disconnect } = require('../services/addOnConnections');
 const { describeMember, listEditableCellars } = require('../services/addOnMember');
 
-// Add-ons, from three sides. The add-ons a member builds: registering one and
-// looking after it (services/addOnOps). The add-ons a member connects to their
+// Add-ons, from four sides. The list everybody can look through (services/
+// addOnDirectory). The add-ons a member builds: registering one and looking after it
+// (services/addOnOps), its page and asking for the check (services/addOnPage). The
+// add-ons a member connects to their
 // account: what the approve screen shows, the list in Settings, removing one
 // (services/addOnConnections; allowing one is /api/mcp/oauth/approve). And what
 // a connected add-on itself asks first: whom it acts for, and which cellars it
 // can add to (services/addOnMember). Each route is a thin wrapper over its
 // service, which holds every rule.
 //
-// Those two calls are for an add-on's key alone; all other routes are for
-// signed-in sessions only. None of these is in the API-token allowlist
+// Those two calls are for an add-on's key alone; all other routes but the list are
+// for signed-in sessions only. None of these is in the API-token allowlist
 // (middleware/apiTokenAuth.js), so no token, an add-on's own key included, can
 // read or change an add-on or a connection. Building and connecting are not for
 // the public demo: its accounts are thrown away, and an add-on outlives the
@@ -62,7 +72,19 @@ router.get('/cellars', addOnCall, asyncHandler(async (req, res) => {
 }));
 
 // ── Closed while the feature is off ─────────────────────────────────────────
-router.use(requireFeatureOpen('addOns'), requireAuth, requireNonDemo);
+router.use(requireFeatureOpen('addOns'));
+
+// GET /api/add-ons/directory → { addOns }: for anybody, signed in or not
+router.get('/directory', asyncHandler(async (req, res) => {
+  send(res, await listDirectory());
+}));
+
+// GET /api/add-ons/directory/:slug → { addOn }
+router.get('/directory/:slug', asyncHandler(async (req, res) => {
+  send(res, await directoryPage(req.params.slug));
+}));
+
+router.use(requireAuth, requireNonDemo);
 
 // The two answers that can hold a secret stay out of every cache.
 const noStore = (req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); };
@@ -78,7 +100,7 @@ router.get('/consent', asyncHandler(async (req, res) => {
 
 // GET /api/add-ons → { addOns, max, rules: { version } }
 router.get('/', asyncHandler(async (req, res) => {
-  send(res, await listAddOns(req.user.id));
+  send(res, await listForBuilder(req.user.id));
 }));
 
 // POST /api/add-ons { password, acceptRules, runsOn, …fields } → 201 { addOn, clientSecret? }
@@ -89,6 +111,48 @@ router.post('/', passwordConfirmLimiter, noStore, asyncHandler(async (req, res) 
 // PATCH /api/add-ons/:id { password, …any of the fields } → { addOn }
 router.patch('/:id', passwordConfirmLimiter, asyncHandler(async (req, res) => {
   send(res, await updateAddOn({ req }, req.user.id, req.params.id, req.body || {}));
+}));
+
+// PUT /api/add-ons/:id/page { …any of about, platforms, isFree, getUrl, pictures } → { addOn }
+router.put('/:id/page', asyncHandler(async (req, res) => {
+  send(res, await savePage({ req }, req.user.id, req.params.id, req.body || {}));
+}));
+
+// A picture is held in memory until it is made anew (services/addOnPictures), so the
+// file a builder sent never reaches the disk.
+const { pictureMb } = PAGE_LIMITS;
+const readPicture = multer({ storage: multer.memoryStorage(), limits: { fileSize: pictureMb * 1024 * 1024, files: 1 } }).single('picture');
+const pictureInvalid = (res) => res.status(400).json(errorBody('addon_picture_invalid', { max: pictureMb }));
+const onePicture = (req, res, next) => readPicture(req, res, (err) => (err ? pictureInvalid(res) : next()));
+
+// What one member can put on the disk in a sitting: the window of the photo uploads.
+const pictureLimiter = liveWindowLimiter({
+  windowMs: () => rateLimitsConfig.get().imageUploadBurst.windowMs,
+  max: () => rateLimitsConfig.get().imageUploadBurst.max,
+  keyGenerator: (req) => String(req.user?.id || ''),
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) => {
+    logAudit(req, 'system.rate_limit_exceeded', {}, { limiter: 'add-on-picture', userId: req.user?.id });
+    res.status(429).json({ error: 'Too many pictures. Please wait and try again later.' });
+  },
+});
+
+// POST /api/add-ons/:id/pictures?kind=logo|picture, multipart field `picture` → 201 { addOn }
+router.post('/:id/pictures', pictureLimiter, onePicture, asyncHandler(async (req, res) => {
+  const kind = req.query.kind === 'logo' ? 'logo' : 'picture';
+  if (!req.file) return pictureInvalid(res);
+  return send(res, await addPicture({ req }, req.user.id, req.params.id, kind, req.file.buffer), 201);
+}));
+
+// POST /api/add-ons/:id/check → { addOn }: ask Cellarion to check it
+router.post('/:id/check', asyncHandler(async (req, res) => {
+  send(res, await askForCheck({ req }, req.user.id, req.params.id));
+}));
+
+// DELETE /api/add-ons/:id/check → { addOn }: take the question back
+router.delete('/:id/check', asyncHandler(async (req, res) => {
+  send(res, await takeBackQuestion({ req }, req.user.id, req.params.id));
 }));
 
 // POST /api/add-ons/:id/secret { password } → { addOn, clientSecret }

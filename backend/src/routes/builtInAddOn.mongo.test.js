@@ -33,7 +33,7 @@ const bcrypt = require('bcrypt');
 const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
 const featureFlags = require('../config/featureFlags');
-const { DEJA_BU } = require('../config/builtInAddOn');
+const { DEJA_BU, DEJA_BU_PAGE } = require('../config/builtInAddOn');
 const { ensureBuiltInAddOn } = require('../services/builtInAddOn');
 const { nameKey } = require('../utils/addOnName');
 const { assertContractDb, PASSWORD } = require('../openapi/contract.fixtures');
@@ -173,7 +173,7 @@ describeWithMongo('the add-on every server has (real app, real MongoDB)', () => 
     const page = await consentPage(member, here);
     const { clientId, rights, ...told } = DEJA_BU;
     expect(answer(page)).toEqual([200, {
-      addOn: { ...told, checked: true, builtIn: true },
+      addOn: { ...told, checked: true, checkedAt: DEJA_BU_PAGE.checkedAt, builtIn: true },
       version: expect.any(String), rights: RIGHTS, held: [], returnTo: { host: 'scan.cellarion.app', thisDevice: false }, blocked: null,
     }]);
     expect(answer(await approve(member, here, 'another version'))).toEqual([409, { error: expect.any(String), code: 'addon_changed' }]);

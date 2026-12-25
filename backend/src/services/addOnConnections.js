@@ -17,8 +17,9 @@ const ApiToken = require('../models/ApiToken');
 const OAuthAuthCode = require('../models/OAuthAuthCode');
 const OAuthClient = require('../models/OAuthClient');
 const { ADDON_BASE_SCOPE, ADDON_LIMITS, ADDON_SCOPES, API_AUDIENCE } = require('../config/addOnRights');
-const { builtInAddOn } = require('../config/builtInAddOn');
+const { DEJA_BU_PAGE, builtInAddOn } = require('../config/builtInAddOn');
 const { errorBody } = require('../config/errorCodes');
+const { isChecked } = require('./addOnChecked');
 const { logAudit } = require('./audit');
 const eventBus = require('./eventBus');
 const { isAddOnOpenFor } = require('./featureAccess');
@@ -46,8 +47,13 @@ const isThisDevice = ({ hostname }) => /^(localhost|127(\.\d+){3}|\[::1\])$/.tes
 const factsOf = async (clientId) => builtInAddOn(clientId) || AddOn.findOne({ clientId }).lean();
 /** Another one whenever those facts, or what the add-on may do, have changed. */
 const versionOf = (facts) => facts.version || facts.updatedAt.toISOString();
-/** Whether an add-on is our own app: the only one that Cellarion answers for (`checked`). */
+/** Whether an add-on is our own app. */
 const isOurs = (clientId) => builtInAddOn(clientId) !== null;
+/** When Cellarion checked it, for the mark on the approve screen; null for one without the mark. */
+const checkedAtOf = (addOn, client) => {
+  if (isOurs(client.clientId)) return DEJA_BU_PAGE.checkedAt;
+  return isChecked(addOn, client) ? addOn.check.checkedAt : null;
+};
 
 // ── The approve screen ──────────────────────────────────────────────────────
 
@@ -74,9 +80,10 @@ async function consentView(userId, { clientId, redirectUri, scope }) {
   const keys = await ApiToken.find(keysOf(userId, clientId)).select('scopes').lean();
   const { name, purpose, operator, website, privacyUrl, cost } = addOn;
   const builtIn = isOurs(clientId);
+  const checkedAt = checkedAtOf(addOn, client);
   const address = new URL(redirectUri);
   return {
-    addOn: { name, purpose, operator, website, privacyUrl, cost, checked: builtIn, ...(builtIn ? { builtIn } : {}) },
+    addOn: { name, purpose, operator, website, privacyUrl, cost, checked: !!checkedAt, checkedAt, ...(builtIn ? { builtIn } : {}) },
     version: versionOf(addOn),
     rights: clientTerms(client).offered(scope),
     held: rightsOn(keys, client),
@@ -96,8 +103,8 @@ async function consentView(userId, { clientId, redirectUri, scope }) {
  * each use would never be full. So a place frees itself when the app is no
  * longer used, and a key that is there goes on working all the same. Until then
  * the place is that member's own, and they can come back to it. An ended key is
- * there to be counted: its row goes only with its member's account. Our own app
- * is not limited in this way.
+ * there to be counted: its row goes only with its member's account. An add-on with
+ * the mark, and our own app, are not limited in this way.
  */
 async function whyBlocked(userId, client) {
   const { membersUnchecked, memberIdleDays, connectionsPerMember } = ADDON_LIMITS;
@@ -105,7 +112,7 @@ async function whyBlocked(userId, client) {
   if (client.stopped) return errorBody('addon_stopped');
   if (await ApiToken.exists(keysOf(userId, clientId))) return null;
 
-  if (!isOurs(clientId)) {
+  if (!checkedAtOf(await factsOf(clientId), client)) {
     const idleSince = new Date(Date.now() - memberIdleDays * DAY_MS);
     const others = await ApiToken.distinct('user', allKeys({ oauthClientId: clientId, expiresAt: { $gt: idleSince }, user: { $ne: userId } }));
     if (others.length >= membersUnchecked) return errorBody('addon_full', { max: membersUnchecked });
@@ -114,6 +121,18 @@ async function whyBlocked(userId, client) {
   // the places of the others.
   const mine = await ApiToken.distinct('oauthClientId', liveKeys({ user: userId }));
   return mine.length >= connectionsPerMember ? errorBody('addon_connections_full', { max: connectionsPerMember }) : null;
+}
+
+/** How many members take a place of each of these add-ons, by client id, counted as in whyBlocked. For the builder (services/addOnPage). */
+async function placesTaken(clientIds) {
+  if (!clientIds.length) return new Map();
+  const idleSince = new Date(Date.now() - ADDON_LIMITS.memberIdleDays * DAY_MS);
+  const rows = await ApiToken.aggregate([
+    { $match: allKeys({ oauthClientId: { $in: clientIds }, expiresAt: { $gt: idleSince } }) },
+    { $group: { _id: { clientId: '$oauthClientId', user: '$user' } } },
+    { $group: { _id: '$_id.clientId', members: { $sum: 1 } } },
+  ]);
+  return new Map(rows.map(({ _id, members }) => [_id, members]));
 }
 
 /**
@@ -127,7 +146,7 @@ async function consentRecord(client, rights, version) {
   if (!addOn) return { error: 'unknown' };
   if (version !== versionOf(addOn)) return { error: 'changed' };
   const { name, operator, website, privacyUrl, cost } = addOn;
-  return { consent: { at: new Date(), rights, name, operator, website, privacyUrl, cost, checked: isOurs(client.clientId) } };
+  return { consent: { at: new Date(), rights, name, operator, website, privacyUrl, cost, checked: !!checkedAtOf(addOn, client) } };
 }
 
 /**
@@ -239,5 +258,5 @@ async function disconnect({ req }, userId, clientId) {
 }
 
 module.exports = {
-  consentView, whyBlocked, consentRecord, takeBack, makeRoom, listConnected, disconnect,
+  consentView, whyBlocked, placesTaken, consentRecord, takeBack, makeRoom, listConnected, disconnect,
 };

@@ -28,6 +28,8 @@ const { errorBody } = require('../config/errorCodes');
 const { nameKey, nameProblem, hasHiddenCharacters } = require('../utils/addOnName');
 const { isValidEmail, isValidId } = require('../utils/validation');
 const { noPasswordError } = require('../utils/staffAccount');
+const { checkView } = require('./addOnChecked');
+const { deleteUnused, urlOf } = require('./addOnPictures');
 const { logAudit, logger } = require('./audit');
 const eventBus = require('./eventBus');
 const { connectionFilter, isAllowedRedirectUri, issuer } = require('./mcpOAuth');
@@ -167,6 +169,16 @@ const liveKeysOf = (addOn) => ({ oauthClientId: addOn.clientId, ...connectionFil
 const findOwn = (userId, id) => (isValidId(id) ? AddOn.findOne({ _id: id, owner: userId }).lean() : null);
 const findClient = (addOn) => OAuthClient.findOne(clientOf(addOn)).select(CLIENT_FIELDS).lean();
 
+const pageView = (page) => ({
+  about: page?.about || '',
+  platforms: page?.platforms || [],
+  isFree: !!page?.isFree,
+  getUrl: page?.getUrl || '',
+  logoUrl: urlOf(page?.logo),
+  // By their names the builder says which to keep, and in which order.
+  pictures: (page?.pictures || []).map((name) => ({ name, url: urlOf(name) })),
+});
+
 /**
  * An add-on as its owner sees it, from its two rows (`client` null or undefined
  * when that row is missing). Named fields only. Read by the functions below
@@ -193,6 +205,11 @@ function addOnView(addOn, client) {
     incomplete: !client,
     // When Cellarion stopped it and why (services/addOnAdmin), or null.
     stopped: client?.stopped ? { at: client.stopped.at, reason: client.stopped.reason } : null,
+    // Its page as the builder has it now (services/addOnPage), what Cellarion said about
+    // it, and the address where everybody sees the copy that was checked.
+    page: pageView(addOn.page),
+    check: checkView(addOn, client),
+    slug: addOn.shown?.slug || null,
   };
 }
 
@@ -447,10 +464,15 @@ async function endAddOn(addOn) {
     await ApiToken.updateMany(liveKeysOf(addOn), { $set: { revokedAt: new Date() } });
     for (const key of live) eventBus.dropToken(key._id);
   }
+  // Read once more: a picture may have been added since the caller read the row.
+  const last = await AddOn.findOne({ _id: addOn._id }).select('page shown').lean();
   await AddOn.deleteOne({ _id: addOn._id });
+  await deleteUnused(last, null);
   return live.length;
 }
 
 module.exports = {
+  // For services/addOnPage, which looks after the page of the same rows.
+  coded, findClient, findOwn, notFound, readHttpsAddress,
   CLIENT_FIELDS, addOnView, listAddOns, registerAddOn, updateAddOn, replaceSecret, removeAddOn, endAddOn,
 };

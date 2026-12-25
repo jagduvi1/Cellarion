@@ -10,6 +10,22 @@
         "title": "An add-on works again",
         "member": "\"{{name}}\" works again with your account.",
         "builder": "Your add-on \"{{name}}\" works again."
+      },
+      "checkAsked": {
+        "title": "An add-on waits for its check",
+        "message": "The builder of \"{{name}}\" asks us to check it."
+      },
+      "checked": {
+        "title": "Your add-on is checked",
+        "message": "\"{{name}}\" is now in the list of add-ons, where everybody can see it."
+      },
+      "checkRefused": {
+        "title": "Your add-on needs a change",
+        "message": "We looked at \"{{name}}\" and could not say yes. The reason: {{reason}} Change it, and ask again."
+      },
+      "markTakenBack": {
+        "title": "Your add-on is not in the list any more",
+        "message": "\"{{name}}\" does not count as checked now. The reason: {{reason}} Change it, and ask again."
       }
     },
     "drinkWindow": {

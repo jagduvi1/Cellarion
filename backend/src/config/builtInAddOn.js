@@ -27,6 +27,28 @@ const DEJA_BU = Object.freeze({
   rights: Object.freeze(['wishlist_add', 'bottles_add', 'wine_match', 'wine_tell']),
 });
 
+// Its page in the list of add-ons (services/addOnDirectory), beside the facts above. It has
+// no builder and nobody to ask for a check, so what others get from an admin is written here.
+// The pictures are files of the app itself (frontend/public/add-ons).
+const DEJA_BU_PAGE = Object.freeze({
+  slug: 'deja-bu',
+  about: [
+    'You stand in a shop with a bottle in your hand. Point your phone at the label, and Déjà Bu tells you whether you have the wine at home, how you rated it, whether it is on your wishlist and whether it is close to your taste.',
+    'Put it on your wishlist or in your cellar with one tap. The label is read on your phone.',
+    'We made this app to show what an add-on can be. It is open source: take the code and make your own app of it.',
+  ].join('\n\n'),
+  platforms: Object.freeze(['android']),
+  isFree: true,
+  getUrl: 'https://scan.cellarion.app/',
+  logoUrl: '/add-ons/deja-bu/logo.webp',
+  pictures: Object.freeze(['yes', 'camera', 'which', 'no'].map((name) => `/add-ons/deja-bu/${name}.webp`)),
+  checkedAt: '2026-12-25T00:00:00.000Z',
+});
+
+// No other add-on gets one of these as its address (services/addOnCheck): ours, and the
+// pages of the app that lie beside the add-ons.
+const RESERVED_SLUGS = Object.freeze([DEJA_BU_PAGE.slug, 'connect', 'build', 'directory']);
+
 // What `updatedAt` is for a registered add-on: another one as soon as a word or a
 // right above is another, so an approve page that was open meanwhile is read again
 // (services/addOnConnections consentRecord).
@@ -46,4 +68,4 @@ const builtInAddOn = (clientId) => (clientId === DEJA_BU.clientId ? { ...DEJA_BU
  */
 const returnAddress = () => (isHostedCellarion() ? 'https://scan.cellarion.app/connected' : 'https://scan.cellarion.app/connected/own');
 
-module.exports = { DEJA_BU, versionOf, builtInAddOn, returnAddress };
+module.exports = { DEJA_BU, DEJA_BU_PAGE, RESERVED_SLUGS, versionOf, builtInAddOn, returnAddress };
