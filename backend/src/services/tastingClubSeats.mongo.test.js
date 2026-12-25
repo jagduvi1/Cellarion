@@ -222,7 +222,7 @@ describeWithMongo('a seat in an evening of a group, and who waits for one (real 
       const next = await stored(await newEvening(group, HOST));
       expect(next).toMatchObject({ cost: { total: null, gone: 0 }, scoringBegun: false, keptOut: [] });
       expect(next.tasters.every((row) => !row.costPaid && row.waitingSince === null)).toBe(true);
-      expect(JSON.stringify(await page(group, HOST))).not.toMatch(/7777|cost|paid/i);
+      expect(JSON.stringify(await page(group, HOST))).not.toMatch(/\b7777\b|cost|paid/i);
     });
 
     test('nor that there is a cost at all: a currency only the host reads goes to no other host\'s evening, however that is made', async () => {

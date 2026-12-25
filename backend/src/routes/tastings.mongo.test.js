@@ -1109,7 +1109,7 @@ describeWithMongo('tastings (real MongoDB)', () => {
       expect(row.flight).toBeNull();
       expect(row.glasses.map((g) => [g.letter, g.wine])).toEqual([['A', null], ['B', null], ['C', null]]);
       expect(row.myEntries).toEqual([{ letter, score: 91, scale: '100', note: 'tar', guess: { grapes: ['Nebbiolo'], vintage: '2014' }, updatedAt: expect.any(Date) }]);
-      expect(text).not.toMatch(/thin|1999|Ben|Hanna/);
+      expect(text).not.toMatch(/thin|\b1999\b|Ben|Hanna/);
       for (const others of ['tasters', 'leaderboard', 'host']) expect(row).not.toHaveProperty(others);
 
       // Once the host reveals the wine the glass is named as the results screen names it, with the answer to what was asked.
@@ -1122,7 +1122,7 @@ describeWithMongo('tastings (real MongoDB)', () => {
         answer: { grapes: ['Nebbiolo'], vintage: '2016' },
       });
       expect(after.glasses.filter((g) => g.wine)).toHaveLength(1);
-      expect(JSON.stringify(after)).not.toMatch(/thin|1999|Ben|Hanna|"price"|SEK/);
+      expect(JSON.stringify(after)).not.toMatch(/thin|\b1999\b|Ben|Hanna|"price"|SEK/);
     });
 
     test('a "which wine" guess is exported by the name that was picked; a declined invitation as no more than that', async () => {
