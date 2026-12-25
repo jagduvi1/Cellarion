@@ -111,6 +111,8 @@ describe('the erasure', () => {
     jest.spyOn(OAuthClient, 'deleteOne').mockImplementation(async ({ clientId }) => { ended.clients.push(clientId); return {}; });
     jest.spyOn(ApiToken, 'find').mockImplementation(() => chain([{ _id: new mongoose.Types.ObjectId() }]));
     jest.spyOn(ApiToken, 'updateMany').mockImplementation(async ({ oauthClientId, user }, { $set }) => { ended.keys.push([oauthClientId, user, $set.revokedAt instanceof Date]); return {}; });
+    // Its pictures are read once more before the row goes (routes/addOnPages.mongo.test.js deletes real ones).
+    jest.spyOn(AddOn, 'findOne').mockReturnValue({ select: () => ({ lean: async () => null }) });
     jest.spyOn(AddOn, 'deleteOne').mockImplementation(async ({ _id }) => { ended.addOns.push(_id); return {}; });
   });
 

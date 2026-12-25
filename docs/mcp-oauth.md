@@ -144,8 +144,8 @@ when the key is used, because the address follows `FRONTEND_URL`.
 **The page.** `/authorize` sends the browser to `/add-ons/connect` with the same
 parameters the AI page gets. Neither address holds a name: the page asks the server
 who is asking (`GET /api/add-ons/consent`, for an assistant `GET
-/api/mcp/oauth/consent`). It shows what the builder says about the add-on, that Cellarion
-has not checked it (or, for our own app, that it is ours), and a tick box for each
+/api/mcp/oauth/consent`). It shows what the builder says about the add-on, whether Cellarion
+has checked it and when (or, for our own app, that it is ours), and a tick box for each
 right. `/approve` takes the ticked
 rights and the `version` of what the page showed. If the add-on was edited
 meanwhile it answers `409 addon_changed`, and the page shows the add-on again.
@@ -154,6 +154,14 @@ address are still there. When one of them is gone, both answers get `400
 addon_link_invalid`: there is no place to send the member. A member who creates an
 account on the way, and has to confirm their email address first, does not come
 back to the request: they press Connect in the add-on again.
+
+**The check.** A builder makes a page for the add-on and asks for the check
+(`services/addOnPage.js`). An admin says yes or no in *Admin → Add-ons*
+(`services/addOnCheck.js`). A yes gives the add-on the mark, lifts the limit of members,
+and copies its page to where everybody sees it: `GET /api/add-ons/directory`, no sign-in
+needed. The mark is about the add-on as it was read. A new name, operator, website,
+privacy policy, right or return address takes it away by itself, until the next yes
+(`services/addOnChecked.js`).
 
 **The error page.** When the client id is an add-on's (`addon_…`) and `/authorize`
 does not know it while add-ons are open to members, or its return address is not one of the registered ones, the
@@ -167,7 +175,7 @@ the add-on as a standard OAuth error. An unknown AI client gets the JSON answer.
 
 | Limit | Number | At the limit |
 |---|---|---|
-| Members of an add-on that Cellarion has not checked: every one but our own | 25 | `/approve` answers `409 addon_full`, `/token` `invalid_grant` |
+| Members of an add-on that Cellarion has not checked | 25 | `/approve` answers `409 addon_full`, `/token` `invalid_grant` |
 | Add-ons one member can have connected | 20 | `/approve` answers `409 addon_connections_full`, `/token` `invalid_grant` |
 | Keys one member can hold for one add-on (phone, tablet, reinstall) | 5 | the oldest ends |
 | Wine checks of one add-on for one member in a day (UTC) | 200 | `429 addon_daily_limit` |

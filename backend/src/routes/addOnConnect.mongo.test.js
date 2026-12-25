@@ -264,7 +264,7 @@ describeWithMongo('connecting an add-on on the real app (real MongoDB)', () => {
     const shown = await call('GET', `/api/add-ons/consent?${new URLSearchParams({ client_id: given.client_id, redirect_uri: given.redirect_uri, scope: given.scope })}`, { key: member.session });
     const row = await AddOn.collection.findOne({ clientId: addOn.clientId });
     expect(answer(shown)).toEqual([200, {
-      addOn: { ...FACTS, name: 'Cork Keeper', purpose: PURPOSE, checked: false },
+      addOn: { ...FACTS, name: 'Cork Keeper', purpose: PURPOSE, checked: false, checkedAt: null },
       version: row.updatedAt.toISOString(),
       rights: RIGHTS, // `bottles_add` is not this add-on's, and `read` no add-on's
       held: [],

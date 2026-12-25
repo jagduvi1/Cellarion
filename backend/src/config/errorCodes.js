@@ -84,6 +84,14 @@ const ERROR_CODES = {
   addon_stopped: 'Cellarion has stopped this add-on, so it does not work now.',
   addon_not_stopped: 'This add-on is not stopped.',
   addon_stop_reason: 'Give a reason of {{min}} to {{max}} characters. The builder and the members read it.',
+  // Add-ons: the page of one, and the check (/api/add-ons/:id/page, /pictures, /check, /api/admin/add-ons; services/addOnPage.js, services/addOnCheck.js)
+  addon_picture_invalid: 'Choose a JPEG, PNG or WebP picture of at most {{max}} MB.',
+  addon_pictures_full: 'A page can have {{max}} pictures. Remove one to add another.',
+  addon_page_incomplete: 'Fill in the page first. Something is missing or too short.',
+  addon_check_waiting: 'You have asked for the check already. You get an answer here.',
+  addon_check_not_asked: 'Nobody waits for this check any more. Load the page again.',
+  addon_not_checked: 'This add-on has no mark.',
+  addon_check_reason: 'Give a reason of {{min}} to {{max}} characters. The builder reads it.',
   // Add-ons: the calls an add-on makes with its own key (middleware/apiTokenAuth.js, middleware/addOnKey.js, services/apiBottleAdd.js, services/addOnUsage.js, services/apiWineTell.js)
   addon_key_required: "This call is for an add-on: send the add-on's own key.",
   addon_right_missing: 'The member has not allowed this: {{right}}',

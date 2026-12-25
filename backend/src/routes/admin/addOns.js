@@ -2,9 +2,10 @@ const express = require('express');
 const { requireAuth, requireRole } = require('../../middleware/auth');
 const asyncHandler = require('../../utils/asyncHandler');
 const { listForAdmin, stopAddOn, startAddOn, removeForGood } = require('../../services/addOnAdmin');
+const { approve, refuse, takeMarkBack } = require('../../services/addOnCheck');
 
-// Admin → Add-ons: every add-on with its builder and how much it is used, and the
-// switch that stops one (services/addOnAdmin). Open whatever the state of the add-ons
+// Admin → Add-ons: every add-on with its builder and how much it is used, the switch
+// that stops one (services/addOnAdmin), and the check (services/addOnCheck). Open whatever the state of the add-ons
 // feature: an add-on must be stoppable before the feature is opened, and after it is
 // closed.
 const router = express.Router();
@@ -32,6 +33,21 @@ router.post('/:clientId/stop', asyncHandler(async (req, res) => {
 // POST /api/admin/add-ons/:clientId/start → { stopped: null }
 router.post('/:clientId/start', asyncHandler(async (req, res) => {
   send(res, await startAddOn({ req }, req.params.clientId));
+}));
+
+// POST /api/admin/add-ons/:clientId/check { version } → { check, slug }: the mark, and its page for everybody
+router.post('/:clientId/check', asyncHandler(async (req, res) => {
+  send(res, await approve({ req }, req.params.clientId, req.body || {}));
+}));
+
+// POST /api/admin/add-ons/:clientId/refuse { reason } → { check }
+router.post('/:clientId/refuse', asyncHandler(async (req, res) => {
+  send(res, await refuse({ req }, req.params.clientId, req.body || {}));
+}));
+
+// DELETE /api/admin/add-ons/:clientId/check { reason } → { check }: the mark is taken back
+router.delete('/:clientId/check', asyncHandler(async (req, res) => {
+  send(res, await takeMarkBack({ req }, req.params.clientId, req.body || {}));
 }));
 
 // DELETE /api/admin/add-ons/:clientId → { message }

@@ -396,6 +396,8 @@ describe('registering', () => {
       addOn: {
         ...FORM, id: row._id, clientId: row.clientId, runsOn: 'server', rights: ['identity', 'wishlist_add', 'wine_match'],
         rulesVersion: CURRENT_ADDON_RULES_VERSION, rulesAcceptedAt: row.rulesAcceptedAt, createdAt: undefined, updatedAt: undefined, incomplete: false, stopped: null,
+        page: { about: '', platforms: [], isFree: false, getUrl: '', logoUrl: null, pictures: [] },
+        check: { state: 'none', isChecked: false, askedAt: null, checkedAt: null, refused: null }, slug: null,
       },
       clientSecret: expect.stringMatching(/^[a-f0-9]{64}$/),
     });
@@ -865,7 +867,7 @@ test('the hash is not even read, and a view is built from named fields, whatever
   expect(CLIENT_FIELDS.split(' ')).toEqual(['clientId', 'clientName', 'tokenEndpointAuthMethod', 'scopes', 'redirectUris', 'stopped']);
   const view = addOnView({ _id: 'a1', name: 'Cellar Planner', nameKey: 'k', owner: 'u1', clientId: 'addon_1' }, { clientSecretHash: 'the hash', memberIdSalt: 'the salt', scopes: ['cellar_read'] });
   expect(Object.keys(view)).toEqual(['id', 'clientId', 'name', 'purpose', 'operator', 'website', 'privacyUrl', 'contactEmail', 'cost', 'runsOn',
-    'rights', 'redirectUris', 'rulesVersion', 'rulesAcceptedAt', 'createdAt', 'updatedAt', 'incomplete', 'stopped']);
+    'rights', 'redirectUris', 'rulesVersion', 'rulesAcceptedAt', 'createdAt', 'updatedAt', 'incomplete', 'stopped', 'page', 'check', 'slug']);
   expect(JSON.stringify(view)).not.toMatch(/the hash|the salt/);
   // A row can hold the wide right although nobody can ask for it here.
   expect(view.rights).toEqual(['identity', 'cellar_read']);

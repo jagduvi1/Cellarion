@@ -88,6 +88,10 @@ const notificationSchema = new mongoose.Schema({
       // connected (services/addOnAdmin).
       'addon_stopped',
       'addon_started',
+      // An add-on waits for its check: to every admin. And the answer: to its builder
+      // (services/addOnCheck).
+      'addon_check_asked',
+      'addon_check_answered',
       // Early access (config/featureFlags, services/earlyAccess): a feature
       // went into beta (to every user who tries new features early), and a
       // beta feature went out to everyone (a thank-you to whoever sent

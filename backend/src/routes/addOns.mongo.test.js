@@ -272,7 +272,8 @@ describeWithMongo('add-ons on the real app (real MongoDB)', () => {
     });
 
     const list = await builder.send('GET');
-    expect(list.body).toEqual({ addOns: [device, addOn], max: 5, rules: { version: CURRENT_ADDON_RULES_VERSION } });
+    const members = { taken: 0, max: 25 };
+    expect(list.body).toEqual({ addOns: [{ ...device, members }, { ...addOn, members }], max: 5, rules: { version: CURRENT_ADDON_RULES_VERSION } });
 
     // The whole database, the audit rows with it.
     await auditOf(addOn.id, 1);
