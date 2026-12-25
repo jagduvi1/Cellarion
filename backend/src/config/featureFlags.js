@@ -92,10 +92,10 @@ const FEATURES = Object.freeze([
   // owns and none that is shared with it (utils/cellarAccess addOnCellars), so no
   // other member's data comes to an add-on, which is why that state needs none of
   // what follows. From beta on the server answers every caller alike and the flag
-  // only decides who sees the screens. So it stays closed to members, also in
-  // early access, until the Privacy Policy describes connected add-ons: whoever
-  // runs one is a new recipient of a member's data. One add-on alone is stopped in
-  // Admin → Add-ons (services/addOnAdmin).
+  // only decides who sees the screens. Whoever runs an add-on is a new recipient
+  // of a member's data: the Privacy Policy describes that (its section "Add-ons you
+  // connect"), so a new right for add-ons needs its line there first. One add-on
+  // alone is stopped in Admin → Add-ons (services/addOnAdmin).
   Object.freeze({
     key: 'addOns',
     title: 'Add-ons',
