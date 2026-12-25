@@ -61,10 +61,10 @@ const MINUTE = 60 * 1000;
 const MEMBER_TTL_MS = 30 * MINUTE;
 const MAX_MEMBERS = 200;
 const LABEL_TTL_MS = 60 * MINUTE;
-const MAX_LABELS = 300;
+const MAX_LABELS = 600;
 const PAUSE_MS = MINUTE;           // nothing is embedded for so long after the provider failed
 const REFUSED_TEXT = [400, 413, 422]; // the provider's answers about one text, not about itself
-const LABELS_PER_DAY = 100;        // new label texts embedded for one member in a UTC day
+const LABELS_PER_DAY = 300;        // new label texts embedded for one member in a UTC day: of a wine list, half can be unknown
 
 const members = new Map();       // user id -> { stamp, at, wines, samples }; `stamp` holds the cellars too
 const labelVectors = new Map();  // hash of model, index and text -> { at, vector }

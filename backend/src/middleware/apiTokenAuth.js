@@ -169,6 +169,7 @@ const SCOPE_ALLOWLIST = {
   ],
   wine_match: [
     { method: 'POST', pattern: /^\/api\/wines\/check$/ },
+    { method: 'POST', pattern: /^\/api\/wines\/check-list$/ },
   ],
   wine_tell: [
     { method: 'POST', pattern: /^\/api\/wines\/tell$/ },

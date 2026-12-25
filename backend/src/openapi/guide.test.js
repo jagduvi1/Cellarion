@@ -137,6 +137,13 @@ test('the label in the chapter is one the call takes, with a barcode it can read
   expect([queries, vintage]).toEqual([['pauillac', 'chateau exemple'], '2016']);
 });
 
+test('the list in the chapter is one the call takes: wines, and no text', () => {
+  const { wines } = JSON.parse([...section('Check a wine and add it').matchAll(/```json\n(.+)\n```/g)][1][1]);
+  const { NewWine } = buildOpenApiDocument({ version: '1.0.0', serverUrl: SERVER, addOns: 'beta' }).components.schemas;
+  expect(wines.map((asked) => Object.keys(asked))).toEqual([['newWine'], ['newWine']]);
+  for (const { newWine } of wines) expect(Object.keys(NewWine.properties)).toEqual(expect.arrayContaining(Object.keys(newWine)));
+});
+
 test('every refusal the chapter names is one the server sends', () => {
   const named = [...chapterOf('beta').matchAll(/`code: (\w+)`/g)].map(([, code]) => code);
   expect(named).toContain('addon_right_missing');

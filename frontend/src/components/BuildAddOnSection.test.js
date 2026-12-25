@@ -368,7 +368,7 @@ describe('editing', () => {
 
     fill(dialog, 'Name', 'Label maker');
     fireEvent.click(within(dialog).getByRole('checkbox', { name: /add bottles to the one you choose/ }));
-    fireEvent.click(within(dialog).getByRole('checkbox', { name: /Ask about one wine at a time/ }));
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /Ask about wines, one or a whole list/ }));
     fill(dialog, PASSWORD, 'pw');
     fireEvent.click(button(dialog, 'Save'));
 

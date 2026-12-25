@@ -172,6 +172,7 @@ app.use('/api/wines/find-or-create', express.json({ limit: '5mb' }));
 // letters pass 10 kB where a script takes three bytes for each, and one that
 // is escaped takes six.
 app.use('/api/wines/check', express.json({ limit: '32kb' }));
+app.use('/api/wines/check-list', express.json({ limit: '128kb' }));
 // A wine that is told may bring one photo of its label, a JPEG of 1280 px on the
 // long side: at most 600 kB, which is 800 in base64, beside the description.
 app.use('/api/wines/tell', express.json({ limit: '900kb' }));
@@ -412,7 +413,7 @@ const writeLimiter = rateLimit({
   // write budget until real writes 429. They stay under apiLimiter like every
   // other read, and a check has a daily limit of its own (services/addOnUsage).
   skip: (req) => isStripeWebhook(req) || isMcp(req) || req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS'
-    || (req.method === 'POST' && ['/analytics/query', '/wines/check'].includes(req.path))
+    || (req.method === 'POST' && ['/analytics/query', '/wines/check', '/wines/check-list'].includes(req.path))
     || lightSetUpStep(req) !== null || isLightScene(req)
     || isCookielessRefresh(req),
   handler: (req, res) => {

@@ -295,6 +295,7 @@ describeWithMongo('a feature that only the super admin has (real app, real Mongo
   test('the routes a key shares with others, and the public documents, are the same for everybody else', async () => {
     const SHARED = [
       ['POST', '/api/wines/check', { json: { name: 'Barolo', producer: 'Somebody' } }],
+      ['POST', '/api/wines/check-list', { json: { wines: [{ newWine: { name: 'Barolo', producer: 'Somebody' } }] } }],
       ['POST', '/api/wines/tell', { json: { name: 'Barolo', producer: 'Somebody' } }],
       ['POST', '/api/bottles', { json: {} }],
       ['POST', '/api/bottles/bulk-add', { json: {} }],
@@ -336,12 +337,15 @@ describeWithMongo('a feature that only the super admin has (real app, real Mongo
       'the super admin: POST /api/mcp/oauth/approve',
       'the super admin: POST /api/mcp/oauth/approve',
       "the super admin's key: POST /api/wines/check",
+      "the super admin's key: POST /api/wines/check-list",
       "the super admin's key: POST /api/wines/tell",
       "the super admin's key: POST /api/bottles",
       "the super admin's key: POST /api/wishlist",
       "the super admin's key that ran out: POST /api/wines/check",
+      "the super admin's key that ran out: POST /api/wines/check-list",
       "the super admin's key that ran out: POST /api/wines/tell",
       "the super admin's key that was ended: POST /api/wines/check",
+      "the super admin's key that was ended: POST /api/wines/check-list",
       "the super admin's key that was ended: POST /api/wines/tell",
     ]);
   });

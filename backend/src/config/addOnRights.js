@@ -15,10 +15,10 @@
  *   bottles_add  — add a bottle to a cellar the member picks, and see the names
  *                  of their cellars to offer that choice. Not read, move, edit
  *                  or drink a bottle.
- *   wine_match   — ask about ONE wine at a time: how many bottles of it the
- *                  member has, how it is rated, how well it fits their taste,
- *                  whether it is on their wishlist. Not list their wines or
- *                  their wishes.
+ *   wine_match   — ask about wines the add-on names, one or a list of them (a
+ *                  restaurant's): how many bottles of each the member has, how it
+ *                  is rated, how well it fits their taste, whether it is on their
+ *                  wishlist. Not list their wines or their wishes.
  *   wine_tell    — tell Cellarion about a wine it does not know, with a photo of
  *                  the label if there is one. Not part of wine_match, because
  *                  something is sent and kept. Not add the wine to anything of
@@ -81,8 +81,10 @@ const ADDON_LIMITS = Object.freeze({
   // (config/rateLimits api and write).
   requestsPerWindow: 6000,
   // What one add-on can do for one member in a UTC day (services/addOnUsage).
-  // Questions about a wine:
-  checksPerDay: 200,
+  // Wines asked about, each of a list counts. Three long wine lists of a restaurant:
+  checksPerDay: 500,
+  // Wines in one list (services/wineCheck):
+  winesPerList: 50,
   // Bottles, wishes and wines that are told, together, one that is answered with candidates too:
   addsPerDay: 100,
   // Registry wines created by those adds. The member's own allowance

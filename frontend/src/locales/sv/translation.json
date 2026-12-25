@@ -6982,8 +6982,8 @@
         "hint": "Det kan inte se, flytta, ändra eller ta bort flaskorna du redan har."
       },
       "wine_match": {
-        "label": "Fråga om ett vin i taget: hur många flaskor du har av det, vilket betyg det har, hur väl det passar din smak och om det finns på din önskelista",
-        "hint": "Det får ingen lista över dina viner. Delade källare som du får ändra i räknas också, så ett betyg kan vara någon annans."
+        "label": "Fråga om viner, ett eller en hel lista: hur många flaskor du har av varje, vilka betyg de har, hur väl de passar din smak och om de finns på din önskelista",
+        "hint": "Det måste självt säga vilka viner det gäller och får ingen lista över dina. Delade källare som du får ändra i räknas också, så ett betyg kan vara någon annans."
       },
       "wine_tell": {
         "label": "Tipsa Cellarion om ett vin som inte finns där, med ett foto av etiketten om du lägger till ett",

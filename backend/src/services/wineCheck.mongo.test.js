@@ -3,8 +3,8 @@
  * with the real fit behind it and only the embedding call replaced.
  *
  * WHY THIS TEST EXISTS:
- * The approve page promises a member that an add-on may ask about one wine at
- * a time and that asking changes nothing. The first half is what the answer
+ * The approve page promises a member that an add-on may ask about wines it names
+ * itself, one or a list, and that asking changes nothing. The first half is what the answer
  * says of their cellars (never a deleted one or one they may only view, always
  * one they keep together with somebody, never one vintage's bottles or ratings
  * on another) and of their wishlist (whether that one wine is on it, never what
@@ -52,7 +52,7 @@ describeWithMongo('the wine check (real MongoDB)', () => {
   const [ANNA, BEN] = [oid(), oid()];
   const [HERS, HER_OLD, BENS, BENS_OTHER] = [oid(), oid(), oid(), oid()]; // Anna may edit BENS and only view BENS_OTHER
   const TOKEN = String(oid());
-  let WineDefinition; let RegistryReadDay; let WineEmbedding; let checkWine; let vectorStore; let embedSingle;
+  let WineDefinition; let RegistryReadDay; let WineEmbedding; let checkWine; let checkWines; let vectorStore; let embedSingle;
   const db = () => mongoose.connection.db;
   const wines = {};
 
@@ -84,7 +84,7 @@ describeWithMongo('the wine check (real MongoDB)', () => {
     await Promise.all([WineDefinition, RegistryReadDay, WineEmbedding, WishlistItem, Country, Region, Grape].map((model) => model.syncIndexes()));
     ({ embedSingle } = require('./embedding'));
     vectorStore = require('./vectorStore');
-    ({ checkWine } = require('./wineCheck'));
+    ({ checkWine, checkWines } = require('./wineCheck'));
     require('../config/contributionReview').set({ enabled: true });
 
     const france = await Country.create({ name: 'France', normalizedName: 'france', createdBy: BEN });
@@ -459,6 +459,18 @@ describeWithMongo('the wine check (real MongoDB)', () => {
     const { ok, data } = await check({ newWine: { ...NEW, name: 'Clos Nouveau' } });
     expect(ok).toBe(true);
     expect(data.fit).toEqual({ percentile: null, missing: 'not_available' });
+  });
+
+  test('a list answers of each wine what the check of that one wine does, in the order it was asked', async () => {
+    const list = [
+      { wineDefinition: String(wines.crais._id) }, { newWine: NEW }, { label: { lines: ['Les Crais, Domaine Exemple 2015  64'] } }, {},
+      { newWine: ELSEWHERE }, { wineDefinition: String(oid()) }, null, { label: { lines: ['Zwyxig Riesling'] } }, { wineDefinition: String(wines.cider._id) },
+      { wineDefinition: String(wines.crais._id) },
+    ];
+    const one = [];
+    for (const asked of list) one.push(await check(asked));
+    expect(one.map(({ ok, data }) => (ok ? data.wine?.name || data.candidates.length : null))).toEqual(['Les Crais', 0, 'Les Crais', null, 1, null, null, 0, expect.any(String), 'Les Crais']);
+    expect(await checkWines(caller(), list)).toEqual(one);
   });
 
   test('what a program is shown of the registry is counted, a wine only its creator sees is not', async () => {

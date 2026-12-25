@@ -14,7 +14,7 @@ jest.mock('./apiNewWines', () => ({ newWineAllowance: jest.fn() }));
 const AddOnUsageDay = require('../models/AddOnUsageDay');
 const { newWineAllowance } = require('./apiNewWines');
 const { ADDON_LIMITS } = require('../config/addOnRights');
-const { takeOne, countNewWine, addOnNewWineAllowance } = require('./addOnUsage');
+const { takeOne, takeChecks, countNewWine, addOnNewWineAllowance } = require('./addOnUsage');
 
 const REQ = { user: { id: 'u1' }, apiToken: { id: 't1', scopes: [], addOn: { clientId: 'addon_1', name: 'Planner' } } };
 const answers = (...rows) => rows.forEach((row) => AddOnUsageDay.findOneAndUpdate
@@ -49,6 +49,20 @@ test.each([['checks', ADDON_LIMITS.checksPerDay], ['adds', ADDON_LIMITS.addsPerD
   } finally {
     jest.useRealTimers();
   }
+});
+
+test('a list takes a check for each of its wines; one that does not fit takes none, and is told how many would', async () => {
+  const { checksPerDay } = ADDON_LIMITS;
+  const counted = () => AddOnUsageDay.findOneAndUpdate.mock.calls.map(([, { $inc }]) => $inc.checks);
+  answers({ checks: checksPerDay });
+  expect(await takeChecks(REQ, 40)).toEqual({ refusal: null });
+  answers({ checks: checksPerDay + 10 }, { checks: checksPerDay - 30 });
+  expect((await takeChecks(REQ, 40)).refusal).toEqual({
+    status: 429, body: { error: expect.any(String), code: 'addon_daily_limit', limit: checksPerDay, left: 30 }, retryAfterS: expect.any(Number),
+  });
+  expect(counted()).toEqual([40, 40, -40]);
+  answers({ checks: checksPerDay + 45 }, { checks: checksPerDay + 5 });
+  expect((await takeChecks(REQ, 40)).refusal.body.left).toBe(0);
 });
 
 test('of two first calls of a day, the one that lost the row counts in the other\'s', async () => {

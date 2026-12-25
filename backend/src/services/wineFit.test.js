@@ -190,12 +190,12 @@ describe('what is paid for', () => {
     expect(embedSingle).toHaveBeenCalledTimes(2);
   });
 
-  test('100 new labels a day for one member, counted by the UTC day', async () => {
-    for (let i = 0; i < 100; i++) await asks(`Wine ${i}`);
+  test('300 new labels a day for one member, counted by the UTC day', async () => {
+    for (let i = 0; i < 300; i++) await asks(`Wine ${i}`);
     expect(await asks('One more')).toEqual({ percentile: null, missing: 'not_available' });
-    expect((await asks('Wine 99')).percentile).toBe(80); // known already
+    expect((await asks('Wine 299')).percentile).toBe(80); // known already
     expect((await asks('One more', 'ben')).percentile).toBe(80);
-    expect(embedSingle).toHaveBeenCalledTimes(101);
+    expect(embedSingle).toHaveBeenCalledTimes(301);
     jest.setSystemTime(new Date('2026-06-02T00:00:01Z'));
     expect((await asks('Tomorrow')).percentile).toBe(80);
   });

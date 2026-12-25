@@ -170,7 +170,7 @@ test('no operation is labelled experimental: cellar lights is stable, on its own
 describe('add-ons', () => {
   const OPEN = ['beta', 'everyone'];
   const operations = (state) => Object.fromEntries(createValidator(build(state)).operations().map((o) => [o.operationId, o]));
-  const ADDON_OPERATIONS = ['addToWishlist', 'checkWine', 'listAddOnCellars', 'tellAboutWine', 'whoAmIAddOn'];
+  const ADDON_OPERATIONS = ['addToWishlist', 'checkWine', 'checkWines', 'listAddOnCellars', 'tellAboutWine', 'whoAmIAddOn'];
 
   /** Where `now` is not `was` with more added: a key or an entry gone, a value changed, a text that does not begin with the old one. */
   const reworded = (was, now, path = '') => {

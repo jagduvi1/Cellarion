@@ -21,8 +21,8 @@ test.each(ADD_ON_RIGHTS)('%s says in the English file what it allows and what it
 });
 
 // A check tells it (backend services/wineCheck), so the member has to read it before they allow the right.
-test.each([['en', en, /whether it is on your wishlist/], ['fr', fr, /liste d'envies/], ['de', de, /Wunschliste/]])(
-  'asking about one wine names the wishlist in %s', (_language, texts, words) => {
+test.each([['en', en, /whether they are on your wishlist/], ['fr', fr, /liste d'envies/], ['de', de, /Wunschliste/]])(
+  'asking about wines names the wishlist in %s', (_language, texts, words) => {
     expect(texts.addOns.rights.wine_match.label).toMatch(words);
   },
 );

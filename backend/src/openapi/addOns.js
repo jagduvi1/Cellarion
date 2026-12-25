@@ -1,7 +1,7 @@
 /**
  * Add-ons in the public API document (openapi/document.js): the operations an
  * add-on calls with its own key (routes/addOns.js, POST /api/wishlist, POST
- * /api/wines/check and POST /api/wines/tell), its security scheme, and what an
+ * /api/wines/check and /check-list, and POST /api/wines/tell), its security scheme, and what an
  * add-on has to know about the operations it shares with a personal token.
  *
  * The document is built without any of it, and passed through withAddOns while
@@ -22,7 +22,7 @@ const RIGHTS = Object.freeze({
   identity: 'Who the add-on acts for: user name, language, currency and rating scale. Every add-on has it.',
   wishlist_add: 'Put a wine on the member\'s wishlist.',
   bottles_add: 'Add a bottle to a cellar the member owns or may edit, and read the names of those cellars.',
-  wine_match: 'Ask about one wine at a time: how many bottles of it the member has, how it is rated, how well it fits their taste, and whether it is on their wishlist.',
+  wine_match: 'Ask about wines you name, one or a list of them: how many bottles of each the member has, how it is rated, how well it fits their taste, and whether it is on their wishlist.',
   wine_tell: 'Tell Cellarion about a wine it does not know, with a photo of the label if the member adds one.',
 });
 
@@ -150,6 +150,36 @@ function schemasOf({ ref, OBJECT_ID, RATING_SCALE, candidate }) {
         },
       },
     },
+    WineListCheckRequest: {
+      type: 'object',
+      required: ['wines'],
+      properties: {
+        wines: {
+          type: 'array',
+          minItems: 1,
+          maxItems: ADDON_LIMITS.winesPerList,
+          items: {
+            type: 'object',
+            properties: {
+              wineDefinition: { ...OBJECT_ID, description: 'A wine you have the id of from an earlier answer.' },
+              newWine: ref('NewWine'),
+            },
+          },
+          description: 'The wines. Send exactly one of `wineDefinition` and `newWine` for each. A list takes no `label`.',
+        },
+      },
+    },
+    WineListCheck: {
+      type: 'object',
+      required: ['results'],
+      properties: {
+        results: {
+          type: 'array',
+          description: 'One for each wine you sent, in the same order: an answer, or an `error` when that wine cannot be asked about, such as one without a name. The others are answered all the same.',
+          items: { oneOf: [ref('WineCheck'), ref('Error')] },
+        },
+      },
+    },
     CheckedWine: {
       type: 'object',
       required: [...Object.keys(identity.properties), 'url'],
@@ -271,7 +301,7 @@ function schemasOf({ ref, OBJECT_ID, RATING_SCALE, candidate }) {
   };
 }
 
-/** The five operations that only an add-on's key opens. `candidates` is the example of a close wine. */
+/** The six operations that only an add-on's key opens. `candidates` is the example of a close wine. */
 function pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine }) {
   const right = (name) => [{ addOn: [name] }];
   const text = (...paragraphs) => [...(early ? [EXPERIMENTAL] : []), ...paragraphs].join('\n\n');
@@ -358,7 +388,7 @@ function pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine }) {
         summary: 'Put a wine on the member\'s wishlist',
         description: text(
           'Adds one wine to the wishlist. Name it by its id or describe it, as in `POST /api/bottles`: when several wines come close the answer is `200` with `candidates` and nothing is added, and a wine the registry does not have is created, within a daily allowance.',
-          'This right does not show you the wishlist. When the wine is on it already, for the same vintage, nothing is changed and the answer is the same `201`: it does not tell you. For one wine at a time a wine check can tell you (`wished` in `POST /api/wines/check`), with the right `wine_match`.',
+          'This right does not show you the wishlist. When the wine is on it already, for the same vintage, nothing is changed and the answer is the same `201`: it does not tell you. A wine check can tell you (`wished` in `POST /api/wines/check`), with the right `wine_match`.',
           'Send an `Idempotency-Key`, new for each wish, so that a retry after a lost answer is safe.',
         ),
         security: right('wishlist_add'),
@@ -407,6 +437,29 @@ function pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine }) {
         security: right('wine_match'),
         requestBody: { required: true, content: json(ref('WineCheckRequest'), { newWine: described }) },
         responses: { 200: checked, ...errors(400, 401, 403, 404) },
+      },
+    },
+    '/api/wines/check-list': {
+      post: {
+        operationId: 'checkWines',
+        tags: ['Add-ons'],
+        summary: 'Ask about a whole list of wines for the member',
+        description: text(
+          `The same question as \`POST /api/wines/check\` for up to ${ADDON_LIMITS.winesPerList} wines at once, such as the wine list of a restaurant. Send a longer list in parts.`,
+          'Reading the list and finding the wines on it is your app\'s work. Describe each of them with `newWine`, and with its type: only then does a wine that the registry does not have get a `fit`. A list takes no text to search in.',
+          'Each wine counts as one check of the day. A list with more wines than are left today is not answered: you get `429`, `left` says how many still fit, and none of them is counted.',
+        ),
+        security: right('wine_match'),
+        requestBody: { required: true, content: json(ref('WineListCheckRequest'), { wines: [{ newWine: described }, { newWine: { ...described, name: 'Exemple Blanc', type: 'white' } }] }) },
+        responses: {
+          200: ok('What is known about each wine and this member.', ref('WineListCheck'), {
+            results: [
+              checked.content['application/json'].examples.known.value,
+              { ...nothing, fit: { percentile: 70, missing: null } },
+            ],
+          }, noStore),
+          ...errors(400, 401, 403),
+        },
       },
     },
     '/api/wines/tell': {
@@ -458,10 +511,12 @@ function sharedTexts({ schemas, parameters, responses }) {
         ...error,
         properties: {
           ...error.properties,
-          code: saying(error.properties.code, ' An add-on also meets `addon_right_missing`, `addon_stopped`, `addon_field_refused`, `addon_daily_limit` and `told_wines_waiting`.'),
+          code: saying(error.properties.code, ' An add-on also meets `addon_right_missing`, `addon_stopped`, `addon_field_refused`, `addon_daily_limit`, `wine_list_size` and `told_wines_waiting`.'),
           limit: saying(error.properties.limit, ' With `addon_daily_limit`: how many calls of this kind an add-on can make for one member in a day. With `told_wines_waiting`: how many wines a member told can wait for the curators.'),
           right: { type: 'string', description: 'With `addon_right_missing`: the right the member has not allowed.' },
           field: { type: 'string', description: 'With `addon_field_refused`: the field an add-on cannot send.' },
+          left: { type: 'integer', minimum: 0, description: 'With `addon_daily_limit` after a list of wines: how many more wines can be checked today.' },
+          max: { type: 'integer', description: 'With `wine_list_size`: the most wines a list can have.' },
         },
       },
       AddBottleRequest: {
@@ -473,7 +528,7 @@ function sharedTexts({ schemas, parameters, responses }) {
         },
       },
       NewWine: {
-        ...saying(newWine, '\n\nOn the wishlist (`POST /api/wishlist`), and when a wine is told (`POST /api/wines/tell`), it works the same way. A wine check (`POST /api/wines/check`) takes the same object and never creates a wine. An add-on cannot read the bottle again: when an id it has stored answers `404`, it describes the wine once more.'),
+        ...saying(newWine, '\n\nOn the wishlist (`POST /api/wishlist`), and when a wine is told (`POST /api/wines/tell`), it works the same way. A wine check (`POST /api/wines/check`, `POST /api/wines/check-list`) takes the same object and never creates a wine. An add-on cannot read the bottle again: when an id it has stored answers `404`, it describes the wine once more.'),
         properties: {
           ...newWine.properties,
           confirmCreate: saying(newWine.properties.confirmCreate, ' In a wine check nothing is created: `true` only says that none of the candidates is the wine.'),
@@ -486,7 +541,7 @@ function sharedTexts({ schemas, parameters, responses }) {
     responses: {
       Unauthorized: saying(responses.Unauthorized, ' An add-on\'s key is different, because it lasts an hour: refresh it once and send the request again. When the refresh answers `invalid_grant`, the connection is over, and only the member can connect the add-on again.'),
       Forbidden: saying(responses.Forbidden, ' For an add-on, `code: addon_right_missing` means that the member has not allowed this; `right` names what is missing. `code: addon_stopped` means that Cellarion has stopped the add-on: keep the member\'s keys, because they work again when the add-on does.'),
-      TooManyRequests: saying(responses.TooManyRequests, ` \`POST /api/wishlist\` and \`POST /api/wines/tell\` answer \`new_wine_limit\` too, and an add-on can create at most ${ADDON_LIMITS.newWinesPerDay} new wines a day for one member. \`code: addon_daily_limit\` means that the add-on has used up its calls of this kind for this member until the next UTC day. Today it has ${ADDON_LIMITS.checksPerDay} wine checks, and ${ADDON_LIMITS.addsPerDay} bottles, wishes and told wines together. These numbers may change: read \`limit\`.`),
+      TooManyRequests: saying(responses.TooManyRequests, ` \`POST /api/wishlist\` and \`POST /api/wines/tell\` answer \`new_wine_limit\` too, and an add-on can create at most ${ADDON_LIMITS.newWinesPerDay} new wines a day for one member. \`code: addon_daily_limit\` means that the add-on has used up its calls of this kind for this member until the next UTC day. Today it can check ${ADDON_LIMITS.checksPerDay} wines, and make ${ADDON_LIMITS.addsPerDay} adds: bottles, wishes and told wines together. These numbers may change: read \`limit\`.`),
     },
   };
 }
