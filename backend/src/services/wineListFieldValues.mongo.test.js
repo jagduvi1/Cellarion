@@ -261,8 +261,11 @@ describeWithMongo('own data fields on a wine list (real MongoDB)', () => {
       const all = await loadAllFieldValues(home, LINES);
       for (const values of [own.values, all]) {
         expect(values.get(lineId(ALDER, '2019'))[K.membersSection]).toEqual([{ value: 'The member says', count: 3 }]);
-        const seen = JSON.stringify([...values.values()]);
-        for (const text of ['Written by the member', 'wrong key', 'Drunk', 'other cellar', '4711', String(K.strangers)]) expect(seen).not.toContain(text);
+        // The values apart from the keys: an id can hold any four digits.
+        const slots = [...values.values()];
+        const seen = JSON.stringify(slots.flatMap((s) => Object.values(s)));
+        for (const text of ['Written by the member', 'wrong key', 'Drunk', 'other cellar', '4711']) expect(seen).not.toContain(text);
+        expect(slots.flatMap((s) => Object.keys(s))).not.toContain(String(K.strangers));
       }
       // A viewer has access too; the field of a member who left is a field that is gone.
       const viewed = await loadOwnFields(listUsing({ autoGrouping: { levels: refs } }), { ...home, members: [{ user: MEMBER, role: 'viewer' }] });

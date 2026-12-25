@@ -207,13 +207,17 @@ describeWithMongo('the wine of a label (real MongoDB)', () => {
 
       const { db } = mongoose.connection;
       await db.command({ profile: 2 });
+      let profiled = null;
       try {
-        expect(await read({ lines: ['MISTRAL 500', 'MAISON IMPORT'] })).toMatchObject({ wine: null, candidates: [] });
+        // The profiler's row is not always there with the answer: read until it is.
+        for (let i = 0; i < 20 && !profiled; i++) {
+          expect(await read({ lines: ['MISTRAL 500', 'MAISON IMPORT'] })).toMatchObject({ wine: null, candidates: [] });
+          profiled = await db.collection('system.profile').findOne({ 'command.filter.createdBy': ANNA });
+        }
       } finally {
         await db.command({ profile: 0 });
       }
-      const { docsExamined } = await db.collection('system.profile').findOne({ 'command.filter.createdBy': ANNA });
-      expect(docsExamined).toBeLessThan(5); // her own
+      expect(profiled.docsExamined).toBeLessThan(5); // her own
       await db.collection('system.profile').drop();
       await WineDefinition.deleteMany({ createdBy: MANY });
     });
