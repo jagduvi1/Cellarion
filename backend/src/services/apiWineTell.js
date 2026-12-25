@@ -15,6 +15,7 @@
 const BottleImage = require('../models/BottleImage');
 const WineDefinition = require('../models/WineDefinition');
 const WineTip = require('../models/WineTip');
+const { ADDON_LIMITS } = require('../config/addOnRights');
 const { errorBody } = require('../config/errorCodes');
 const { takeOne, addOnNewWineAllowance } = require('./addOnUsage');
 const { apiNewWine, apiWineIdentity, publicWineUrl, registryWineIds } = require('./apiNewWines');
@@ -57,6 +58,18 @@ async function labelPhoto(sent) {
 async function meansThisRow(wine, words, req) {
   const told = await WineTip.findOne({ user: req.user.id, wineDefinition: wine._id }).select('words').lean();
   return words === (told ? told.words : wordsOf(wine));
+}
+
+/**
+ * The new wines this telling may make: today's allowance, or none while as many of
+ * the member's wait for a curator as may. One they told before is no new wine, and can
+ * always be told again. Tellings in flight together read the same number, so a burst
+ * can pass the limit by what the day still allows.
+ */
+async function tellingAllowance(req, newWines) {
+  const limit = ADDON_LIMITS.toldWaiting;
+  if (await WineTip.countDocuments({ user: req.user.id }) < limit) return addOnNewWineAllowance(req, newWines);
+  return { left: 0, refusal: { status: 429, body: errorBody('told_wines_waiting', { limit }), freesKey: true } };
 }
 
 /** Put the member's tip on their row. Told again, it is kept as long as a new one. */
@@ -125,7 +138,7 @@ async function tellApiWine(req, body) {
     return { status: 400, body: errorBody('label_photo_invalid') };
   }
 
-  const { answer, wine, created } = await resolveApiWine({ newWine }, req, { allowance: await addOnNewWineAllowance(req, newWines) });
+  const { answer, wine, created } = await resolveApiWine({ newWine }, req, { allowance: await tellingAllowance(req, newWines) });
   if (answer) return answer;
   if (!isWaiting(wine)) return knownWine(wine, req, { created });
   const words = wordsOf(newWine);

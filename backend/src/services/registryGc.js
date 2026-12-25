@@ -72,7 +72,7 @@ async function cleanUpAfter(wineId) {
 async function gcOrphanMintedWine(wineId, req, { action = 'wine.undo_create', via = 'undo', onlyIf = null } = {}) {
   try {
     if (!mongoose.isValidObjectId(wineId)) return { removed: false, reason: 'invalid id' };
-    const wine = await WineDefinition.findById(wineId).select('name producer verifiedChecks uncheckedIdentity draft');
+    const wine = await WineDefinition.findById(wineId).select('name producer verifiedChecks pendingIdentity uncheckedIdentity draft');
     if (!wine) return { removed: false, reason: 'already gone' };
     if (onlyIf && Object.entries(onlyIf).some(([field, value]) => wine[field] !== value)) {
       return { removed: false, reason: 'no longer in the state it was to be removed in' };

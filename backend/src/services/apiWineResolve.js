@@ -24,7 +24,8 @@ const countForAddOn = (req) => countNewWine(req)
 /**
  * Resolve the wine of one add: by id, or by description within today's
  * `allowance` of new wines (newWineAllowance, read when not given; a wine this
- * call creates is taken off it, so a batch can share one). Check the rest of
+ * call creates is taken off it, so a batch can share one; with a `refusal` when the
+ * caller has its own words for none left). Check the rest of
  * what was sent BEFORE this: a refusal after it would leave a wine with nothing
  * in it, counted against the allowance. A private draft of the member is found
  * by its id as it is by its description, for a wish as for a bottle: the id came
@@ -53,6 +54,7 @@ async function resolveApiWine({ wineDefinition, newWine }, req, { allowance = nu
     const { status, message } = found.error;
     return { answer: { status, body: { error: message }, ...(status === 409 ? { freesKey: true } : {}) } };
   }
+  if (found.noMatch && today.refusal) return { answer: today.refusal };
   if (found.noMatch) {
     // Waiting helps only when there is an allowance to come back to.
     return { answer: { status: 429, body: newWineLimitBody(today.limit), freesKey: true, ...(today.limit > 0 ? { retryAfterS: today.resetsInS } : {}) } };
