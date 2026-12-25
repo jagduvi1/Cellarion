@@ -440,7 +440,7 @@ describeWithMongo('connecting an add-on on the real app (real MongoDB)', () => {
     const { status, body: page } = await consentPage(next, addOn);
     expect([status, page.addOn.name, page.blocked]).toEqual([200, 'Full House', isFull]);
     expect(answer(await allow(next, addOn))).toEqual([409, page.blocked]);
-    expect(answer(await approve(next, addOn, { approved: false, state: 'xyz' }))).toEqual([200, { redirect: `${REDIRECT}?error=access_denied&state=xyz` }]);
+    expect(answer(await approve(next, addOn, { approved: false, state: 'xyz' }))).toEqual([200, { redirect: `${REDIRECT}?error=access_denied&state=xyz&iss=${encodeURIComponent(SITE)}` }]);
     // Allowed while there was a place, and too late for it.
     expect(answer(await exchange(addOn, lateCode))).toEqual([400, { error: 'invalid_grant', error_description: page.blocked.error }]);
     expect([await storedKeys(late, addOn), await storedKeys(next, addOn), await storedCodes(next, addOn)]).toEqual([[], [], []]);
@@ -482,12 +482,12 @@ describeWithMongo('connecting an add-on on the real app (real MongoDB)', () => {
     const [app, other] = [await registered(builder, 'Tasting Club', { rights: [] }), await registered(builder, 'Wine Quiz', { rights: [] })];
     expect(app.rights).toEqual(['identity']);
 
-    /** Allow, the exchange, and what the user info address says. A library asks for `openid` too, whatever it is told. */
+    /** Allow, the exchange, and what the user info address says. A library asks for `openid` too, and gets an ID token (routes/addOnSignIn.mongo.test.js). */
     const signIn = async (who, addOn) => {
       const asked = ['openid', 'email', 'identity'];
       expect((await authorize(addOn, { scope: asked.join(' ') })).location).toContain('/add-ons/connect?');
       const keys = await exchange(addOn, await codeFrom(who, addOn, { asked, scopes: ['identity'] }));
-      expect(Object.keys(keys.body).sort()).toEqual(['access_token', 'expires_in', 'refresh_token', 'scope', 'token_type']);
+      expect(Object.keys(keys.body).sort()).toEqual(['access_token', 'expires_in', 'id_token', 'refresh_token', 'scope', 'token_type']);
       expect(keys.body.scope).toBe('identity');
       const me = await call('GET', '/api/add-ons/me', { key: keys.body.access_token });
       expect([me.status, me.body.rights, me.text.includes('@')]).toEqual([200, ['identity'], false]);

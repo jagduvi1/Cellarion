@@ -16,7 +16,7 @@ const { guideMarkdown, codeSamples } = require('./guide');
 const { ADDON_BASE_SCOPE, REGISTRABLE_SCOPES, ADDON_LIMITS } = require('../config/addOnRights');
 const { ERROR_CODES } = require('../config/errorCodes');
 const { SCOPE_ALLOWLIST } = require('../middleware/apiTokenAuth');
-const { authServerMetadata } = require('../services/mcpOAuth');
+const { authServerMetadata, openIdMetadata } = require('../services/mcpOAuth');
 const { normalizeBarcode } = require('../utils/barcode');
 const { readLabel } = require('../utils/labelRanking');
 
@@ -95,7 +95,9 @@ test('signing in is described for both open states, with the addresses a sign-in
     const { authorization_endpoint: authorize, token_endpoint: token } = authServerMetadata();
     for (const state of ['beta', 'everyone']) {
       const text = section('Sign in with Cellarion', state);
-      expect([...text.matchAll(/`(https:[^`]+)`/g)].map(([, address]) => address)).toEqual([authorize, token, `${SERVER}/api/add-ons/me`]);
+      expect([...text.matchAll(/`(https:[^`]+)`/g)].map(([, address]) => address)).toEqual([
+        openIdMetadata().issuer, `${SERVER}/.well-known/openid-configuration`, authorize, token, openIdMetadata().userinfo_endpoint,
+      ]);
     }
   } finally {
     if (before === undefined) delete process.env.FRONTEND_URL;

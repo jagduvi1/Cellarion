@@ -178,17 +178,22 @@ the add-on as a standard OAuth error. An unknown AI client gets the JSON answer.
 | Members of an add-on that Cellarion has not checked | 25 | `/approve` answers `409 addon_full`, `/token` `invalid_grant` |
 | Add-ons one member can have connected | 20 | `/approve` answers `409 addon_connections_full`, `/token` `invalid_grant` |
 | Keys one member can hold for one add-on (phone, tablet, reinstall) | 5 | the oldest ends |
-| Wine checks of one add-on for one member in a day (UTC) | 200 | `429 addon_daily_limit` |
+| Wine checks of one add-on for one member in a day (UTC); each wine of a list is one | 500 | `429 addon_daily_limit` |
 | Bottles and wishes one add-on adds and wines it tells for one member in a day, together | 100 | `429 addon_daily_limit` |
+| Bottles it marks as drunk for one member in a day | 20 | `429 addon_daily_limit` |
+| Bottles it changes or moves for one member in a day | 300 | `429 addon_daily_limit` |
+| Told wines of one member that wait for a curator | 30, of them 20 by one add-on | `429 told_wines_waiting` |
 | Registry wines created by those | 20, or the member's own allowance when that is less | `429 new_wine_limit` |
 
 A member counts among the 25 for 30 days after their keys were last issued or
 refreshed, also when the connection has ended, whoever ended it. So an add-on
 cannot make room by ending its keys, and a member who comes back within that time
-still has their place. After it the place of someone who stopped using the add-on
-is free, and a key they still have works. Whoever is connected already is never
-refused. The first three limits are looked at before a key is stored, so
-connections made at the same moment can go a little past one. The daily ones are
+still has their place. After it the place is free. They can still come back, until
+somebody else has it: then the connect page says so, and a refresh answers
+`invalid_grant`. Whoever uses the add-on is never refused, also when it lost
+Cellarion's mark with more members than fit. The places are looked at before a key is
+stored and once more after it; the next two limits only before it, so connections
+made at the same moment can go a little past those. The daily ones are
 counted by the add-on and not by its key (`services/addOnUsage.js`): connecting
 again gives no new allowance.
 
@@ -208,6 +213,15 @@ and it is in the member's data export.
 connected, one entry for each, whatever the number of keys. `DELETE
 /api/add-ons/connected/:clientId` ends all its keys and the codes it has not used.
 
+**Sign in with Cellarion.** An add-on whose library asks for the scope `openid` gets
+an ID token beside its keys (`services/idToken.js`): signed with RS256, good for an
+hour, with the member's id in that add-on as `sub`, the user name and the language.
+It says nothing that `GET /api/add-ons/me` does not. The server makes the signing key
+at the first sign-in and another one every 90 days (`models/OAuthSigningKey.js`); the
+private half is encrypted with a key made from `JWT_SECRET`. The old public key stays
+readable until its last token has ended. After a change of `JWT_SECRET` the server
+makes a new key by itself. An AI connection never gets an ID token.
+
 **For builders** everything is in one place, the chapter *Build an add-on* on
 [/developers](https://cellarion.app/developers#section/Build-an-add-on): how to
 connect a member, how to refresh, what each refusal means, how to use the
@@ -220,6 +234,8 @@ connection as a login, and an add-on to copy. It is written in
 |---|---|
 | `GET /.well-known/oauth-authorization-server` | RFC 8414 AS metadata (**at origin root**) |
 | `GET /.well-known/oauth-protected-resource/api/mcp` | RFC 9728 PRM (**at origin root**) |
+| `GET /.well-known/openid-configuration` | OpenID Connect Discovery, for add-ons (**at origin root**) |
+| `GET /api/mcp/oauth/keys` | the public keys of the ID tokens |
 | `POST /api/mcp/oauth/register` | Dynamic Client Registration |
 | `GET  /api/mcp/oauth/authorize` | validates request → 302 to the consent page of that kind of client |
 | `GET  /api/mcp/oauth/consent` | the name of the AI client that asks, for the consent page (JWT-only) |
@@ -242,7 +258,8 @@ a `cel_` access token + refresh token → uses the access token on `/api/mcp`.
 
 Deploying the image with nothing configured is a **safe no-op** — the endpoints
 exist but nobody reaches the two root `.well-known` paths until nginx is told to
-proxy them. Do the nginx change, then it's live. No new env vars, containers,
+proxy them. `frontend/nginx.conf` in the image does; this is for a proxy of your
+own in front of it. Do the nginx change, then it's live. No new env vars, containers,
 ports, or migrations.
 
 ### 1. nginx (the one required change) — `docker-compose.prod.yml` frontend
@@ -256,6 +273,13 @@ existing `/api` proxy block:
 ```nginx
 # MCP OAuth discovery — must reach the backend, not the SPA.
 location /.well-known/oauth-authorization-server {
+    proxy_pass http://backend:5000;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+# Only for "Sign in with Cellarion".
+location = /.well-known/openid-configuration {
     proxy_pass http://backend:5000;
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -310,10 +334,13 @@ rule block it.
    bound to one client + redirect_uri + user + scopes + resource.
 4. **Refresh tokens rotate** on every use (OAuth 2.1 §4.3.1) — the old access
    token dies immediately. The old refresh token works once more within a minute,
-   for a client whose answer was lost. Replayed after that it is `invalid_grant`,
-   and the connection ends.
+   for a client whose answer was lost; for an add-on until one of the new keys has
+   been used. Replayed after that it is `invalid_grant`, and the connection ends. The
+   token names its connection, signed, so this also holds for one that was replaced
+   many rotations ago.
 5. **Consent is a logged-in user's decision** — `/approve` is JWT-only,
-   re-validates the whole request server-side, and demo accounts are blocked.
+   re-validates the whole request server-side, and demo accounts are blocked. A
+   session from before a password change approves nothing.
 6. **Everything is revocable + bounded** — instant revoke (per token, or the
    user deletes it in Settings), a per-account cap of 20 AI connections and, apart
    from them, 20 add-ons, and the tokens are covered by GDPR export +

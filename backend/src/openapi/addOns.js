@@ -48,13 +48,14 @@ function schemasOf({ ref, OBJECT_ID, RATING_SCALE, candidate }) {
   return {
     AddOnMember: {
       type: 'object',
-      required: ['id', 'username', 'language', 'currency', 'ratingScale', 'rights'],
+      required: ['id', 'sub', 'username', 'language', 'currency', 'ratingScale', 'rights'],
       properties: {
         id: {
           type: 'string',
           maxLength: 64,
           description: 'The member, as your add-on knows them. It stays the same for this member, also when they connect again or on another device. It is not their account id, and another add-on gets another one. Store it as text and do not count on its length.',
         },
+        sub: { type: 'string', maxLength: 64, description: 'The same as `id`, under the name a sign-in library looks for (OpenID Connect).' },
         username: { type: 'string' },
         language: { type: 'string', examples: ['sv'], description: 'The language they use Cellarion in.' },
         currency: { type: 'string', examples: ['SEK'], description: 'The currency they use for prices.' },
@@ -449,7 +450,7 @@ function pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine, inve
         security: right('identity'),
         responses: {
           200: ok('The member.', ref('AddOnMember'), {
-            id: '9f2c4b7e1a6d4c3f8b0e5d7a2c91f604', username: 'anna', language: 'sv', currency: 'SEK', ratingScale: '5', rights: Object.keys(RIGHTS),
+            id: '9f2c4b7e1a6d4c3f8b0e5d7a2c91f604', sub: '9f2c4b7e1a6d4c3f8b0e5d7a2c91f604', username: 'anna', language: 'sv', currency: 'SEK', ratingScale: '5', rights: Object.keys(RIGHTS),
           }, noStore),
           ...errors(401, 403),
         },

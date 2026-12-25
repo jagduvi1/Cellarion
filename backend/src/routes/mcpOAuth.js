@@ -79,6 +79,7 @@ const oauthLimiter = rateLimit({
 });
 const { rememberKey } = require('../services/addOnTraffic');
 const eventBus = require('../services/eventBus');
+const { issueIdToken, publicKeys } = require('../services/idToken');
 const {
   CLIENT_AUTH_METHODS, ADDON_CONSENT_PATH, issuer, isAddOnId, clientTerms, isAddOnClosedTo, memberOfGrant, scopesLeft, connectionFilter, verifyPkce,
   isAllowedRedirectUri, redirectUriRegistered, parseClientBasicAuth, rotateCredentials, connectionOfRefreshToken, tokenResponse,
@@ -162,12 +163,18 @@ function invalidClient(res, viaHeader) {
 }
 // Errors that happen AFTER redirect_uri is validated go back to the client as
 // query params on the redirect (RFC 6749 §4.1.2.1), preserving state.
-function redirectError(res, redirectUri, error, description, state) {
+function redirectError(res, redirectUri, error, description, { state, client }) {
   const u = new URL(redirectUri);
   u.searchParams.set('error', error);
   if (description) u.searchParams.set('error_description', description);
   if (state) u.searchParams.set('state', state);
+  sayWhoAnswers(u, client);
   return res.redirect(302, u.toString());
+}
+// Which server answers (RFC 9207), for an app that members can point at a server of
+// their own. Only to add-ons: some assistants do not expect it.
+function sayWhoAnswers(address, client) {
+  if (clientTerms(client).audience) address.searchParams.set('iss', issuer());
 }
 // A member who pressed Connect in an add-on is looking at the answer of
 // /authorize, so it refuses an add-on on a page of the app and not with JSON.
@@ -178,7 +185,7 @@ function addOnErrorPage(res, reason) {
   return res.redirect(302, `${issuer()}${ADDON_CONSENT_PATH}?error=${reason}`);
 }
 // What that page reads from its address (frontend pages/ConnectAddOn.js).
-const ADDON_PAGE_PARAMETERS = ['client_id', 'redirect_uri', 'code_challenge', 'code_challenge_method', 'scope', 'state', 'resource'];
+const ADDON_PAGE_PARAMETERS = ['client_id', 'redirect_uri', 'code_challenge', 'code_challenge_method', 'scope', 'state', 'nonce', 'resource'];
 /**
  * Where a request with the id of an add-on goes while add-ons are not open to
  * everybody: to our own page, as it came. /authorize knows no member, and the
@@ -277,7 +284,7 @@ router.post('/register', registerLimiter, async (req, res) => {
 // ── GET /authorize — validate, then hand off to the frontend consent page ────
 router.get('/authorize', oauthLimiter, async (req, res) => {
   try {
-    const { client_id, redirect_uri, response_type, code_challenge, code_challenge_method, scope, state, resource } = req.query;
+    const { client_id, redirect_uri, response_type, code_challenge, code_challenge_method, scope, state, nonce, resource, prompt } = req.query;
 
     // Client + redirect_uri are validated FIRST and pre-redirect: an unknown
     // client or unregistered redirect_uri must never be redirected to (open-
@@ -296,14 +303,15 @@ router.get('/authorize', oauthLimiter, async (req, res) => {
     }
 
     // From here the redirect_uri is trusted, so protocol errors go back to it.
-    if (response_type !== 'code') return redirectError(res, redirect_uri, 'unsupported_response_type', 'only response_type=code is supported', state);
+    const goBack = (error, description) => redirectError(res, redirect_uri, error, description, { state, client });
+    if (response_type !== 'code') return goBack('unsupported_response_type', 'only response_type=code is supported');
     if (!code_challenge || code_challenge_method !== 'S256') {
-      return redirectError(res, redirect_uri, 'invalid_request', 'PKCE code_challenge with method S256 is required', state);
+      return goBack('invalid_request', 'PKCE code_challenge with method S256 is required');
     }
     const terms = clientTerms(client);
-    if (resource && resource !== terms.resource) {
-      return redirectError(res, redirect_uri, 'invalid_target', `resource must be ${terms.resourceName}`, state);
-    }
+    if (resource && resource !== terms.resource) return goBack('invalid_target', `resource must be ${terms.resourceName}`);
+    // A library that asks for an answer without a page (OpenID Connect): the member has to press Allow.
+    if (terms.audience && prompt === 'none') return goBack('interaction_required', 'the member has to allow it');
 
     // Hand off to the frontend consent screen, carrying the (validated) request.
     // The user authenticates there (they have their session) and approves; the
@@ -315,6 +323,7 @@ router.get('/authorize', oauthLimiter, async (req, res) => {
     consent.searchParams.set('code_challenge_method', 'S256');
     consent.searchParams.set('scope', typeof scope === 'string' ? scope : '');
     if (state) consent.searchParams.set('state', state);
+    if (terms.audience && typeof nonce === 'string' && nonce) consent.searchParams.set('nonce', nonce);
     if (resource) consent.searchParams.set('resource', resource);
     // No name: anybody can write an address. The page asks the server who is
     // asking (GET /consent below, for an add-on GET /api/add-ons/consent).
@@ -351,6 +360,12 @@ function chosenScopes(terms, offered, chosen) {
   return { scopes: offered.filter((s) => chosen.includes(s)) }; // canonical order, deduped
 }
 
+/** For the code of an add-on: whether its library asks for an ID token (OpenID Connect), and the word that has to stand in it. */
+function idTokenWish({ scope, nonce }) {
+  if (!String(scope || '').split(/\s+/).includes('openid')) return {};
+  return { openId: true, ...(typeof nonce === 'string' && nonce ? { nonce: nonce.slice(0, MAX_ADDON_PAGE_ADDRESS) } : {}) };
+}
+
 /**
  * What an Allow takes for an add-on, before its code is made: { consent,
  * declined }, the receipt for the code row and the rights the member left out,
@@ -377,6 +392,13 @@ async function allowAddOn(userId, client, { offered, choice, version }) {
   if (declined.length) await takeBack(userId, client, declined);
   return { consent: record.consent, declined };
 }
+
+// ── GET /keys — the public keys of the ID tokens (OpenID Connect) ────────────
+// Never from a cache: a library that meets a new key asks here at once.
+router.get('/keys', oauthLimiter, asyncHandler(async (req, res, next) => {
+  if (!isOpen('addOns')) return next();
+  res.set({ 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-cache' }).json(await publicKeys());
+}));
 
 // ── GET /consent?client_id= → { name } — who is asking ──────────────────────
 // What the connect page (pages/ConnectAiAuthorize) shows of an AI client: the
@@ -424,6 +446,7 @@ router.post('/approve', oauthLimiter, requireAuth, requireNonDemo, async (req, r
       const u = new URL(redirect_uri);
       u.searchParams.set('error', 'access_denied');
       if (state) u.searchParams.set('state', state);
+      sayWhoAnswers(u, client);
       return res.json({ redirect: u.toString() });
     }
 
@@ -452,7 +475,7 @@ router.post('/approve', oauthLimiter, requireAuth, requireNonDemo, async (req, r
       codeChallengeMethod: 'S256',
       scopes,
       resource: resource || terms.resource,
-      ...(addOn ? { consent: addOn.consent } : {}),
+      ...(addOn ? { consent: addOn.consent, ...idTokenWish(req.body) } : {}),
       expiresAt: new Date(Date.now() + OAuthAuthCode.AUTH_CODE_TTL_MS),
     });
 
@@ -463,9 +486,7 @@ router.post('/approve', oauthLimiter, requireAuth, requireNonDemo, async (req, r
     const u = new URL(redirect_uri);
     u.searchParams.set('code', rawCode);
     if (state) u.searchParams.set('state', state);
-    // Which server answers (RFC 9207), for an app that members can point at a server of
-    // their own. Only to add-ons: some assistants do not expect it.
-    if (addOn) u.searchParams.set('iss', issuer());
+    sayWhoAnswers(u, client);
     return res.json({ redirect: u.toString() });
   } catch (err) {
     console.error('OAuth approve error:', err);
@@ -623,6 +644,8 @@ router.post('/token', oauthLimiter, async (req, res) => {
         }
       }
 
+      // Before the key: without this answer the library cannot use it.
+      const idToken = codeDoc.openId ? await issueIdToken(codeDoc.user, client, codeDoc.nonce) : null;
       const connection = new mongoose.Types.ObjectId();
       const cred = rotateCredentials(connection);
       const token = await ApiToken.create({
@@ -652,7 +675,7 @@ router.post('/token', oauthLimiter, async (req, res) => {
       OAuthClient.updateOne({ _id: client._id }, { $set: { lastUsedAt: new Date() }, $unset: { expiresAt: '' } }).catch(() => {});
       logAudit(req, 'oauth.token_issued', { type: 'apiToken', id: token._id }, { clientId: client.clientId, scopes, ...(keysEnded ? { keysEnded } : {}) });
       res.setHeader('Cache-Control', 'no-store');
-      return res.json(tokenResponse(cred.raw.access, cred.raw.refresh, scopes));
+      return res.json({ ...tokenResponse(cred.raw.access, cred.raw.refresh, scopes), ...(idToken ? { id_token: idToken } : {}) });
     }
 
     if (grantType === 'refresh_token') {

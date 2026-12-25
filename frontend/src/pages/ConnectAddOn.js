@@ -38,7 +38,7 @@ const LINK_REFUSALS = ['addon_not_found', 'addon_link_invalid'];
 function requestIn(search) {
   const params = new URLSearchParams(search);
   const request = {};
-  for (const name of ['client_id', 'redirect_uri', 'code_challenge', 'code_challenge_method', 'scope', 'state', 'resource']) {
+  for (const name of ['client_id', 'redirect_uri', 'code_challenge', 'code_challenge_method', 'scope', 'state', 'nonce', 'resource']) {
     request[name] = params.get(name) || '';
   }
   const error = params.get('error');

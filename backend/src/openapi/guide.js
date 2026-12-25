@@ -107,13 +107,43 @@ The answer has \`access_token\`, \`refresh_token\`, \`expires_in\` (3600 seconds
 
 ### Sign in with Cellarion
 
-An app can use the connection as its login. Register it with no right but \`identity\`, send \`scope=identity\`, and read \`GET /api/add-ons/me\`.
+An app can use the connection as its login. Register it with no right but \`identity\`.
 
-- **Keep your own settings and data under its \`id\`,** never under the user name. The \`id\` stays the same for this member, and is another one in every other add-on.
+**With a sign-in library** that knows OpenID Connect, this is all it needs: the issuer \`${base}\`, your client id and secret, \`scope=openid\`, and PKCE switched on. It finds the rest at \`${base}/.well-known/openid-configuration\`. The \`id_token\` it gets says who the member is: \`sub\`, \`preferred_username\` and \`locale\`. With \`openid-client\` for Node.js:
+
+\`\`\`js
+import * as client from 'openid-client';
+
+const cellarion = await client.discovery(new URL('${base}'), CLIENT_ID, CLIENT_SECRET);
+
+// The button "Sign in with Cellarion". Keep the three words in this browser's session.
+const words = {
+  pkceCodeVerifier: client.randomPKCECodeVerifier(),
+  expectedState: client.randomState(),
+  expectedNonce: client.randomNonce(),
+};
+const page = client.buildAuthorizationUrl(cellarion, {
+  redirect_uri: 'https://example.com/callback',
+  scope: 'openid',
+  state: words.expectedState,
+  nonce: words.expectedNonce,
+  code_challenge: await client.calculatePKCECodeChallenge(words.pkceCodeVerifier),
+  code_challenge_method: 'S256',
+});
+
+// The member is back at your return address. This checks everything, or throws.
+const tokens = await client.authorizationCodeGrant(cellarion, new URL(addressTheyCameTo), words);
+const { sub, preferred_username: name } = tokens.claims();
+\`\`\`
+
+**Without one,** follow the steps above with \`scope=identity\`, and read \`GET /api/add-ons/me\`. Its \`id\` is the same as \`sub\`.
+
+- **Keep your own settings and data under \`sub\` or \`id\`,** never under the user name. It stays the same for this member, and is another one in every other add-on.
 - **The member presses *Allow* at each sign-in.** How long they stay signed in with you is yours to decide.
 - **There is no email address.** Ask the member for it if you need one.
 - **When your app sends the access token to a server of yours,** that server asks \`/api/add-ons/me\` itself and trusts only that answer.
-- **A sign-in library needs PKCE switched on, and three addresses:** \`${base}/api/mcp/oauth/authorize\`, \`${base}/api/mcp/oauth/token\` and, as its user info address, \`${base}/api/add-ons/me\`. This is OAuth 2 and not OpenID Connect, so there is no \`id_token\`.
+- **A library that knows OAuth 2 only** needs three addresses: \`${base}/api/mcp/oauth/authorize\`, \`${base}/api/mcp/oauth/token\` and, as its user info address, \`${base}/api/add-ons/me\`.
+- **\`prompt=none\` answers \`interaction_required\`,** because the member always presses *Allow*.
 - **When a member deletes their Cellarion account,** they cannot sign in any more.
 
 ### Check a wine and add it

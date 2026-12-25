@@ -26,6 +26,7 @@ const REQUEST = {
   code_challenge_method: 'S256',
   scope: 'identity wishlist_add bottles_add',
   state: 's1',
+  nonce: 'a word of the sign-in library',
   resource: 'https://cellarion.app/api',
 };
 const address = (over = {}) => `/add-ons/connect?${new URLSearchParams({ ...REQUEST, ...over })}`;
