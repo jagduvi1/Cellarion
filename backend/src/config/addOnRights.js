@@ -19,6 +19,10 @@
  *                  member has, how it is rated, how well it fits their taste,
  *                  whether it is on their wishlist. Not list their wines or
  *                  their wishes.
+ *   wine_tell    — tell Cellarion about a wine it does not know, with a photo of
+ *                  the label if there is one. Not part of wine_match, because
+ *                  something is sent and kept. Not add the wine to anything of
+ *                  the member's.
  *   cellar_read  — read the member's cellars, bottles, racks, notes and
  *                  statistics. The wide right, and a consent screen has to say
  *                  so. Not the scope `read`: that one also opens /api/mcp, the
@@ -57,8 +61,8 @@
  */
 const API_AUDIENCE = 'api';
 const ADDON_BASE_SCOPE = 'identity';
-const ADDON_SCOPES = Object.freeze(['identity', 'wishlist_add', 'bottles_add', 'wine_match', 'cellar_read']);
-const REGISTRABLE_SCOPES = Object.freeze(['wishlist_add', 'bottles_add', 'wine_match']);
+const ADDON_SCOPES = Object.freeze(['identity', 'wishlist_add', 'bottles_add', 'wine_match', 'wine_tell', 'cellar_read']);
+const REGISTRABLE_SCOPES = Object.freeze(['wishlist_add', 'bottles_add', 'wine_match', 'wine_tell']);
 
 // How many connections there may be (services/addOnConnections counts them), and
 // how much one of them can do in a day.
@@ -76,7 +80,7 @@ const ADDON_LIMITS = Object.freeze({
   // What one add-on can do for one member in a UTC day (services/addOnUsage).
   // Questions about a wine:
   checksPerDay: 200,
-  // Bottles and wishes together, one that is answered with candidates too:
+  // Bottles, wishes and wines that are told, together, one that is answered with candidates too:
   addsPerDay: 100,
   // Registry wines created by those adds. The member's own allowance
   // (services/apiNewWines) holds as well; the smaller one counts.

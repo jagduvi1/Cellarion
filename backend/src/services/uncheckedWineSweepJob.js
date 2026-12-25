@@ -12,7 +12,8 @@
  * Conservative, through services/registryGc: a wine stays when ANY bottle
  * points at it, when a bottle in someone's "Recently deleted" may still be
  * restored to it, when a wishlist item, a review or other member content
- * points at it (an import to the wishlist creates wines with no bottle), and
+ * points at it (an import to the wishlist creates wines with no bottle, and so
+ * does telling Cellarion about a wine), and
  * when anything curated has grown on it. So a wine whose
  * bottles were just deleted is removed only after the trash has let go of
  * them. A wine younger than MIN_AGE_MS is left alone: its import may still be
@@ -27,6 +28,7 @@
 const WineDefinition = require('../models/WineDefinition');
 const Bottle = require('../models/Bottle');
 const { gcOrphanMintedWine } = require('./registryGc');
+const { settleLeftTips } = require('./wineTips');
 const { logger } = require('./audit');
 
 const PAGE_SIZE = 500;
@@ -39,12 +41,14 @@ const MIN_AGE_MS = 24 * 60 * 60 * 1000;
  * Remove the unchecked wines nothing points at. Called by the scheduler.
  * Walks every waiting wine by _id, a page at a time: a queue full of wines
  * that ARE held must not keep the ones behind them from being looked at.
+ * The tips that are over go first, because a tip keeps its wine.
  *
  * @param {{ now?: Date }} [opts]
  * @returns {Promise<{ examined: number, candidates: number, removed: number, kept: number, errors: number }>}
  */
 async function runUncheckedWineSweep({ now = new Date() } = {}) {
   const result = { examined: 0, candidates: 0, removed: 0, kept: 0, errors: 0 };
+  await settleLeftTips();
   const olderThan = new Date(now.getTime() - MIN_AGE_MS);
   let after = null;
   while (result.removed < MAX_REMOVED) {

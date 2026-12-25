@@ -274,3 +274,23 @@ describe('what a curator could not do in the queue before', () => {
     confirm.mockRestore();
   });
 });
+
+test('a wine that members told Cellarion about says how many they are, and what there is to go by', async () => {
+  queue = [{ ...wine(1), bottleCount: 0, toldBy: 3 }, { ...wine(2), toldBy: 0 }];
+  renderModal();
+  expect(await screen.findAllByText(/pendingIdentity\.toldBy:/)).toEqual([screen.getByText('admin.wines.pendingIdentity.toldBy:{"count":3}')]);
+  expect(screen.getByText(/pendingIdentity\.toldIntro/)).toBeInTheDocument();
+});
+
+test('two rows of one name are told apart by classification and colour', async () => {
+  queue = [{ ...wine(1), producer: 'Example Estate', appellation: 'Barolo', classification: 'Riserva', type: 'sparkling', colour: 'rosé' }, wine(2)];
+  renderModal();
+  expect(await screen.findByText(/Example Estate · Barolo · Riserva/)).toBeInTheDocument();
+  expect(screen.getByText(/typeLabels\.sparkling.* · .*typeLabels\.rosé/)).toBeInTheDocument();
+});
+
+test('a queue that nobody told anything in does not speak of it', async () => {
+  renderModal();
+  await screen.findByText('Wine 1');
+  expect(screen.queryByText(/pendingIdentity\.told/)).not.toBeInTheDocument();
+});

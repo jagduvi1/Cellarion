@@ -112,6 +112,8 @@ test.each([
   ['the year that was read can be another one', 'Check a wine and add it', /`read\.vintage` is a guess at the vintage.+let the member confirm it/],
   ['an add is silent about the wishlist, and a check tells it for one wine', 'Check a wine and add it', /`wished\.vintages`.+is empty when no single year is known[^]+`POST \/api\/wishlist` does not tell you .+A wine check tells it \(`wished`\)/],
   ['a year that is not wished for by name is not a wrong one', 'Check a wine and add it', /When the year of the bottle is not among them, do not call it the wrong one: another wish can be for any year, and the answer does not show that/],
+  ['nothing is told without the member', 'Tell Cellarion about a wine', /\*\*Never send it on your own\.\*\* Looking a wine up keeps nothing/],
+  ['what a told wine is not yet', 'Tell Cellarion about a wine', /Say "Cellarion will look at it", not "added"/],
   ['the check after a choice counts too', 'Limits and money', /so does the second check after a member has chosen a wine/],
   ['how long a member takes a place', 'Limits and money', new RegExp(`counts for ${ADDON_LIMITS.memberIdleDays} days after their keys were last issued or refreshed, also when the connection has ended`)],
 ])('the chapter says what a builder would not find out from an error: %s', (_what, heading, words) => {

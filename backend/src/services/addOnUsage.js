@@ -3,9 +3,10 @@
  * for one member and one add-on in models/AddOnUsageDay.
  *
  * REST callers: POST /api/wines/check (routes/wines), and with an add-on's key
- * POST /api/bottles (services/apiBottleAdd) and POST /api/wishlist
- * (services/apiWishlistAdd). There is no MCP twin: an add-on's key never
- * reaches the MCP endpoint, which has budgets of its own.
+ * POST /api/bottles (services/apiBottleAdd), POST /api/wishlist
+ * (services/apiWishlistAdd) and POST /api/wines/tell (services/apiWineTell).
+ * There is no MCP twin: an add-on's key never reaches the MCP endpoint, which has
+ * budgets of its own.
  *
  * Counted first and compared after, so requests that arrive together cannot
  * all pass on the same last place. Every call counts, also a repeat of the one

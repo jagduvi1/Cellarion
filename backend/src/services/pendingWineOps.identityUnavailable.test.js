@@ -29,6 +29,8 @@ jest.mock('./indexNow', () => ({ submitUrls: jest.fn() }));
 jest.mock('../utils/vintageProfile', () => ({ ensurePendingVintageProfile: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('./findOrCreateWine', () => ({ findOrCreateRegion: jest.fn() }));
 jest.mock('./dataVersion', () => ({ bumpWineOwners: jest.fn() }));
+// What members told has a suite of its own on a real MongoDB (routes/wineTell.mongo.test.js); here nobody told anything.
+jest.mock('./wineTips', () => ({ toldInQueue: jest.fn(async (notHeld) => ({ toldBy: new Map(), notHeld, twins: [] })), settleTips: jest.fn() }));
 jest.mock('./wineProfileOps', () => ({
   resolveGrapeIdsStrict: jest.fn(),
   GRAPES_MAX: 20, GRAPE_NAME_MAX: 200,

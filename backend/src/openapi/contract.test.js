@@ -838,7 +838,7 @@ describeWithMongo('public API contract', () => {
     test('who the member is, and what they allowed', async () => {
       const me = await ask('whoAmIAddOn', 200);
       expect(me.body).toStrictEqual({
-        id: expect.any(String), username: 'dave', language: 'en', currency: 'USD', ratingScale: '5', rights: ['identity', 'wishlist_add', 'bottles_add', 'wine_match'],
+        id: expect.any(String), username: 'dave', language: 'en', currency: 'USD', ratingScale: '5', rights: ['identity', 'wishlist_add', 'bottles_add', 'wine_match', 'wine_tell'],
       });
       expect(me.body.id).not.toBe(String(world.users.dave._id));
       expect(me.headers['cache-control']).toBe('no-store');
@@ -930,6 +930,37 @@ describeWithMongo('public API contract', () => {
       await usedUp({ adds: ADDON_LIMITS.addsPerDay }, async () => {
         pastLimit(await ask('addToWishlist', 429, { body: wish }), ADDON_LIMITS.addsPerDay);
       });
+    });
+
+    test('tell Cellarion about a wine: told, known, not sure; refusals', async () => {
+      const key = { 'Idempotency-Key': 'contract-tell-0000001' };
+      const told = await ask('tellAboutWine', 201, { headers: key, body: { newWine: NEW('Clos du Contrat') } });
+      expect(told.body).toStrictEqual({ told: true, wine: { name: 'Clos du Contrat', producer: 'Domaine Nouveau' } });
+      expect((await ask('tellAboutWine', 201, { body: { newWine: NEW('Clos du Contrat') } })).body).toEqual(told.body);
+      // The producer is not known.
+      expect((await ask('tellAboutWine', 201, { body: { newWine: { name: 'Clos Anonyme', country: 'France' } } })).body.wine).toEqual({ name: 'Clos Anonyme', producer: null });
+
+      const known = await ask('tellAboutWine', 200, { body: { newWine: { name: 'Ardoise', producer: 'Roche et Fils', country: 'France' } } });
+      expect(known.body).toEqual({ wine: (await ask('checkWine', 200, { body: { wineDefinition: ardoise } })).body.wine });
+      expect(keysIn((await ask('tellAboutWine', 200, { body: { newWine: UNSURE } })).body)).toEqual(CANDIDATE_KEYS.map((k) => `candidates[].${k}`));
+
+      await ask('tellAboutWine', 400, { body: {} });
+      expect((await ask('tellAboutWine', 400, { body: { newWine: NEW('Clos Flou'), photo: 'no photo' } })).body.code).toBe('label_photo_invalid');
+      await ask('tellAboutWine', 413, { body: { newWine: NEW('Clos Flou'), photo: 'x'.repeat(1024 * 1024) } });
+      await ask('tellAboutWine', 401, { token: 'addOnExpired', body: { newWine: NEW('Clos Flou') } });
+      expect((await ask('tellAboutWine', 403, { token: 'addOnIdentityOnly', body: { newWine: NEW('Clos Flou') } })).body).toEqual(notAllowed('wine_tell'));
+      await ask('tellAboutWine', 403, { token: 'write', body: { newWine: NEW('Clos Flou') } });
+      await inFlight('contract-tell-0000002', '/api/wines/tell');
+      const wait = await ask('tellAboutWine', 409, { headers: { 'Idempotency-Key': 'contract-tell-0000002' }, body: { newWine: NEW('Clos Flou') } });
+      expect(Number(wait.headers['retry-after'])).toBeGreaterThan(0);
+      await ask('tellAboutWine', 422, { headers: key, body: { newWine: NEW('Clos Flou') } });
+      await usedUp({ adds: ADDON_LIMITS.addsPerDay }, async () => {
+        pastLimit(await ask('tellAboutWine', 429, { body: { newWine: NEW('Clos Flou') } }), ADDON_LIMITS.addsPerDay);
+      });
+      await usedUp({ newWines: ADDON_LIMITS.newWinesPerDay }, async () => {
+        expect((await ask('tellAboutWine', 429, { body: { newWine: NEW('Clos Flou') } })).body).toMatchObject({ code: 'new_wine_limit', limit: ADDON_LIMITS.newWinesPerDay });
+      });
+      expect(await require('../models/WineDefinition').countDocuments({ name: 'Clos Flou' })).toBe(0);
     });
 
     test('check a wine: known, not sure and not known have the same six keys; refusals', async () => {

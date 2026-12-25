@@ -40,6 +40,7 @@ const RestockAlert = require('../../models/RestockAlert');
 const WineRequest = require('../../models/WineRequest');
 const PersonalDataEntry = require('../../models/PersonalDataEntry');
 const RegistryDataValue = require('../../models/RegistryDataValue');
+const WineTip = require('../../models/WineTip');
 const { unlinkImageFiles } = require('../../services/imageProcessor');
 const { reembedActiveVintages } = require('../../services/embeddingJob');
 const searchService = require('../../services/search');
@@ -59,6 +60,7 @@ const { findOrCreateWine } = require('../../services/findOrCreateWine');
 const {
   performWineMerge, purgeSourceVectors, inheritAiProfile, reassignWineRefs,
 } = require('../../services/wineMergeOps');
+const { settleTips } = require('../../services/wineTips');
 
 const router = express.Router();
 
@@ -950,6 +952,8 @@ router.delete('/:id', async (req, res) => {
       // Registry data values (suggested, published, rejected) describe only
       // this wine; nothing can read or review them once it is gone.
       RegistryDataValue.deleteMany({ wineDefinition: id }),
+      // Who told Cellarion about it: an admin deletes a waiting wine that is none.
+      WineTip.deleteMany({ wineDefinition: id }),
       // Pending correction proposals on (or targeting) a deleted wine would
       // dangle in the review queue forever — same closure as performWineMerge.
       // Through the shared closer, so a user who filed one is told (the wine is
@@ -1132,8 +1136,9 @@ router.post('/merge', async (req, res) => {
       searchService.removeWine(src._id.toString());
     }
     searchService.indexWine(keeper._id.toString());
-
-    // Not waited for: the keeper's vectors follow what it took over.
+    // Not waited for: who told one of them hears of the keeper, and its vectors
+    // follow what it took over.
+    settleTips(keeper._id, { toldAs: sources, req });
     reembedActiveVintages(keeper._id);
 
     res.json({ message: 'Wines merged successfully', sourcesMerged: sources.length, bottlesMoved, imageAction });

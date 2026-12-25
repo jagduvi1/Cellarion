@@ -2959,6 +2959,9 @@
         "emptyFiltered": "Nothing waiting in this view. {{n}} wine(s) are recorded as having no producer on the label — tick the box above to see them, or clear the source filter.",
         "unavailableBadge": "recorded: no producer on the label",
         "uncheckedBadge": "waiting for a check",
+        "toldBy_one": "{{count}} member told Cellarion about it",
+        "toldBy_other": "{{count}} members told Cellarion about it",
+        "toldIntro": "A wine that members told Cellarion about is one they looked up and did not find. With 0 bottles the row has no owner to ask: go by the label photo and the web. The same wine can stand on a second row that has a bottle. Correct it and publish it in one step, or merge it, and all who told it in the same words hear that Cellarion has it.",
         "uncheckedIntro": "A wine marked \"waiting for a check\" came from a member's own data, an import, a program using the API or an AI assistant, as it was written there. Correct what is wrong and save to publish it; a wine that is right as it stands can be published at once.",
         "publishBtn": "Publish as it is",
         "publishTitle": "The name, producer and place are right: make this wine visible to everyone.",
@@ -7956,6 +7959,10 @@
       "wine_match": {
         "label": "Ask about one wine at a time: how many bottles of it you have, how it is rated, how well it fits your taste, and whether it is on your wishlist",
         "hint": "This does not give it a list of your wines. Shared cellars you may change count too, so a rating can be somebody else’s."
+      },
+      "wine_tell": {
+        "label": "Tell Cellarion about a wine it does not know, with a photo of the label if you add one",
+        "hint": "Cellarion checks the wine and can add it for everybody. It uses the photo only for the check. Nothing is added to your cellars or your wishlist."
       }
     },
     "consent": {

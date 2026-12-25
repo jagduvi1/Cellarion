@@ -39,6 +39,7 @@ const WineRequest = require('../models/WineRequest');
 const PersonalDataEntry = require('../models/PersonalDataEntry');
 const RegistryDataValue = require('../models/RegistryDataValue');
 const Tasting = require('../models/Tasting');
+const WineTip = require('../models/WineTip');
 const { bumpDataVersion } = require('./dataVersion');
 const { releaseDeferred } = require('./maturityOps');
 // Pending correction proposals close with their wine THROUGH this service, so
@@ -50,6 +51,7 @@ const { reembedActiveVintages } = require('./embeddingJob');
 const searchService = require('./search');
 const { logAudit } = require('./audit');
 const { moveBarcodes, learnWineBarcodesSoon } = require('./barcodeRegistry');
+const { settleTips } = require('./wineTips');
 
 // The single-pair merge body, so the correction-proposal approve
 // (routes/admin/wineProposals.js) runs EXACTLY the machinery
@@ -169,6 +171,10 @@ async function performWineMerge(sourceId, targetId, req) {
   await repointInquiriesForWineMerge(sourceId, targetId, keeperLabel, req);
   // A "move your bottle to this wine" suggestion follows the wine it names.
   await moveTargetsFollowMerge(sourceId, targetId);
+
+  // Whoever told the source, or a wine described as it was, hears that the
+  // keeper is that wine. Not waited for either; it never throws.
+  settleTips(targetId, { toldAs: [source], req });
 
   // Not waited for: the keeper's vectors follow the bottles, and perhaps the
   // profile, it took over.
@@ -322,8 +328,11 @@ async function reassignKeyedRefs(Model, sourceId, keeperId, keyFields, onCollisi
 
   for (const sd of sourceDocs) {
     const k = keyOf(sd);
-    if (!keeperKeys.has(k)) {
-      await Model.updateOne({ _id: sd._id }, { $set: { wineDefinition: keeperId } });
+    // The unique index has the last word: another merge into the same keeper can
+    // have put the key there since the keeper's rows were read.
+    const moved = !keeperKeys.has(k) && await Model.updateOne({ _id: sd._id }, { $set: { wineDefinition: keeperId } })
+      .then(() => true, (err) => { if (err?.code === 11000) return false; throw err; });
+    if (moved) {
       keeperKeys.add(k); // a later source doc with the same key now collides
     } else {
       if (onCollision) await onCollision(sd, keeperId);
@@ -402,6 +411,8 @@ async function reassignWineRefs(sourceId, keeperId) {
     reassignKeyedRefs(PriceTrackingRequest, sourceId, keeperId, ['vintage'], mergePriceTrackingRequesters),
     // Price-tracking skips (unique wineDefinition+vintage): keeper's skip wins.
     reassignKeyedRefs(PriceTrackingSkip, sourceId, keeperId, ['vintage']),
+    // Who told Cellarion about the wine (unique user+wine): one telling each.
+    reassignKeyedRefs(WineTip, sourceId, keeperId, ['user']),
     // Community prices are a DERIVED aggregate (communityPriceJob recomputes them
     // from bottles). Re-pointing a stale median would be wrong — just drop the
     // source's; the job rebuilds the keeper's from the now-merged bottle set.

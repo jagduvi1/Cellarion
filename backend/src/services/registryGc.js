@@ -14,7 +14,8 @@
  *     (a somm reviewed one → keep everything);
  *   - no member content points at it: a wishlist item, a review, a journal
  *     pairing, a wine-list entry and the rest (services/wineReferences). An
- *     import to the wishlist creates a wine with no bottle at all.
+ *     import to the wishlist creates a wine with no bottle at all, and so does
+ *     telling Cellarion about a wine.
  * If any guard fails the wine simply stays — the undo of the bottles is
  * already complete and correct.
  *
@@ -27,7 +28,8 @@
  * detail.wine_created / bulk_add detail.createdWineIds) — never arbitrary ids.
  * Account erasure (services/userData/sharedRegistry.js) and the daily sweep
  * (services/uncheckedWineSweepJob.js) pass wines that no curator had checked
- * yet, each with its own audit action and with `onlyIf`: a filter the wine
+ * yet, and so does services/wineTips for a wine that was told and is known by
+ * now, each with its own audit action and with `onlyIf`: a filter the wine
  * must still match when it is deleted, so a wine a curator published in the
  * meantime stays.
  *
@@ -41,6 +43,31 @@ const BottleImage = require('../models/BottleImage');
 const DeletedBottle = require('../models/DeletedBottle');
 const { logAudit } = require('./audit');
 const { REGISTRY_PHOTO } = require('./photoRetention');
+
+/**
+ * Everything the mint created with a wine, once the wine itself is gone and not
+ * before: one that stays after all keeps its photos and its profiles.
+ */
+async function cleanUpAfter(wineId) {
+  await WineVintageProfile.deleteMany({ wineDefinition: wineId, status: 'pending' });
+
+  // Embeddings: the rows hold the vectors, so deleting them is the whole
+  // cleanup. Best-effort.
+  try {
+    const WineEmbedding = require('../models/WineEmbedding');
+    await WineEmbedding.deleteMany({ wineDefinition: wineId });
+  } catch { /* embedding cleanup is best-effort */ }
+
+  // The images left are the uploader's own (rows + files). unlinkImageFiles
+  // is best-effort.
+  const images = await BottleImage.find({ wineDefinition: wineId });
+  if (!images.length) return;
+  const { unlinkImageFiles } = require('./imageProcessor');
+  for (const img of images) {
+    try { await unlinkImageFiles(img); } catch { /* file may already be gone */ }
+  }
+  await BottleImage.deleteMany({ wineDefinition: wineId });
+}
 
 async function gcOrphanMintedWine(wineId, req, { action = 'wine.undo_create', via = 'undo', onlyIf = null } = {}) {
   try {
@@ -77,41 +104,23 @@ async function gcOrphanMintedWine(wineId, req, { action = 'wine.undo_create', vi
     const reference = await firstMemberReference(wineId);
     if (reference) return { removed: false, reason: `member content still references it (${reference})` };
 
-    // Guards passed — clean up everything the mint created, quietest first.
-    await WineVintageProfile.deleteMany({ wineDefinition: wineId, status: 'pending' });
-
-    // The images left are the uploader's own (rows + files). unlinkImageFiles
-    // is best-effort.
-    const images = await BottleImage.find({ wineDefinition: wineId });
-    if (images.length) {
-      const { unlinkImageFiles } = require('./imageProcessor');
-      for (const img of images) {
-        try { await unlinkImageFiles(img); } catch { /* file may already be gone */ }
-      }
-      await BottleImage.deleteMany({ wineDefinition: wineId });
-    }
-
-    // Embeddings: the rows hold the vectors, so deleting them is the whole
-    // cleanup. Best-effort, as before.
-    try {
-      const WineEmbedding = require('../models/WineEmbedding');
-      await WineEmbedding.deleteMany({ wineDefinition: wineId });
-    } catch { /* embedding cleanup is best-effort */ }
-
-    // Asked again right before the delete: a bottle added while the clean-up
-    // above ran must not be left pointing at nothing.
-    if (await Bottle.countDocuments({ wineDefinition: wineId }) > 0) {
-      return { removed: false, reason: 'a bottle was added while it was being removed' };
+    // Asked again right before the delete, as the look-ups above take a moment: a
+    // bottle added meanwhile must not be left pointing at nothing, nor a member's
+    // telling.
+    if (await Bottle.countDocuments({ wineDefinition: wineId }) > 0 || await firstMemberReference(wineId)) {
+      return { removed: false, reason: 'a bottle or other member content was added while it was being removed' };
     }
     const deleted = await WineDefinition.deleteOne({ _id: wineId, ...(onlyIf || {}) });
     if (deleted && deleted.deletedCount === 0) {
       return { removed: false, reason: 'it changed while it was being removed' };
     }
     require('./search').removeWine(wineId);
-
     logAudit(req, action,
       { type: 'wine', id: wineId },
       { name: wine.name, producer: wine.producer, via });
+
+    // The wine is gone; what is left of it is not worth failing for.
+    await cleanUpAfter(wineId).catch((err) => console.warn('[registryGc] clean-up after a removed wine failed (non-fatal):', err.message));
 
     return { removed: true };
   } catch (err) {

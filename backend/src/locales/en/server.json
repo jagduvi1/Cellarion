@@ -44,6 +44,10 @@
         "message": "\"{{wine}}\" was marked as not wine by another member who holds it. Your bottles are unchanged; they now show under Other.",
         "messageWithProducer": "\"{{wine}}\" by {{producer}} was marked as not wine by another member who holds it. Your bottles are unchanged; they now show under Other."
       },
+      "toldWineKnown": {
+        "title": "Cellarion knows a wine you told us about",
+        "message": "Cellarion knows {{wine}} now. Thank you for telling us."
+      },
       "priceTracked": {
         "title": "Market price updated",
         "message": "A sommelier just added a market price for {{wine}} {{vintage}}: {{currency}} {{price}}.",

@@ -41,7 +41,9 @@ const { findOwnHiddenWineIds } = require('../services/ownHiddenWines');
 const { getReleaseCurve } = require('../services/communityPrice');
 const aiBurstLimiter = require('../middleware/aiBurstLimiter');
 const { addOnCall } = require('../middleware/addOnKey');
+const { idempotency } = require('../middleware/idempotency');
 const { takeOne } = require('../services/addOnUsage');
+const { tellApiWine } = require('../services/apiWineTell');
 const { sendApiAnswer } = require('../utils/apiAnswer');
 const asyncHandler = require('../utils/asyncHandler');
 const { tryDebitAi, isRefundableFailure, isRefundableScanError } = require('../services/aiBudget');
@@ -830,6 +832,11 @@ router.post('/check', addOnCall, asyncHandler(async (req, res) => {
   if (!result.ok) return res.status(result.status).json(result.body);
   return res.json(result.data);
 }));
+
+// POST /api/wines/tell { newWine, photo? } — the member asks for a wine the registry
+// does not have; it goes to the curators (services/apiWineTell). Only for an
+// add-on's key with the right `wine_tell`, sent with an Idempotency-Key.
+router.post('/tell', addOnCall, idempotency, asyncHandler(async (req, res) => sendApiAnswer(req, res, await tellApiWine(req, req.body))));
 
 // POST /api/wines/:id/not-wine — a member moves a drink that is not wine
 // (cider, beer, spirits, a soft drink) to the Other category: out of the

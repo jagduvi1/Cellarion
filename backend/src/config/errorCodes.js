@@ -84,6 +84,7 @@ const ERROR_CODES = {
   addon_right_missing: 'The member has not allowed this: {{right}}',
   addon_field_refused: 'An add-on cannot send this field: {{field}}',
   addon_daily_limit: 'This add-on has used up its {{limit}} calls of this kind for today.',
+  label_photo_invalid: 'The photo of the label must be a JPEG, PNG or WebP image.',
   // Cellar lights: light controllers
   lights_controller_name_invalid: 'A light controller needs a name of at most {{max}} characters.',
   lights_controller_limit: 'You can have at most {{max}} light controllers. Remove one first.',
