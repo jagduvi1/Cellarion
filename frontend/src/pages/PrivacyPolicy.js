@@ -235,6 +235,7 @@ function PrivacyPolicy() {
               <li>to add wines to your wishlist;</li>
               <li>to add bottles to your cellars, for which it sees the names of the cellars;</li>
               <li>to ask about wines, one or a whole list, and be told how many bottles of each you have, how they are rated, how well they fit your taste and whether they are on your wishlist;</li>
+              <li>to be told which wines in your cellars are most like one it asks about, at most three, with how many you have and how they are rated;</li>
               <li>to tell Cellarion about a wine it does not know;</li>
               <li>to see a summary of your taste, which names no wine;</li>
               <li>to see your wishlist, with your notes and shop links;</li>
