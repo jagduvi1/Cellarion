@@ -54,6 +54,7 @@ const sharp = require('sharp');
 const { ADDON_LIMITS } = require('../config/addOnRights');
 const contributionReview = require('../config/contributionReview');
 const featureFlags = require('../config/featureFlags');
+const rateLimitsConfig = require('../config/rateLimits');
 const { SCANS_DIR } = require('../config/upload');
 const { draftWineKey } = require('../utils/normalize');
 const { utcDayKey } = require('../utils/utcDay');
@@ -153,6 +154,8 @@ describeWithMongo('telling Cellarion about a wine (real MongoDB)', () => {
     };
     [dave, carol, bob] = await Promise.all([world.users.dave, world.users.carol, world.users.bob].map(connect));
     curator = session(world.users.alice, 'user', 'somm');
+    // An add-on's requests are counted for its member, whatever address they come from.
+    rateLimitsConfig.set({ ...rateLimitsConfig.defaults, api: { max: 100000 }, write: { max: 100000 } });
     featureFlags.set({ addOns: { state: 'everyone' } });
     server = http.createServer(require('../app')).listen(0);
     base = `http://127.0.0.1:${server.address().port}`;
@@ -174,6 +177,7 @@ describeWithMongo('telling Cellarion about a wine (real MongoDB)', () => {
     await settled();
     featureFlags.set({});
     contributionReview.set({ enabled: true });
+    rateLimitsConfig.set(rateLimitsConfig.defaults);
     fs.rmSync(SCANS_DIR, { recursive: true, force: true });
     if (server) await new Promise((r) => server.close(r));
     if (mongoose.connection.readyState === 1) {
