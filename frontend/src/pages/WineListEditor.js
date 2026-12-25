@@ -6,12 +6,13 @@ import { publishWineList, unpublishWineList, uploadWineListLogo, getWineListStat
 import { buildSections, groupingLevels, keyOf, sortInForce, LEVEL_FIELDS } from '../utils/wineListSections';
 import { NO_OWN_KEYS, isHeadingKey } from '../utils/wineListFields';
 import { fieldChoices, fieldsWithValues, withLevels } from '../utils/wineListFieldChoices';
-import { loadWineListEditor } from '../utils/loadWineListEditor';
+import { currencyOf, loadPrices, loadWineListEditor } from '../utils/loadWineListEditor';
 import { openWineListPdf } from '../utils/openWineListPdf';
 import { canEditCellar } from '../utils/cellarRole';
 import { friendlyError, messageForCode, messageForResponse, responseError } from '../utils/friendlyError';
 import { reasonNotSaved } from '../utils/wineListNotSaved';
 import useWineListAutosave from '../hooks/useWineListAutosave';
+import CurrencyFields from '../components/wineList/CurrencyFields';
 import HeadingOrder from '../components/wineList/HeadingOrder';
 import NotSaved from '../components/wineList/NotSaved';
 import OwnFieldOptions from '../components/wineList/OwnFieldOptions';
@@ -101,7 +102,11 @@ function WineListEditor({ cellarId, listId }) {
   const { saveState, failure, ended, save, loaded } = useWineListAutosave(listId, payload,
     (lost) => alert(t('wineLists.notSavedOnLeaving', { name: wineList.name, reason: reasonNotSaved(lost, wines, t) })));
 
+  // Which reading of the wines' prices counts: the latest one asked for.
+  const pricing = useRef(0);
+
   const open = useCallback(({ list, wines: offered, ownKeys: keys }) => {
+    pricing.current += 1;
     setWineList(list);
     setWines(offered);
     setOwnKeys(keys);
@@ -241,6 +246,26 @@ function WineListEditor({ cellarId, listId }) {
 
   // --- Prices ---
   const layout = wineList?.layout || {};
+
+  /**
+   * Another currency or symbol for the list. Prices that stand on it are the
+   * member's and stay; what a wine was bought for is read anew. Until that is
+   * here, or when it fails, a wine has no price to offer, never one in the
+   * currency from before.
+   */
+  const changeCurrency = async (change) => {
+    const before = currencyOf(wineList);
+    const next = { ...wineList, layout: { ...layout, ...change } };
+    setWineList(next);
+    const currency = currencyOf(next);
+    if (currency === before) return;
+    pricing.current += 1;
+    const asked = pricing.current;
+    const offer = (prices) => setWines((offered) => offered.map((w) => ({ ...w, avgPrice: prices.get(keyOf(w)) ?? null })));
+    offer(new Map());
+    const prices = await loadPrices(apiFetch, cellarId, currency).catch(() => null);
+    if (prices && asked === pricing.current) offer(prices);
+  };
 
   const setListPrice = (key, value) => {
     const numVal = value === '' ? null : parseFloat(value);
@@ -912,18 +937,7 @@ function WineListEditor({ cellarId, listId }) {
                 <option value="letter">Letter (US)</option>
               </select>
             </div>
-            <div className="form-group">
-              <label>{t('wineLists.currencySymbol')}</label>
-              <input
-                value={layout.currencySymbol || '$'}
-                onChange={e => setWineList({
-                  ...wineList,
-                  layout: { ...layout, currencySymbol: e.target.value }
-                })}
-                maxLength={5}
-                style={{ width: '80px' }}
-              />
-            </div>
+            <CurrencyFields currency={currencyOf(wineList)} symbol={layout.currencySymbol || '$'} onChange={changeCurrency} />
           </div>
 
           <label className="wle-checkbox">

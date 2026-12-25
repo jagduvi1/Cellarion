@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { listCellars } from '../api/cellars';
 import { getWineLists, createWineList, deleteWineList, duplicateWineList } from '../api/wineLists';
-import { getCurrencySymbol } from '../config/currencies';
+import { listCurrency } from '../config/currencies';
 import Modal from '../components/Modal';
 import './WineLists.css';
 import { formatDate } from '../utils/appLocale';
@@ -61,11 +61,10 @@ function WineLists() {
     setCreating(true);
     try {
       // New lists start in the user's currency instead of defaulting to $
-      const currency = user?.preferences?.currency;
       const res = await createWineList(apiFetch, {
         cellar: cellarId,
         name: newName.trim(),
-        ...(currency ? { currency, currencySymbol: getCurrencySymbol(currency) } : {}),
+        ...listCurrency(user?.preferences?.currency),
       });
       const data = await res.json().catch(() => null);
       if (res.ok) {

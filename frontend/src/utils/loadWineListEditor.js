@@ -5,6 +5,15 @@ import { loadOwnKeys, usesOwnFields } from './wineListFieldChoices';
 import { NO_OWN_KEYS } from './wineListFields';
 import { keyOf } from './wineListSections';
 
+/** The currency a list's prices are in; the server reads a list without one the same way. */
+export const currencyOf = (list) => list?.layout?.currency || 'USD';
+
+/** What the wines of a cellar were bought for, in `currency`: a Map of keyOf to the average price or null. */
+export async function loadPrices(apiFetch, cellarId, currency) {
+  const rows = await apiJson(getCellarWines(apiFetch, cellarId, currency));
+  return new Map(rows.map((row) => [keyOf(row), row.avgPrice]));
+}
+
 /**
  * What the wine list editor opens a list with: the list itself (`__v` is its
  * version, `userRole` what the member may do with it), the wines to pick from
@@ -15,10 +24,12 @@ import { keyOf } from './wineListSections';
  */
 export async function loadWineListEditor(apiFetch, cellarId, listId) {
   await savedOnClosing(listId);
-  const [{ resolvedWines, ...list }, inCellar, firstKeys] = await Promise.all([
-    apiJson(getWineList(apiFetch, listId)),
-    apiJson(getCellarWines(apiFetch, cellarId)),
-    loadOwnKeys(apiFetch, listId).catch(() => null),
+  const keysOnOffer = loadOwnKeys(apiFetch, listId).catch(() => null);
+  const { resolvedWines, ...list } = await apiJson(getWineList(apiFetch, listId));
+  // After the list: their prices are in its currency.
+  const [inCellar, firstKeys] = await Promise.all([
+    apiJson(getCellarWines(apiFetch, cellarId, currencyOf(list))),
+    keysOnOffer,
   ]);
   // Only a list that uses own fields needs them (usesOwnFields says why): it
   // asks once more, and is not opened without them.

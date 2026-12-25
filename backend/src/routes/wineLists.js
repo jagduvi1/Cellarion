@@ -19,7 +19,7 @@ const { errorBody } = require('../config/errorCodes');
 const WineList = require('../models/WineList');
 const Cellar = require('../models/Cellar');
 const { logAudit, logger } = require('../services/audit');
-const { isValidId } = require('../utils/validation');
+const { isValidId, coerceStringQuery } = require('../utils/validation');
 const { editableCellars } = require('../utils/cellarAccess');
 const { generateWineListPdf } = require('../services/wineListPdf');
 const { stripImageMetadata } = require('../services/imageSanitizer');
@@ -159,13 +159,15 @@ router.get('/', requireAuth, requireCellarAccess('viewer'), asyncHandler(async (
   res.json(lists);
 }));
 
-// GET /api/wine-lists/cellar-wines?cellar=:cellarId — distinct wines in the
-// cellar (active bottles grouped by wine + vintage + size, with stock and
-// average purchase price) for the editor's picker. A row that an own field of a
-// member has a value for carries it in fieldValues, and one with a note on its
-// bottles the text a list shows of it in note, as resolvedWines does.
+// GET /api/wine-lists/cellar-wines?cellar=:cellarId&currency=:code — distinct
+// wines in the cellar (active bottles grouped by wine + vintage + size, with
+// stock and average purchase price) for the editor's picker. `currency` is the
+// list's: the averages are in it, and null where today's rates cannot convert.
+// Without it they are in whatever each wine was bought in. A row that an own
+// field of a member has a value for carries it in fieldValues, and one with a
+// note on its bottles the text a list shows of it in note, as resolvedWines does.
 router.get('/cellar-wines', requireAuth, requireCellarAccess('viewer'), asyncHandler(async (req, res) => {
-  const wines = await loadCellarWines(req.cellar._id, req.user.id);
+  const wines = await loadCellarWines(req.cellar._id, req.user.id, { currency: coerceStringQuery(req.query.currency) });
   res.json(await withFieldValues(wines, req.cellar));
 }));
 

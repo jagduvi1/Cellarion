@@ -63,6 +63,21 @@ test.each(['owner', 'editor'])('the %s makes, edits, duplicates and deletes the 
   expect(screen.getByText('the editor')).toBeInTheDocument();
 });
 
+test.each([
+  ['SEK', { currency: 'SEK', currencySymbol: 'kr' }],
+  [undefined, {}], // the server's own: dollars
+])('a new list by a member whose currency is %s starts with it and its symbol', async (currency, money) => {
+  authState.user.preferences.currency = currency;
+  api.createWineList.mockResolvedValue(res({ _id: 'l9' }, 201));
+  await show('owner', []);
+  await press(screen, '+ New Wine List');
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Terrace' } });
+  await act(async () => { fireEvent.submit(screen.getByRole('textbox').closest('form')); });
+  expect(api.createWineList.mock.calls).toEqual([[authState.apiFetch, { cellar: 'c1', name: 'Terrace', ...money }]]);
+  expect(screen.getByText('the editor')).toBeInTheDocument();
+  authState.user.preferences.currency = 'SEK';
+});
+
 describe('a viewer', () => {
   test('sees each list with its state and a way to look at it, and nothing that changes one', async () => {
     await show('viewer');
