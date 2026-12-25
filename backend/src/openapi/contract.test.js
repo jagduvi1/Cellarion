@@ -80,7 +80,7 @@ const { buildOpenApiDocument } = require('./document');
 const { createValidator } = require('./validator');
 const { seedContractData, seedAddOn, seedWineVectors, seedLabelSample, vectorAt, assertContractDb } = require('./contract.fixtures');
 const featureFlags = require('../config/featureFlags');
-const { ADDON_LIMITS } = require('../config/addOnRights');
+const { ADDON_LIMITS, REGISTRABLE_SCOPES } = require('../config/addOnRights');
 
 const URI = process.env.CONTRACT_MONGO_URI;
 const { version } = require('../../package.json');
@@ -842,7 +842,7 @@ describeWithMongo('public API contract', () => {
     test('who the member is, and what they allowed', async () => {
       const me = await ask('whoAmIAddOn', 200);
       expect(me.body).toStrictEqual({
-        id: expect.any(String), username: 'dave', language: 'en', currency: 'USD', ratingScale: '5', rights: ['identity', 'wishlist_add', 'bottles_add', 'wine_match', 'wine_tell'],
+        id: expect.any(String), username: 'dave', language: 'en', currency: 'USD', ratingScale: '5', rights: ['identity', ...REGISTRABLE_SCOPES],
       });
       expect(me.body.id).not.toBe(String(world.users.dave._id));
       expect(me.headers['cache-control']).toBe('no-store');
@@ -1003,6 +1003,55 @@ describeWithMongo('public API contract', () => {
       expect((await ask('checkWine', 404, { body: { wineDefinition: ID_ZERO } })).body).toEqual({ error: 'Wine not found', code: 'wine_not_found' });
       await usedUp({ checks: ADDON_LIMITS.checksPerDay }, async () => {
         pastLimit(await ask('checkWine', 429, { body: { wineDefinition: red } }), ADDON_LIMITS.checksPerDay);
+      });
+    });
+
+    describe('reading what is the member\'s own', () => {
+      const DETAILS = ['consumedNote', 'consumedRating', 'consumedRatingScale', 'currency', 'notes', 'ownFields', 'price', 'purchaseDate', 'purchaseLocation', 'rating', 'ratingScale'];
+
+      test('the inventory: every cellar they can see, without a year of a drink window; 304 for its ETag; refusals', async () => {
+        const { body, headers } = await ask('getAddOnInventory', 200);
+        expect(headers['cache-control']).toBe('no-store');
+        expect(body.cellars.map(({ name, role }) => [name, role]).sort()).toEqual([['Bob and Dave', 'editor'], ['Dave\'s', 'owner']]);
+        const mine = body.bottles.filter((b) => b.wine === ardoise);
+        expect(mine.map((b) => b.vintage).sort()).toEqual(['2015', '2015', 'NV']);
+        expect(mine.map((b) => b.rating).sort()).toEqual([4, 5, null]);
+        expect(JSON.stringify(body)).not.toMatch(/drinkFrom|peakFrom|peakUntil|drinkTo|"by"|"window"/);
+
+        const all = await ask('getAddOnInventory', 200, { query: '?include=consumed' });
+        expect(all.body.bottles.find((b) => b.vintage === '2012')).toMatchObject({ status: 'drank', consumedRating: 3 });
+        expect(all.headers.etag).not.toBe(headers.etag);
+        await ask('getAddOnInventory', 304, { headers: { 'If-None-Match': headers.etag } });
+        await ask('getAddOnInventory', 400, { query: '?include=everything' });
+        await ask('getAddOnInventory', 401, { token: 'addOnExpired' });
+        expect((await ask('getAddOnInventory', 403, { token: 'addOnIdentityOnly' })).body).toEqual(notAllowed('cellar_read'));
+        await ask('getAddOnInventory', 403, { token: 'read' });
+      });
+
+      test('without cellar_details the prices, ratings, notes and own fields are not there, not even as null, under another ETag', async () => {
+        const [whole, plain] = [await ask('getAddOnInventory', 200), await ask('getAddOnInventory', 200, { token: 'addOnCellarOnly' })];
+        const keys = ({ body }) => [...new Set(body.bottles.flatMap(Object.keys))].sort();
+        expect(keys(whole).filter((key) => !keys(plain).includes(key))).toEqual(DETAILS);
+        expect(plain.body.bottles.map((b) => b.id)).toEqual(whole.body.bottles.map((b) => b.id));
+        expect(plain.headers.etag).not.toBe(whole.headers.etag);
+      });
+
+      test('the wishlist: what they still wish for, with their words; refusals', async () => {
+        const { body } = await ask('listAddOnWishlist', 200);
+        expect(body.total).toBe(body.wishes.length);
+        expect(body.wishes.filter((wish) => wish.wine._id === ardoise).map((wish) => wish.vintage).sort()).toEqual(expect.arrayContaining(['2016', '2019']));
+        await ask('listAddOnWishlist', 401, { token: 'addOnExpired' });
+        expect((await ask('listAddOnWishlist', 403, { token: 'addOnIdentityOnly' })).body).toEqual(notAllowed('wishlist_read'));
+      });
+
+      test('the taste: counts and no wine by name; for somebody with an empty cellar too; refusals', async () => {
+        const { body, text } = await ask('getAddOnTaste', 200);
+        expect(body.wines).toBeGreaterThan(1);
+        expect(body.types[0]).toMatchObject({ name: 'red', averageRating: null });
+        expect(text).not.toMatch(/Ardoise"/);
+        expect((await ask('getAddOnTaste', 200, { token: 'addOnNewcomer' })).body).toMatchObject({ wines: 0, ratedWines: 0, types: [], producers: [] });
+        await ask('getAddOnTaste', 401, { token: 'addOnExpired' });
+        expect((await ask('getAddOnTaste', 403, { token: 'addOnIdentityOnly' })).body).toEqual(notAllowed('taste_read'));
       });
     });
 

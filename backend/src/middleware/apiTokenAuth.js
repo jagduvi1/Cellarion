@@ -174,6 +174,16 @@ const SCOPE_ALLOWLIST = {
   wine_tell: [
     { method: 'POST', pattern: /^\/api\/wines\/tell$/ },
   ],
+  taste_read: [
+    { method: 'GET', pattern: /^\/api\/add-ons\/taste$/ },
+  ],
+  wishlist_read: [
+    { method: 'GET', pattern: /^\/api\/add-ons\/wishlist$/ },
+  ],
+  // What cellar_details adds is in the same answer (services/addOnReads).
+  cellar_read: [
+    { method: 'GET', pattern: /^\/api\/add-ons\/inventory$/ },
+  ],
 };
 
 /**

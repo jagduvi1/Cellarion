@@ -16,6 +16,7 @@
 const { ADDON_BASE_SCOPE, REGISTRABLE_SCOPES, ADDON_LIMITS } = require('../config/addOnRights');
 const { LIMITS } = require('../utils/labelRanking');
 const { SHOP_URL_MAX_LENGTH } = require('../utils/shopUrl');
+const reads = require('./addOnReads');
 
 // What each right is for. The rights are the scopes of the sign-in flow.
 const RIGHTS = Object.freeze({
@@ -24,6 +25,10 @@ const RIGHTS = Object.freeze({
   bottles_add: 'Add a bottle to a cellar the member owns or may edit, and read the names of those cellars.',
   wine_match: 'Ask about wines you name, one or a list of them: how many bottles of each the member has, how it is rated, how well it fits their taste, and whether it is on their wishlist.',
   wine_tell: 'Tell Cellarion about a wine it does not know, with a photo of the label if the member adds one.',
+  taste_read: 'Read a summary of the member\'s taste. It counts wines and names none.',
+  wishlist_read: 'Read the member\'s wishlist, with their notes and shop links.',
+  cellar_read: 'Read the member\'s cellars, racks and bottles, without prices, ratings or notes.',
+  cellar_details: 'With `cellar_read`: also the prices, the ratings, the notes and the member\'s own data fields.',
 });
 
 const EXPERIMENTAL = '**Experimental:** add-ons are in early access, so this operation may change without the six months\' notice (see *Experimental operations*).';
@@ -301,8 +306,8 @@ function schemasOf({ ref, OBJECT_ID, RATING_SCALE, candidate }) {
   };
 }
 
-/** The six operations that only an add-on's key opens. `candidates` is the example of a close wine. */
-function pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine }) {
+/** The operations that only an add-on's key opens, but for those of openapi/addOnReads.js. `candidates` is the example of a close wine. */
+function pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine, inventory, rateLimitHeaders }) {
   const right = (name) => [{ addOn: [name] }];
   const text = (...paragraphs) => [...(early ? [EXPERIMENTAL] : []), ...paragraphs].join('\n\n');
   const noStore = { 'Cache-Control': { description: 'Always `no-store`: the answer is about one member.', schema: { type: 'string', const: 'no-store' } } };
@@ -381,6 +386,7 @@ function pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine }) {
         },
       },
     },
+    ...reads.pathsOf({ ref, ok, errors, ID, noStore, text, right, rateLimitHeaders, inventory, wine: { ...identity, url: addedWine.url } }),
     '/api/wishlist': {
       post: {
         operationId: 'addToWishlist',
@@ -388,7 +394,7 @@ function pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine }) {
         summary: 'Put a wine on the member\'s wishlist',
         description: text(
           'Adds one wine to the wishlist. Name it by its id or describe it, as in `POST /api/bottles`: when several wines come close the answer is `200` with `candidates` and nothing is added, and a wine the registry does not have is created, within a daily allowance.',
-          'This right does not show you the wishlist. When the wine is on it already, for the same vintage, nothing is changed and the answer is the same `201`: it does not tell you. A wine check can tell you (`wished` in `POST /api/wines/check`), with the right `wine_match`.',
+          'This right does not show you the wishlist (`wishlist_read` does). When the wine is on it already, for the same vintage, nothing is changed and the answer is the same `201`: it does not tell you. A wine check can tell you (`wished` in `POST /api/wines/check`), with the right `wine_match`.',
           'Send an `Idempotency-Key`, new for each wish, so that a retry after a lost answer is safe.',
         ),
         security: right('wishlist_add'),
@@ -528,7 +534,7 @@ function sharedTexts({ schemas, parameters, responses }) {
         },
       },
       NewWine: {
-        ...saying(newWine, '\n\nOn the wishlist (`POST /api/wishlist`), and when a wine is told (`POST /api/wines/tell`), it works the same way. A wine check (`POST /api/wines/check`, `POST /api/wines/check-list`) takes the same object and never creates a wine. An add-on cannot read the bottle again: when an id it has stored answers `404`, it describes the wine once more.'),
+        ...saying(newWine, '\n\nOn the wishlist (`POST /api/wishlist`), and when a wine is told (`POST /api/wines/tell`), it works the same way. A wine check (`POST /api/wines/check`, `POST /api/wines/check-list`) takes the same object and never creates a wine. When a wine id that an add-on has stored answers `404`, it describes the wine once more.'),
         properties: {
           ...newWine.properties,
           confirmCreate: saying(newWine.properties.confirmCreate, ' In a wine check nothing is created: `true` only says that none of the candidates is the wine.'),
@@ -554,7 +560,7 @@ function sharedTexts({ schemas, parameters, responses }) {
  * @param {object} helpers – document.js's own, so both build the same shapes.
  *   `early`: the feature is in early access, and the operations are labelled
  */
-function withAddOns(doc, { ref, json, ok, errors, OBJECT_ID, RATING_SCALE, ID, serverUrl, withSamples, early }) {
+function withAddOns(doc, { ref, json, ok, errors, OBJECT_ID, RATING_SCALE, ID, serverUrl, withSamples, early, rateLimitHeaders }) {
   const { components } = doc;
   const { get: listBottles, post: addBottle } = doc.paths['/api/bottles'];
   const { delete: revokeOwnToken } = doc.paths['/api/tokens/self'];
@@ -562,6 +568,7 @@ function withAddOns(doc, { ref, json, ok, errors, OBJECT_ID, RATING_SCALE, ID, s
   const { candidates } = exampleOf(200);
   const { wine: addedWine } = exampleOf(201);
   const candidate = components.schemas.WineCandidates.properties.candidates.items;
+  const inventory = doc.paths['/api/inventory'].get.responses[200].content['application/json'].example;
   const shared = sharedTexts(components);
   const oauth = `${serverUrl}/api/mcp/oauth`;
 
@@ -582,7 +589,7 @@ function withAddOns(doc, { ref, json, ok, errors, OBJECT_ID, RATING_SCALE, ID, s
             '), the cellar must be one the member owns or may edit (`GET /api/add-ons/cellars`): any other answers `404` with `code: cellar_not_found`.',
             ' `rating`, `ratingScale`, `drinkFrom` and `drinkTo` are for the member to decide, so each of them answers `400` with `code: addon_field_refused`.',
             ' The `bottle` in the answer holds only `_id`, `cellar`, `wineDefinition`, `vintage`, `bottleSize`, `status` and `createdAt`.',
-            ' The add-on cannot read, change or remove what it has added, and it stays when the add-on is removed.',
+            ' The add-on cannot change or remove what it has added, and it stays when the add-on is removed.',
           ].join('')),
           security: [...addBottle.security, { addOn: ['bottles_add'] }],
         },
@@ -593,7 +600,7 @@ function withAddOns(doc, { ref, json, ok, errors, OBJECT_ID, RATING_SCALE, ID, s
           security: [...revokeOwnToken.security, { addOn: [] }],
         },
       },
-      ...withSamples(serverUrl, pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine })),
+      ...withSamples(serverUrl, pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine, inventory, rateLimitHeaders })),
     },
     components: {
       ...components,
@@ -607,7 +614,7 @@ function withAddOns(doc, { ref, json, ok, errors, OBJECT_ID, RATING_SCALE, ID, s
           },
         },
       },
-      schemas: { ...components.schemas, ...shared.schemas, ...schemasOf({ ref, OBJECT_ID, RATING_SCALE, candidate }) },
+      schemas: { ...components.schemas, ...shared.schemas, ...schemasOf({ ref, OBJECT_ID, RATING_SCALE, candidate }), ...reads.schemasOf({ ref, OBJECT_ID, RATING_SCALE, components: components.schemas }) },
       parameters: { ...components.parameters, ...shared.parameters },
       responses: { ...components.responses, ...shared.responses },
     },

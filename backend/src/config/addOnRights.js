@@ -23,14 +23,22 @@
  *                  the label if there is one. Not part of wine_match, because
  *                  something is sent and kept. Not add the wine to anything of
  *                  the member's.
- *   cellar_read  — read the member's cellars, bottles, racks, notes and
- *                  statistics. The wide right, and a consent screen has to say
- *                  so. Not the scope `read`: that one also opens /api/mcp, the
- *                  notifications, the event stream and the drink-window years,
- *                  and an add-on gets none of them.
+ *   taste_read   — a summary of what the member chooses: which types, countries,
+ *                  regions, grapes and producers, and how they rate them. It
+ *                  counts wines and names none.
+ *   cellar_read  — read the member's cellars, racks and bottles: which wines, where
+ *                  they lie, what was drunk. Not the scope `read`: that one also
+ *                  opens /api/mcp, the notifications, the event stream and the
+ *                  drink-window years, and an add-on gets none of them.
+ *   cellar_details — with cellar_read, what the member wrote about each bottle and
+ *                  paid for it: prices, ratings, notes and their own data fields. A
+ *                  right of its own, so that a member can show their wines and keep
+ *                  the rest. Alone it opens nothing.
+ *   wishlist_read — read the member's wishlist, with their notes and shop links.
  *
- * The cellars behind bottles_add and wine_match are those the member owns or may
- * edit (utils/cellarAccess addOnCellars), never one they may only view. The
+ * The cellars behind bottles_add, wine_match and taste_read are those the member owns
+ * or may edit (utils/cellarAccess addOnCellars), never one they may only view. The
+ * two cellar rights read every cellar the member can see (addOnReadableCellars). The
  * wishlist is only the member's own.
  *
  * Rules for all of them, and for any right added here:
@@ -44,11 +52,12 @@
  *    validator on `scopes` in models/ApiToken).
  *
  * The calls each one opens are its rules in middleware/apiTokenAuth. A right
- * without a rule there opens nothing: `cellar_read` has none.
+ * without a rule there opens nothing: `cellar_details` has none, and only adds to
+ * what cellar_read answers (services/addOnReads).
  *
  * REGISTRABLE_SCOPES is what a builder can ask for beside `identity` when they
- * register an add-on (services/addOnOps). `cellar_read` is not in it, so no
- * add-on can be registered with the wide right.
+ * register an add-on (services/addOnOps), in the order a member reads them: the
+ * narrow ones first.
  *
  * The names: no ':' and no '.', because the labels in Settings are i18next
  * keys built from them and i18next splits a key on both. A name stored on a
@@ -61,8 +70,8 @@
  */
 const API_AUDIENCE = 'api';
 const ADDON_BASE_SCOPE = 'identity';
-const ADDON_SCOPES = Object.freeze(['identity', 'wishlist_add', 'bottles_add', 'wine_match', 'wine_tell', 'cellar_read']);
-const REGISTRABLE_SCOPES = Object.freeze(['wishlist_add', 'bottles_add', 'wine_match', 'wine_tell']);
+const REGISTRABLE_SCOPES = Object.freeze(['wishlist_add', 'bottles_add', 'wine_match', 'wine_tell', 'taste_read', 'wishlist_read', 'cellar_read', 'cellar_details']);
+const ADDON_SCOPES = Object.freeze([ADDON_BASE_SCOPE, ...REGISTRABLE_SCOPES]);
 
 // How many connections there may be (services/addOnConnections counts them), and
 // how much one of them can do in a day.
@@ -90,6 +99,11 @@ const ADDON_LIMITS = Object.freeze({
   // Registry wines created by those adds. The member's own allowance
   // (services/apiNewWines) holds as well; the smaller one counts.
   newWinesPerDay: 20,
+  // Times one add-on can read the cellar, the wishlist or the taste of one member in
+  // 10 minutes, together (routes/addOns):
+  readsPerWindow: 60,
+  // The most wishes in one answer, the newest first (services/addOnReads):
+  wishesRead: 1000,
   // Wines a member has told Cellarion about that still wait for a curator, by all
   // their add-ons together (services/apiWineTell). Telling costs one tap, and each
   // wine is work for a person.

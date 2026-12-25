@@ -6915,6 +6915,22 @@
       "wine_tell": {
         "label": "Cellarion auf einen Wein hinweisen, den es noch nicht kennt, mit einem Foto des Etiketts, wenn du eines hinzufügst",
         "hint": "Cellarion prüft den Wein und kann ihn für alle aufnehmen. Das Foto dient nur dieser Prüfung. Deinen Kellern und deiner Wunschliste wird nichts hinzugefügt."
+      },
+      "taste_read": {
+        "label": "Eine Zusammenfassung deines Geschmacks sehen: welche Weinarten, Länder, Regionen, Rebsorten und Erzeuger du am meisten hast und wie du sie bewertest",
+        "hint": "Sie zählt deine Weine, nennt sie aber nicht."
+      },
+      "wishlist_read": {
+        "label": "Deine Wunschliste sehen, mit deinen Notizen und Shop-Links",
+        "hint": "Was auf der Liste steht, kann es damit nicht ändern oder entfernen."
+      },
+      "cellar_read": {
+        "label": "Deine Keller, Regale und Flaschen sehen: jeden Wein, den du hast, wo er liegt und was du getrunken hast",
+        "hint": "Auch Keller, die andere mit dir teilen. Deine Preise, Bewertungen und Notizen sieht es damit nicht, und es kann nichts ändern."
+      },
+      "cellar_details": {
+        "label": "Sehen, was du bezahlt hast, deine Bewertungen, deine Notizen und deine eigenen Datenfelder",
+        "hint": "Nur für Flaschen, die es schon sehen darf: Es braucht auch das Recht, deine Keller zu sehen."
       }
     }
   },

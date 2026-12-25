@@ -228,6 +228,7 @@ async function seedAddOn(world) {
   Object.assign(world.tokens, {
     addOn: await key(dave, every),
     addOnIdentityOnly: await key(erin, ['identity']),
+    addOnCellarOnly: await key(dave, ['identity', 'cellar_read']),
     addOnNewcomer: await key(carol, every),
     addOnExpired: await key(dave, every, { expiresAt: new Date(Date.now() - 1000) }),
     addOnSelfRevoke: await key(dave, every),

@@ -203,8 +203,8 @@ describeWithMongo('a feature that only the super admin has (real app, real Mongo
   // Members see and remove what they connected in every state.
   const isAlwaysOpen = (path) => path.startsWith('/api/add-ons/connected');
 
-  // The two calls that only an add-on's key can make.
-  const isForAKey = (path) => ['/api/add-ons/me', '/api/add-ons/cellars'].includes(path);
+  // The calls that only an add-on's key can make.
+  const isForAKey = (path) => ['me', 'cellars', 'inventory', 'wishlist', 'taste'].some((call) => path === `/api/add-ons/${call}`);
   // Nobody signs in on these two, so they stay shut to the super admin as well.
   const isForGuests = (path) => path.startsWith('/api/tasting-guest') || path.startsWith('/api/tasting-writeups');
 

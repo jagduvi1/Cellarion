@@ -247,7 +247,7 @@ const REFUSED = [
   ['rights', null, rightInvalid('null')],
   ['rights', { length: 1 }, rightInvalid('{"length":1}')],
   // The wide right cannot be asked for, and the scopes of the other keys are no rights at all.
-  ['rights', ['wishlist_add', 'cellar_read'], rightInvalid('cellar_read')],
+  ['rights', ['wishlist_add', 'write'], rightInvalid('write')],
   ['rights', ['read'], rightInvalid('read')],
   ['rights', [{ $ne: null }], rightInvalid('{"$ne":null}')],
   ['rights', ['x'.repeat(500)], rightInvalid('x'.repeat(40))],
