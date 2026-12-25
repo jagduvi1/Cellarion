@@ -30,7 +30,7 @@ function PrivacyPolicy() {
       </Helmet>
       <div className="privacy-container">
         <h1>Privacy Policy</h1>
-        <p className="privacy-updated">Last updated: 24 December 2026 — Version 2026-12-24</p>
+        <p className="privacy-updated">Last updated: 25 December 2026 — Version 2026-12-25</p>
 
         <p>
           Cellarion ("we", "us", or "our") operates the Cellarion wine cellar management
