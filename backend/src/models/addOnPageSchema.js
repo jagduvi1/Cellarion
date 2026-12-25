@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { PLATFORMS } = require('../config/addOnPlatforms');
 
 /**
  * The three parts of an AddOn row (models/AddOn) that belong to its page on Cellarion:
@@ -13,7 +14,6 @@ const mongoose = require('mongoose');
  * services/addOnPage writes the first, services/addOnCheck the other two. A picture is
  * a file name in the folder of services/addOnPictures.
  */
-const PLATFORMS = Object.freeze(['android', 'iphone', 'web', 'smart_home', 'computer']);
 const PAGE_LIMITS = Object.freeze({
   about: Object.freeze({ min: 40, max: 2000 }),
   pictures: 4,
@@ -62,4 +62,4 @@ const shownSchema = part({
   cost: String,
 });
 
-module.exports = { PLATFORMS, PAGE_LIMITS, pageSchema, checkSchema, shownSchema };
+module.exports = { PAGE_LIMITS, pageSchema, checkSchema, shownSchema };

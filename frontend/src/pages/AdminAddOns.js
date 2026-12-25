@@ -2,19 +2,36 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import Modal from '../components/Modal';
-import { adminGetAddOns, adminStopAddOn, adminStartAddOn, adminRemoveAddOn } from '../api/admin';
+import AddOnCheckDialog from '../components/AddOnCheckDialog';
+import { adminGetAddOns, adminStopAddOn, adminStartAddOn, adminRemoveAddOn, adminTakeMarkBack } from '../api/admin';
+import { checkedLabel } from '../config/addOnPlatforms';
 import { addOnFieldLabel, addOnRightText, hostOf } from '../config/addOnRights';
 import { formatDate, formatNumber } from '../utils/appLocale';
 import { friendlyError, messageForResponse } from '../utils/friendlyError';
 // The two admin pages that list whose keys are used, and end them, look the same.
 import './AdminBridge.css';
 
-// Admin → Add-ons: every add-on with who built it and how much it is used, and the
-// switch that stops one. The builder and the members who have it connected are told
-// the reason. The rules are the server's (backend services/addOnAdmin).
+// Admin → Add-ons: every add-on with who built it and how much it is used, the switch
+// that stops one, and the check of one that asks for it. The builder, and for a stop also
+// the members who have it connected, are told the reason. The rules are the server's
+// (backend services/addOnAdmin and services/addOnCheck).
 
 const DAYS = 30;
 const REASON = { min: 10, max: 300 };
+
+/** The check: whether it waits, when Cellarion said yes, or that it has become another one since. */
+function Check({ addOn }) {
+  const { t } = useTranslation();
+  const { state, isChecked, checkedAt } = addOn.check;
+  if (addOn.builtIn || addOn.incomplete) return null;
+  return (
+    <span className="admin-bridge-sub">
+      {state === 'waiting' && <strong>{t('adminAddOns.waits', 'Waits for the check')}<br /></strong>}
+      {isChecked && checkedLabel(t, checkedAt)}
+      {state === 'changed' && t('adminAddOns.changed', 'Changed since the check, so it is not shown')}
+    </span>
+  );
+}
 
 function Status({ addOn }) {
   const { t } = useTranslation();
@@ -75,8 +92,10 @@ function AddOnRow({ addOn, onAction }) {
           <span className="admin-bridge-sub">{t('adminAddOns.mostWines', 'At most {{number}} different wines in a day', { number: formatNumber(addOn.mostWinesInADay) })}</span>
         )}
       </td>
-      <td className={addOn.stopped ? 'admin-bridge-text' : undefined}><Status addOn={addOn} /></td>
+      <td className={addOn.stopped ? 'admin-bridge-text' : undefined}><Status addOn={addOn} /><Check addOn={addOn} /></td>
       <td className="admin-bridge-buttons">
+        {!addOn.builtIn && !addOn.stopped && addOn.check.state === 'waiting' && button('check', 'btn-primary', t('adminAddOns.look', 'Look at it'))}
+        {!addOn.builtIn && addOn.check.checkedAt && button('unmark', 'btn-secondary', t('adminAddOns.unmark', 'Take the mark back'))}
         {!addOn.incomplete && !addOn.stopped && button('stop', 'btn-danger', t('adminAddOns.stop', 'Stop'))}
         {addOn.stopped && button('start', 'btn-secondary', t('adminAddOns.start', 'Start again'))}
         {!addOn.builtIn && (addOn.stopped || addOn.incomplete) && button('remove', 'btn-danger', t('adminAddOns.remove', 'Remove for good'))}
@@ -85,7 +104,10 @@ function AddOnRow({ addOn, onAction }) {
   );
 }
 
-/** Stopping, starting or removing one: what it does, the reason for a stop, and the answer when it did not work. */
+/** What needs a reason that somebody reads. */
+const WITH_REASON = ['stop', 'unmark'];
+
+/** Stopping, starting or removing one, or taking its mark back: what it does, the reason, and the answer when it did not work. */
 function ActionDialog({ kind, addOn, onDone, onClose }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
@@ -106,6 +128,12 @@ function ActionDialog({ kind, addOn, onDone, onClose }) {
       text: t('adminAddOns.startText', 'It works again at once for everybody who has it connected, and they are told.'),
       submit: t('adminAddOns.start', 'Start again'),
       send: () => adminStartAddOn(apiFetch, addOn.clientId),
+    },
+    unmark: {
+      title: t('adminAddOns.unmarkTitle', 'Take the mark back'),
+      text: t('adminAddOns.unmarkText', 'Nobody sees its page any more, and it can have no more than 25 members again. Whoever is connected stays connected. The builder reads your reason.'),
+      submit: t('adminAddOns.unmark', 'Take the mark back'),
+      send: () => adminTakeMarkBack(apiFetch, addOn.clientId, reason.trim()),
     },
     remove: {
       title: t('adminAddOns.removeTitle', 'Remove this add-on for good'),
@@ -137,7 +165,7 @@ function ActionDialog({ kind, addOn, onDone, onClose }) {
       <form onSubmit={confirm}>
         <p><strong>{addOn.name}</strong></p>
         <p>{text}</p>
-        {kind === 'stop' && (
+        {WITH_REASON.includes(kind) && (
           <div className="form-group">
             <label htmlFor="add-on-stop-reason">{t('adminAddOns.reason', 'The reason they read')}</label>
             <textarea
@@ -153,7 +181,7 @@ function ActionDialog({ kind, addOn, onDone, onClose }) {
         {error && <div className="admin-bridge-error" role="alert">{error}</div>}
         <div className="modal-actions">
           <button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>{t('common.cancel', 'Cancel')}</button>
-          <button type="submit" className={`btn ${kind === 'start' ? 'btn-primary' : 'btn-danger'}`} disabled={busy || (kind === 'stop' && length < REASON.min)}>
+          <button type="submit" className={`btn ${kind === 'start' ? 'btn-primary' : 'btn-danger'}`} disabled={busy || (WITH_REASON.includes(kind) && length < REASON.min)}>
             {submit}
           </button>
         </div>
@@ -182,7 +210,9 @@ function AdminAddOns() {
         return;
       }
       setError(null);
-      setAddOns(body.addOns);
+      // Those that wait for an answer first.
+      const waits = (addOn) => (addOn.check.state === 'waiting' ? 0 : 1);
+      setAddOns([...body.addOns].sort((a, b) => waits(a) - waits(b)));
     } catch (err) {
       if (mine === seq.current) setError(friendlyError(err, t));
     }
@@ -229,7 +259,8 @@ function AdminAddOns() {
           )}
         </div>
       )}
-      {action && <ActionDialog kind={action.kind} addOn={action.addOn} onDone={done} onClose={() => setAction(null)} />}
+      {action?.kind === 'check' && <AddOnCheckDialog addOn={action.addOn} onDone={done} onClose={done} />}
+      {action && action.kind !== 'check' && <ActionDialog kind={action.kind} addOn={action.addOn} onDone={done} onClose={() => setAction(null)} />}
     </div>
   );
 }

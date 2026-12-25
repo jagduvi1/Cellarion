@@ -10,7 +10,8 @@
  * Returns { addOn } as its builder sees it, or { error: { status, message, … } }.
  */
 const AddOn = require('../models/AddOn');
-const { PLATFORMS, PAGE_LIMITS } = require('../models/addOnPageSchema');
+const { PAGE_LIMITS } = require('../models/addOnPageSchema');
+const { PLATFORMS } = require('../config/addOnPlatforms');
 const { ADDON_LIMITS } = require('../config/addOnRights');
 const { errorBody } = require('../config/errorCodes');
 const { hasHiddenCharacters } = require('../utils/addOnName');

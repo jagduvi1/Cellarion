@@ -36,6 +36,7 @@ function Layout({ children }) {
   const { t } = useTranslation();
   const yearInWineOn = useFeature('yearInWine');
   const tastingsOn = useFeature('tastings');
+  const addOnsOn = useFeature('addOns');
   const { user, updatePreferences } = useAuth();
   const signOut = useSignOut();
   const { theme, toggleTheme } = useTheme();
@@ -195,6 +196,14 @@ function Layout({ children }) {
                 >
                   {t('nav.cellarChat')}
                 </Link>
+                {addOnsOn && (
+                  <Link
+                    to="/add-ons"
+                    className={`nav-link ${isActive('/add-ons') ? 'active' : ''}`}
+                  >
+                    {t('addOns.list.title', 'Add-ons')}
+                  </Link>
+                )}
                 <Link
                   to="/blog"
                   className={`nav-link ${isActive('/blog') ? 'active' : ''}`}
@@ -347,6 +356,7 @@ function Layout({ children }) {
               <Link to="/wine-requests" className={`mobile-menu-link ${isActive('/wine-requests') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.myRequests')}</Link>
               <Link to="/wine-drafts" className={`mobile-menu-link ${isActive('/wine-drafts') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.myDrafts', 'My Drafts')}</Link>
               <Link to="/cellar-chat" className={`mobile-menu-link ${isActive('/cellar-chat') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.cellarChat')}</Link>
+              {addOnsOn && <Link to="/add-ons" className={`mobile-menu-link ${isActive('/add-ons') ? 'active' : ''}`} onClick={closeMenu}>{t('addOns.list.title', 'Add-ons')}</Link>}
               <Link to="/blog" className={`mobile-menu-link ${isActive('/blog') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.blog')}{blogBadge}</Link>
               <Link to="/supporter" className={`mobile-menu-link ${isActive('/supporter') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.supporter')}</Link>
               <Link to="/support" className={`mobile-menu-link ${isActive('/support') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.support')}</Link>
