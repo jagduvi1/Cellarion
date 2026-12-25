@@ -18,6 +18,7 @@ const { DEJA_BU } = require('../config/builtInAddOn');
 const { errorBody } = require('../config/errorCodes');
 const { utcDayKey } = require('../utils/utcDay');
 const { CLIENT_FIELDS, addOnView, endAddOn } = require('./addOnOps');
+const { versionOf } = require('./addOnChecked');
 const { logAudit, logger } = require('./audit');
 const { connectionFilter } = require('./mcpOAuth');
 const { createNotifications } = require('./notifications');
@@ -84,6 +85,7 @@ async function listForAdmin({ days }) {
       ...(own ? [{ ...addOnView({ ...DEJA_BU, _id: null }, own), owner: null, builtIn: true, ...figures(DEJA_BU) }] : []),
       ...rows.map((addOn) => ({
         ...addOnView(addOn, clientOf.get(addOn.clientId)),
+        version: versionOf(addOn, clientOf.get(addOn.clientId)), // what a yes is for (services/addOnCheck)
         owner: addOn.owner ? { username: addOn.owner.username, email: addOn.owner.email } : null,
         builtIn: false,
         ...figures(addOn),

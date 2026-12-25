@@ -4,6 +4,8 @@
  * redirect-URI matching, and the shape of the discovery documents. A bug in any
  * of these is an auth bypass, so they are pinned against RFC test vectors.
  */
+process.env.JWT_SECRET = 'test-secret';
+
 const crypto = require('crypto');
 const oauth = require('./mcpOAuth');
 const ApiToken = require('../models/ApiToken');
@@ -282,11 +284,29 @@ describe('parseClientBasicAuth — client credentials in an HTTP Basic header (R
 });
 
 describe('rotateCredentials + tokenResponse', () => {
+  const ROW = 'a1'.repeat(12);
+
+  test('a refresh token names its connection, and only one we signed does', () => {
+    const { refresh } = oauth.rotateCredentials(ROW).raw;
+    expect(oauth.connectionOfRefreshToken(refresh)).toBe(ROW);
+    const [, random, mac] = refresh.split('.');
+    const forged = [
+      `${'b2'.repeat(12)}.${random}.${mac}`,
+      `${ROW}.${'0'.repeat(64)}.${mac}`,
+      `${ROW}.${random}.${'A'.repeat(43)}`,
+      `${ROW}.${random}`,
+      random,
+      '',
+      undefined,
+    ];
+    expect(forged.map(oauth.connectionOfRefreshToken)).toEqual(forged.map(() => null));
+  });
+
   test('mints a cel_ access token, stores only hashes, ~1h expiry', () => {
     const before = Date.now();
-    const cred = oauth.rotateCredentials();
+    const cred = oauth.rotateCredentials(ROW);
     expect(cred.raw.access).toMatch(/^cel_[a-f0-9]{64}$/);
-    expect(cred.raw.refresh).toMatch(/^[a-f0-9]{64}$/); // opaque, no cel_ prefix
+    expect(cred.raw.refresh).toMatch(/^[a-f0-9]{24}\.[a-f0-9]{64}\.[\w-]{43}$/); // no cel_ prefix
     // The stored fields are HASHES, never the raw tokens.
     expect(cred.fields.tokenHash).toBe(crypto.createHash('sha256').update(cred.raw.access).digest('hex'));
     expect(cred.fields.refreshTokenHash).toBe(crypto.createHash('sha256').update(cred.raw.refresh).digest('hex'));

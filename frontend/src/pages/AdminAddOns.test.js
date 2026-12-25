@@ -12,7 +12,7 @@ vi.mock('react-i18next', async () => {
     const opts = (a && typeof a === 'object' ? a : b) || {};
     const find = (path) => path.split('.').reduce((node, part) => node?.[part], words);
     const text = (opts.count !== undefined && find(`${key}_${opts.count === 1 ? 'one' : 'other'}`)) || find(key) || key;
-    return text.replace(/\{\{(\w+)\}\}/g, (m, name) => opts[name] ?? m);
+    return text.replace(/\{\{(\w+)\}\}/g, (m, name) => (opts.replace || opts)[name] ?? m);
   };
   return { useTranslation: () => ({ t, i18n: { language: 'en' } }) };
 });
@@ -29,7 +29,7 @@ const addOn = (over = {}) => ({
   website: 'https://labels.example/', privacyUrl: 'https://labels.example/privacy', contactEmail: 'help@labels.example', cost: 'Free',
   runsOn: 'server', rights: ['identity', 'bottles_add'], owner: { username: 'anna', email: 'anna@labels.example' }, builtIn: false,
   members: 12, lastUsedAt: null, usage: { checks: 1200, adds: 3, newWines: 1, drinks: 2, changes: 4 }, mostWinesInADay: 45, stopped: null, incomplete: false,
-  updatedAt: '2026-12-20T08:00:00.000Z', redirectUris: ['https://labels.example/callback'], check: NEVER,
+  version: 'a1b2c3', updatedAt: '2026-12-20T08:00:00.000Z', redirectUris: ['https://labels.example/callback'], check: NEVER,
   page: { about: 'It prints a label for each bottle you add.', platforms: ['web'], isFree: true, getUrl: 'https://labels.example/', logoUrl: null, pictures: [] }, ...over,
 });
 const OURS = addOn({ clientId: 'addon_deja_bu', name: 'Déjà Bu', owner: null, builtIn: true, mostWinesInADay: null });
@@ -111,7 +111,7 @@ const bodyOf = (apiFetch, method, url) => JSON.parse(apiFetch.mock.calls.find(([
 test('one that waits for the check is on top; a yes is for the version that was read', async () => {
   const YES = '/api/admin/add-ons/addon_2/check';
   const apiFetch = renderWith({
-    [LIST]: () => answer(200, { addOns: [OURS, addOn(), addOn({ clientId: 'addon_2', name: 'Cork Counter', check: WAITING })] }),
+    [LIST]: () => answer(200, { addOns: [OURS, addOn(), addOn({ clientId: 'addon_2', name: 'Cork Counter', cost: '2 € a month', check: WAITING })] }),
     [`POST ${YES}`]: () => answer(200, { check: CHECKED, slug: 'cork-counter' }),
   });
   const cork = await row('Cork Counter');
@@ -120,12 +120,13 @@ test('one that waits for the check is on top; a yes is for the version that was 
   await press(cork, 'Look at it');
   const dialog = screen.getByRole('dialog', { name: 'Check this add-on' });
   // What everybody would see, and what only an admin has to look at.
-  for (const text of ['It prints a label for each bottle you add.', 'https://labels.example/callback', 'help@labels.example']) {
+  const free = 'Shown as "Free". Its builder says that it costs: 2 € a month';
+  for (const text of ['It prints a label for each bottle you add.', 'https://labels.example/callback', 'help@labels.example', free]) {
     expect(within(dialog).getByText(text)).toBeInTheDocument();
   }
   expect(within(dialog).getByRole('button', { name: 'No, with this reason' })).toBeDisabled();
   await press(dialog, 'Yes, show it to everybody');
-  expect(bodyOf(apiFetch, 'POST', YES)).toEqual({ version: '2026-12-20T08:00:00.000Z' });
+  expect(bodyOf(apiFetch, 'POST', YES)).toEqual({ version: 'a1b2c3' });
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });
 

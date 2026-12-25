@@ -13,7 +13,7 @@ const User = require('../models/User');
 const { API_AUDIENCE } = require('../config/addOnRights');
 const { errorBody } = require('../config/errorCodes');
 const { RESERVED_SLUGS } = require('../config/builtInAddOn');
-const { factsOf, checkView } = require('./addOnChecked');
+const { factsOf, checkView, versionOf } = require('./addOnChecked');
 const { deleteUnused } = require('./addOnPictures');
 const { logAudit, logger } = require('./audit');
 const { createNotifications } = require('./notifications');
@@ -86,9 +86,20 @@ async function tellAdminsOfCheck(addOn) {
   }
 }
 
+/** The admins hear that an add-on with many members is not what was checked any more. Called by services/addOnOps. */
+async function tellAdminsOfChange(addOn, members) {
+  try {
+    const admins = await User.find({ roles: 'admin' }).select('_id').lean();
+    await tell(admins.map((admin) => String(admin._id)), 'addon_check_asked', 'checkLost', ADMIN_LINK, { name: addOn.name, members });
+  } catch (err) {
+    logger.warn({ err }, 'The admins were not told that an add-on has changed since its check');
+  }
+}
+
 /**
- * Yes: the mark, and the page as it is now for everybody to see. `version` is the
- * `updatedAt` of the add-on the admin has read; one that changed since is not checked.
+ * Yes: the mark, and the page as it is now for everybody to see. `version` is that of
+ * the add-on the admin has read (services/addOnChecked versionOf); one that changed
+ * since is not checked.
  * REST: POST /api/admin/add-ons/:clientId/check { version }. Returns { check } or a refusal.
  */
 async function approve({ req }, clientId, { version } = {}) {
@@ -96,7 +107,7 @@ async function approve({ req }, clientId, { version } = {}) {
   if (!addOn || !client) return refusal(404, errorBody('addon_not_found'));
   if (client.stopped) return refusal(409, errorBody('addon_stopped'));
   if (!addOn.check?.askedAt) return refusal(409, errorBody('addon_check_not_asked'));
-  if (version !== addOn.updatedAt.toISOString()) return refusal(409, errorBody('addon_changed'));
+  if (version !== versionOf(addOn, client)) return refusal(409, errorBody('addon_changed'));
 
   const check = { checkedAt: new Date(), facts: factsOf(addOn, client) };
   for (const slug of slugsFor(addOn)) {
@@ -131,7 +142,7 @@ async function refuse({ req }, clientId, { reason: raw } = {}) {
   if (!addOn || !client) return refusal(404, errorBody('addon_not_found'));
   const saved = await AddOn.findOneAndUpdate(
     { _id: addOn._id, 'check.askedAt': { $ne: null } },
-    { $unset: { 'check.askedAt': 1 }, $set: { 'check.refused': { at: new Date(), reason } } }, { new: true },
+    { $unset: { 'check.askedAt': 1, 'check.toldAt': 1 }, $set: { 'check.refused': { at: new Date(), reason } } }, { new: true },
   ).lean();
   if (!saved) return refusal(409, errorBody('addon_check_not_asked'));
   logAudit(req, 'addon.check_refused', { type: 'addOn', id: addOn._id }, { clientId, name: addOn.name, reason });
@@ -161,4 +172,4 @@ async function takeMarkBack({ req }, clientId, { reason: raw } = {}) {
   return { check: checkView(saved, client) };
 }
 
-module.exports = { approve, refuse, takeMarkBack, tellAdminsOfCheck, slugOf, REASON };
+module.exports = { approve, refuse, takeMarkBack, tellAdminsOfCheck, tellAdminsOfChange, slugOf, REASON };

@@ -641,7 +641,7 @@ export const adminStartAddOn = (apiFetch, clientId) =>
 export const adminRemoveAddOn = (apiFetch, clientId) =>
   apiFetch(`/api/admin/add-ons/${encodeURIComponent(clientId)}`, { method: 'DELETE' });
 
-// A yes is for the add-on as it was read: `version` is its updatedAt in the list. It gets
+// A yes is for the add-on as it was read: `version` is the one it has in the list. It gets
 // the mark, and everybody sees its page. 409 addon_changed when it is another one now.
 export const adminCheckAddOn = (apiFetch, clientId, version) =>
   apiFetch(`/api/admin/add-ons/${encodeURIComponent(clientId)}/check`, { method: 'POST', headers: J, body: JSON.stringify({ version }) });

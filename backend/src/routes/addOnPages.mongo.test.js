@@ -122,7 +122,7 @@ describeWithMongo('the page of an add-on (real MongoDB)', () => {
 
   const asAdmin = (method, addOn, action, json = {}) => call(method, `/api/admin/add-ons/${addOn.clientId}${action}`, { key: admin.session, json });
   const inAdminList = async (addOn) => ok(await call('GET', '/api/admin/add-ons', { key: admin.session })).addOns.find((a) => a.clientId === addOn.clientId);
-  const sayYes = async (addOn) => asAdmin('POST', addOn, '/check', { version: (await inAdminList(addOn)).updatedAt });
+  const sayYes = async (addOn) => asAdmin('POST', addOn, '/check', { version: (await inAdminList(addOn)).version });
   /** Without any key: what everybody can see. */
   const names = async () => ok(await call('GET', '/api/add-ons/directory')).addOns.map((a) => a.name);
   const seen = (slug) => call('GET', `/api/add-ons/directory/${slug}`);
@@ -212,10 +212,16 @@ describeWithMongo('the page of an add-on (real MongoDB)', () => {
     await addOn.fillIn();
     expect(refusal(await sayYes(addOn))).toEqual([409, 'addon_check_not_asked']);
     ok(await addOn.ask());
-    const read = (await inAdminList(addOn)).updatedAt;
+    const read = (await inAdminList(addOn)).version;
     ok(await addOn.page({ about: `${ABOUT} And buy my book.` }));
     expect(refusal(await asAdmin('POST', addOn, '/check', { version: read }))).toEqual([409, 'addon_changed']);
     expect(refusal(await asAdmin('POST', addOn, '/check'))).toEqual([409, 'addon_changed']);
+    // Its rights and addresses are in another row, which has no date of its own.
+    for (const change of [{ scopes: ['identity', 'wine_match'] }, { redirectUris: ['https://other.example/cb'] }]) {
+      const { version } = await inAdminList(addOn);
+      await models.OAuthClient.updateOne({ clientId: addOn.clientId }, { $set: change });
+      expect(refusal(await asAdmin('POST', addOn, '/check', { version }))).toEqual([409, 'addon_changed']);
+    }
     expect(refusal(await seen('late-change'))).toEqual([404, 'addon_not_found']);
   });
 
@@ -231,6 +237,24 @@ describeWithMongo('the page of an add-on (real MongoDB)', () => {
     expect((await addOn.now()).check).toMatchObject({ state: 'waiting', refused: null });
     const left = ok(await addOn.of('DELETE', '/check')).addOn;
     expect(left.check.state).toBe('none');
+  });
+
+  test('asked, taken back and asked again, the admins hear of it once; after their answer, again', async () => {
+    const addOn = await newAddOn('Ring Ring');
+    await addOn.fillIn();
+    const rings = async () => (await models.Notification.find({ type: 'addon_check_asked', user: admin._id }).lean()).filter((row) => row.message.includes('Ring Ring')).length;
+    const settled = async (count) => { for (let tries = 0; tries < 100 && (await rings()) < count; tries += 1) await new Promise((r) => setTimeout(r, 50)); };
+    for (let i = 0; i < 4; i += 1) {
+      ok(await addOn.ask());
+      if (i < 3) ok(await addOn.of('DELETE', '/check'));
+    }
+    await settled(1);
+    ok(await asAdmin('POST', addOn, '/refuse', { reason: REASON }));
+    ok(await addOn.ask());
+    await settled(2);
+    expect(await rings()).toBe(2);
+    // Being told is no change of what waits.
+    ok(await sayYes(addOn));
   });
 
   test('a changed page waits for its own yes, and everybody sees the old one until then', async () => {
@@ -265,16 +289,17 @@ describeWithMongo('the page of an add-on (real MongoDB)', () => {
     const member = await newMember('member-colours');
     expect((await consent(member, addOn)).addOn).toMatchObject({ checked: true, checkedAt: expect.any(String) });
 
-    // Less is fine, and so are words that everybody reads when they connect it.
-    ok(await addOn.edit({ rights: ['wine_match'], cost: '4 € a month' }));
+    // Less is fine, and so are other words; but beside the mark stand the ones that were read.
+    ok(await addOn.edit({ rights: ['wine_match'], cost: 'Free for ever' }));
     expect((await addOn.now()).check.state).toBe('checked');
+    expect((await consent(member, addOn)).addOn).toMatchObject({ checked: true, cost: '3 € a month' });
 
     for (const change of [{ operator: 'Somebody Else' }, { rights: ['wine_match', 'bottles_add'] }, { redirectUris: [REDIRECT, 'https://other.example/cb'] }, { website: 'https://other.example/' }]) {
       const before = await addOn.now();
       ok(await addOn.edit(change));
       expect([change, (await addOn.now()).check.state]).toEqual([change, 'changed']);
       expect(refusal(await seen('true-colours'))).toEqual([404, 'addon_not_found']);
-      expect((await consent(member, addOn)).addOn).toMatchObject({ checked: false, checkedAt: null });
+      expect((await consent(member, addOn)).addOn).toMatchObject({ checked: false, checkedAt: null, cost: 'Free for ever' });
       // Put back as it was checked, it is that add-on again.
       const [field] = Object.keys(change);
       ok(await addOn.edit({ [field]: before[field] }));
@@ -306,6 +331,25 @@ describeWithMongo('the page of an add-on (real MongoDB)', () => {
     expect(refusal(await asAdmin('DELETE', addOn, '/check', { reason: REASON }))).toEqual([409, 'addon_not_checked']);
   });
 
+  test('the admins hear when one with many members is another one than they checked', async () => {
+    const addOn = await newAddOn('Grown Up');
+    await addOn.fillIn();
+    ok(await addOn.ask());
+    ok(await sayYes(addOn));
+    const keysFor = (from, count) => models.ApiToken.insertMany(Array.from({ length: count }, (_, i) => ({
+      user: new mongoose.Types.ObjectId(), name: 'Grown Up', tokenHash: `grown-${from + i}`, tokenPrefix: 'cel_x', scopes: ['identity'], audience: 'api', origin: 'oauth',
+      oauthClientId: addOn.clientId, expiresAt: new Date(Date.now() + 3600e3),
+    })));
+    const lost = async () => (await models.Notification.find({ title: 'An add-on has changed since its check' }).lean()).map((row) => row.message);
+    await keysFor(0, ADDON_LIMITS.membersUnchecked);
+    ok(await addOn.edit({ operator: 'Somebody Else' }));
+    ok(await addOn.edit({ operator: 'Example Studio' }));
+    await keysFor(100, 1);
+    ok(await addOn.edit({ operator: 'Somebody Else' }));
+    for (let tries = 0; tries < 100 && !(await lost()).length; tries += 1) await new Promise((r) => setTimeout(r, 50));
+    expect(await lost()).toEqual([`"Grown Up" has ${ADDON_LIMITS.membersUnchecked + 1} members and is not what Cellarion checked any more. Have a look at what changed.`]);
+  });
+
   test('a stopped add-on is not in the list, and comes back with its page', async () => {
     const addOn = await newAddOn('Half Empty');
     await addOn.fillIn();
@@ -332,8 +376,12 @@ describeWithMongo('the page of an add-on (real MongoDB)', () => {
   test('only pictures get in, no more than fit, and none stays when nobody uses it', async () => {
     const before = files().length;
     const addOn = await newAddOn('Picture Book');
-    for (const bytes of [Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), Buffer.from('not a picture at all'), Buffer.alloc(6 * 1024 * 1024)]) {
-      expect(refusal(await addOn.upload('picture', bytes))).toEqual([400, 'addon_picture_invalid']);
+    // No pictures, where there is no page yet.
+    expect(ok(await addOn.page({ pictures: [] })).addOn.page.pictures).toEqual([]);
+    // A small file that opens to more than any screen shows.
+    const huge = await sharp({ create: { width: 5000, height: 3500, channels: 3, background: '#2e6aa3' } }).png().toBuffer();
+    for (const bytes of [Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), Buffer.from('not a picture at all'), Buffer.alloc(6 * 1024 * 1024), huge]) {
+      for (const kind of ['picture', 'logo']) expect(refusal(await addOn.upload(kind, bytes))).toEqual([400, 'addon_picture_invalid']);
     }
     expect(refusal(await addOn.of('POST', '/pictures?kind=logo'))).toEqual([400, 'addon_picture_invalid']);
     const sent = await Promise.all(Array.from({ length: 6 }, () => addOn.upload('picture')));
@@ -354,6 +402,28 @@ describeWithMongo('the page of an add-on (real MongoDB)', () => {
 
     ok(await addOn.of('DELETE', '', { json: { password: PASSWORD } }));
     expect(files()).toHaveLength(before);
+  });
+
+  test('the daily sweep takes the files that no add-on names, and none that is new', async () => {
+    const { sweepPictures } = require('../services/addOnPictures');
+    const addOn = await newAddOn('Tidy House');
+    await addOn.fillIn();
+    ok(await addOn.ask());
+    ok(await sayYes(addOn));
+    // Not on the builder's page any more, and still on the one everybody sees.
+    ok(await addOn.page({ pictures: [] }));
+    const kept = files();
+    const put = (name, hoursAgo) => {
+      fs.writeFileSync(path.join(DIR, name), 'x');
+      const at = new Date(Date.now() - hoursAgo * 3600e3);
+      fs.utimesSync(path.join(DIR, name), at, at);
+    };
+    for (const name of kept) fs.utimesSync(path.join(DIR, name), new Date(0), new Date(0));
+    put('left-behind.webp', 2);
+    put('on-its-way.webp', 0);
+    expect(await sweepPictures()).toBe(1);
+    expect(files().sort()).toEqual([...kept, 'on-its-way.webp'].sort());
+    fs.rmSync(path.join(DIR, 'on-its-way.webp'));
   });
 
   test('somebody else\'s add-on is not there for a builder, and an ordinary member checks nothing', async () => {

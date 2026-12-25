@@ -15,6 +15,8 @@ const { logger } = require('./audit');
 const { encodeKeptPhoto, encodeLogo } = require('./photoFormat');
 
 const FOLDER = 'add-ons';
+// A screenshot of the largest phone has five million; a file of a few MB can hold a hundred times that.
+const MAX_PIXELS = 16 * 1000 * 1000;
 const DIR = path.join(UPLOAD_DIR, FOLDER);
 
 const urlOf = (name) => (name ? `/api/uploads/${FOLDER}/${name}` : null);
@@ -23,7 +25,7 @@ const urlOf = (name) => (name ? `/api/uploads/${FOLDER}/${name}` : null);
 async function savePicture(kind, buffer) {
   let encoded;
   try {
-    encoded = await (kind === 'logo' ? encodeLogo : encodeKeptPhoto)(buffer);
+    encoded = await (kind === 'logo' ? encodeLogo : encodeKeptPhoto)(buffer, { maxPixels: MAX_PIXELS });
   } catch (err) {
     logger.info({ err: err.message, kind }, 'An upload for an add-on is no picture we can read');
     return null;
@@ -52,4 +54,20 @@ async function deleteUnused(before, after) {
   await Promise.all([...new Set(picturesOf(before))].filter((name) => !kept.has(name)).map(deletePicture));
 }
 
-module.exports = { DIR, urlOf, savePicture, deletePicture, deleteUnused };
+/** Delete the files no add-on names, an hour old or more: of an upload that stopped half-way. Daily (services/imageProcessor cleanupOrphanedImages). Returns how many. */
+async function sweepPictures() {
+  const files = await fs.promises.readdir(DIR).catch((err) => { if (err.code === 'ENOENT') return []; throw err; });
+  if (!files.length) return 0;
+  const AddOn = require('../models/AddOn'); // here: the model of the page needs nothing of this file
+  const named = new Set((await AddOn.find().select('page.logo page.pictures shown.logo shown.pictures').lean()).flatMap(picturesOf));
+  let removed = 0;
+  for (const file of files.filter((name) => !named.has(name))) {
+    const { mtimeMs } = await fs.promises.stat(path.join(DIR, file));
+    if (Date.now() - mtimeMs < 60 * 60 * 1000) continue;
+    await deletePicture(file);
+    removed += 1;
+  }
+  return removed;
+}
+
+module.exports = { DIR, urlOf, savePicture, deletePicture, deleteUnused, sweepPictures };

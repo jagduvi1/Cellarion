@@ -52,9 +52,9 @@ async function encodeKeptPhoto(input, { maxPixels = MAX_PIXELS } = {}) {
 }
 
 /** A logo: a square WebP of LOGO_EDGE at most, cut from the middle of what is not square. Throws like encodeKeptPhoto. */
-async function encodeLogo(input) {
+async function encodeLogo(input, { maxPixels = MAX_PIXELS } = {}) {
   requirePhotoFormat(input);
-  return sharp(input, { limitInputPixels: MAX_PIXELS })
+  return sharp(input, { limitInputPixels: maxPixels })
     .rotate()
     .resize({ width: LOGO_EDGE, height: LOGO_EDGE, fit: 'cover' })
     .webp({ quality: KEPT_QUALITY })

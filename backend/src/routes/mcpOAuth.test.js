@@ -22,6 +22,7 @@ jest.mock('../models/ApiToken', () => ({
   findOneAndUpdate: jest.fn(),
   updateOne: jest.fn(),
   countDocuments: jest.fn(),
+  deleteOne: jest.fn(async () => ({})),
   generateToken: () => 'cel_' + require('crypto').randomBytes(32).toString('hex'),
   generateRefreshToken: () => require('crypto').randomBytes(32).toString('hex'),
   hashToken: (t) => require('crypto').createHash('sha256').update(t).digest('hex'),
@@ -29,7 +30,7 @@ jest.mock('../models/ApiToken', () => ({
 jest.mock('../models/OAuthClient', () => ({
   create: jest.fn(),
   findOne: jest.fn(),
-  exists: jest.fn(),
+  exists: jest.fn(async () => ({ _id: 'c1' })),
   updateOne: jest.fn(() => Promise.resolve()),
   generateClientId: () => 'mcpc_' + require('crypto').randomBytes(24).toString('hex'),
   generateClientSecret: () => require('crypto').randomBytes(32).toString('hex'),
@@ -40,19 +41,22 @@ jest.mock('../models/OAuthAuthCode', () => {
     create: jest.fn(),
     findOne: jest.fn(),
     findOneAndUpdate: jest.fn(),
-    exists: jest.fn(),
+    exists: jest.fn(async () => ({ _id: 'code1' })),
     generateCode: () => require('crypto').randomBytes(32).toString('hex'),
     hashCode: (c) => require('crypto').createHash('sha256').update(c).digest('hex'),
   };
   M.AUTH_CODE_TTL_MS = 5 * 60 * 1000;
   return M;
 });
+// No password change has ended this member's connections (routes/mcpOAuth.renewal.mongo.test.js has one that did).
+jest.mock('../models/User', () => ({ findById: jest.fn(() => ({ select: () => ({ lean: async () => ({}) }) })) }));
 jest.mock('../services/audit', () => ({ logAudit: jest.fn() }));
 jest.mock('../services/eventBus', () => ({ dropToken: jest.fn() }));
 // The member's side of an add-on, which has tests of its own. Here nothing
 // blocks, and the record of a consent is recognisable as the service's.
 jest.mock('../services/addOnConnections', () => ({
   whyBlocked: jest.fn(async () => null),
+  isFullFor: jest.fn(async () => null),
   consentRecord: jest.fn(async (client, rights) => ({ consent: { name: 'Wine Journal', operator: 'Vine Ltd', rights } })),
   takeBack: jest.fn(async () => {}),
   makeRoom: jest.fn(async () => {}),
@@ -1048,7 +1052,7 @@ describe.each(featureFlags.STATES)('an AI connection is answered the same with a
     const text = await r.text();
     const { access_token: access, refresh_token: refreshed } = JSON.parse(text);
     expect(access).toMatch(/^cel_[a-f0-9]{64}$/);
-    expect(refreshed).toMatch(/^[a-f0-9]{64}$/);
+    expect(refreshed).toMatch(/^[a-f0-9]{24}\.[a-f0-9]{64}\.[\w-]{43}$/);
     return {
       status: r.status, cache: r.headers.get('cache-control'), hashes: { tokenHash: sha256(access), refreshTokenHash: sha256(refreshed) },
       text: text.replace(access, 'ACCESS').replace(refreshed, 'REFRESH'),
@@ -1144,7 +1148,7 @@ describe.each(featureFlags.STATES)('an AI connection is answered the same with a
       text: '{"access_token":"ACCESS","token_type":"bearer","expires_in":3600,"refresh_token":"REFRESH","scope":"write read"}',
     });
     expect(ApiToken.create.mock.calls).toStrictEqual([[{
-      user: USER, name: 'Claude (AI)', scopes: ['write', 'read'], origin: 'oauth', oauthClientId: CLIENT.clientId,
+      _id: expect.anything(), user: USER, name: 'Claude (AI)', scopes: ['write', 'read'], origin: 'oauth', oauthClientId: CLIENT.clientId,
       resource: RESOURCE, ...hashes, expiresAt: expect.any(Date),
     }]]);
     expect(logAudit.mock.calls.map(([, ...rest]) => rest)).toEqual([
@@ -1154,8 +1158,9 @@ describe.each(featureFlags.STATES)('an AI connection is answered the same with a
   });
 
   test('refresh', async () => {
-    ApiToken.findOne.mockResolvedValue({ _id: 't1', oauthClientId: CLIENT.clientId, refreshTokenHash: sha256('current') });
-    ApiToken.findOneAndUpdate.mockResolvedValue({ _id: 't1', scopes: ['write', 'consume'] });
+    const row = 'b2'.repeat(12);
+    ApiToken.findOne.mockResolvedValue({ _id: row, oauthClientId: CLIENT.clientId, refreshTokenHash: sha256('current') });
+    ApiToken.findOneAndUpdate.mockResolvedValue({ _id: row, scopes: ['write', 'consume'] });
     const r = await formPost('/token', { grant_type: 'refresh_token', client_id: CLIENT.clientId, refresh_token: 'current' });
 
     const { hashes, ...answer } = await answerOf(r);
@@ -1164,7 +1169,7 @@ describe.each(featureFlags.STATES)('an AI connection is answered the same with a
       text: '{"access_token":"ACCESS","token_type":"bearer","expires_in":3600,"refresh_token":"REFRESH","scope":"write consume"}',
     });
     expect(ApiToken.findOneAndUpdate.mock.calls).toStrictEqual([[
-      { _id: 't1', refreshTokenHash: sha256('current'), revokedAt: null },
+      { _id: row, refreshTokenHash: sha256('current'), revokedAt: null },
       { $set: { ...hashes, expiresAt: expect.any(Date), prevRefreshTokenHash: sha256('current'), refreshRotatedAt: expect.any(Date) } },
       { new: true },
     ]]);

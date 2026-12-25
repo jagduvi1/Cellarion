@@ -121,6 +121,12 @@ describe('uploadsGuard caching', () => {
     expect(IMMUTABLE_CACHE).toBe('public, max-age=31536000, immutable');
   });
 
+  test('a picture of an add-on is kept for an hour, so one that is taken down is soon gone', () => {
+    const headers = {};
+    uploadsCacheHeaders({ setHeader: (k, v) => { headers[k] = v; } }, '/app/uploads/add-ons/logo.webp');
+    expect(headers['Cache-Control']).toBe('public, max-age=3600');
+  });
+
   test('the hit header replaces the miss header, so a served file is never no-store', () => {
     const { headers } = run('/processed/bottle.webp');
     expect(headers['Cache-Control']).toBe('no-store');

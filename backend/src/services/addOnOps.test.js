@@ -785,7 +785,8 @@ describe('removing', () => {
 
     expect(await remove(addOn.id)).toEqual({ message: 'Add-on removed' });
 
-    expect(writes()).toEqual(['OAuthClient.deleteOne', 'ApiToken.updateMany', 'AddOn.deleteOne']);
+    // The second time the keys lose the name of who ran it.
+    expect(writes()).toEqual(['OAuthClient.deleteOne', 'ApiToken.updateMany', 'ApiToken.updateMany', 'AddOn.deleteOne']);
     expect([db.AddOn, db.OAuthClient]).toEqual([[], []]);
     for (const key of keys) expect(key.revokedAt).toBeInstanceOf(Date);
     expect(eventBus.dropToken.mock.calls).toEqual(keys.map((key) => [key._id]));

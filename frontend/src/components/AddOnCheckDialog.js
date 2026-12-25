@@ -46,6 +46,12 @@ export default function AddOnCheckDialog({ addOn, onDone, onClose }) {
         {addOn.redirectUris.map((address) => <dd key={address}><code>{address}</code></dd>)}
         <dt>{t('settings.addOns.emailLabel', 'Contact email')}</dt>
         <dd>{addOn.contactEmail}</dd>
+        <dt>{t('adminAddOns.inTheList', 'In the list')}</dt>
+        <dd>
+          {addOn.page?.isFree
+            ? t('adminAddOns.shownFree', 'Shown as "Free". Its builder says that it costs: {{cost}}', { replace: { cost: addOn.cost } })
+            : t('adminAddOns.shownCost', 'Shown with what it costs: {{cost}}', { replace: { cost: addOn.cost } })}
+        </dd>
       </dl>
       <hr />
       <AddOnPageView addOn={previewOf(addOn)} heading="h3" />
@@ -60,7 +66,7 @@ export default function AddOnCheckDialog({ addOn, onDone, onClose }) {
         <button type="button" className="btn btn-danger" disabled={busy || length < REASON.min} onClick={() => answer(() => adminRefuseAddOn(apiFetch, addOn.clientId, reason.trim()))}>
           {t('adminAddOns.checkNo', 'No, with this reason')}
         </button>
-        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => answer(() => adminCheckAddOn(apiFetch, addOn.clientId, addOn.updatedAt))}>
+        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => answer(() => adminCheckAddOn(apiFetch, addOn.clientId, addOn.version))}>
           {t('adminAddOns.checkYes', 'Yes, show it to everybody')}
         </button>
       </div>

@@ -348,7 +348,8 @@ export default function ConnectAddOn() {
       <main className="login-card oauth-consent-card connect-add-on">
         <div className="login-header">
           <AuthLogo />
-          <p>{t('settings.signedInAs', 'Signed in as')} <strong>{user.displayName || user.username}</strong></p>
+          {/* The user name, which the add-on will see, and not the name they show others. */}
+          <p>{t('settings.signedInAs', 'Signed in as')} <strong>{user.username}</strong></p>
         </div>
         <h1 className="oauth-consent-title">{title}</h1>
         {/* Keyed by the address: neither ticks nor a late answer carry over

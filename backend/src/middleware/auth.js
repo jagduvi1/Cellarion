@@ -53,6 +53,9 @@ const requireAuth = async (req, res, next) => {
       // Ephemeral public-demo accounts carry this claim so guard rails and the
       // AI kill-switch can branch with zero DB cost. Absent on all real users.
       isDemo: decoded.isDemo === true,
+      // When the session token was made, in seconds: for the one step that has to know
+      // whether it is older than a password change (routes/mcpOAuth /approve).
+      issuedAt: decoded.iat,
     };
 
     next();

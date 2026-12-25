@@ -69,7 +69,7 @@ async function savePage({ req }, userId, id, body = {}) {
   }
   if (!Object.keys(set).length) return viewOf(addOn);
   // The pictures are judged against the row that was read: one added meanwhile must not fall out.
-  const same = set['page.pictures'] ? { 'page.pictures': addOn.page.pictures } : {};
+  const same = set['page.pictures'] && addOn.page ? { 'page.pictures': addOn.page.pictures } : {};
   const saved = await AddOn.findOneAndUpdate({ _id: addOn._id, owner: userId, ...same }, { $set: set }, { new: true }).lean();
   if (!saved) return coded(409, errorBody('addon_changed'));
   await deleteUnused(addOn, saved);
@@ -116,6 +116,8 @@ const missingOf = (page = {}) => [
   !page.getUrl && 'getUrl',
 ].filter(Boolean);
 
+const TELL_AGAIN_MS = 12 * 60 * 60 * 1000;
+
 /** Ask Cellarion to check the add-on and its page, or its changed page. The admins are told. */
 async function askForCheck({ req }, userId, id) {
   const addOn = await findOwn(userId, id);
@@ -132,7 +134,11 @@ async function askForCheck({ req }, userId, id) {
   ).lean();
   if (!saved) return coded(409, errorBody('addon_check_waiting'));
   logAudit(req, 'addon.check_asked', { type: 'addOn', id: addOn._id }, { name: addOn.name });
-  tellAdminsOfCheck(saved);
+  // Asked, taken back and asked again is one question to the admins.
+  if (Date.now() - (addOn.check?.toldAt?.getTime() || 0) > TELL_AGAIN_MS) {
+    await AddOn.updateOne({ _id: addOn._id }, { $set: { 'check.toldAt': new Date() } }, { timestamps: false });
+    tellAdminsOfCheck(saved);
+  }
   return { addOn: addOnView(saved, client) };
 }
 

@@ -341,6 +341,10 @@ async function cleanupOrphanedImages() {
       require('./audit').logger.warn({ err }, 'Orphaned label crop sweep failed');
     }
 
+    // Pictures of add-ons that no add-on names. As above, its failure costs nobody else.
+    await require('./addOnPictures').sweepPictures()
+      .catch((err) => require('./audit').logger.warn({ err }, 'Sweeping the pictures of add-ons failed'));
+
     // Thumbnails whose source is gone (a deletion path that skipped
     // unlinkThumbFor). Runs before the originals sweep, which can return early.
     const thumbsRemoved = await sweepOrphanThumbs();

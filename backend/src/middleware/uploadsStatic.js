@@ -25,6 +25,10 @@ const IMMUTABLE_CACHE = 'public, max-age=31536000, immutable';
 // A label photo is deleted when its purpose has ended, so no shared cache may
 // keep it. The browser of the one who looks at it may, for an hour.
 const LABEL_PHOTO_CACHE = 'private, max-age=3600';
+// A picture of an add-on goes when the add-on does, or when an admin takes it down, and
+// no cache can be told: so none keeps it for long.
+const ADD_ON_CACHE = 'public, max-age=3600';
+const CACHE_OF = Object.freeze({ scans: LABEL_PHOTO_CACHE, 'add-ons': ADD_ON_CACHE });
 
 /** The folder a request is for and the rest of its path, as express.static will read them. */
 function servedFrom(requestPath) {
@@ -56,11 +60,11 @@ function uploadsGuard(req, res, next) {
 /**
  * express.static setHeaders hook: a file that really exists is immutable
  * (filenames are content-addressed or random UUIDs and never rewritten),
- * except a label photo, which only its viewer's browser may keep.
+ * except a label photo, which only its viewer's browser may keep, and a picture of an
+ * add-on, which is kept for an hour.
  */
 function uploadsCacheHeaders(res, filePath) {
-  const isLabelPhoto = path.basename(path.dirname(filePath)) === 'scans';
-  res.setHeader('Cache-Control', isLabelPhoto ? LABEL_PHOTO_CACHE : IMMUTABLE_CACHE);
+  res.setHeader('Cache-Control', CACHE_OF[path.basename(path.dirname(filePath))] || IMMUTABLE_CACHE);
 }
 
 // `/processed/x.png` or `/originals/x.jpg` — a kept photo's pre-WebP address.

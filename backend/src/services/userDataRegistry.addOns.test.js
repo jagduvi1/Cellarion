@@ -110,7 +110,7 @@ describe('the erasure', () => {
     jest.spyOn(AddOn, 'find').mockReturnValue(chain([addOn(1), addOn(2)]));
     jest.spyOn(OAuthClient, 'deleteOne').mockImplementation(async ({ clientId }) => { ended.clients.push(clientId); return {}; });
     jest.spyOn(ApiToken, 'find').mockImplementation(() => chain([{ _id: new mongoose.Types.ObjectId() }]));
-    jest.spyOn(ApiToken, 'updateMany').mockImplementation(async ({ oauthClientId, user }, { $set }) => { ended.keys.push([oauthClientId, user, $set.revokedAt instanceof Date]); return {}; });
+    jest.spyOn(ApiToken, 'updateMany').mockImplementation(async ({ oauthClientId, user }, { $set, $unset }) => { ended.keys.push([oauthClientId, user, $set ? $set.revokedAt instanceof Date : Object.keys($unset)]); return {}; });
     // Its pictures are read once more before the row goes (routes/addOnPages.mongo.test.js deletes real ones).
     jest.spyOn(AddOn, 'findOne').mockReturnValue({ select: () => ({ lean: async () => null }) });
     jest.spyOn(AddOn, 'deleteOne').mockImplementation(async ({ _id }) => { ended.addOns.push(_id); return {}; });
@@ -121,8 +121,8 @@ describe('the erasure', () => {
     expect(AddOn.find).toHaveBeenCalledWith({ owner: OWNER });
     expect(ended).toEqual({
       clients: ['addon_1', 'addon_2'],
-      // No user in the filter: these are other members' keys.
-      keys: [['addon_1', undefined, true], ['addon_2', undefined, true]],
+      // No user in the filter: these are other members' keys. They end, and lose the name of who ran the add-on.
+      keys: ['addon_1', 'addon_2'].flatMap((id) => [[id, undefined, true], [id, undefined, ['consent.operator', 'consent.website', 'consent.privacyUrl']]]),
       addOns: ['a1', 'a2'],
     });
   });

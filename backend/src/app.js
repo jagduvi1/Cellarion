@@ -376,8 +376,10 @@ const apiLimiter = rateLimit({
     res.status(429).json({ error: 'Too many requests, please try again later' });
   }
 });
-// What one add-on may ask for all its members together. It writes no RateLimit
-// headers: those a program reads are the member's.
+app.use('/api/', apiLimiter);
+// What one add-on may ask for all its members together. After the limit above, so that
+// what one member is refused there does not use up what the others share. It writes no
+// RateLimit headers: those a program reads are the member's.
 app.use('/api/', rateLimit({
   ...totalPerAddOn,
   standardHeaders: false,
@@ -388,7 +390,6 @@ app.use('/api/', rateLimit({
     res.set('Retry-After', String(Math.max(1, seconds))).status(429).json(errorBody('addon_busy'));
   },
 }));
-app.use('/api/', apiLimiter);
 
 // A session probe with no refresh cookie is not a write: the app sends one on
 // every cold start to learn whether a session exists, so every signed-out

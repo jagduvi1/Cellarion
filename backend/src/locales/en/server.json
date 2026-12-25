@@ -15,6 +15,10 @@
         "title": "An add-on waits for its check",
         "message": "The builder of \"{{name}}\" asks us to check it."
       },
+      "checkLost": {
+        "title": "An add-on has changed since its check",
+        "message": "\"{{name}}\" has {{members}} members and is not what Cellarion checked any more. Have a look at what changed."
+      },
       "checked": {
         "title": "Your add-on is checked",
         "message": "\"{{name}}\" is now in the list of add-ons, where everybody can see it."

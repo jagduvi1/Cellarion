@@ -186,7 +186,7 @@ router.put('/:id/page', asyncHandler(async (req, res) => {
 // A picture is held in memory until it is made anew (services/addOnPictures), so the
 // file a builder sent never reaches the disk.
 const { pictureMb } = PAGE_LIMITS;
-const readPicture = multer({ storage: multer.memoryStorage(), limits: { fileSize: pictureMb * 1024 * 1024, files: 1 } }).single('picture');
+const readPicture = multer({ storage: multer.memoryStorage(), limits: { fileSize: pictureMb * 1024 * 1024, files: 1, fields: 0, parts: 1 } }).single('picture');
 const pictureInvalid = (res) => res.status(400).json(errorBody('addon_picture_invalid', { max: pictureMb }));
 const onePicture = (req, res, next) => readPicture(req, res, (err) => (err ? pictureInvalid(res) : next()));
 
