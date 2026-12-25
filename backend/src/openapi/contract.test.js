@@ -1335,8 +1335,13 @@ describeWithMongo('public API contract', () => {
     expect(res.headers.get('deprecation')).toMatch(/^@\d+$/);
     expect(res.headers.get('sunset')).toBe(SUNSET.toUTCString());
     expect(res.headers.get('link')).toMatch(/\/developers>; rel="deprecation"/);
-    await new Promise((resolve) => setTimeout(resolve, 200)); // the count is fire-and-forget
-    const row = await ApiDeprecatedUse.findOne({ route: 'GET /api/cellars/:id/statistics' }).lean();
+    // The count is written beside the answer, and nobody waits for it but we.
+    const counted = () => ApiDeprecatedUse.findOne({ route: 'GET /api/cellars/:id/statistics' }).lean();
+    let row = await counted();
+    for (let tries = 0; !row && tries < 50; tries += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      row = await counted();
+    }
     expect(row).toMatchObject({ count: 1, day: new Date().toISOString().slice(0, 10) });
     // Counts only: nothing about who.
     expect(Object.keys(row).filter((k) => k !== '_id' && k !== '__v').sort()).toEqual(['count', 'createdAt', 'day', 'route']);
