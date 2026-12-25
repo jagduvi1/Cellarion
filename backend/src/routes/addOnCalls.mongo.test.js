@@ -188,6 +188,8 @@ describeWithMongo('what an add-on can do with its key (real MongoDB)', () => {
     sessions = Object.fromEntries(Object.entries(world.users).map(([name, user]) => [
       name, jwt.sign({ id: String(user._id), roles: ['user'] }, process.env.JWT_SECRET, { algorithm: 'HS256', expiresIn: '1h' }),
     ]));
+    // An add-on's requests are counted for its member, whatever address they come from.
+    rateLimitsConfig.set({ ...rateLimitsConfig.defaults, api: { max: 100000 }, write: { max: 100000 } });
     setAddOns('beta');
     server = http.createServer(require('../app')).listen(0);
     base = `http://127.0.0.1:${server.address().port}`;
@@ -204,6 +206,7 @@ describeWithMongo('what an add-on can do with its key (real MongoDB)', () => {
 
   afterAll(async () => {
     featureFlags.set({});
+    rateLimitsConfig.set(rateLimitsConfig.defaults);
     if (server) await new Promise((r) => server.close(r));
     if (mongoose.connection.readyState === 1) {
       assertContractDb();
@@ -610,15 +613,14 @@ describeWithMongo('what an add-on can do with its key (real MongoDB)', () => {
       expect(JSON.stringify(await everything([]))).not.toMatch(/zwyxig|7310000000003/i);
     });
 
-    // An add-on's server asks for all its members from one address.
-    test('is a read for the limit on writes, whose place a wish from the same address still finds', async () => {
+    test('is a read for the limit on writes, whose place a wish of the same member still finds', async () => {
+      const key = await connect('carol', mate);
       const saved = JSON.parse(JSON.stringify(rateLimitsConfig.get()));
       rateLimitsConfig.set({ ...saved, write: { max: 1 } });
       try {
-        const from = '203.0.113.77';
         const statuses = [];
-        for (let n = 0; n < 3; n += 1) statuses.push((await check(plannerKey, { wineDefinition: red }, { from })).status);
-        for (let n = 0; n < 2; n += 1) statuses.push((await addWish(plannerKey, { wineDefinition: red }, { from })).status);
+        for (let n = 0; n < 3; n += 1) statuses.push((await check(key, { wineDefinition: red })).status);
+        for (let n = 0; n < 2; n += 1) statuses.push((await addWish(key, { wineDefinition: red })).status);
         expect(statuses).toEqual([200, 200, 200, 201, 429]);
       } finally {
         rateLimitsConfig.set(saved);

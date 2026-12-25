@@ -75,6 +75,7 @@ const oauthLimiter = rateLimit({
     });
   },
 });
+const { rememberKey } = require('../services/addOnTraffic');
 const eventBus = require('../services/eventBus');
 const {
   CLIENT_AUTH_METHODS, ADDON_CONSENT_PATH, issuer, isAddOnId, clientTerms, isAddOnClosedTo, memberOfGrant, scopesLeft, connectionFilter, verifyPkce,
@@ -620,6 +621,7 @@ router.post('/token', oauthLimiter, async (req, res) => {
         await ApiToken.updateOne({ _id: token._id }, { $set: { revokedAt: new Date() } });
         return refuse(client, 400, 'invalid_grant', 'the approval was withdrawn');
       }
+      if (terms.audience) rememberKey(token);
       // Mark used → make the client permanent (drop the never-used TTL).
       OAuthClient.updateOne({ _id: client._id }, { $set: { lastUsedAt: new Date() }, $unset: { expiresAt: '' } }).catch(() => {});
       logAudit(req, 'oauth.token_issued', { type: 'apiToken', id: token._id }, { clientId: client.clientId, scopes, ...(keysEnded ? { keysEnded } : {}) });
@@ -696,6 +698,7 @@ router.post('/token', oauthLimiter, async (req, res) => {
         { new: true }
       );
       if (!rotated) return refuse(client, 400, 'invalid_grant', 'refresh token is invalid or revoked');
+      if (clientTerms(client).audience) rememberKey(rotated);
       logAudit(req, 'oauth.token_refreshed', { type: 'apiToken', id: token._id }, { clientId: client.clientId, ...(graced ? { graced: true } : {}) });
       res.setHeader('Cache-Control', 'no-store');
       return res.json(tokenResponse(cred.raw.access, cred.raw.refresh, scopesLeft(client, rotated.scopes)));

@@ -77,6 +77,10 @@ const ADDON_LIMITS = Object.freeze({
   connectionsPerMember: 20,
   // Keys one member can hold for one add-on: a phone, a tablet, a reinstall.
   keysPerConnection: 5,
+  // Requests an add-on can make for all its members together in 15 minutes
+  // (services/addOnTraffic). For one member it has the allowance of any other caller
+  // (config/rateLimits api and write).
+  requestsPerWindow: 6000,
   // What one add-on can do for one member in a UTC day (services/addOnUsage).
   // Questions about a wine:
   checksPerDay: 200,

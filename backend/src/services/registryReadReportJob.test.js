@@ -13,7 +13,9 @@ const { createNotifications } = require('./notifications');
 const { runRegistryReadReport } = require('./registryReadReportJob');
 
 /** The rows of the day; the report asks for all kinds, and for the add-ons apart. */
-const dayHas = (...rows) => RegistryReadDay.aggregate.mockImplementation(async ([{ $match: { kind } }]) => rows.filter((r) => !kind || r.kind === kind).slice(0, 10));
+const dayHas = (...rows) => RegistryReadDay.aggregate.mockImplementation(async ([{ $match: { kind, day } }]) => (
+  // The week of the add-ons is services/registryReadReportJob.mongo.test.js.
+  typeof day === 'object' ? [] : rows.filter((r) => !kind || r.kind === kind).slice(0, 10)));
 const row = (readerKey, kind, distinct, count, blocked = false) => ({ readerKey, kind, distinct, count, blockedAt: blocked ? new Date() : null });
 
 beforeEach(() => {
