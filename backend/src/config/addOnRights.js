@@ -120,6 +120,8 @@ const ADDON_LIMITS = Object.freeze({
   // their add-ons together (services/apiWineTell). Telling costs one tap, and each
   // wine is work for a person.
   toldWaiting: 30,
+  // Of those, by one add-on:
+  toldWaitingPerAddOn: 20,
 });
 
 module.exports = { API_AUDIENCE, ADDON_BASE_SCOPE, ADDON_SCOPES, REGISTRABLE_SCOPES, ADDON_LIMITS };

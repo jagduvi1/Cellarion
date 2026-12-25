@@ -31,9 +31,13 @@ function rememberKey({ tokenHash, oauthClientId, user, expiresAt }) {
   if (known.size > MOST_KEYS) known.delete(known.keys().next().value);
 }
 
+// The calls a key of an add-on has a use for (middleware/apiTokenAuth). On any other it
+// must not be worth a fresh allowance.
+const THEIRS = /^\/api\/(add-ons\/|wines\/(check|check-list|tell)\b|bottles\/?(\?|$)|wishlist\/?(\?|$)|tokens\/self\b)/i;
+
 /** The add-on and the member a request is for, or null when it is counted like any other. */
 function addOnBehind(req) {
-  if (!isOpen('addOns')) return null;
+  if (!isOpen('addOns') || !THEIRS.test(req.originalUrl)) return null;
   const credential = /^Bearer (cel_.+)$/.exec(req.headers.authorization || '')?.[1];
   const hash = credential && ApiToken.hashToken(credential);
   const found = hash && known.get(hash);

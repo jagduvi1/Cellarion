@@ -361,6 +361,19 @@ describeWithMongo('telling Cellarion about a wine (real MongoDB)', () => {
     expect((await send()).status).toBe(201);
   });
 
+  test('one add-on cannot take every place of the others: it has fewer than the member', async () => {
+    const { toldWaitingPerAddOn: most } = ADDON_LIMITS;
+    await tell(dave, NEW('Clos Premier'));
+    const [{ words, addOn }] = await tipsOf(dave);
+    expect(addOn).toBe(world.addOn.clientId);
+    const waiting = (count, over) => models.WineTip.insertMany(Array.from({ length: count }, () => ({ user: dave._id, wineDefinition: new mongoose.Types.ObjectId(), toldAt: new Date(), words, ...over })));
+    await waiting(5, { addOn: 'addon_other' });
+    await waiting(most - 2, { addOn });
+    expect((await tell(dave, NEW('Clos Dernier'))).status).toBe(201);
+    const over = await tell(dave, NEW('Clos de Trop'));
+    expect([over.status, over.body.code, over.body.limit]).toEqual([429, 'told_wines_waiting', most]);
+  });
+
   test('a request sent again under its Idempotency-Key is answered once', async () => {
     const send = () => tell(dave, NEW('Clos de la Clé'), { idempotencyKey: 'tell-suite-0000001' });
     const first = await send();

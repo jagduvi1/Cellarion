@@ -425,7 +425,7 @@ describeWithMongo('connecting an add-on on the real app (real MongoDB)', () => {
 
   // ── How many ──────────────────────────────────────────────────────────────
 
-  test('25 members fill an add-on: the next is told on the page, nobody who is in is stopped, and an unused place comes free', async () => {
+  test('25 members fill an add-on: the next is told on the page, nobody who uses it is stopped, and an unused place comes free', async () => {
     const addOn = await registered(await newMember('popular'), 'Full House');
     const members = await newMembers(24, 'guest');
     const keys = await Promise.all(members.map((member) => connect(member, addOn)));
@@ -463,16 +463,15 @@ describeWithMongo('connecting an add-on on the real app (real MongoDB)', () => {
     expect(await blocked(next)).toBeNull();
     await connect(next, addOn);
 
-    // It was never disconnected, so it can come back: that makes 26, and the days of two have to pass before another gets in.
-    expect(await blocked(idle)).toBeNull();
+    // Whoever was away so long still sees it among their add-ons, and can come back when a place is free.
     expect((await connected(idle)).map((entry) => entry.name)).toEqual(['Full House']);
+    expect([await blocked(idle), oauthRefusal(await refresh(addOn, idleKey))]).toEqual([isFull, [400, 'invalid_grant']]);
+    await lastRefreshed(removed, 31);
+    expect(await blocked(idle)).toBeNull();
     expect((await refresh(addOn, idleKey)).status).toBe(200);
-    const places = [await blocked(late)];
-    for (const member of [removed, signedOut]) {
-      await lastRefreshed(member, 31);
-      places.push(await blocked(late));
-    }
-    expect(places).toEqual([isFull, isFull, null]);
+    expect(await blocked(late)).toEqual(isFull);
+    await lastRefreshed(signedOut, 31);
+    expect(await blocked(late)).toBeNull();
     await connect(late, addOn);
   });
 
@@ -745,7 +744,9 @@ describeWithMongo('connecting an add-on on the real app (real MongoDB)', () => {
     expect(refusal(await consentPage(member, addOn))).toEqual([404, 'addon_not_found']);
     expect((await authorize(addOn)).location).toBe(`${SITE}/add-ons/connect?error=invalid_client`);
     expect((await connected(member)).map((entry) => entry.name)).toEqual(['Next Round']);
-    expect(await exportedConsents()).toEqual(allowed);
+    // Who ran it may be a person's name, and went with them.
+    const { operator, website, privacyUrl, ...left } = allowed['Last Orders'];
+    expect(await exportedConsents()).toEqual({ ...allowed, 'Last Orders': left });
 
     await erase(member);
     for (const res of [await refresh(kept, keptByMember), await exchange(kept, keptCode)]) expect(oauthRefusal(res)).toEqual([400, 'invalid_grant']);

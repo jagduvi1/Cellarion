@@ -9,9 +9,11 @@
  */
 jest.mock('../models/ApiToken', () => ({ updateMany: jest.fn() }));
 jest.mock('../models/OAuthAuthCode', () => ({ deleteMany: jest.fn(async () => ({})) }));
+jest.mock('../models/User', () => ({ updateOne: jest.fn(async () => ({})) }));
 
 const ApiToken = require('../models/ApiToken');
 const OAuthAuthCode = require('../models/OAuthAuthCode');
+const User = require('../models/User');
 const { revokeOAuthConnectionsForUser } = require('./mcpOAuth');
 
 beforeEach(() => jest.clearAllMocks());
@@ -33,13 +35,18 @@ describe('revokeOAuthConnectionsForUser', () => {
     expect(update.$set.revokedAt).toBeInstanceOf(Date);
   });
 
-  // One that is exchanged after the password change would be a new connection.
-  test('a consent that is not exchanged yet goes too, and before the keys', async () => {
+  // One that is approved or exchanged after the password change would be a new connection.
+  test('a consent that is not exchanged yet goes too, and before the keys; the time is written first', async () => {
     const order = [];
+    User.updateOne.mockImplementationOnce(async (filter, update) => { order.push(['time', filter, update]); });
     OAuthAuthCode.deleteMany.mockImplementationOnce(async (filter) => { order.push(['codes', filter]); });
     ApiToken.updateMany.mockImplementationOnce(async () => { order.push(['keys']); return { modifiedCount: 0 }; });
     await revokeOAuthConnectionsForUser(USER);
-    expect(order).toEqual([['codes', { user: USER }], ['keys']]);
+    expect(order).toEqual([
+      ['time', { _id: USER }, { $set: { connectionsEndedAt: expect.any(Date) } }],
+      ['codes', { user: USER }],
+      ['keys'],
+    ]);
   });
 
   test('returns 0 when the user has no OAuth connections', async () => {

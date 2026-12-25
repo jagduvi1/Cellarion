@@ -17,7 +17,7 @@ const featureFlags = require('../config/featureFlags');
 const { rememberKey, trafficKey, totalPerAddOn } = require('./addOnTraffic');
 
 const ADDRESS = '203.0.113.7';
-const asking = (credential) => ({ ip: ADDRESS, headers: credential ? { authorization: `Bearer ${credential}` } : {} });
+const asking = (credential, originalUrl = '/api/add-ons/me') => ({ ip: ADDRESS, originalUrl, headers: credential ? { authorization: `Bearer ${credential}` } : {} });
 /** A key of an add-on for a member, found good. */
 const good = (member, clientId = 'addon_1', expiresAt = new Date(Date.now() + 3600000)) => {
   const raw = ApiToken.generateToken();
@@ -50,6 +50,16 @@ test('anything else counts by its address: no key, a made-up one, a session, one
   }
 });
 
+test('a good key is worth its own allowance only where an add-on has something to ask', () => {
+  const key = good('dave');
+  for (const path of ['/api/add-ons/inventory?page=2', '/api/wines/check', '/api/wines/check-list', '/api/wines/tell', '/api/bottles', '/api/wishlist?x=1', '/api/tokens/self', '/API/Wines/Check']) {
+    expect([path, trafficKey(asking(key, path))]).toEqual([path, 'addon:addon_1:dave']);
+  }
+  for (const path of ['/api/wines', '/api/wines/abc', '/api/wines/checkers', '/api/blog', '/api/bottles/abc', '/api/auth/login', '/api/uploads/x.webp']) {
+    expect([path, trafficKey(asking(key, path))]).toEqual([path, ADDRESS]);
+  }
+});
+
 test('what is remembered has a bound: the key heard of longest ago goes first', () => {
   const [oldest, used] = [good('first'), good('second')];
   for (let i = 0; i < 19999; i += 1) {
@@ -65,7 +75,7 @@ test('all members of an add-on together are held to its total; another add-on, o
   const app = express();
   app.use(rateLimit({ ...totalPerAddOn, max: 3 }), (req, res) => res.sendStatus(200));
   const server = http.createServer(app).listen(0);
-  const ask = async (credential) => (await fetch(`http://127.0.0.1:${server.address().port}/`, { headers: credential ? { Authorization: `Bearer ${credential}` } : {} })).status;
+  const ask = async (credential) => (await fetch(`http://127.0.0.1:${server.address().port}/api/add-ons/me`, { headers: credential ? { Authorization: `Bearer ${credential}` } : {} })).status;
   try {
     const answers = [];
     for (const member of ['dave', 'carol', 'bob', 'erin']) answers.push(await ask(good(member, 'addon_busy')));

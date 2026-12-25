@@ -90,7 +90,9 @@ describeWithMongo('the add-ons a member connects (real MongoDB)', () => {
     await aKey(newcomer, client);
     expect(await whyBlocked(String(oid()), client)).toMatchObject({ code: 'addon_full', max: 25 });
     // Connected is connected, whether the caller holds the id as text or not.
-    for (const user of [newcomer, members[0], String(idle)]) expect(await whyBlocked(user, client)).toBeNull();
+    for (const user of [newcomer, members[0]]) expect(await whyBlocked(user, client)).toBeNull();
+    // The month is over, and somebody else has that place.
+    expect(await whyBlocked(String(idle), client)).toMatchObject({ code: 'addon_full' });
   });
 
   test('a member who removed a full add-on, or whose keys it ended itself, keeps their place for the 30 days', async () => {

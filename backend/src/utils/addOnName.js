@@ -17,10 +17,11 @@ const { DEJA_BU } = require('../config/builtInAddOn');
 
 // Letters that are drawn as a plain one and that NFKC leaves as they are:
 // small capitals, the round a and g, letters with a stroke through them, the j
-// without a dot, and b and d with a hook or a bar on top.
+// without a dot, and letters with a hook, a curl or a bar.
 const DRAWN_AS = new Map([
   ...[...'ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘʀꜱᴛᴜᴠᴡʏᴢ'].map((letter, i) => [letter, 'abcdefghijklmnoprstuvwyz'[i]]),
   ...[...'ɑɡøɵđħŧⱥƀȼɇɉɍʉɏƶȷɓƃƅꞗɗɖƌ'].map((letter, i) => [letter, 'agoodhtabcejruyzjbbbbddd'[i]]),
+  ...[...'ɾɽȴⱸƈꞓɦƞȵʋƫƭȶðȡꞵ'].map((letter, i) => [letter, 'rrlecchnnutttddb'[i]]),
 ]);
 // The first of 26 letters in a circle, in a box, and of the letters flags are
 // made of.
@@ -48,13 +49,15 @@ const HIDDEN = /[\p{C}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]/u;
 // trade mark signs are pictographs in Unicode, but belong to names. Listed one
 // by one: the check marks that are none there (some of them were, in older
 // versions), and the root sign, which is typed for one.
-const PICTOGRAPH = /(?![\u00a9\u00ae\u2122])[\p{Extended_Pictographic}\u2713\u{1f5f8}\u{1f5f9}\u{1fbb1}\u221a]/u;
+const PICTOGRAPH = /(?![\u00a9\u00ae\u2122])[\p{Extended_Pictographic}\u2713\u{1f5f8}\u{1f5f9}\u{1fbb1}\u221a\u{10102}\u237b]/u;
+// More marks on one letter than any language writes: they run over the lines around it.
+const PILED_MARKS = /\p{M}{4,}/u;
 
 const LATIN = /\p{Script=Latin}/u;
 // Alphabets that hold twins of Latin letters. A name wholly in one is fine.
 const LOOKS_LATIN = /[\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Armenian}]/u;
 // Drawn as Latin capitals, nearly all of them, so also a whole name in one.
-const DRAWN_LATIN = /[\p{Script=Cherokee}\p{Script=Lisu}]/u;
+const DRAWN_LATIN = /[\p{Script=Cherokee}\p{Script=Lisu}\p{Script=Canadian_Aboriginal}]/u;
 // What a word with a Latin letter in it may be made of. Chinese, Japanese and
 // Korean are written together with Latin letters; what looks alike there is
 // folded above.
@@ -102,6 +105,13 @@ const lettersOf = (text) => text.split(NOT_IN_A_WORD).join('');
  */
 const nameKey = (text) => lettersOf(folded(text));
 
+// Cyrillic and Greek letters that stand for a Latin one to the eye. A name wholly in one of
+// those alphabets is fine, unless it spells ours.
+const TWINS = new Map([...[...'асерхуѕјԁгпвнкмтԛԝь'].map((letter, i) => [letter, 'acepxysjdrnbhkmtqwb'[i]]), ...[...'αενκρτυχηβγ'].map((letter, i) => [letter, 'aevkptuxnby'[i]])]);
+/** The text as a hurried eye reads it, for our own names alone. A Latin letter that is none of the 26 stands for any. */
+const atAGlance = (text) => [...folded(text).replace(/ß/g, 'b')]
+  .map((letter) => folded(TWINS.get(letter) || letter)).map((letter) => (LATIN.test(letter) && !/^[a-z]+$/.test(letter) ? '?' : letter)).join('');
+
 const OUR_APP = nameKey(DEJA_BU.name);
 const RESERVED_KEYS = [nameKey('Cellarion'), OUR_APP];
 
@@ -112,8 +122,9 @@ const RESERVED_KEYS = [nameKey('Cellarion'), OUR_APP];
  * would make Weiß and Weib one name.
  */
 function readsAs(text, key) {
-  const words = folded(text).replace(/ß/g, 'b').split(/\s+/).map(lettersOf);
-  return words.some((word, i) => word.includes(key) || words.slice(i).join('').startsWith(key));
+  const words = atAGlance(text).split(/\s+/).map((word) => word.replace(/[^\p{L}\p{N}\p{M}?]+/gu, ''));
+  const at = (word, from) => word.length >= from + key.length && [...key].every((letter, i) => word[from + i] === letter || word[from + i] === '?');
+  return words.some((word, i) => [...word].some((_, from) => at(word, from)) || at(words.slice(i).join(''), 0));
 }
 
 /** Whether a name reads as that of our own app. */
@@ -137,7 +148,7 @@ function mixesAlphabets(text) {
  * letters or digits: "!!" and a flag name nobody).
  */
 function nameProblem(text) {
-  if (hasHiddenCharacters(text) || mixesAlphabets(text)) return 'characters';
+  if (hasHiddenCharacters(text) || mixesAlphabets(text) || PILED_MARKS.test(text.normalize('NFD'))) return 'characters';
   // Before the emoji: some letters in a box are emoji, and they can spell it.
   if (RESERVED_KEYS.some((key) => readsAs(text, key))) return 'reserved';
   if (PICTOGRAPH.test(text)) return 'characters';

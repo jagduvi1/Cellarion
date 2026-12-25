@@ -21,14 +21,15 @@ const AddOn = require('../models/AddOn');
 const ApiToken = require('../models/ApiToken');
 const OAuthClient = require('../models/OAuthClient');
 const User = require('../models/User');
-const { API_AUDIENCE, ADDON_BASE_SCOPE, ADDON_SCOPES, REGISTRABLE_SCOPES } = require('../config/addOnRights');
+const { API_AUDIENCE, ADDON_BASE_SCOPE, ADDON_LIMITS, ADDON_SCOPES, REGISTRABLE_SCOPES } = require('../config/addOnRights');
 const { DEJA_BU } = require('../config/builtInAddOn');
 const { CURRENT_ADDON_RULES_VERSION } = require('../config/legal');
 const { errorBody } = require('../config/errorCodes');
 const { nameKey, nameProblem, hasHiddenCharacters } = require('../utils/addOnName');
 const { isValidEmail, isValidId } = require('../utils/validation');
 const { noPasswordError } = require('../utils/staffAccount');
-const { checkView } = require('./addOnChecked');
+const { tellAdminsOfChange } = require('./addOnCheck');
+const { checkView, isChecked } = require('./addOnChecked');
 const { deleteUnused, urlOf } = require('./addOnPictures');
 const { logAudit, logger } = require('./audit');
 const eventBus = require('./eventBus');
@@ -54,6 +55,8 @@ const notFound = () => coded(404, errorBody('addon_not_found'));
 const limitReached = () => coded(400, errorBody('addon_limit', { max: MAX_PER_OWNER }));
 const incomplete = () => coded(409, errorBody('addon_incomplete'));
 const ownerStopped = () => coded(409, errorBody('addon_owner_stopped'));
+/** Whether Cellarion has stopped an add-on of this builder. */
+const hasStopped = async (userId) => (await listAddOns(userId)).addOns.some((addOn) => addOn.stopped);
 const fieldInvalid = (field) => coded(400, errorBody('addon_field_invalid', { field }));
 const addressesInvalid = () => coded(400, errorBody('addon_return_addresses_invalid', { max: MAX_REDIRECT_URIS }));
 
@@ -300,7 +303,7 @@ async function registerAddOn({ req }, userId, body = {}) {
   }
   if (await AddOn.countDocuments({ owner: userId }) >= MAX_PER_OWNER) return limitReached();
   // Or a stopped add-on would be back in a minute under another name.
-  if ((await listAddOns(userId)).addOns.some((addOn) => addOn.stopped)) return ownerStopped();
+  if (await hasStopped(userId)) return ownerStopped();
 
   const { rights, redirectUris, ...own } = read.values;
   // The AddOn row first: only it can be refused (the name), and a client row
@@ -368,6 +371,8 @@ async function updateAddOn({ req }, userId, id, body = {}) {
   const refused = await refuseUnconfirmed(req, userId, body.password);
   if (refused) return refused;
   if (!client) return incomplete();
+  // The name of one that is stopped must not come back on another of the same builder.
+  if (read.values.name !== undefined && read.values.name !== addOn.name && await hasStopped(userId)) return coded(409, errorBody('addon_name_while_stopped'));
 
   const { rights, redirectUris, ...own } = read.values;
   // An update and not a save(): updatedAt moves also when only the client row
@@ -395,6 +400,10 @@ async function updateAddOn({ req }, userId, id, body = {}) {
   logAudit(req, 'addon.updated', { type: 'addOn', id: addOn._id }, { fields: changed });
 
   await settleName(addOn, claimed.addOn.name);
+  if (isChecked(addOn, client) && !isChecked(claimed.addOn, saved)) {
+    const members = (await ApiToken.distinct('user', liveKeysOf(addOn))).length;
+    if (members > ADDON_LIMITS.membersUnchecked) tellAdminsOfChange(claimed.addOn, members); // not waited for, and it never throws
+  }
 
   // Every request is judged by the client row as well (middleware/apiTokenAuth),
   // so this only keeps the stored keys true. Never `identity`: a key without a
@@ -464,6 +473,8 @@ async function endAddOn(addOn) {
     await ApiToken.updateMany(liveKeysOf(addOn), { $set: { revokedAt: new Date() } });
     for (const key of live) eventBus.dropToken(key._id);
   }
+  // Who ran it may be a person's name: no key that has ended needs it.
+  await ApiToken.updateMany({ oauthClientId: addOn.clientId }, { $unset: { 'consent.operator': 1, 'consent.website': 1, 'consent.privacyUrl': 1 } });
   // Read once more: a picture may have been added since the caller read the row.
   const last = await AddOn.findOne({ _id: addOn._id }).select('page shown').lean();
   await AddOn.deleteOne({ _id: addOn._id });

@@ -74,7 +74,7 @@ These steps are OAuth 2 with an authorization code and PKCE, so an OAuth library
    \`\`\`
 
    \`code_challenge\` is the SHA-256 of \`code_verifier\` in base64url, without \`=\`. Keep \`state\` short.
-3. The member comes back to your return address with \`state\`, and with \`code\` or \`error\` (\`access_denied\` after *Cancel*). Stop if \`state\` is not the one you kept.
+3. The member comes back to your return address with \`state\`, and with \`code\` or \`error\` (\`access_denied\` after *Cancel*). Stop if \`state\` is not the one you kept. Beside the code stands \`iss\`, the address of the server that answers: if your members can name a server of their own, check that it is the one you asked.
 4. Trade the code for two keys. It works once, within five minutes.
 
    \`\`\`bash
@@ -94,7 +94,7 @@ The answer has \`access_token\`, \`refresh_token\`, \`expires_in\` (3600 seconds
 
 - **A call answers \`401\`:** refresh once, and send the call again. To refresh, post \`grant_type=refresh_token\` and the \`refresh_token\` to the same address as the code, with the same id and secret. You get two new keys and the old ones stop, so save the new ones before you use them.
 - **Refresh one at a time.** Of two refreshes at the same moment, one can answer \`invalid_grant\` although the connection lives on: use the keys the other one got.
-- **No answer to a refresh?** Send the same refresh token once more, within a minute. Later than that, a used refresh token ends the connection.
+- **No answer to a refresh?** Send the same refresh token again, also days later. It works until one of the keys you were sent has been used. After that, a used refresh token ends the connection.
 - **\`401\` with a new key too?** Stop, and try again the next day. The member may have asked to delete their account, and has a week to change their mind.
 - **Cellarion does not tell you when a member removes your add-on** (in *Settings → AI & connections → Connected add-ons*). You see it at the next refresh, so refresh now and then for as long as you keep data about a member.
 - **To disconnect,** post the refresh token as \`token\` to \`/api/mcp/oauth/revoke\`, with the same id and secret.
@@ -197,7 +197,7 @@ A member who looked up a wine that is not in the registry can ask for it with on
 
 - For each member, your add-on can check ${ADDON_LIMITS.checksPerDay} wines (each wine of a list counts) and make ${ADDON_LIMITS.addsPerDay} adds a day, and ${ADDON_LIMITS.newWinesPerDay} of the adds can create a new wine. A wine that is told counts as an add. An add that answers \`candidates\` counts too, and so does the second check after a member has chosen a wine. It can mark ${ADDON_LIMITS.drinksPerDay} bottles as drunk, and make ${ADDON_LIMITS.changesPerDay} changes and moves. Past a limit you get \`429\`, and \`Retry-After\` is the time to the next day (UTC).
 - The *Rate limits* above count for each member your add-on calls for, not for its address. All its members together can make ${ADDON_LIMITS.requestsPerWindow} requests in 15 minutes; past that a call answers \`429\` with \`code: addon_busy\` and \`Retry-After\`.
-- Your add-on can have ${ADDON_LIMITS.membersUnchecked} members until Cellarion has checked it (see *Be seen by everybody*). A member counts for ${ADDON_LIMITS.memberIdleDays} days after their keys were last issued or refreshed, also when the connection has ended. So refreshing for someone who has stopped using your add-on keeps their place taken.
+- Your add-on can have ${ADDON_LIMITS.membersUnchecked} members until Cellarion has checked it (see *Be seen by everybody*). A member counts for ${ADDON_LIMITS.memberIdleDays} days after their keys were last issued or refreshed, also when the connection has ended. So refreshing for someone who has stopped using your add-on keeps their place taken. After those days somebody else can take it, and then the next refresh answers \`invalid_grant\`.
 - One member can have ${ADDON_LIMITS.keysPerConnection} connections to it, such as a phone and a tablet. One more ends the oldest.
 - Cellarion can stop an add-on that breaks the rules or is not safe. Its calls then answer \`403\` with \`code: addon_stopped\`, and you read the reason in *Add-ons → Build your own*. Keep the keys: when the add-on is started again, they work again.
 - An add-on may cost money. Say what it costs when you register it. Payment is between you and your members.

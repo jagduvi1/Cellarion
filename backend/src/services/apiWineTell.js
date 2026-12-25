@@ -67,14 +67,18 @@ async function meansThisRow(wine, words, req) {
  * can pass the limit by what the day still allows.
  */
 async function tellingAllowance(req, newWines) {
-  const limit = ADDON_LIMITS.toldWaiting;
-  if (await WineTip.countDocuments({ user: req.user.id }) < limit) return addOnNewWineAllowance(req, newWines);
+  // Of all their add-ons, and of this one: a faulty one must not take the place of the others.
+  const mine = { user: req.user.id };
+  const [all, its] = await Promise.all([WineTip.countDocuments(mine), WineTip.countDocuments({ ...mine, addOn: req.apiToken.addOn.clientId })]);
+  const { toldWaiting, toldWaitingPerAddOn } = ADDON_LIMITS;
+  if (all < toldWaiting && its < toldWaitingPerAddOn) return addOnNewWineAllowance(req, newWines);
+  const limit = all < toldWaiting ? toldWaitingPerAddOn : toldWaiting;
   return { left: 0, refusal: { status: 429, body: errorBody('told_wines_waiting', { limit }), freesKey: true } };
 }
 
 /** Put the member's tip on their row. Told again, it is kept as long as a new one. */
 async function putTip(wine, words, req) {
-  const put = () => WineTip.updateOne({ user: req.user.id, wineDefinition: wine._id }, { $set: { words, toldAt: new Date() } }, { upsert: true });
+  const put = () => WineTip.updateOne({ user: req.user.id, wineDefinition: wine._id }, { $set: { words, toldAt: new Date() }, $setOnInsert: { addOn: req.apiToken.addOn.clientId } }, { upsert: true });
   // Two at the same moment both make the row, and the unique index lets one of them.
   const { upsertedCount } = await put().catch((err) => { if (err?.code === 11000) return put(); throw err; });
   if (upsertedCount) logAudit(req, 'wine.tell', { type: 'wine', id: wine._id }, { via: 'api', name: wine.name, producer: wine.producer || null });

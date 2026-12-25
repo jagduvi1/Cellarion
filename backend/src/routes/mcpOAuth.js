@@ -1,14 +1,16 @@
 const express = require('express');
 const crypto = require('crypto');
+const mongoose = require('mongoose');
 const rateLimit = require('express-rate-limit');
 const router = express.Router();
 const ApiToken = require('../models/ApiToken');
 const OAuthClient = require('../models/OAuthClient');
 const OAuthAuthCode = require('../models/OAuthAuthCode');
+const User = require('../models/User');
 const { requireAuth, requireNonDemo } = require('../middleware/auth');
 const { rateLimitKey } = require('../utils/clientIp');
 const { logAudit } = require('../services/audit');
-const { whyBlocked, consentRecord, takeBack, makeRoom } = require('../services/addOnConnections');
+const { whyBlocked, isFullFor, consentRecord, takeBack, makeRoom } = require('../services/addOnConnections');
 const { errorBody } = require('../config/errorCodes');
 const { readsAsOurApp } = require('../utils/addOnName');
 const asyncHandler = require('../utils/asyncHandler');
@@ -79,7 +81,7 @@ const { rememberKey } = require('../services/addOnTraffic');
 const eventBus = require('../services/eventBus');
 const {
   CLIENT_AUTH_METHODS, ADDON_CONSENT_PATH, issuer, isAddOnId, clientTerms, isAddOnClosedTo, memberOfGrant, scopesLeft, connectionFilter, verifyPkce,
-  isAllowedRedirectUri, redirectUriRegistered, parseClientBasicAuth, rotateCredentials, tokenResponse,
+  isAllowedRedirectUri, redirectUriRegistered, parseClientBasicAuth, rotateCredentials, connectionOfRefreshToken, tokenResponse,
 } = require('../services/mcpOAuth');
 
 // The OAuth 2.1 authorization server (docs/mcp-oauth.md): the MCP connector's,
@@ -395,6 +397,14 @@ router.post('/approve', oauthLimiter, requireAuth, requireNonDemo, async (req, r
   try {
     const { client_id, redirect_uri, code_challenge, code_challenge_method, scope, state, resource, approved } = req.body || {};
 
+    // A session token lives on for some minutes after a password change that ended every
+    // connection. It must not make a new one. The page renews its token and asks again;
+    // whoever only has the old token cannot.
+    const account = await User.findById(req.user.id).select('connectionsEndedAt').lean();
+    if (account?.connectionsEndedAt && !(req.user.issuedAt >= Math.floor(account.connectionsEndedAt.getTime() / 1000))) {
+      return res.status(401).json({ error: 'Token expired' });
+    }
+
     // typeof guard before the query: this body is JSON, so an object value
     // (`{"$ne":null}`) would otherwise reach Mongo as an operator. Same guard as
     // /authorize and /token.
@@ -453,6 +463,9 @@ router.post('/approve', oauthLimiter, requireAuth, requireNonDemo, async (req, r
     const u = new URL(redirect_uri);
     u.searchParams.set('code', rawCode);
     if (state) u.searchParams.set('state', state);
+    // Which server answers (RFC 9207), for an app that members can point at a server of
+    // their own. Only to add-ons: some assistants do not expect it.
+    if (addOn) u.searchParams.set('iss', issuer());
     return res.json({ redirect: u.toString() });
   } catch (err) {
     console.error('OAuth approve error:', err);
@@ -461,8 +474,9 @@ router.post('/approve', oauthLimiter, requireAuth, requireNonDemo, async (req, r
 });
 
 /**
- * Whether an add-on may keep the key /token has just stored for it. While that
- * request runs, after the keys were looked up, the builder can remove the add-on
+ * Whether a client may keep the key /token has just stored for it. While that
+ * request runs, after the keys were looked up, a password change can end every
+ * connection (the code is gone), the builder can remove the add-on
  * (the client's row is gone, services/addOnOps), and the member can remove it or
  * untick a right (their code is gone, or has fewer scopes,
  * services/addOnConnections).
@@ -474,6 +488,9 @@ async function stillConnecting(client, codeDoc) {
   ]);
   return rows.every(Boolean);
 }
+
+/** The live connection with this id, when it is this client's. */
+const liveConnection = (id, client) => (id ? ApiToken.findOne({ _id: id, oauthClientId: client.clientId, origin: 'oauth', revokedAt: null }) : null);
 
 /**
  * Authenticate the client at the token/revoke endpoints (RFC 6749 §2.3.1).
@@ -606,8 +623,10 @@ router.post('/token', oauthLimiter, async (req, res) => {
         }
       }
 
-      const cred = rotateCredentials();
+      const connection = new mongoose.Types.ObjectId();
+      const cred = rotateCredentials(connection);
       const token = await ApiToken.create({
+        _id: connection,
         user: codeDoc.user,
         name: terms.connectionName,
         scopes,
@@ -617,9 +636,16 @@ router.post('/token', oauthLimiter, async (req, res) => {
         ...(terms.audience ? { audience: terms.audience, consent: codeDoc.consent } : {}),
         ...cred.fields,
       });
-      if (terms.audience && !(await stillConnecting(client, codeDoc))) {
+      if (!(await stillConnecting(client, codeDoc))) {
         await ApiToken.updateOne({ _id: token._id }, { $set: { revokedAt: new Date() } });
         return refuse(client, 400, 'invalid_grant', 'the approval was withdrawn');
+      }
+      // Codes that are exchanged together have all found room above. Asked once more now that
+      // the key is there; it goes without a trace, or it would keep the place it did not get.
+      const full = terms.audience && await isFullFor(codeDoc.user, client, token._id);
+      if (full) {
+        await ApiToken.deleteOne({ _id: token._id });
+        return refuse(client, 400, 'invalid_grant', full.error);
       }
       if (terms.audience) rememberKey(token);
       // Mark used → make the client permanent (drop the never-used TTL).
@@ -635,6 +661,7 @@ router.post('/token', oauthLimiter, async (req, res) => {
         return refuse(client, 400, 'invalid_request', 'refresh_token is required');
       }
       const presented = ApiToken.hashToken(refresh_token);
+      const forAddOn = !!clientTerms(client).audience;
       // Look up the connection by the CURRENT refresh hash.
       let token = await ApiToken.findOne({ refreshTokenHash: presented, origin: 'oauth', revokedAt: null });
       // Set when the presented token is the connection's just-spent one,
@@ -655,15 +682,22 @@ router.post('/token', oauthLimiter, async (req, res) => {
           prevRefreshTokenHash: presented, origin: 'oauth', revokedAt: null, oauthClientId: client.clientId,
         });
         const rotatedAt = reused?.refreshRotatedAt ? new Date(reused.refreshRotatedAt).getTime() : NaN;
-        if (reused && REFRESH_REUSE_GRACE_MS > 0 && Date.now() - rotatedAt <= REFRESH_REUSE_GRACE_MS) {
+        // An add-on on a phone loses an answer in a shop, and tries again when it is opened
+        // the next day. While nobody has used the pair it was sent, nobody has it: the spent
+        // token is then worth what it was before.
+        const neverArrived = forAddOn && reused && !(reused.lastUsedAt && reused.lastUsedAt.getTime() > rotatedAt);
+        if (reused && REFRESH_REUSE_GRACE_MS > 0 && (neverArrived || Date.now() - rotatedAt <= REFRESH_REUSE_GRACE_MS)) {
           token = reused;
           graced = true;
         } else {
-          if (reused) {
-            reused.revokedAt = new Date();
-            await reused.save();
-            eventBus.dropToken(reused._id);
-            logAudit(req, 'oauth.refresh_reuse_detected', { type: 'apiToken', id: reused._id }, { clientId: client.clientId });
+          // Spent more than one rotation ago, it matches no hash, but it still names its
+          // connection. (A token from before they did is only refused.)
+          const stolen = reused || await liveConnection(connectionOfRefreshToken(refresh_token), client);
+          if (stolen) {
+            stolen.revokedAt = new Date();
+            await stolen.save();
+            eventBus.dropToken(stolen._id);
+            logAudit(req, 'oauth.refresh_reuse_detected', { type: 'apiToken', id: stolen._id }, { clientId: client.clientId });
           }
           return refuse(client, 400, 'invalid_grant', 'refresh token is invalid or revoked');
         }
@@ -671,6 +705,9 @@ router.post('/token', oauthLimiter, async (req, res) => {
       if (token.oauthClientId !== client.clientId) {
         return refuse(client, 400, 'invalid_grant', 'refresh token is invalid or revoked');
       }
+      // After weeks without the add-on, somebody else may have the member's place.
+      const full = forAddOn && await isFullFor(token.user, client);
+      if (full) return refuse(client, 400, 'invalid_grant', full.error);
 
       // Rotate BOTH tokens (OAuth 2.1 §4.3.1), remembering the spent refresh
       // hash so a later replay of it is caught above, and stamping the
@@ -687,13 +724,14 @@ router.post('/token', oauthLimiter, async (req, res) => {
       // the second misses the filter and gets invalid_grant without revoking.
       // The rotation time is NOT moved: the window is measured from the last
       // real rotation, so a spent token is never kept alive by replaying it.
-      const cred = rotateCredentials();
+      const cred = rotateCredentials(token._id);
       const rotated = await ApiToken.findOneAndUpdate(
         graced
           ? { _id: token._id, prevRefreshTokenHash: presented, revokedAt: null }
           : { _id: token._id, refreshTokenHash: token.refreshTokenHash, revokedAt: null },
         graced
-          ? { $set: { ...cred.fields, prevRefreshTokenHash: token.refreshTokenHash } }
+          // An add-on keeps the token it has until a pair arrives: the next answer can be lost too.
+          ? { $set: { ...cred.fields, ...(forAddOn ? {} : { prevRefreshTokenHash: token.refreshTokenHash }) } }
           : { $set: { ...cred.fields, prevRefreshTokenHash: token.refreshTokenHash, refreshRotatedAt: new Date() } },
         { new: true }
       );

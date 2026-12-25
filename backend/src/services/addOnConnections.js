@@ -78,9 +78,11 @@ async function consentView(userId, { clientId, redirectUri, scope }) {
   if (!redirectUriRegistered(client, redirectUri)) return refusal(400, errorBody('addon_link_invalid'));
 
   const keys = await ApiToken.find(keysOf(userId, clientId)).select('scopes').lean();
-  const { name, purpose, operator, website, privacyUrl, cost } = addOn;
+  const { name, operator, website, privacyUrl } = addOn;
   const builtIn = isOurs(clientId);
   const checkedAt = checkedAtOf(addOn, client);
+  // Beside the mark stand only words an admin has read.
+  const { purpose, cost } = (checkedAt && addOn.shown) || addOn;
   const address = new URL(redirectUri);
   return {
     addOn: { name, purpose, operator, website, privacyUrl, cost, checked: !!checkedAt, checkedAt, ...(builtIn ? { builtIn } : {}) },
@@ -95,35 +97,45 @@ async function consentView(userId, { clientId, redirectUri, scope }) {
 /**
  * Why this member cannot connect this add-on now: null, or the body of the
  * refusal (addon_stopped; addon_full and addon_connections_full, both with
- * { max }). Whoever is connected already is blocked only from one that is stopped.
- *
- * A member takes one of an unchecked add-on's places for memberIdleDays after a
- * key of theirs was last issued or refreshed: both write `expiresAt`. Whether
- * the key is still alive does not matter, or an add-on that ends its keys after
- * each use would never be full. So a place frees itself when the app is no
- * longer used, and a key that is there goes on working all the same. Until then
- * the place is that member's own, and they can come back to it. An ended key is
- * there to be counted: its row goes only with its member's account. An add-on with
- * the mark, and our own app, are not limited in this way.
+ * { max }). Whoever has it connected and uses it is blocked only from one that is
+ * stopped.
  */
 async function whyBlocked(userId, client) {
-  const { membersUnchecked, memberIdleDays, connectionsPerMember } = ADDON_LIMITS;
-  const { clientId } = client;
+  const { connectionsPerMember } = ADDON_LIMITS;
   if (client.stopped) return errorBody('addon_stopped');
-  if (await ApiToken.exists(keysOf(userId, clientId))) return null;
-
-  if (!checkedAtOf(await factsOf(clientId), client)) {
-    const idleSince = new Date(Date.now() - memberIdleDays * DAY_MS);
-    const others = await ApiToken.distinct('user', allKeys({ oauthClientId: clientId, expiresAt: { $gt: idleSince }, user: { $ne: userId } }));
-    if (others.length >= membersUnchecked) return errorBody('addon_full', { max: membersUnchecked });
-  }
+  const full = await isFullFor(userId, client);
+  if (full) return full;
   // Add-ons and not keys: one that connects again and again must not use up
   // the places of the others.
   const mine = await ApiToken.distinct('oauthClientId', liveKeys({ user: userId }));
-  return mine.length >= connectionsPerMember ? errorBody('addon_connections_full', { max: connectionsPerMember }) : null;
+  const isOneMore = !mine.includes(client.clientId);
+  return isOneMore && mine.length >= connectionsPerMember ? errorBody('addon_connections_full', { max: connectionsPerMember }) : null;
 }
 
-/** How many members take a place of each of these add-ons, by client id, counted as in whyBlocked. For the builder (services/addOnPage). */
+/**
+ * The refusal `addon_full` when an unchecked add-on has no place for this member, or
+ * null. Also asked by /token (routes/mcpOAuth), which names the key it has just made.
+ *
+ * A member takes one of the places for memberIdleDays after a key of theirs was last
+ * issued or refreshed: both write `expiresAt`. Whether the key is still alive does not
+ * matter, or an add-on that ends its keys after each use would never be full. So a place
+ * frees itself when the app is no longer used; until then it is that member's own, and
+ * they can come back to it, also later while nobody else has it. An ended key is there
+ * to be counted: its row goes only with its member's account. An add-on with the mark,
+ * and our own app, are not limited in this way.
+ */
+async function isFullFor(userId, client, newKey = null) {
+  const { clientId } = client;
+  const { membersUnchecked: max, memberIdleDays } = ADDON_LIMITS;
+  const inUse = { expiresAt: { $gt: new Date(Date.now() - memberIdleDays * DAY_MS) } };
+  // More than fit can have it, when it had the mark: they all keep it.
+  if (await ApiToken.exists({ ...keysOf(userId, clientId), ...inUse, _id: { $ne: newKey } })) return null;
+  if (checkedAtOf(await factsOf(clientId), client)) return null;
+  const others = await ApiToken.distinct('user', allKeys({ oauthClientId: clientId, ...inUse, user: { $ne: userId } }));
+  return others.length >= max ? errorBody('addon_full', { max }) : null;
+}
+
+/** How many members take a place of each of these add-ons, by client id, counted as in isFullFor. For the builder (services/addOnPage). */
 async function placesTaken(clientIds) {
   if (!clientIds.length) return new Map();
   const idleSince = new Date(Date.now() - ADDON_LIMITS.memberIdleDays * DAY_MS);
@@ -258,5 +270,5 @@ async function disconnect({ req }, userId, clientId) {
 }
 
 module.exports = {
-  consentView, whyBlocked, placesTaken, consentRecord, takeBack, makeRoom, listConnected, disconnect,
+  consentView, whyBlocked, isFullFor, placesTaken, consentRecord, takeBack, makeRoom, listConnected, disconnect,
 };

@@ -8,6 +8,7 @@
  * what it may do. An add-on that has become another one since has no mark, without
  * anybody taking it away. Rights and return addresses may become fewer.
  */
+const crypto = require('crypto');
 const { ADDON_BASE_SCOPE } = require('../config/addOnRights');
 
 const SAME = Object.freeze(['name', 'operator', 'website', 'privacyUrl']);
@@ -19,6 +20,14 @@ const factsOf = (addOn, client) => ({
   rights: (client?.scopes || []).filter((right) => right !== ADDON_BASE_SCOPE),
   redirectUris: client?.redirectUris || [],
 });
+
+/**
+ * What an admin has read, in one word: another one as soon as anything of the add-on is
+ * another. An edit writes the two rows one after the other, so the date of the first says
+ * nothing of the second.
+ */
+const versionOf = (addOn, client) => crypto.createHash('sha256')
+  .update(JSON.stringify([addOn.updatedAt, client?.scopes, client?.redirectUris])).digest('hex').slice(0, 32);
 
 /** Whether the add-on is still what Cellarion checked. */
 function isChecked(addOn, client) {
@@ -47,4 +56,4 @@ function checkView(addOn, client) {
   };
 }
 
-module.exports = { factsOf, isChecked, checkView };
+module.exports = { factsOf, isChecked, checkView, versionOf };

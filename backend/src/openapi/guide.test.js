@@ -106,6 +106,8 @@ test('signing in is described for both open states, with the addresses a sign-in
 test.each([
   ['a right that is not on the add-on is left out without an error', 'Connect a member', /only the rights you have ticked in \*Add-ons → Build your own\*/],
   ['what to do when two refreshes meet', 'Keep the connection', /`invalid_grant` although the connection lives on: use the keys the other one got/],
+  ['what to do when the answer to a refresh is lost', 'Keep the connection', /Send the same refresh token again, also days later\. It works until one of the keys you were sent has been used/],
+  ['which server answers', 'Connect a member', /`iss`, the address of the server that answers/],
   ['there is no bulk add, and a rack comes after', 'Check a wine and add it', /no bulk add[^]+To put it in a rack, move it there afterwards \(`bottles_change`\)/],
   ['nothing is ever deleted', 'Change and move bottles', /There is no call that removes a bottle, a rack or a cellar/],
   ['a label\'s wine can be the wrong one, so there is always a way out', 'Check a wine and add it', /Always offer "None of these", also beside a `wine`/],

@@ -5,7 +5,8 @@
  * WHY THIS TEST EXISTS:
  * All members of such an add-on come from one address. Counted by it, the 25 of them
  * share the allowance of one person, and one busy member locks out the others. What
- * decides is the key, and a key may only decide when it is a good one.
+ * decides is the key, and a key may only decide when it is a good one. All of them
+ * together have one more allowance, and no member may use that up for the others.
  *
  * Needs CONTRACT_MONGO_URI (CI provides one); it uses its own database,
  * `cellarion_contract_add_on_limits`, dropped before and after. Skipped without it,
@@ -23,6 +24,12 @@ jest.mock('meilisearch', () => ({
     health() { return Promise.reject(new Error('no search in this test')); }
   },
 }));
+
+// What all members of an add-on may ask together: little enough to be reached here.
+jest.mock('../config/addOnRights', () => {
+  const real = jest.requireActual('../config/addOnRights');
+  return { ...real, ADDON_LIMITS: { ...real.ADDON_LIMITS, requestsPerWindow: 30 } };
+});
 
 const http = require('http');
 const mongoose = require('mongoose');
@@ -115,7 +122,15 @@ describeWithMongo('how the requests of an add-on are counted (real MongoDB)', ()
     expect(await times(2, wish(erin))).toEqual([400, 400]);
   });
 
-  test('made-up keys and keys that were ended share the allowance of their address', async () => {
+  test('a member who is refused uses up nothing of what all members share', async () => {
+    const ask = newServer();
+    const [alice, erin] = [await keyFor(world.users.alice), await keyFor(world.users.erin)];
+    for (const key of [alice, erin]) await ask(key);
+    expect((await times(40, () => ask(alice))).filter((status) => status === 200)).toHaveLength(LIMIT);
+    expect((await ask(erin)).status).toBe(200);
+  });
+
+  test('made-up keys share the allowance of their address', async () => {
     const ask = newServer();
     expect(await times(LIMIT + 1, () => ask(ApiToken.generateToken()))).toEqual([...Array(LIMIT).fill(401), 429]);
   });

@@ -211,7 +211,15 @@ describeWithMongo('stopping an add-on (real MongoDB)', () => {
 
     await start(addOn);
     expect((await mine())[0].stopped).toBeNull();
-    expect((await register(builder, 'Glass Finder Two')).status).toBe(201);
+    const second = (await register(builder, 'Glass Finder Two')).body.addOn;
+    expect(second.name).toBe('Glass Finder Two');
+
+    // Nor can its name come back on another one, or the stopped one take a new name.
+    await stop(addOn);
+    const rename = (id, name) => call('PATCH', `/api/add-ons/${id}`, { key: builder.session, json: { name, password: PASSWORD } });
+    for (const id of [addOn.id, second.id]) expect(refusal(await rename(id, 'Glass Finder Three'))).toEqual([409, 'addon_name_while_stopped']);
+    await start(addOn);
+    expect((await rename(second.id, 'Glass Finder Three')).status).toBe(200);
   });
 
   test('an admin removes one for good only when it is stopped, and its name is free again', async () => {
@@ -222,6 +230,10 @@ describeWithMongo('stopping an add-on (real MongoDB)', () => {
     expect((await me(keys)).status).toBe(401);
     expect(await connected(member)).toEqual([]);
     expect(await listed(addOn)).toBeUndefined();
+    // The member's record of what they allowed stays, without who ran it.
+    const [{ consent }] = await models.ApiToken.find({ oauthClientId: addOn.clientId }).lean();
+    expect(consent).toMatchObject({ name: 'Label Cat', rights: RIGHTS });
+    expect(Object.keys(consent)).not.toEqual(expect.arrayContaining([expect.stringMatching(/^(operator|website|privacyUrl)$/)]));
     expect((await register(await newMember('second-builder'), 'Label Cat')).status).toBe(201);
   });
 

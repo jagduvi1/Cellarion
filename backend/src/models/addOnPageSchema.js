@@ -41,6 +41,8 @@ const pageSchema = part(PAGE);
 const checkSchema = part({
   // Set while the builder waits for an answer.
   askedAt: Date,
+  // When the admins were last told that it waits. Gone with every answer of theirs.
+  toldAt: Date,
   // When Cellarion last said yes, and to what.
   checkedAt: Date,
   facts: part({
