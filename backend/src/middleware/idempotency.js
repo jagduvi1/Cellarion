@@ -22,7 +22,7 @@
  * (the process died mid-request) is treated as abandoned after STALE_MS.
  *
  * Mounted after requireAuth on the routers whose writes the offline queue
- * sends (bottles, racks), and on POST /api/wishlist for add-ons; API clients
+ * sends (bottles, racks), and on POST /api/wishlist and /api/wines/tell for add-ons; API clients
  * send the header on the same routes (openapi/document.js IdempotencyKey).
  */
 const crypto = require('crypto');
@@ -58,7 +58,7 @@ function keepStatusOnly(req) {
 /**
  * For an answer that applies nothing: POST /api/bottles answering
  * `candidates` (the bottle comes again with a wine id or `confirmCreate`) or
- * refusing a new wine past the day's allowance, a wish answered the same way,
+ * refusing a new wine past the day's allowance, a wish or a telling answered the same way,
  * or a wine another request was creating at that moment. The key is freed
  * instead of the answer being kept, so the follow-up may carry the same key
  * and is applied. Await it before answering: the key is then free by the time

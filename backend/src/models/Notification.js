@@ -81,6 +81,9 @@ const notificationSchema = new mongoose.Schema({
       'wine_draft_expiring',
       'wine_draft_published',
       'wine_draft_merged',
+      // A wine the member told Cellarion about is in the registry now
+      // (services/wineTips settleTips).
+      'told_wine_known',
       // Early access (config/featureFlags, services/earlyAccess): a feature
       // went into beta (to every user who tries new features early), and a
       // beta feature went out to everyone (a thank-you to whoever sent

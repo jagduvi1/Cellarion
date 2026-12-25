@@ -15,6 +15,9 @@
  *                       while its bottles can still be restored (a deleted
  *                       cellar, "Recently deleted") is not listed and in no
  *                       figure but notHeldTotal; PATCH and merge still take it.
+ *                       A row's `toldBy` counts the people who told Cellarion
+ *                       about the wine (services/wineTips); one that several
+ *                       told is listed once.
  *                       ANONYMISED: no creator id, username or email — a
  *                       curator fixes a record, not a person.
  *   PATCH /:id        — { producer?, name?, appellation?, regionName?,
@@ -102,7 +105,7 @@ router.patch('/:id', async (req, res) => {
       return res.status(status).json({ error: loaded.message });
     }
 
-    const applied = await applyPendingFix(loaded.wine, check.clean, req.user.id);
+    const applied = await applyPendingFix(loaded.wine, check.clean, req.user.id, { req });
     if (!applied.ok) {
       const status = applied.code === 'conflict' ? 409 : 400;
       return res.status(status).json({ error: applied.message, ...(applied.duplicate ? { duplicate: applied.duplicate } : {}) });

@@ -96,6 +96,7 @@ const ADDON_CALLS = {
   bottles_add: ['GET /api/add-ons/cellars', 'POST /api/bottles'],
   wishlist_add: ['POST /api/wishlist'],
   wine_match: ['POST /api/wines/check'],
+  wine_tell: ['POST /api/wines/tell'],
   cellar_read: [],
 };
 const SELF_REVOKE = ['DELETE /api/tokens/self'];

@@ -1,8 +1,9 @@
 /**
  * The wine a program names when it adds something with an API key, by its id or
  * by description. One body for a bottle (services/apiBottleAdd: POST
- * /api/bottles and each bottle of the bulk add) and a wish (services/
- * apiWishlistAdd: POST /api/wishlist with an add-on's key), so a wine is found,
+ * /api/bottles and each bottle of the bulk add), a wish (services/
+ * apiWishlistAdd: POST /api/wishlist with an add-on's key) and a wine that is
+ * told (services/apiWineTell: POST /api/wines/tell), so a wine is found,
  * created and refused the same way in all of them. The rules it applies are
  * services/apiNewWines; the wine itself comes from services/wineCommit, which
  * the app and the MCP tools use too.

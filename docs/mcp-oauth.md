@@ -71,6 +71,13 @@ view is answered like one that does not exist. The add-on is told that a cellar 
 shared (`userRole`), not whose it is. A wine check also tells whether the one wine
 is on the member's own wishlist, and for which years; no right shows the list.
 
+A wine that is told (`wine_tell`, `services/apiWineTell.js`) becomes a row of that
+member's own, which waits for a curator; on a server that does not check its
+members' wines it is public at once. While it waits, nothing an add-on is answered
+shows that another member told the same wine. Only the curators' queue puts such
+rows together, and it shows how many people told a wine, never who
+(`services/wineTips.js`).
+
 **Rights are judged live.** An add-on's key lists the rights its member
 approved, but `middleware/apiTokenAuth.js` reads the add-on's client row on
 every request and counts only the ones that row still has (`identity` always
@@ -156,7 +163,7 @@ the add-on as a standard OAuth error. An unknown AI client gets the JSON answer.
 | Add-ons one member can have connected | 20 | `/approve` answers `409 addon_connections_full`, `/token` `invalid_grant` |
 | Keys one member can hold for one add-on (phone, tablet, reinstall) | 5 | the oldest ends |
 | Wine checks of one add-on for one member in a day (UTC) | 200 | `429 addon_daily_limit` |
-| Bottles and wishes one add-on adds for one member in a day, together | 100 | `429 addon_daily_limit` |
+| Bottles and wishes one add-on adds and wines it tells for one member in a day, together | 100 | `429 addon_daily_limit` |
 | Registry wines created by those | 20, or the member's own allowance when that is less | `429 new_wine_limit` |
 
 A member counts among the 25 for 30 days after their keys were last issued or

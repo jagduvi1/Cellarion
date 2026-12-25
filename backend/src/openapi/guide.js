@@ -32,7 +32,7 @@ const longDate = (d) => d.toLocaleDateString('en-GB', { day: 'numeric', month: '
 const addOnChapter = (base, early) => `
 ## Build an add-on
 
-An add-on is an app or a service of your own that other members connect to their Cellarion account. For example, a phone app that reads a label in a shop, and shows whether the member has the wine, whether it is on their wishlist, and how close it is to the wines they choose. An add-on can ask about one wine at a time, and add to the wishlist or to a cellar. It cannot read a cellar, and it cannot change or remove anything.
+An add-on is an app or a service of your own that other members connect to their Cellarion account. For example, a phone app that reads a label in a shop, and shows whether the member has the wine, whether it is on their wishlist, and how close it is to the wines they choose. An add-on can ask about one wine at a time, add to the wishlist or to a cellar, and tell Cellarion about a wine it does not know. It cannot read a cellar, and it cannot change or remove anything.
 
 ### Register it
 
@@ -48,6 +48,7 @@ ${early ? 'Add-ons are in early access: to register one, turn on *Settings → E
 | \`wine_match\` | \`POST /api/wines/check\`: how many bottles of one wine they have, how it is rated, whether it is on their wishlist, and how close it is to their wines |
 | \`wishlist_add\` | \`POST /api/wishlist\` |
 | \`bottles_add\` | \`GET /api/add-ons/cellars\`, then \`POST /api/bottles\` |
+| \`wine_tell\` | \`POST /api/wines/tell\`: a wine Cellarion does not know goes to its curators |
 
 ### Connect a member
 
@@ -142,9 +143,19 @@ Always offer "None of these", also beside a \`wine\`: when the registry does not
 - There is no bulk add, and no call that places a bottle in a rack: send one request for each bottle.
 - \`POST /api/wishlist\` does not tell you whether the wine was on the list already. Say "on your wishlist", not "added". A wine check tells it (\`wished\`), with the right \`wine_match\`.
 
+### Tell Cellarion about a wine
+
+A member who looked up a wine that is not in the registry can ask for it with one tap: \`POST /api/wines/tell\` with the same \`newWine\`, an \`Idempotency-Key\` and, if you can, a \`photo\` of the front label (a JPEG of 1280 pixels, in base64). The curators check the wine and add it, and the member gets a notification.
+
+- **Never send it on your own.** Looking a wine up keeps nothing, so nothing may be sent until the member taps a button that says so. Show the photo that goes with it.
+- **\`201\`** means that it is told, also when the member told it before. Say "Cellarion will look at it", not "added": the wine can still turn out to be another one.
+- **\`200\`** means that nothing was told: the answer has the \`wine\`, or \`candidates\` to choose from as in a wine check. Send \`newWine.confirmCreate: true\` when it is none of them. A \`wine\` without a \`url\` can be another one of the member's that waits under the same name, such as the red when they told the white.
+- **\`413\`** means that the photo is too large: at most about 600 kB before base64.
+- Your privacy policy should say that your app sends the photo to Cellarion.
+
 ### Limits and money
 
-- For each member, your add-on can make ${ADDON_LIMITS.checksPerDay} wine checks and ${ADDON_LIMITS.addsPerDay} adds a day, and ${ADDON_LIMITS.newWinesPerDay} of the adds can create a new wine. An add that answers \`candidates\` counts too, and so does the second check after a member has chosen a wine. Past a limit you get \`429\`, and \`Retry-After\` is the time to the next day (UTC).
+- For each member, your add-on can make ${ADDON_LIMITS.checksPerDay} wine checks and ${ADDON_LIMITS.addsPerDay} adds a day, and ${ADDON_LIMITS.newWinesPerDay} of the adds can create a new wine. A wine that is told counts as an add. An add that answers \`candidates\` counts too, and so does the second check after a member has chosen a wine. Past a limit you get \`429\`, and \`Retry-After\` is the time to the next day (UTC).
 - The *Rate limits* above count for each address, so all members of an add-on on a server share them.
 - Your add-on can have ${ADDON_LIMITS.membersUnchecked} members until Cellarion has checked it, and you cannot ask for a check yet. A member counts for ${ADDON_LIMITS.memberIdleDays} days after their keys were last issued or refreshed, also when the connection has ended. So refreshing for someone who has stopped using your add-on keeps their place taken.
 - One member can have ${ADDON_LIMITS.keysPerConnection} connections to it, such as a phone and a tablet. One more ends the oldest.
@@ -534,6 +545,32 @@ with urllib.request.urlopen(req, timeout=90) as res:
     checkWine: [
       curl(`curl -X POST -H "Content-Type: application/json" \\\n  -d '{"newWine": {"name": "Château Exemple", "producer": "Château Exemple", "country": "France", "type": "red"}}' \\\n  ${A(base)}/api/wines/check"`),
       python(`${PY_PLAIN(base, '/api/wines/check', { method: 'POST', body: '{"newWine": {"name": "Château Exemple", "producer": "Château Exemple", "country": "France", "type": "red"}}' })}\nowned, fit = answer["owned"] or {}, answer["fit"] or {}\nif answer["wine"]:\n    print("Bottles:", owned.get("bottles"))\nelif answer["candidates"]:\n    pass  # several come close: let the member choose\nelse:\n    print("Not in Cellarion yet")\nif fit.get("percentile") is not None:\n    print("Closer to your wines than", fit["percentile"], "of 100 wines")`),
+    ],
+    tellAboutWine: [
+      curl(`curl -X POST -H "Content-Type: application/json" \\\n  -H "Idempotency-Key: $(uuidgen)" \\\n  -d '{"newWine": {"name": "Château Exemple", "producer": "Château Exemple", "country": "France", "type": "red"}}' \\\n  ${A(base)}/api/wines/tell"`),
+      python(`import base64, json, urllib.request, uuid
+
+wine = {"name": "Château Exemple", "producer": "Château Exemple", "country": "France", "type": "red"}
+with open("label.jpg", "rb") as file:  # at most 600 kB
+    photo = base64.b64encode(file.read()).decode()
+req = urllib.request.Request(
+    "${base}/api/wines/tell",
+    method="POST",
+    headers={
+        "Authorization": "Bearer cel_…",
+        "Content-Type": "application/json",
+        "Idempotency-Key": str(uuid.uuid4()),  # keep it for a retry of this same wine
+    },
+    data=json.dumps({"newWine": wine, "photo": photo}).encode(),
+)
+with urllib.request.urlopen(req) as res:
+    answer = json.load(res)
+if "candidates" in answer:
+    pass  # nothing told: let the member choose, or send newWine.confirmCreate
+elif "told" in answer:
+    print("Cellarion will look at it")
+else:
+    print("In the registry already:", answer["wine"]["name"])`),
     ],
     revokeOwnToken: [
       curl(`curl -X DELETE ${H(base)}/api/tokens/self"`),

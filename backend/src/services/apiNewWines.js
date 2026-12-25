@@ -1,7 +1,8 @@
 /**
  * What a program may do with a wine when it adds one through the API: a bottle
- * (POST /api/bottles and POST /api/bottles/bulk-add, services/apiBottleAdd) or
- * a wish (POST /api/wishlist with an add-on's key, services/apiWishlistAdd).
+ * (POST /api/bottles and POST /api/bottles/bulk-add, services/apiBottleAdd), a
+ * wish (POST /api/wishlist with an add-on's key, services/apiWishlistAdd) or a
+ * wine Cellarion does not know (POST /api/wines/tell, services/apiWineTell).
  * The fields it may send, the daily allowance of new registry wines per member,
  * whether those wines wait for a curator, and how a wine is told back. The MCP
  * tools never come here: they have their own budgets (mcp/mutationBudget.js)
@@ -91,8 +92,8 @@ function registryWineIds(wines) {
 
 /**
  * Today's (UTC) allowance of new registry wines through the API for one
- * member. REST callers: POST /api/bottles, POST /api/bottles/bulk-add and
- * POST /api/wishlist with a token; no MCP twin. Counted from the wines
+ * member. REST callers: POST /api/bottles, POST /api/bottles/bulk-add,
+ * POST /api/wishlist and POST /api/wines/tell with a token; no MCP twin. Counted from the wines
  * themselves (a partial index on createdVia 'api'), so it survives restarts.
  * Count-then-create is not atomic: requests in flight together can pass the
  * limit by a few, which a brake can afford.

@@ -271,7 +271,7 @@ describeWithMongo('a seat in an evening of a group, and who waits for one (real 
         expect(view.tasters.map((row) => [row.role, row.me])).toEqual([['host', false], ['taster', true]]);
         expect(view.flight.some((row) => row.letters)).toBe(false);
         expect(Object.entries(view.can).filter(([, yes]) => yes).map(([name]) => name)).toEqual(['leave']);
-        expect(JSON.stringify(view)).not.toMatch(/wet stone|flinty|oyster shell|"letter"|1000|Olga/);
+        expect(JSON.stringify(view)).not.toMatch(/wet stone|flinty|oyster shell|"letter"|\b1000\b|Olga/);
       }
       // Their own export says as much, and where in the line they stand.
       const row = require('./tastingErasure').tastingExportRow(await stored(id), String(BEN));

@@ -13,11 +13,13 @@
 jest.mock('../models/WineDefinition', () => ({ find: jest.fn() }));
 jest.mock('../models/Bottle', () => ({ distinct: jest.fn() }));
 jest.mock('./registryGc', () => ({ gcOrphanMintedWine: jest.fn() }));
+jest.mock('./wineTips', () => ({ settleLeftTips: jest.fn() }));
 jest.mock('./audit', () => ({ logger: { warn: jest.fn() } }));
 
 const WineDefinition = require('../models/WineDefinition');
 const Bottle = require('../models/Bottle');
 const { gcOrphanMintedWine } = require('./registryGc');
+const { settleLeftTips } = require('./wineTips');
 const { logger } = require('./audit');
 const { runUncheckedWineSweep, PAGE_SIZE, MIN_AGE_MS } = require('./uncheckedWineSweepJob');
 
@@ -51,6 +53,13 @@ test('a full page of held wines does not hide the wines behind it', async () => 
   // The second read continues after the last id of the first page.
   expect(WineDefinition.find.mock.calls[1][0]._id).toEqual({ $gt: held[PAGE_SIZE - 1]._id });
   expect(gcOrphanMintedWine.mock.calls.map((c) => c[0])).toEqual(behind.map((w) => w._id));
+});
+
+test('the tips that are over go before any wine is read, because a tip keeps its wine', async () => {
+  settleLeftTips.mockImplementationOnce(async () => { expect(WineDefinition.find).not.toHaveBeenCalled(); });
+  await runUncheckedWineSweep({ now: NOW });
+  expect(settleLeftTips).toHaveBeenCalledTimes(1);
+  expect(WineDefinition.find).toHaveBeenCalled();
 });
 
 test('only waiting wines older than a day are read, never a draft', async () => {

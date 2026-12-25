@@ -71,6 +71,7 @@ const utcDay = (d) => d.toISOString().slice(0, 10);
  *                  addAddOnBottle). Never the bulk add.
  *   wishlist_add — adding to the wishlist, never reading it.
  *   wine_match   — asking about one wine.
+ *   wine_tell    — telling Cellarion about a wine it does not know.
  * Every rule of theirs is exact-anchored and opens no AI money but the one
  * embedding a wine check may make (services/wineFit).
  */
@@ -167,6 +168,9 @@ const SCOPE_ALLOWLIST = {
   ],
   wine_match: [
     { method: 'POST', pattern: /^\/api\/wines\/check$/ },
+  ],
+  wine_tell: [
+    { method: 'POST', pattern: /^\/api\/wines\/tell$/ },
   ],
 };
 

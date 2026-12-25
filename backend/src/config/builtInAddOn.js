@@ -24,7 +24,7 @@ const DEJA_BU = Object.freeze({
   website: 'https://scan.cellarion.app',
   privacyUrl: 'https://scan.cellarion.app/privacy',
   cost: 'Free',
-  rights: Object.freeze(['wishlist_add', 'bottles_add', 'wine_match']),
+  rights: Object.freeze(['wishlist_add', 'bottles_add', 'wine_match', 'wine_tell']),
 });
 
 // What `updatedAt` is for a registered add-on: another one as soon as a word or a

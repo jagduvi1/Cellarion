@@ -27,6 +27,17 @@ test.each([['en', en, /whether it is on your wishlist/], ['fr', fr, /liste d'env
   },
 );
 
+// Something is sent and kept, so the member reads what, and what becomes of the photo, in their own language.
+test.each([
+  ['en', en, /with a photo of the label if you add one/, /can add it for everybody\. It uses the photo only for the check\. Nothing is added to your cellars or your wishlist/],
+  ['fr', fr, /avec une photo de l'étiquette si vous en ajoutez une/, /peut l'ajouter pour tout le monde\. La photo ne sert qu'à cette vérification\. Rien n'est ajouté à vos caves ni à votre liste d'envies/],
+  ['de', de, /mit einem Foto des Etiketts, wenn du eines hinzufügst/, /kann ihn für alle aufnehmen\. Das Foto dient nur dieser Prüfung\. Deinen Kellern und deiner Wunschliste wird nichts hinzugefügt/],
+])('telling about a wine says in %s that a photo goes with it, what it is for, and that everybody can get to see the wine', (_language, texts, label, hint) => {
+  const right = texts.addOns.rights.wine_tell;
+  expect(right.label).toMatch(label);
+  expect(right.hint).toMatch(hint);
+});
+
 test('a right this build does not know shows its bare name', () => {
   expect(addOnRightText(t, 'something_new')).toEqual({ label: 'something_new', hint: '' });
 });

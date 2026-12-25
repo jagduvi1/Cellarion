@@ -170,6 +170,9 @@ app.use('/api/wines/find-or-create', express.json({ limit: '5mb' }));
 // letters pass 10 kB where a script takes three bytes for each, and one that
 // is escaped takes six.
 app.use('/api/wines/check', express.json({ limit: '32kb' }));
+// A wine that is told may bring one photo of its label, a JPEG of 1280 px on the
+// long side: at most 600 kB, which is 800 in base64, beside the description.
+app.use('/api/wines/tell', express.json({ limit: '900kb' }));
 app.use('/api/bottles/import/sessions', express.json({ limit: '5mb' }));
 // /confirm posts the whole selected batch in one request (rack placement is
 // coordinated batch-wide), so the limit must hold a large import — up to
