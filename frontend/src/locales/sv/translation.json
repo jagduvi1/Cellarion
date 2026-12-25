@@ -192,6 +192,16 @@
       "lights_probe_led_invalid": "Välj en lysdiod från 0 till {{max}}.",
       "lights_probe_place_not_mapped": "Plats {{place}} ligger inte i en rad vars lysdioder är markerade ännu.",
       "lights_scene_invalid": "Belysningen kan inte visa det. Ladda om sidan och försök igen.",
+      "addon_not_found": "Tillägget hittades inte",
+      "addon_stopped": "Cellarion har stoppat det här tillägget, så det fungerar inte just nu.",
+      "addon_picture_invalid": "Välj en bild i formatet JPEG, PNG eller WebP på högst {{max}} MB.",
+      "addon_pictures_full": "En sida kan ha {{max}} bilder. Ta bort en för att lägga till en annan.",
+      "addon_page_incomplete": "Fyll i sidan först. Det här saknas eller är för kort:",
+      "addon_check_waiting": "Du har redan bett om kontrollen. Du får svaret här.",
+      "addon_link_invalid": "Länken är inte fullständig, eller så finns tillägget inte längre. Gå tillbaka till tillägget och anslut igen.",
+      "addon_full": "Du kan inte ansluta det här tillägget just nu. Det kan ha {{max}} medlemmar tills Cellarion har kontrollerat det, och så många har det redan.",
+      "addon_connections_full": "Du har anslutit {{max}} tillägg, och fler kan ett konto inte ha. Ta först bort ett i Inställningar.",
+      "addon_changed": "Tillägget ändrades medan sidan var öppen, så ditt svar sparades inte. Läs igenom sidan igen och välj sedan på nytt.",
       "image_not_found": "Det här fotot finns inte längre.",
       "photo_not_ready": "Det här fotot behandlas fortfarande. Försök igen om en minut.",
       "photo_changed": "Detta foto ändrades under tiden. Ladda om sidan och försök igen.",
@@ -826,6 +836,12 @@
       "revokeTitle": "Återkalla appnyckel",
       "revokeConfirm": "Vill du återkalla ”{{name}}”? Appen som använder den förlorar genast åtkomsten till registret, men viner som den redan har sparat finns kvar hos den.",
       "errorLoad": "Det gick inte att läsa in appnycklarna."
+    },
+    "addOns": {
+      "title": "Bygg ett tillägg",
+      "operatorLabel": "Vem som driver det",
+      "websiteLabel": "Webbplats",
+      "privacyLabel": "Integritetspolicy"
     },
     "lightControllers": {
       "title": "Ljusstyrenheter",
@@ -6950,6 +6966,131 @@
     "davis": "Davis 20-poäng",
     "parker": "Parker 100-poäng",
     "star": "Stjärnbetyg"
+  },
+  "addOns": {
+    "rights": {
+      "identity": {
+        "label": "Se ditt användarnamn, ditt språk, din valuta och din betygsskala",
+        "hint": "Din e-postadress och det som finns i dina källare ingår inte."
+      },
+      "wishlist_add": {
+        "label": "Lägga till viner på din önskelista",
+        "hint": "Det kan inte se, ändra eller ta bort det som redan finns på listan."
+      },
+      "bottles_add": {
+        "label": "Se namnen på dina källare, även delade som du får ändra i, och lägga till flaskor i den du väljer",
+        "hint": "Det kan inte se, flytta, ändra eller ta bort flaskorna du redan har."
+      },
+      "wine_match": {
+        "label": "Fråga om ett vin i taget: hur många flaskor du har av det, vilket betyg det har, hur väl det passar din smak och om det finns på din önskelista",
+        "hint": "Det får ingen lista över dina viner. Delade källare som du får ändra i räknas också, så ett betyg kan vara någon annans."
+      },
+      "wine_tell": {
+        "label": "Tipsa Cellarion om ett vin som inte finns där, med ett foto av etiketten om du lägger till ett",
+        "hint": "Cellarion kontrollerar vinet och kan lägga till det för alla. Fotot används bara till kontrollen. Inget läggs till i dina källare eller på din önskelista."
+      }
+    },
+    "consent": {
+      "title": "Anslut ett tillägg",
+      "notChecked": "Cellarion har inte kontrollerat det här tillägget. Anslut det bara om du vet vem som driver det och litar på dem.",
+      "builtIn": "Det här är Cellarions egen app. Den görs och drivs av dem som står bakom cellarion.app. Tillåt anslutningen bara om du själv just startade den i appen.",
+      "builderSays": "Vad den som byggt det säger",
+      "tick": "Markera det du vill tillåta.",
+      "selectAll": "Markera alla",
+      "before": "Du har anslutit det här tillägget tidigare. Det som det redan får göra är markerat.",
+      "untick": "Avmarkera det du vill ta tillbaka.",
+      "responsible": "Den som driver tillägget ansvarar för det som tillägget får veta. Du kan ta bort det när som helst i Inställningar, men det som de redan har fått finns kvar hos dem: be dem radera det.",
+      "payment": "All betalning är mellan dig och dem. Cellarion är inte inblandat.",
+      "sentTo": "Sedan skickas du till {{host}}.",
+      "sentToDevice": "Sedan skickas du till ett program på den här enheten. Tillåt det bara om du själv just startade det här där.",
+      "allow": "Tillåt",
+      "demo": "Du kan inte ansluta ett tillägg i demon. Skapa ett gratis konto för att använda ett."
+    },
+    "connected": {
+      "title": "Anslutna tillägg",
+      "since": "Anslutet {{date}}",
+      "removeConfirm": "Ta bort tillägget? Det förlorar genast åtkomsten till ditt konto. Det som det har lagt till finns kvar.",
+      "keeps": "Det som tillägget har fått veta finns kvar hos den som driver det: be dem radera det.",
+      "stopped": "Cellarion har stoppat det här tillägget. Det kommer inte åt ditt konto just nu. Anledningen: {{reason}}"
+    },
+    "platforms": {
+      "android": "Android",
+      "iphone": "iPhone",
+      "web": "Webb",
+      "smart_home": "Smarta hem",
+      "computer": "Dator"
+    },
+    "list": {
+      "title": "Tillägg",
+      "seoTitle": "Tillägg för din vinkällare | Cellarion",
+      "intro": "Appar och tjänster som gör något extra med din källare. De flesta är gjorda av andra. Du väljer vad vart och ett får göra, och du kan ta bort det när som helst.",
+      "filter": "Visa bara",
+      "all": "Alla",
+      "free": "Gratis",
+      "connected": "Anslutet",
+      "empty": "Det finns inga tillägg än.",
+      "none": "Inget tillägg stämmer med allt det.",
+      "buildTitle": "Bygger du något?",
+      "buildText": "Registrera ditt tillägg, prova det med upp till 25 medlemmar och be oss kontrollera det. Sedan visas det här."
+    },
+    "page": {
+      "all": "Alla tillägg",
+      "gone": "Det här tillägget finns inte här, eller inte längre.",
+      "seoTitle": "{{name}}: ett tillägg till Cellarion",
+      "by": "av {{operator}}",
+      "checked": "Fungerar med Cellarion, kontrollerat i {{month}}",
+      "googlePlay": "Hämta på Google Play",
+      "appStore": "Hämta i App Store",
+      "getIt": "Hämta på {{host}}",
+      "picture": "Bild {{number}} av {{name}}",
+      "what": "Vad det gör",
+      "asks": "Vad det ber om",
+      "tick": "Du markerar vad du tillåter när du ansluter det.",
+      "never": "Vad det aldrig får",
+      "neverAccount": "Din e-postadress eller ditt lösenord",
+      "neverList": "En lista över dina viner",
+      "wrong": "Är något fel med det här tillägget?",
+      "tellUs": "Berätta för oss"
+    },
+    "build": {
+      "open": "Dess sida och kontrollen",
+      "members": "Medlemmar: {{taken}} av {{max}}, tills Cellarion har kontrollerat det",
+      "markGoes": "Cellarion har kontrollerat tillägget som det är nu. Om du ändrar namn, webbplats, integritetspolicy, returadress eller vem som driver det, eller lägger till en rättighet, räknas det inte som kontrollerat förrän du har bett om en ny kontroll.",
+      "step1": "Registrerat",
+      "step2": "Provat av {{taken}} av {{max}} medlemmar",
+      "step2Free": "Medlemmar: {{taken}}",
+      "step3": "Din sida, och be om kontrollen",
+      "step3Waits": "Vi tittar på det",
+      "step4": "Visas för alla",
+      "seeShown": "Se vad alla ser",
+      "changed": "Du har ändrat vad tillägget är eller får göra, så det räknas inte som kontrollerat nu och ingen ser dess sida. Be om kontrollen igen.",
+      "refused": "Vi kunde inte säga ja. Anledningen: {{reason}}",
+      "title": "Din sida på Cellarion",
+      "hint": "Alla kan läsa sidan när vi har kontrollerat den, även de som inte har något konto. Du kan ändra den när som helst: alla ser den gamla tills vi har tittat på ändringen.",
+      "logo": "Logotyp",
+      "addLogo": "Lägg till en logotyp",
+      "changeLogo": "Byt logotyp",
+      "pictures": "Upp till {{max}} bilder",
+      "picturesName": "Bilder",
+      "addPicture": "Lägg till en bild",
+      "forward": "Flytta framåt",
+      "removePicture": "Ta bort",
+      "sentence": "I en mening, och vad det kostar",
+      "sentenceHint": "Det här är orden du registrerade.",
+      "toSettings": "Ändra dem i Inställningar",
+      "about": "Mer om det",
+      "aboutHint": "Vad har en medlem för nytta av det, och hur fungerar det? Minst {{min}} tecken. En tom rad börjar ett nytt stycke.",
+      "platforms": "Var medlemmar använder det",
+      "isFree": "Det är gratis, och det är allt i det också",
+      "getUrl": "Var en medlem hämtar det",
+      "getUrlHint": "Sidan i appbutiken, eller sidan på din webbplats där en medlem börjar. Knappen på din sida leder dit.",
+      "see": "Se din sida",
+      "askTitle": "Be om kontrollen",
+      "askText": "Vi provar tillägget och läser din sida, och du får svaret som en avisering. När det är kontrollerat ser alla sidan, och tillägget kan ha hur många medlemmar som helst.",
+      "ask": "Be om kontrollen",
+      "waiting": "Du har bett om kontrollen, och vi tittar på det.",
+      "takeBack": "Dra tillbaka frågan"
+    }
   },
   "volumeUnits": {
     "litre": "l",
