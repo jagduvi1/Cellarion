@@ -252,6 +252,8 @@
       "addon_email_invalid": "Enter a valid contact email address.",
       "addon_return_addresses_invalid": "Give 1 to {{max}} return addresses that start with https:// (http:// only for localhost), without # or a user name.",
       "addon_incomplete": "This add-on was not removed completely. Remove it again.",
+      "addon_owner_stopped": "Cellarion has stopped one of your add-ons. Until that is settled you cannot add or remove one. Write to us on the support page.",
+      "addon_stopped": "Cellarion has stopped this add-on, so it does not work now.",
       "addon_link_invalid": "This link is not complete, or the add-on is not there any more. Go back to the add-on and connect again.",
       "addon_full": "You cannot connect this add-on now. It can have {{max}} members until Cellarion has checked it, and it has that many.",
       "addon_connections_full": "You have connected {{max}} add-ons, which is the most an account can have. Remove one in Settings first.",
@@ -719,7 +721,8 @@
       "newSecretBtn": "New secret",
       "secretConfirm": "Make a new secret for \"{{name}}\"? The old one stops working at once, so put the new one on your server straight away. Members stay connected.",
       "removeTitle": "Remove add-on",
-      "removeConfirm": "Remove \"{{name}}\"? Everyone who connected it loses the connection at once. This cannot be undone."
+      "removeConfirm": "Remove \"{{name}}\"? Everyone who connected it loses the connection at once. This cannot be undone.",
+      "stopped": "Cellarion has stopped this add-on. The reason: {{reason}} Put it right, and write to us on the support page."
     },
     "registryConnection": {
       "title": "Shared wine registry",
@@ -5058,6 +5061,36 @@
     "saved": "Saved. New wine profiles are also written in this language.",
     "savedOff": "Saved. New wine profiles are written in English only."
   },
+  "adminAddOns": {
+    "title": "Add-ons",
+    "intro_one": "Apps and services that members can connect to their account. The use is that of the last {{count}} day.",
+    "intro_other": "Apps and services that members can connect to their account. The use is that of the last {{count}} days.",
+    "none": "There are no add-ons yet.",
+    "addOn": "Add-on",
+    "builder": "Builder",
+    "members": "Members",
+    "use": "Use",
+    "status": "Status",
+    "actions": "Actions",
+    "ours": "Our own app",
+    "works": "Works",
+    "stopped": "Stopped",
+    "incomplete": "Half removed",
+    "lastUsed": "Last used {{date}}",
+    "neverUsed": "Never used",
+    "usage": "{{checks}} questions, {{adds}} added, {{newWines}} new wines",
+    "mostWines": "At most {{number}} different wines in a day",
+    "stop": "Stop",
+    "stopTitle": "Stop this add-on",
+    "stopText": "It cannot reach any account from now on, and nobody can connect it. Its builder and everybody who has it connected are told, with your reason. You can start it again.",
+    "reason": "The reason they read",
+    "start": "Start again",
+    "startTitle": "Start this add-on again",
+    "startText": "It works again at once for everybody who has it connected, and they are told.",
+    "remove": "Remove for good",
+    "removeTitle": "Remove this add-on for good",
+    "removeText": "All its connections end, and somebody else can take its name. This cannot be undone."
+  },
   "adminBridge": {
     "title": "Registry Bridge",
     "intro": "Self-hosted installs reading the shared registry through bridge keys, and the top readers of every kind. The figure that matters is distinct wines per day: a person adding bottles reads tens, a copier reads thousands.",
@@ -8001,7 +8034,8 @@
       "title": "Connected add-ons",
       "since": "Connected {{date}}",
       "removeConfirm": "Remove this add-on? It loses access to your account at once. What it has added stays.",
-      "keeps": "What it has received stays with whoever runs it: ask them to delete it."
+      "keeps": "What it has received stays with whoever runs it: ask them to delete it.",
+      "stopped": "Cellarion has stopped this add-on. It cannot reach your account now. The reason: {{reason}}"
     }
   }
 }

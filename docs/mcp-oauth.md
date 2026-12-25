@@ -44,6 +44,14 @@ knows its members by (`GET /api/add-ons/me`) and, for one that runs on a server,
 the hash of its secret. It has no `expiresAt`, so it is never reaped as unused,
 and no reference to the member who built it.
 
+**Stopping an add-on.** An admin can stop one at `/admin/add-ons`
+(`services/addOnAdmin.js`). `stopped` on the client row then answers for it
+everywhere: its requests get `403 addon_stopped`, the approve page says why, and
+`/token` answers `invalid_client`, on which an app keeps its keys. Nothing else is
+touched, so started again it works for everybody who had connected it. Its builder and
+those members are told both times. While one is stopped its builder can register no
+other and cannot remove it.
+
 **The add-on every server has.** Our own app for a phone, *Déjà Bu*, is not
 registered by anybody: `config/builtInAddOn.js` holds what it says about itself,
 and `services/builtInAddOn.js` writes its client row at every start, with the same

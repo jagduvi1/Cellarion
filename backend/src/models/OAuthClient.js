@@ -59,6 +59,13 @@ const oauthClientSchema = new mongoose.Schema({
   // These two are absent except on an add-on's row (see above).
   audience: { type: String, enum: [API_AUDIENCE], immutable: true },
   scopes: { type: [String], enum: ADDON_SCOPES, default: undefined },
+  // Only on the row of an add-on that an admin stopped (services/addOnAdmin): when,
+  // and the reason its builder and its members are told. While it is there the add-on
+  // reaches nobody's account and nobody can connect it.
+  stopped: {
+    type: new mongoose.Schema({ at: { type: Date, required: true }, reason: { type: String, required: true, maxlength: 300 } }, { _id: false }),
+    default: undefined,
+  },
   // Only on an add-on's row: what the id it knows each member by is made with
   // (services/addOnMember). It never changes, also not with a new secret: every
   // member would be a stranger to the add-on. Nobody is shown it, its owner

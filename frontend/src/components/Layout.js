@@ -270,6 +270,7 @@ function Layout({ children }) {
                     <Link to="/admin/stats" className={`nav-link nav-link--admin ${isActive('/admin/stats') ? 'active' : ''}`}>{t('nav.adminStats')}</Link>
                     <Link to="/admin/mcp" className={`nav-link nav-link--admin ${isActive('/admin/mcp') ? 'active' : ''}`}>{t('nav.adminMcp')}</Link>
                     <Link to="/admin/bridge" className={`nav-link nav-link--admin ${isActive('/admin/bridge') ? 'active' : ''}`}>{t('nav.adminBridge')}</Link>
+                    <Link to="/admin/add-ons" className={`nav-link nav-link--admin ${isActive('/admin/add-ons') ? 'active' : ''}`}>{t('adminAddOns.title', 'Add-ons')}</Link>
                   </>
                 )}
 
@@ -375,6 +376,7 @@ function Layout({ children }) {
                 <Link to="/admin/stats" className={`mobile-menu-link ${isActive('/admin/stats') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.adminStats')}</Link>
                 <Link to="/admin/mcp" className={`mobile-menu-link ${isActive('/admin/mcp') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.adminMcp')}</Link>
                 <Link to="/admin/bridge" className={`mobile-menu-link ${isActive('/admin/bridge') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.adminBridge')}</Link>
+                <Link to="/admin/add-ons" className={`mobile-menu-link ${isActive('/admin/add-ons') ? 'active' : ''}`} onClick={closeMenu}>{t('adminAddOns.title', 'Add-ons')}</Link>
               </div>
             )}
 

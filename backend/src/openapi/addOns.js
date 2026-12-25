@@ -458,7 +458,7 @@ function sharedTexts({ schemas, parameters, responses }) {
         ...error,
         properties: {
           ...error.properties,
-          code: saying(error.properties.code, ' An add-on also meets `addon_right_missing`, `addon_field_refused`, `addon_daily_limit` and `told_wines_waiting`.'),
+          code: saying(error.properties.code, ' An add-on also meets `addon_right_missing`, `addon_stopped`, `addon_field_refused`, `addon_daily_limit` and `told_wines_waiting`.'),
           limit: saying(error.properties.limit, ' With `addon_daily_limit`: how many calls of this kind an add-on can make for one member in a day. With `told_wines_waiting`: how many wines a member told can wait for the curators.'),
           right: { type: 'string', description: 'With `addon_right_missing`: the right the member has not allowed.' },
           field: { type: 'string', description: 'With `addon_field_refused`: the field an add-on cannot send.' },
@@ -485,7 +485,7 @@ function sharedTexts({ schemas, parameters, responses }) {
     },
     responses: {
       Unauthorized: saying(responses.Unauthorized, ' An add-on\'s key is different, because it lasts an hour: refresh it once and send the request again. When the refresh answers `invalid_grant`, the connection is over, and only the member can connect the add-on again.'),
-      Forbidden: saying(responses.Forbidden, ' For an add-on, `code: addon_right_missing` means that the member has not allowed this; `right` names what is missing.'),
+      Forbidden: saying(responses.Forbidden, ' For an add-on, `code: addon_right_missing` means that the member has not allowed this; `right` names what is missing. `code: addon_stopped` means that Cellarion has stopped the add-on: keep the member\'s keys, because they work again when the add-on does.'),
       TooManyRequests: saying(responses.TooManyRequests, ` \`POST /api/wishlist\` and \`POST /api/wines/tell\` answer \`new_wine_limit\` too, and an add-on can create at most ${ADDON_LIMITS.newWinesPerDay} new wines a day for one member. \`code: addon_daily_limit\` means that the add-on has used up its calls of this kind for this member until the next UTC day. Today it has ${ADDON_LIMITS.checksPerDay} wine checks, and ${ADDON_LIMITS.addsPerDay} bottles, wishes and told wines together. These numbers may change: read \`limit\`.`),
     },
   };

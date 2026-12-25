@@ -84,6 +84,10 @@ const notificationSchema = new mongoose.Schema({
       // A wine the member told Cellarion about is in the registry now
       // (services/wineTips settleTips).
       'told_wine_known',
+      // An add-on was stopped or works again: to its builder and to whoever has it
+      // connected (services/addOnAdmin).
+      'addon_stopped',
+      'addon_started',
       // Early access (config/featureFlags, services/earlyAccess): a feature
       // went into beta (to every user who tries new features early), and a
       // beta feature went out to everyone (a thank-you to whoever sent
