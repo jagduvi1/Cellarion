@@ -787,6 +787,19 @@ const schemas = {
                 _id: OBJECT_ID,
                 name: { type: 'string' },
                 producer: { type: ['string', 'null'] },
+                otherProducers: {
+                  type: 'array',
+                  description: 'Other names of the same producer, when it was renamed or is known by two. A label can have one of them, and Cellarion finds the wine by each. Mostly empty.',
+                  items: {
+                    type: 'object',
+                    required: ['name', 'kind', 'lastVintage'],
+                    properties: {
+                      name: { type: 'string' },
+                      kind: { type: 'string', enum: ['former', 'also', 'current'], description: '`former`: it was called this before. `also`: both names are in use. `current`: the name in use today, for a wine that Cellarion still has under an older one. Values may be added.' },
+                      lastVintage: { type: ['integer', 'null'], description: 'The last vintage with a former name on the label, or null when it is not known.' },
+                    },
+                  },
+                },
                 appellation: { type: ['string', 'null'] },
                 type: WINE_TYPE,
                 country: { oneOf: [{ type: 'null' }, ref('NamedRef')] },
@@ -1084,7 +1097,7 @@ const paths = {
       responses: {
         201: ok('The bottle, with its wine as an id, and what became of the wine.', ref('AddBottleResponse'), exampleAdded),
         200: ok('Nothing was added: the registry has wines close to the one described.', ref('WineCandidates'), {
-          candidates: [{ wine: { _id: ID.wine, name: 'Château Exemple', producer: 'Château Exemple', appellation: 'Pauillac', type: 'red', country: { _id: ID.country, name: 'France' }, region: { _id: ID.region, name: 'Pauillac' }, image: THUMB }, score: 0.82 }],
+          candidates: [{ wine: { _id: ID.wine, name: 'Château Exemple', producer: 'Château Exemple', otherProducers: [], appellation: 'Pauillac', type: 'red', country: { _id: ID.country, name: 'France' }, region: { _id: ID.region, name: 'Pauillac' }, image: THUMB }, score: 0.82 }],
         }),
         ...errors(400, 401, 403, 404, 409, 422, 429),
       },

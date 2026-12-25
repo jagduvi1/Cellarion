@@ -39,6 +39,7 @@ async function initialize({ sync = true } = {}) {
       searchableAttributes: [
         'name',
         'producer',
+        'otherProducers',
         'appellation',
         'regionName',
         'grapeNames',
@@ -187,6 +188,7 @@ function buildDocument(wine) {
     id: wine._id.toString(),
     name: wine.name,
     producer: wine.producer,
+    ...(wine.otherProducers?.length ? { otherProducers: wine.otherProducers.map((other) => other.name) } : {}),
     appellation: wine.appellation || '',
     type: wine.type || '',
     countryId: wine.country?._id?.toString() || wine.country?.toString() || '',
@@ -379,7 +381,7 @@ function searchTyped(query, options = {}) {
 }
 
 // What a caller of searchLines gets of each wine: the text it is found by.
-const LINE_FIELDS = ['id', 'name', 'producer', 'appellation', 'type', 'regionName', 'countryName', 'grapeNames'];
+const LINE_FIELDS = ['id', 'name', 'producer', 'otherProducers', 'appellation', 'type', 'regionName', 'countryName', 'grapeNames'];
 
 /**
  * Several short queries in one request, and their wines together: the lines of

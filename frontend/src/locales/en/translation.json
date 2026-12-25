@@ -4234,6 +4234,11 @@
     "addFailed": "Could not add to wishlist. Please try again.",
     "wineRemoved": "This wine is no longer in the registry"
   },
+  "producerNames": {
+    "now": "now {{name}}",
+    "formerly": "formerly {{name}}",
+    "also": "also known as {{name}}"
+  },
   "wineDetail": {
     "appellation": "Appellation",
     "classification": "Classification",

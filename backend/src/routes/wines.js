@@ -1076,7 +1076,7 @@ router.post('/ai-info', requireAuth, aiBurstLimiter, asyncHandler(async (req, re
 // Accepts both ObjectId and slug. Used for shared links and social previews.
 // The sweetness style is public like the label term beside it, on the
 // anonymous tier too: a term, its source and a public page.
-const PUBLIC_PROJECTION = 'name producer slug country region appellation grapes type colour image communityRating classification classifications labelSweetness sweetnessStyle aiProfile canary';
+const PUBLIC_PROJECTION = 'name producer otherProducers slug country region appellation grapes type colour image communityRating classification classifications labelSweetness sweetnessStyle aiProfile canary';
 // The populated places and grapes on the public page carry their public
 // fields only: a bare populate also sent createdBy / reviewedBy, the ids of
 // the members who added or reviewed a region or grape. Descriptions feed the

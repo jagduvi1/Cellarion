@@ -23,6 +23,7 @@ function ServingLine({ serving, user, t }) {
 }
 import { fromNormalized } from '../utils/ratingUtils';
 import { DOT } from '../utils/dot';
+import { otherProducerWords } from '../utils/producerNames';
 import Layout from '../components/Layout';
 import SEOHead from '../components/SEOHead';
 import SITE_URL from '../config/siteUrl';
@@ -109,6 +110,7 @@ export default function WineDetail() {
   }
 
   const fullTitle = `${wine.name} — ${wine.producer}`;
+  const otherNames = otherProducerWords(wine, wine.producer, t);
   const titleTag = fullTitle.length > 47 ? fullTitle.slice(0, 57) : `${fullTitle} — Cellarion`;
   // Canonical URL: prefer slug whenever the wine has one. ObjectId is the fallback
   // for any wine not yet migrated.
@@ -209,7 +211,7 @@ export default function WineDetail() {
 
         <div className="wd-info">
           <h1 className="wd-name">{wine.name}</h1>
-          <p className="wd-producer">{wine.producer}</p>
+          <p className="wd-producer">{wine.producer}{otherNames && ` (${otherNames})`}</p>
 
           {wine.type && (
             <span className={`badge wine-type-pill ${swatchType(wine)}`}>{wineTypeLabel(wine, t)}</span>

@@ -9,9 +9,10 @@
  *   compare(wine, label)  one wine against it, and isSure() of that
  *
  * A wine here is { id, name, producer, appellation, type, regionName,
- * countryName, grapeNames }, as the search index holds it (services/search),
- * and what a stored row says beyond that: colour, classification and
- * labelSweetness.
+ * countryName, grapeNames, otherProducers }, as the search index holds it
+ * (services/search), and what a stored row says beyond that: colour,
+ * classification and labelSweetness. `otherProducers`: the other names of its
+ * producer.
  */
 const { NAME_COLOUR_TERMS } = require('./crossFieldChecks');
 const { statedStyle, styleOf } = require('./styleTerms');
@@ -304,11 +305,19 @@ const NAMED = 0.4; // this much of the telling words names a wine or a producer
  * Reserva" is not the Reserva of the label.
  */
 function compare(wine, label) {
+  // A producer with several names has one of them on the label: the one that explains most of it.
+  // The others are no strangers there, as an estate can print both.
+  const names = [wine.producer, ...(wine.otherProducers || [])];
+  const each = names.map((producer) => compareAs({ ...wine, producer, otherProducers: names.filter((name) => name !== producer) }, label));
+  return { ...each.reduce((best, one) => (one.rank > best.rank ? one : best)), wine };
+}
+
+function compareAs(wine, label) {
   const name = fieldWords(wine.name);
   const producer = fieldWords(String(wine.producer || '').replace(/\s*\([^)]*\)/g, ''));
   const appellation = fieldWords(wine.appellation);
   const own = [...new Set([...name, ...producer, ...appellation])];
-  const known = [...new Set([...own, ...fieldWords(wine.regionName), ...fieldWords(wine.countryName), ...fieldWords(wine.grapeNames)])];
+  const known = [...new Set([...own, ...fieldWords(wine.regionName), ...fieldWords(wine.countryName), ...fieldWords(wine.grapeNames), ...(wine.otherProducers || []).flatMap(fieldWords)])];
 
   const { pradikat, sweetness } = styleOf(wine);
   const has = new Set([...statedBy([...known, ...fieldWords(wine.classification)]), ...pradikat, ...sweetness, effectiveColour(wine)]);

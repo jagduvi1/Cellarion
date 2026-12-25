@@ -12,6 +12,7 @@ import { Bookmark, Check, MapPin, Wine } from 'lucide-react';
 import './BottleCard.css';
 import { formatVintage } from '../utils/vintage';
 import { DOT } from '../utils/dot';
+import { producerOnLabel } from '../utils/producerNames';
 import { wallWords } from '../utils/slotLabel';
 import useTaxonomyNames from '../hooks/useTaxonomyNames';
 import { taxonomyName } from '../utils/taxonomyName';
@@ -91,7 +92,7 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
     : (bottle.vintageImageUrl ? bottle.vintageImageCredit : bottle.wineDefinition?.imageCredit);
   const isPending = !bottle.wineDefinition && !!bottle.pendingWineRequest;
   const displayName = bottle.wineDefinition?.name || bottle.pendingWineRequest?.wineName || t('common.unknownWine');
-  const displayProducer = bottle.wineDefinition?.producer || bottle.pendingWineRequest?.producer;
+  const displayProducer = producerOnLabel(bottle.wineDefinition, bottle.vintage) || bottle.pendingWineRequest?.producer;
   const maturityInfo = bottle.maturityStatus ? MATURITY_LABELS[bottle.maturityStatus] : null;
   // The backend computes maturityStatus with the bottle's OWN personal window
   // taking precedence over the vintage profile — flag the source here. Peak
