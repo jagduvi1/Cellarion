@@ -1006,6 +1006,28 @@ describeWithMongo('public API contract', () => {
       });
     });
 
+    test('check a list: an answer or a refusal for each wine; refusals of the whole list', async () => {
+      const wines = [{ wineDefinition: ardoise }, { newWine: UNSURE }, {}, { label: { lines: ['Ardoise, Roche et Fils 2015'] } }];
+      const { body, headers } = await ask('checkWines', 200, { body: { wines } });
+      expect(headers['cache-control']).toBe('no-store');
+      const [byId, unsure, ...none] = body.results;
+      expect(byId).toEqual((await ask('checkWine', 200, { body: wines[0] })).body);
+      expect([unsure.wine, unsure.candidates.length]).toEqual([null, 1]);
+      expect(none).toEqual([{ error: expect.any(String) }, { error: expect.any(String) }]); // a list takes no label
+
+      for (const wrong of [{}, { wines: [] }, { wines: Array(ADDON_LIMITS.winesPerList + 1).fill(wines[0]) }]) {
+        expect((await ask('checkWines', 400, { body: wrong })).body.code).toBe('wine_list_size');
+      }
+      await ask('checkWines', 401, { token: 'addOnExpired', body: { wines } });
+      expect((await ask('checkWines', 403, { token: 'addOnIdentityOnly', body: { wines } })).body).toEqual(notAllowed('wine_match'));
+      await ask('checkWines', 403, { token: 'read', body: { wines } });
+      await usedUp({ checks: ADDON_LIMITS.checksPerDay - 3 }, async () => {
+        expect((await ask('checkWines', 429, { body: { wines } })).body).toMatchObject({ code: 'addon_daily_limit', left: 3 });
+        await ask('checkWines', 200, { body: { wines: wines.slice(1) } });
+        await ask('checkWines', 429, { body: { wines: wines.slice(0, 1) } });
+      });
+    });
+
     test('check a wine by its label: sure, not sure and not known, each with what was read; refusals', async () => {
       const READ = ['read.by', 'read.vintage'];
       const { body: byId } = await ask('checkWine', 200, { body: { wineDefinition: ardoise } });

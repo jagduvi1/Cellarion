@@ -6909,8 +6909,8 @@
         "hint": "Deine vorhandenen Flaschen kann es damit nicht sehen, verschieben, ändern oder entfernen."
       },
       "wine_match": {
-        "label": "Zu jeweils einem Wein abfragen, wie viele Flaschen du davon hast, wie er bewertet ist, wie gut er zu deinem Geschmack passt und ob er auf deiner Wunschliste steht",
-        "hint": "Eine Liste deiner Weine bekommt es damit nicht. Geteilte Keller, die du ändern darfst, zählen mit, eine Bewertung kann also von jemand anderem sein."
+        "label": "Zu Weinen, einem einzelnen oder einer ganzen Liste, abfragen, wie viele Flaschen du davon hast, wie sie bewertet sind, wie gut sie zu deinem Geschmack passen und ob sie auf deiner Wunschliste stehen",
+        "hint": "Es muss die Weine selbst nennen und bekommt keine Liste deiner Weine. Geteilte Keller, die du ändern darfst, zählen mit, eine Bewertung kann also von jemand anderem sein."
       },
       "wine_tell": {
         "label": "Cellarion auf einen Wein hinweisen, den es noch nicht kennt, mit einem Foto des Etiketts, wenn du eines hinzufügst",

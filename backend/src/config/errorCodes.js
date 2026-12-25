@@ -114,6 +114,7 @@ const ERROR_CODES = {
   cellar_not_found: 'Cellar not found',
   // Wines
   wine_not_found: 'Wine not found',
+  wine_list_size: 'Send a list of 1 to {{max}} wines.',
   // Wine lists (/api/wine-lists; middleware/wineListAccess.js)
   wine_list_not_found: 'Wine list not found',
   wine_list_read_only: 'Only the owner and the editors of a cellar can change its wine lists.',

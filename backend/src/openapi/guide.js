@@ -45,7 +45,7 @@ ${early ? 'Add-ons are in early access: to register one, turn on *Settings → E
 | Right | Opens |
 |---|---|
 | \`identity\` | \`GET /api/add-ons/me\`: who the member is, and which rights you have now |
-| \`wine_match\` | \`POST /api/wines/check\`: how many bottles of one wine they have, how it is rated, whether it is on their wishlist, and how close it is to their wines |
+| \`wine_match\` | \`POST /api/wines/check\`: how many bottles of a wine they have, how it is rated, whether it is on their wishlist, and how close it is to their wines. \`POST /api/wines/check-list\`: the same for a whole list |
 | \`wishlist_add\` | \`POST /api/wishlist\` |
 | \`bottles_add\` | \`GET /api/add-ons/cellars\`, then \`POST /api/bottles\` |
 | \`wine_tell\` | \`POST /api/wines/tell\`: a wine Cellarion does not know goes to its curators |
@@ -134,7 +134,15 @@ Always offer "None of these", also beside a \`wine\`: when the registry does not
 
 \`fit.percentile: 85\` means that the wine is closer to the wines this member chooses than 85 of 100 wines are. It is not a rating and does not predict one, so do not show it as stars or points. When it is null, \`fit.missing\` says why: a wine the registry does not have needs a type (\`type_needed\`). \`owned\` and \`rated\` have a line for each vintage. Show them that way, because a rating of the 2015 says little about the 2020. All three count the cellars the member owns or may edit, so a rating can be from the person they share a cellar with.
 
-\`wished.onWishlist\` is for "This one is on your wishlist". \`wished.vintages\` has the years they wish for, and is empty when no single year is known. Show the years when there are any. When the year of the bottle is not among them, do not call it the wrong one: another wish can be for any year, and the answer does not show that. A check tells of the wishlist for the one wine you ask about. No call shows you the wishlist itself.
+\`wished.onWishlist\` is for "This one is on your wishlist". \`wished.vintages\` has the years they wish for, and is empty when no single year is known. Show the years when there are any. When the year of the bottle is not among them, do not call it the wrong one: another wish can be for any year, and the answer does not show that. A check tells of the wishlist for the wine you ask about. No call shows you the wishlist itself.
+
+**It has a whole wine list,** such as the one of a restaurant: ask about up to ${ADDON_LIMITS.winesPerList} wines at once with \`POST /api/wines/check-list\`. Reading the menu and finding the wines on it is your app's work. Cellarion adds what only it knows: what this member has of each wine, how it is rated, and how close it is to their wines. So describe each wine you found with \`newWine\`, its type too. A list takes no text of the menu.
+
+\`\`\`json
+{"wines": [{"newWine": {"name": "Grand Vin", "producer": "Château Exemple", "country": "France", "type": "red"}}, {"newWine": {"name": "Exemple Blanc", "producer": "Château Exemple", "country": "France", "type": "white"}}]}
+\`\`\`
+
+\`results\` has an answer for each wine, in the same order. Show the member what the menu says, and beside it the wine Cellarion took it for: on a menu, two wines of one house are easily mixed up.
 
 \`POST /api/bottles\` and \`POST /api/wishlist\` work as in *Adding bottles*, with \`candidates\` and an \`Idempotency-Key\`. For an add-on, these things are different:
 
@@ -156,7 +164,7 @@ A member who looked up a wine that is not in the registry can ask for it with on
 
 ### Limits and money
 
-- For each member, your add-on can make ${ADDON_LIMITS.checksPerDay} wine checks and ${ADDON_LIMITS.addsPerDay} adds a day, and ${ADDON_LIMITS.newWinesPerDay} of the adds can create a new wine. A wine that is told counts as an add. An add that answers \`candidates\` counts too, and so does the second check after a member has chosen a wine. Past a limit you get \`429\`, and \`Retry-After\` is the time to the next day (UTC).
+- For each member, your add-on can check ${ADDON_LIMITS.checksPerDay} wines (each wine of a list counts) and make ${ADDON_LIMITS.addsPerDay} adds a day, and ${ADDON_LIMITS.newWinesPerDay} of the adds can create a new wine. A wine that is told counts as an add. An add that answers \`candidates\` counts too, and so does the second check after a member has chosen a wine. Past a limit you get \`429\`, and \`Retry-After\` is the time to the next day (UTC).
 - The *Rate limits* above count for each member your add-on calls for, not for its address. All its members together can make ${ADDON_LIMITS.requestsPerWindow} requests in 15 minutes; past that a call answers \`429\` with \`code: addon_busy\` and \`Retry-After\`.
 - Your add-on can have ${ADDON_LIMITS.membersUnchecked} members until Cellarion has checked it (see *Be seen by everybody*). A member counts for ${ADDON_LIMITS.memberIdleDays} days after their keys were last issued or refreshed, also when the connection has ended. So refreshing for someone who has stopped using your add-on keeps their place taken.
 - One member can have ${ADDON_LIMITS.keysPerConnection} connections to it, such as a phone and a tablet. One more ends the oldest.
@@ -557,6 +565,10 @@ with urllib.request.urlopen(req, timeout=90) as res:
     checkWine: [
       curl(`curl -X POST -H "Content-Type: application/json" \\\n  -d '{"newWine": {"name": "Château Exemple", "producer": "Château Exemple", "country": "France", "type": "red"}}' \\\n  ${A(base)}/api/wines/check"`),
       python(`${PY_PLAIN(base, '/api/wines/check', { method: 'POST', body: '{"newWine": {"name": "Château Exemple", "producer": "Château Exemple", "country": "France", "type": "red"}}' })}\nowned, fit = answer["owned"] or {}, answer["fit"] or {}\nif answer["wine"]:\n    print("Bottles:", owned.get("bottles"))\nelif answer["candidates"]:\n    pass  # several come close: let the member choose\nelse:\n    print("Not in Cellarion yet")\nif fit.get("percentile") is not None:\n    print("Closer to your wines than", fit["percentile"], "of 100 wines")`),
+    ],
+    checkWines: [
+      curl(`curl -X POST -H "Content-Type: application/json" \\\n  -d '{"wines": [{"newWine": {"name": "Grand Vin", "producer": "Château Exemple", "country": "France", "type": "red"}}, {"newWine": {"name": "Exemple Blanc", "producer": "Château Exemple", "country": "France", "type": "white"}}]}' \\\n  ${A(base)}/api/wines/check-list"`),
+      python(`# What your app found on the menu.\nfound = [\n    {"name": "Grand Vin", "producer": "Château Exemple", "country": "France", "type": "red"},\n    {"name": "Exemple Blanc", "producer": "Château Exemple", "country": "France", "type": "white"},\n]\n${PY_PLAIN(base, '/api/wines/check-list', { method: 'POST', body: '{"wines": [{"newWine": wine} for wine in found]}' })}\nfor asked, known in zip(found, answer["results"]):\n    owned = known.get("owned") or {}  # null when the wine is not known, and an error has none\n    print(asked["name"], "- bottles at home:", owned.get("bottles", "not known"))`),
     ],
     tellAboutWine: [
       curl(`curl -X POST -H "Content-Type: application/json" \\\n  -H "Idempotency-Key: $(uuidgen)" \\\n  -d '{"newWine": {"name": "Château Exemple", "producer": "Château Exemple", "country": "France", "type": "red"}}' \\\n  ${A(base)}/api/wines/tell"`),

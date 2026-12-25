@@ -34,8 +34,8 @@ export function addOnRightText(t, right) {
       };
     case 'wine_match':
       return {
-        label: t('addOns.rights.wine_match.label', 'Ask about one wine at a time: how many bottles of it you have, how it is rated, how well it fits your taste, and whether it is on your wishlist'),
-        hint: t('addOns.rights.wine_match.hint', 'This does not give it a list of your wines. Shared cellars you may change count too, so a rating can be somebody else’s.'),
+        label: t('addOns.rights.wine_match.label', 'Ask about wines, one or a whole list: how many bottles you have of each, how they are rated, how well they fit your taste, and whether they are on your wishlist'),
+        hint: t('addOns.rights.wine_match.hint', 'It has to name the wines itself, and gets no list of yours. Shared cellars you may change count too, so a rating can be somebody else’s.'),
       };
     case 'wine_tell':
       return {

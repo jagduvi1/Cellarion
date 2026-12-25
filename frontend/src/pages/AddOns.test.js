@@ -119,7 +119,7 @@ test('the page of one: the builder\'s words as text, where it leads, and what it
   expect(screen.getByRole('link', { name: 'Get it on Google Play' })).toHaveAttribute('href', PAGE.getUrl);
   expect(screen.getByRole('link', { name: 'menu.example' })).toHaveAttribute('rel', 'noopener noreferrer');
   expect(screen.getAllByRole('img').map((img) => img.alt)).toEqual(['Picture 1 of Menu Match', 'Picture 2 of Menu Match']);
-  expect(screen.getByText(/Ask about one wine at a time/)).toBeInTheDocument();
+  expect(screen.getByText(/Ask about wines, one or a whole list/)).toBeInTheDocument();
   expect(screen.getByText('A list of your wines')).toBeInTheDocument();
 });
 
