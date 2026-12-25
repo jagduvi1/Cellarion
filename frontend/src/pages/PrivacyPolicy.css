@@ -55,10 +55,15 @@
   color: var(--color-primary, #722f37);
 }
 
+/* On a phone the table is wider than the screen: it slides, not the page. */
+.privacy-table-frame {
+  overflow-x: auto;
+  margin: 1rem 0 1.5rem;
+}
+
 .privacy-table {
   width: 100%;
   border-collapse: collapse;
-  margin: 1rem 0 1.5rem;
   font: var(--text-meta);
 }
 
