@@ -17,6 +17,7 @@ const { findEditableCellar } = require('./addOnMember');
 const { takeOne } = require('./addOnUsage');
 const { pick } = require('./apiNewWines');
 const { consumeBottle } = require('./bottleOps');
+const { placeOf } = require('./rackOps');
 
 const TOLD = Object.freeze(['_id', 'cellar', 'wineDefinition', 'vintage', 'status', 'consumedAt']);
 
@@ -29,7 +30,7 @@ async function drinkBottle(req, bottleId, { rating, ratingScale, note, drunkAt }
 
   const { refusal } = await takeOne(req, 'drinks');
   if (refusal) return refusal;
-  const result = await consumeBottle(bottle, { reason: 'drank', note, rating, ratingScale, consumedAt: drunkAt }, req);
+  const result = await consumeBottle(bottle, { reason: 'drank', note, rating, ratingScale, consumedAt: drunkAt, from: await placeOf(bottle) }, req);
   if (result.error) return { status: result.error.status, body: { error: result.error.message } };
   return { status: 200, body: { bottle: pick(result.bottle, TOLD) } };
 }

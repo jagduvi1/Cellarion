@@ -19,9 +19,11 @@ const { rememberKey, trafficKey, totalPerAddOn } = require('./addOnTraffic');
 const ADDRESS = '203.0.113.7';
 const asking = (credential, originalUrl = '/api/add-ons/me') => ({ ip: ADDRESS, originalUrl, headers: credential ? { authorization: `Bearer ${credential}` } : {} });
 /** A key of an add-on for a member, found good. */
-const good = (member, clientId = 'addon_1', expiresAt = new Date(Date.now() + 3600000)) => {
+const ON_A_SERVER = { tokenEndpointAuthMethod: 'client_secret_basic' };
+const ON_A_PHONE = { tokenEndpointAuthMethod: 'none' };
+const good = (member, clientId = 'addon_1', expiresAt = new Date(Date.now() + 3600000), client = ON_A_SERVER) => {
   const raw = ApiToken.generateToken();
-  rememberKey({ tokenHash: ApiToken.hashToken(raw), oauthClientId: clientId, user: member, expiresAt });
+  rememberKey({ tokenHash: ApiToken.hashToken(raw), oauthClientId: clientId, user: member, expiresAt }, client);
   return raw;
 };
 
@@ -63,15 +65,18 @@ test('a good key is worth its own allowance only where an add-on has something t
 test('what is remembered has a bound: the key heard of longest ago goes first', () => {
   const [oldest, used] = [good('first'), good('second')];
   for (let i = 0; i < 19999; i += 1) {
-    if (i === 100) rememberKey({ tokenHash: ApiToken.hashToken(used), oauthClientId: 'addon_1', user: 'second', expiresAt: new Date(Date.now() + 3600000) });
-    rememberKey({ tokenHash: `hash-${i}`, oauthClientId: 'addon_1', user: 'many', expiresAt: new Date(Date.now() + 3600000) });
+    if (i === 100) rememberKey({ tokenHash: ApiToken.hashToken(used), oauthClientId: 'addon_1', user: 'second', expiresAt: new Date(Date.now() + 3600000) }, ON_A_SERVER);
+    rememberKey({ tokenHash: `hash-${i}`, oauthClientId: 'addon_1', user: 'many', expiresAt: new Date(Date.now() + 3600000) }, ON_A_SERVER);
   }
   expect(trafficKey(asking(oldest))).toBe(ADDRESS);
   expect(trafficKey(asking(used))).toBe('addon:addon_1:second');
 });
 
 test('all members of an add-on together are held to its total; another add-on, our own app and everybody else are not', async () => {
-  expect(totalPerAddOn.max).toBe(ADDON_LIMITS.requestsPerWindow);
+  // On its members' phones it has more: nobody but they can use it up.
+  const LATER = new Date(Date.now() + 3600000);
+  expect([ON_A_SERVER, ON_A_PHONE].map((client) => totalPerAddOn.max(asking(good('dave', 'addon_x', LATER, client)))))
+    .toEqual([ADDON_LIMITS.requestsPerWindow, ADDON_LIMITS.requestsPerWindowOnDevices]);
   const app = express();
   app.use(rateLimit({ ...totalPerAddOn, max: 3 }), (req, res) => res.sendStatus(200));
   const server = http.createServer(app).listen(0);

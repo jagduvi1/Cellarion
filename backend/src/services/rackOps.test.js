@@ -187,7 +187,7 @@ describe('placeBottleInRack', () => {
       expect.objectContaining({ lean: true })
     );
     // The row names the bottle and the one it pushed out, not only the slot.
-    expect(logAudit).toHaveBeenCalledWith(REQ, 'rack.slot_assign', expect.anything(), { position: 5, bottleId: 'b1', displaced: 'bOccupant' });
+    expect(logAudit).toHaveBeenCalledWith(REQ, 'rack.slot_assign', expect.anything(), { position: 5, bottleId: 'b1', displaced: 'bOccupant', previousPosition: 3 });
   });
 
   test('VersionError on save → conflict (optimistic concurrency)', async () => {

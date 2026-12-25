@@ -14,7 +14,7 @@ const { API_AUDIENCE } = require('../config/addOnRights');
 const { errorBody } = require('../config/errorCodes');
 const { RESERVED_SLUGS } = require('../config/builtInAddOn');
 const { factsOf, checkView, versionOf } = require('./addOnChecked');
-const { deleteUnused } = require('./addOnPictures');
+const { deleteUnused, moveAway } = require('./addOnPictures');
 const { logAudit, logger } = require('./audit');
 const { createNotifications } = require('./notifications');
 const { tForUsers } = require('./recipientLanguage');
@@ -167,6 +167,7 @@ async function takeMarkBack({ req }, clientId, { reason: raw } = {}) {
   ).lean();
   if (!saved) return refusal(409, errorBody('addon_not_checked'));
   await deleteUnused(addOn, saved);
+  await moveAway(addOn._id);
   logAudit(req, 'addon.mark_taken_back', { type: 'addOn', id: addOn._id }, { clientId, name: addOn.name, reason });
   tellBuilder(addOn, 'markTakenBack', { reason });
   return { check: checkView(saved, client) };

@@ -203,6 +203,9 @@ describeWithMongo('signing in with Cellarion (real MongoDB)', () => {
       jest.spyOn(Date, 'now').mockImplementation(() => now + 2 * SIGNS_FOR_MS + 1000);
       const { kid } = jwt.decode(await issueIdToken(member._id, client), { complete: true }).header;
       expect(rows.map((row) => row.kid)).not.toContain(kid);
+      // And whoever knows the old secret can sign nothing that anybody would believe.
+      jest.restoreAllMocks();
+      expect((await call('GET', '/api/mcp/oauth/keys')).body.keys.map((key) => key.kid)).toEqual([kid]);
     } finally {
       process.env.JWT_SECRET = secret;
     }

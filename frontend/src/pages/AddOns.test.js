@@ -127,7 +127,7 @@ test('the page of one: the builder\'s words as text, where it leads, and what it
   expect(await screen.findByRole('heading', { level: 1, name: 'Menu Match' })).toBeInTheDocument();
   expect(screen.getByText('<b>Second</b> paragraph.')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Get it on Google Play' })).toHaveAttribute('href', PAGE.getUrl);
-  expect(screen.getByRole('link', { name: 'menu.example' })).toHaveAttribute('rel', 'noopener noreferrer');
+  expect(screen.getByRole('link', { name: 'menu.example' })).toHaveAttribute('rel', 'noopener noreferrer nofollow ugc');
   expect(screen.getAllByRole('img').map((img) => img.alt)).toEqual(['Picture 1 of Menu Match', 'Picture 2 of Menu Match']);
   expect(screen.getByText(/Ask about wines, one or a whole list/)).toBeInTheDocument();
   expect(screen.getByText('A list of your wines')).toBeInTheDocument();

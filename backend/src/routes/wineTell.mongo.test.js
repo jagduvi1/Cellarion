@@ -227,7 +227,7 @@ describeWithMongo('telling Cellarion about a wine (real MongoDB)', () => {
     expect(first.slice(0, 3)).toEqual([TOLD('Clos des Deux'), TOLD('Clos des Deux'), [200, expect.objectContaining({ wine: expect.objectContaining({ name: 'Clos des Deux', url: null }) })]]);
     // The label finds it too: it is theirs, and nobody but them is told so.
     expect(first[3][1].wine.name).toBe('Clos des Deux');
-    expect(first.slice(4, 7)).toEqual([[{ name: 'Clos des Deux', producer: 'Domaine Nouveau', toldAt: 'a time' }], [expect.objectContaining({ name: 'Clos des Deux' })], ['label-scan']]);
+    expect(first.slice(4, 7)).toEqual([[{ name: 'Clos des Deux', producer: 'Domaine Nouveau', toldAt: 'a time', addOn: world.addOn.clientId }], [expect.objectContaining({ name: 'Clos des Deux' })], ['label-scan']]);
 
     // Another member can neither find it nor see that it was asked for.
     expect((await check(bob, { newWine: wine })).body).toMatchObject({ wine: null, candidates: [] });
@@ -673,7 +673,7 @@ describeWithMongo('telling Cellarion about a wine (real MongoDB)', () => {
       expect(tips.map((tip) => [String(tip.user), String(tip.wineDefinition)]).sort()).toEqual([dave, carol].map((who) => [String(who._id), String(daves._id)]).sort());
       expect(await listed()).toEqual([['Clos Un', 2, 0]]);
       const { toldWines } = (await call('GET', '/api/users/me/export', { key: carol.session })).body;
-      expect(toldWines).toEqual([{ name: null, producer: null, toldAt: expect.any(String) }]);
+      expect(toldWines).toEqual([{ name: null, producer: null, toldAt: expect.any(String), addOn: world.addOn.clientId }]);
     });
   });
 
@@ -694,6 +694,14 @@ describeWithMongo('telling Cellarion about a wine (real MongoDB)', () => {
       const both = await Promise.all([dave, carol].map((who) => tell(who, NEW('Clos Simultané'))));
       expect(both.map(answer)).toEqual([TOLD('Clos Simultané'), TOLD('Clos Simultané')]);
       expect(await listed()).toEqual([['Clos Simultané', 2, 0]]);
+    });
+
+    test('one member, more wines than may still wait: only as many as there is room for', async () => {
+      await tell(dave, NEW('Clos Premier'));
+      const [{ words }] = await tipsOf(dave);
+      await models.WineTip.insertMany(Array.from({ length: ADDON_LIMITS.toldWaiting - 3 }, () => ({ user: dave._id, wineDefinition: new mongoose.Types.ObjectId(), toldAt: new Date(), words })));
+      const all = await Promise.all(['Un', 'Deux', 'Trois', 'Quatre', 'Cinq'].map((nth) => tell(dave, NEW(`Clos ${nth} Ensemble`))));
+      expect(all.map(({ status }) => status).sort()).toEqual([201, 201, 429, 429, 429]);
     });
 
     test('one member, several times: one row and one tip', async () => {

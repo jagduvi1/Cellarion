@@ -81,7 +81,7 @@ function setConsumedAddOn(bottle, clientId) {
  * re-index, audit (which also emits the stats_changed SSE nudge), and fire the
  * restock-gap check. Mirrors POST /api/bottles/:id/consume exactly.
  */
-async function consumeBottle(bottle, { reason = 'drank', note, rating, ratingScale, consumedAt, skipRestockCheck = false } = {}, req) {
+async function consumeBottle(bottle, { reason = 'drank', note, rating, ratingScale, consumedAt, skipRestockCheck = false, from = null } = {}, req) {
   if (bottle.status === ORDERED_STATUS) return { error: { ...NOT_ARRIVED_ERROR } };
   if (!CONSUMED_STATUSES.includes(reason)) {
     return { error: { status: 400, message: 'Invalid reason' } };
@@ -128,7 +128,7 @@ async function consumeBottle(bottle, { reason = 'drank', note, rating, ratingSca
 
   logAudit(req, 'bottle.consume',
     { type: 'bottle', id: bottle._id, cellarId: bottle.cellar },
-    { reason }
+    { reason, ...from } // `from`: where it lay (rackOps placeOf), when an add-on took it from there
   );
 
   // Fire-and-forget restock-gap check. Skipped for demo accounts: on an

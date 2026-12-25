@@ -84,9 +84,13 @@ async function signingKey() {
   return current;
 }
 
-/** The public keys, as a library reads them (RFC 7517). REST: GET /api/mcp/oauth/keys. Returns { keys }. */
+/**
+ * The public keys, as a library reads them (RFC 7517). REST: GET /api/mcp/oauth/keys. Returns
+ * { keys }. Only those the server can still sign with: JWT_SECRET is changed because somebody
+ * may know the old one, and then a key sealed with that is worth nothing any more.
+ */
 async function publicKeys() {
-  const rows = await OAuthSigningKey.find({ expiresAt: { $gt: new Date() } }).sort({ createdAt: -1 }).select('kid publicKey').lean();
+  const rows = (await OAuthSigningKey.find({ expiresAt: { $gt: new Date() } }).sort({ createdAt: -1 }).lean()).filter((row) => open(row.privateKey));
   return { keys: rows.map(({ kid, publicKey: { kty, n, e } }) => ({ kty, use: 'sig', alg: ALGORITHM, kid, n, e })) };
 }
 

@@ -142,7 +142,7 @@ const { sub, preferred_username: name } = tokens.claims();
 - **Keep your own settings and data under \`sub\` or \`id\`,** never under the user name. It stays the same for this member, and is another one in every other add-on.
 - **The member presses *Allow* at each sign-in.** How long they stay signed in with you is yours to decide.
 - **There is no email address.** Ask the member for it if you need one.
-- **When your app sends the access token to a server of yours,** that server asks \`/api/add-ons/me\` itself and trusts only that answer.
+- **When your app sends the access token to a server of yours,** that server asks \`/api/add-ons/me\` itself, trusts only that answer, and looks whether its \`clientId\` is yours: a key that a member gave to another add-on is answered too.
 - **A library that knows OAuth 2 only** needs three addresses: \`${base}/api/mcp/oauth/authorize\`, \`${base}/api/mcp/oauth/token\` and, as its user info address, \`${base}/api/add-ons/me\`.
 - **\`prompt=none\` answers \`interaction_required\`,** because the member always presses *Allow*.
 - **When a member deletes their Cellarion account,** they cannot sign in any more.
@@ -229,7 +229,7 @@ A member who looked up a wine that is not in the registry can ask for it with on
 ### Limits and money
 
 - For each member, your add-on can check ${ADDON_LIMITS.checksPerDay} wines (each wine of a list counts) and make ${ADDON_LIMITS.addsPerDay} adds a day, and ${ADDON_LIMITS.newWinesPerDay} of the adds can create a new wine. A wine that is told counts as an add. An add that answers \`candidates\` counts too, and so does the second check after a member has chosen a wine. It can mark ${ADDON_LIMITS.drinksPerDay} bottles as drunk, and make ${ADDON_LIMITS.changesPerDay} changes and moves. Past a limit you get \`429\`, and \`Retry-After\` is the time to the next day (UTC).
-- The *Rate limits* above count for each member your add-on calls for, not for its address. All its members together can make ${ADDON_LIMITS.requestsPerWindow} requests in 15 minutes; past that a call answers \`429\` with \`code: addon_busy\` and \`Retry-After\`.
+- The *Rate limits* above count for each member your add-on calls for, not for its address. All its members together can make ${ADDON_LIMITS.requestsPerWindow} requests in 15 minutes, or ${ADDON_LIMITS.requestsPerWindowOnDevices} for an add-on without a secret; past that a call answers \`429\` with \`code: addon_busy\` and \`Retry-After\`.
 - Your add-on can have ${ADDON_LIMITS.membersUnchecked} members until Cellarion has checked it (see *Be seen by everybody*). A member counts for ${ADDON_LIMITS.memberIdleDays} days after their keys were last issued or refreshed, also when the connection has ended. So refreshing for someone who has stopped using your add-on keeps their place taken. After those days somebody else can take it, and then the next refresh answers \`invalid_grant\`.
 - One member can have ${ADDON_LIMITS.keysPerConnection} connections to it, such as a phone and a tablet. One more ends the oldest.
 - Cellarion can stop an add-on that breaks the rules or is not safe. Its calls then answer \`403\` with \`code: addon_stopped\`, and you read the reason in *Add-ons → Build your own*. Keep the keys: when the add-on is started again, they work again.

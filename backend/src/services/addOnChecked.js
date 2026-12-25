@@ -21,13 +21,14 @@ const factsOf = (addOn, client) => ({
   redirectUris: client?.redirectUris || [],
 });
 
+const READ_BY_AN_ADMIN = Object.freeze(['name', 'purpose', 'operator', 'website', 'privacyUrl', 'contactEmail', 'cost', 'page']);
 /**
  * What an admin has read, in one word: another one as soon as anything of the add-on is
- * another. An edit writes the two rows one after the other, so the date of the first says
- * nothing of the second.
+ * another. Made from the words themselves and both rows, because an edit writes them one
+ * after the other and two edits can have one date.
  */
 const versionOf = (addOn, client) => crypto.createHash('sha256')
-  .update(JSON.stringify([addOn.updatedAt, client?.scopes, client?.redirectUris])).digest('hex').slice(0, 32);
+  .update(JSON.stringify([addOn.updatedAt, READ_BY_AN_ADMIN.map((field) => addOn[field]), client?.scopes, client?.redirectUris])).digest('hex').slice(0, 32);
 
 /** Whether the add-on is still what Cellarion checked. */
 function isChecked(addOn, client) {

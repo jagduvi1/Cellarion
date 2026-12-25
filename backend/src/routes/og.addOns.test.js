@@ -30,6 +30,8 @@ beforeEach(() => {
 test('the list names each add-on and leads to its page', async () => {
   const { status, html, headers } = await pages.get('/add-ons');
   expect([status, headers.get('cache-control'), canonical(html)]).toEqual([200, 'public, max-age=3600', `${SITE}/add-ons`]);
+  // A browser gets another page at the same address.
+  expect(headers.get('vary')).toMatch(/User-Agent/i);
   expect(hreflangs(html)).toEqual(expectedHreflangs(`${SITE}/add-ons`));
   expect(html).toContain(`<a href="${SITE}/add-ons/menu-match"><strong>Menu Match</strong></a> by Example Studio`);
   expect(graphByType(html).CollectionPage.mainEntity.itemListElement.map((item) => item.url)).toEqual([`${SITE}/add-ons/menu-match`, `${SITE}/add-ons/deja-bu`]);

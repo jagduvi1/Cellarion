@@ -103,6 +103,8 @@ const ADDON_LIMITS = Object.freeze({
   // (services/addOnTraffic). For one member it has the allowance of any other caller
   // (config/rateLimits api and write).
   requestsPerWindow: 6000,
+  // One that runs on its members' own phones and computers:
+  requestsPerWindowOnDevices: 60000,
   // What one add-on can do for one member in a UTC day (services/addOnUsage).
   // Wines asked about, each of a list counts. Three long wine lists of a restaurant:
   checksPerDay: 500,

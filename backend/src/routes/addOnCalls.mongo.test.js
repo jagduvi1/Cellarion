@@ -226,10 +226,10 @@ describeWithMongo('what an add-on can do with its key (real MongoDB)', () => {
 
     test('says who the member is, by an id that is not the account\'s, and what the member allowed', async () => {
       const res = await me(plannerKey);
-      expect(res.body).toStrictEqual({ id: expect.stringMatching(/^[0-9a-f]{32}$/), sub: res.body.id, username: 'alice', language: 'en', currency: 'USD', ratingScale: '5', rights: RIGHTS });
+      expect(res.body).toStrictEqual({ id: expect.stringMatching(/^[0-9a-f]{32}$/), sub: res.body.id, clientId: planner.clientId, username: 'alice', language: 'en', currency: 'USD', ratingScale: '5', rights: RIGHTS });
       const { memberIdSalt } = await models.OAuthClient.collection.findOne({ clientId: planner.clientId });
       expect(memberIdSalt).toMatch(/^[0-9a-f]{64}$/);
-      for (const hidden of [String(alice()), 'alice@contract.test', memberIdSalt, planner.clientId]) expect(res.text).not.toContain(hidden);
+      for (const hidden of [String(alice()), 'alice@contract.test', memberIdSalt]) expect(res.text).not.toContain(hidden);
 
       const some = await me(await connect('alice', small, ['identity', 'wine_match']));
       expect(some.body.rights).toEqual(['identity', 'wine_match']);

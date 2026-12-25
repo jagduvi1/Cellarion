@@ -335,11 +335,11 @@ function classifyRequest(scopes, method, path, now = Date.now()) {
 async function addOnStanding(token, open) {
   if (!open) return { scopes: [] };
   const client = await OAuthClient.findOne({ clientId: token.oauthClientId, audience: API_AUDIENCE })
-    .select('scopes stopped').lean();
+    .select('scopes stopped tokenEndpointAuthMethod').lean();
   if (!client) return null;
   if (client.stopped) return { scopes: [], refusal: errorBody('addon_stopped') };
   const onTheRow = [ADDON_BASE_SCOPE, ...(client.scopes || [])];
-  return { scopes: token.scopes.filter((s) => ADDON_SCOPES.includes(s) && onTheRow.includes(s)) };
+  return { scopes: token.scopes.filter((s) => ADDON_SCOPES.includes(s) && onTheRow.includes(s)), client };
 }
 
 /**
@@ -398,7 +398,7 @@ async function authenticateApiToken(req, res, next, rawToken) {
     const standing = isAddOn ? await addOnStanding(token, open) : { scopes: token.scopes };
     // The key of an add-on that is gone is answered like a revoked one.
     if (!standing) return res.status(401).json({ error: 'Invalid token' });
-    if (isAddOn) rememberKey(token);
+    if (standing.client) rememberKey(token, standing.client);
     const { scopes } = standing;
     const verdict = classifyRequest(scopes, req.method, path);
     if (verdict === 'denied') {
@@ -440,7 +440,10 @@ async function authenticateApiToken(req, res, next, rawToken) {
     const now = new Date();
     const hourUp = !token.lastUsedAt || now.getTime() - token.lastUsedAt.getTime() > LAST_USED_THROTTLE_MS;
     const newDay = !token.lastUsedAt || utcDay(token.lastUsedAt) !== utcDay(now);
-    if (hourUp || newDay) {
+    // The first use of a renewed key is written whatever the hour says: from then on the
+    // refresh token before it is a stolen one (neverArrived in routes/mcpOAuth).
+    const hasArrived = isAddOn && token.refreshRotatedAt && !(token.lastUsedAt > token.refreshRotatedAt);
+    if (hourUp || newDay || hasArrived) {
       ApiToken.updateOne({ _id: token._id }, { $set: { lastUsedAt: now } }).catch(() => {});
       // Audit the token id, never the token itself — once a day (see utcDay).
       // The same day counts as account activity: an integration at work is the

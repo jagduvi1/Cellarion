@@ -305,11 +305,22 @@ test('what a field may hold is kept: at the limits, trimmed, and the return addr
   });
 });
 
-// On one computer at home the add-on can be the service next to this one.
-test('an address on another port, or whose host only ends like this server\'s, is not this server', async () => {
-  const redirectUris = ['https://cellar.example:8443/callback', 'https://my-cellar.example/callback'];
-  const { addOn } = await register({ website: 'https://cellar.example:8443/', privacyUrl: 'https://my-cellar.example/', redirectUris });
-  expect(addOn).toMatchObject({ website: 'https://cellar.example:8443/', privacyUrl: 'https://my-cellar.example/', redirectUris });
+test('an address whose host only ends like this server\'s is not this server', async () => {
+  const redirectUris = ['https://my-cellar.example/callback'];
+  const { addOn } = await register({ website: 'https://my-cellar.example/', redirectUris });
+  expect(addOn).toMatchObject({ website: 'https://my-cellar.example/', redirectUris });
+});
+
+test('another port of this server is this server, unless it has a port of its own: then the add-on can be the service next to it', async () => {
+  const beside = { website: 'https://cellar.example:8443/', redirectUris: ['https://cellar.example:8443/callback'] };
+  expect(await register(beside)).toEqual(HTTPS_REQUIRED);
+  process.env.FRONTEND_URL = 'https://cellar.example:5443';
+  try {
+    expect((await register(beside)).addOn).toMatchObject(beside);
+    expect(await register({ website: 'https://cellar.example:5443/' })).toEqual(HTTPS_REQUIRED);
+  } finally {
+    process.env.FRONTEND_URL = 'https://cellar.example';
+  }
 });
 
 test.each([

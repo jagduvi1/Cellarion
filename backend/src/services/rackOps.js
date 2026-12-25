@@ -122,10 +122,8 @@ async function createGridRack(cellarDoc, { name, type = 'grid', rows = 4, cols =
  */
 async function placeBottleInRack(rack, position, bottleId, req) {
   const pos = parseSlotPosition(position);
-  if (pos === null) return { error: { status: 400, message: 'Invalid position' } };
-  const maxPos = getMaxPosition(rack);
-  if (pos < 1 || pos > maxPos) return { error: { status: 400, message: `Position must be 1–${maxPos}` } };
-  if ((rack.disabledPositions || []).includes(pos)) return { error: { status: 400, message: 'This slot is disabled' } };
+  const problem = placeProblem(rack, pos);
+  if (problem) return { error: problem };
 
   const bottle = await Bottle.findOne({ _id: bottleId, cellar: rack.cellar }).select('_id status');
   if (!bottle) return { error: { status: 404, message: 'Bottle not found in this cellar' } };
@@ -217,8 +215,27 @@ async function placeBottleInRack(rack, position, bottleId, req) {
     return { error: { status: 409, message: 'This bottle was moved or taken out of the cellar meanwhile — refresh and retry.', code: 'conflict' } };
   }
 
-  logAudit(req, 'rack.slot_assign', { type: 'rack', id: rack._id, cellarId: rack.cellar }, { position: pos, bottleId: id, ...(displaced ? { displaced } : {}) });
+  logAudit(req, 'rack.slot_assign', { type: 'rack', id: rack._id, cellarId: rack.cellar }, {
+    position: pos, bottleId: id, ...(displaced ? { displaced } : {}),
+    // Where it lay, so that it can be put back.
+    ...(previousPosition ? { previousPosition } : {}), ...(cameFrom ? { fromRack: String(cameFrom.rackId), previousPosition: cameFrom.slot.position } : {}),
+  });
   return { rack, displaced, previousPosition, position: pos };
+}
+
+/** Why nothing can lie at this position of the rack, as an error of this file, or null. `pos` is a number, as parseSlotPosition gives it. */
+function placeProblem(rack, pos) {
+  if (pos === null) return { status: 400, message: 'Invalid position' };
+  const maxPos = getMaxPosition(rack);
+  if (pos < 1 || pos > maxPos) return { status: 400, message: `Position must be 1–${maxPos}` };
+  return (rack.disabledPositions || []).includes(pos) ? { status: 400, message: 'This slot is disabled' } : null;
+}
+
+/** Where a bottle lies, for the log of an add-on that takes it away from there: { fromRack, previousPosition }, or null when it lies in no rack. */
+async function placeOf(bottle) {
+  const rack = await Rack.findOne({ 'slots.bottle': bottle._id, deletedAt: null }).select('slots').lean();
+  const slot = rack?.slots.find((s) => String(s.bottle) === String(bottle._id));
+  return slot ? { fromRack: String(rack._id), previousPosition: slot.position } : null;
 }
 
 // A bottle a rack of this cellar may hold: in the cellar, and on the shelf.
@@ -356,9 +373,10 @@ async function keepJourneyToNewOwner(bottle, newOwner) {
  * The one body behind POST /api/bottles/:id/move, POST /api/bottles/bulk-move,
  * MCP move_bottle and its undo_last; each caller has already checked
  * MOVE_MIN_ROLE on both cellars, and the owner-change rule is checked here.
+ * `from` (placeOf) is written in the log of the source cellar when it is given.
  * Returns { error: { status, message, code? } } | { bottle, from: {cellarId, cellarName} }.
  */
-async function moveBottleToCellar(bottle, sourceCellar, destCellar, req) {
+async function moveBottleToCellar(bottle, sourceCellar, destCellar, req, { from = null } = {}) {
   if (String(destCellar._id) === String(sourceCellar._id)) {
     return { error: { status: 400, message: 'Bottle is already in that cellar' } };
   }
@@ -422,8 +440,8 @@ async function moveBottleToCellar(bottle, sourceCellar, destCellar, req) {
   logAudit(req, 'bottle.move.out',
     { type: 'bottle', id: bottle._id, cellarId: sourceCellar._id },
     othersRow(sourceCellar)
-      ? { toOtherAccount: true, ...meta }
-      : { toCellarId: destCellar._id, toCellarName: destCellar.name, ...meta });
+      ? { toOtherAccount: true, ...from, ...meta }
+      : { toCellarId: destCellar._id, toCellarName: destCellar.name, ...from, ...meta });
   logAudit(req, 'bottle.move.in',
     { type: 'bottle', id: bottle._id, cellarId: destCellar._id },
     othersRow(destCellar)
@@ -682,7 +700,7 @@ async function countUnplaced(ids) {
 
 module.exports = {
   normalizeRackGroup,
-  createCellar, createGridRack, placeBottleInRack, clearRackSlot,
+  createCellar, createGridRack, placeBottleInRack, placeProblem, placeOf, clearRackSlot,
   MOVE_MIN_ROLE, findMoveDestination, moveBottleToCellar,
   ARRANGE_SLOT_POPULATE, usablePositionCount,
   buildAnnotatedEntries, validateArrangementTarget, applyArrangement, moveRackBottles,

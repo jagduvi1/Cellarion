@@ -118,7 +118,7 @@ async function filterToUserCellar(hits, maxResults, { cellarIds } = {}) {
   // Region/country/grapes are refs on the wine definition, so they must be
   // populated through it — dotted top-level populate paths ('wineDefinition.
   // region') can't cross the ref boundary and silently assign nothing.
-  const bottles = await Bottle.find(bottleFilter)
+  const bottles = await Bottle.find(bottleFilter, '+addOn +editedAddOn')
     .populate({
       path: 'wineDefinition',
       select: 'name producer type appellation region country grapes',
@@ -167,7 +167,8 @@ function formatWineList(matches, { profileMap, countMap, priceMap } = {}) {
     const key = `${wdId}:${bottle.vintage}`;
     const regionStr = w.region?.name || w.appellation || '';
     const grapeStr = (w.grapes || []).filter(g => g.name).map(g => g.name).join(', ');
-    const noteStr = bottle.notes ? `\n   Notes: "${bottle.notes}"` : '';
+    // Not the words an add-on may have written: this is a prompt.
+    const noteStr = bottle.notes && !bottle.addOn && !bottle.editedAddOn ? `\n   Notes: "${bottle.notes}"` : '';
     const scoreStr = `(relevance: ${(score * 100).toFixed(0)}%)`;
 
     // Enrichment: bottle count

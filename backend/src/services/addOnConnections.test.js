@@ -50,6 +50,7 @@ const same = (a, b) => String(a ?? null) === String(b ?? null);
 const matches = (row, filter) => Object.entries(filter).every(([key, wanted]) => {
   if (wanted?.$in) return wanted.$in.some((v) => same(v, row[key]));
   if (wanted?.$gt) return row[key] > wanted.$gt;
+  if (wanted?.$lt) return row[key] < wanted.$lt;
   if (wanted?.$ne !== undefined) return !same(wanted.$ne, row[key]);
   return same(wanted, row[key]);
 });
@@ -134,7 +135,7 @@ function anAddOn(clientId = 'addon_planner', { scopes = ['wishlist_add', 'wine_m
 function aKey(clientId, over = {}) {
   const key = {
     _id: new mongoose.Types.ObjectId(), user: ME, name: 'Cellar Planner', origin: 'oauth', audience: 'api', oauthClientId: clientId,
-    scopes: ['identity', 'wishlist_add', 'wine_match'], createdAt: new Date(), expiresAt: new Date(Date.now() + 3600e3), lastUsedAt: null, revokedAt: null, ...over,
+    scopes: ['identity', 'wishlist_add', 'wine_match'], createdAt: new Date(Date.now() - 60e3), expiresAt: new Date(Date.now() + 3600e3), lastUsedAt: null, revokedAt: null, ...over,
   };
   db.ApiToken.push(key);
   return key;
