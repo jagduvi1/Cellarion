@@ -57,6 +57,8 @@ jest.mock('../../services/crossFieldScan', () => ({
 jest.mock('../../services/appellationResolve', () => ({
   resolveCanonicalAppellation: jest.fn(async (v) => v),
 }));
+// What members told has a suite of its own on a real MongoDB (routes/wineTell.mongo.test.js); here nobody told anything.
+jest.mock('../../services/wineTips', () => ({ toldInQueue: jest.fn(async (notHeld) => ({ toldBy: new Map(), notHeld, twins: [] })), settleTips: jest.fn() }));
 jest.mock('../../services/wineProfileOps', () => ({
   resolveGrapeIdsStrict: jest.fn(),
   GRAPES_MAX: 20,
@@ -438,7 +440,7 @@ describe('wines waiting for a check', () => {
     // services/pendingWineCellarOrder.mongo.test.js.
     const pipeline = WineDefinition.aggregate.mock.calls[0][0];
     expect(pipeline[0].$match).toMatchObject({ pendingIdentity: true, uncheckedIdentity: true });
-    expect(pipeline.find((st) => st.$sort).$sort).toEqual({ deferredRank: 1, cellarRank: 1, 'checkDeferral.at': 1, createdAt: 1, _id: 1 });
+    expect(pipeline.find((st) => st.$sort).$sort).toEqual({ deferredRank: 1, wanted: -1, 'checkDeferral.at': 1, createdAt: 1, _id: 1 });
     expect(WineDefinition.find).not.toHaveBeenCalled();
     expect(body.wines[0]).toMatchObject({ unchecked: true, producer: 'Cave de Kaysersberg' });
     expect(body.uncheckedTotal).toBe(1);

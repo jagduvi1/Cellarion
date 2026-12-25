@@ -71,7 +71,7 @@ jest.setTimeout(60000);
 const VERIFIER = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
 const CHALLENGE = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
 const REDIRECT = 'https://planner.example/callback';
-const RIGHTS = ['identity', 'wishlist_add', 'bottles_add', 'wine_match'];
+const RIGHTS = ['identity', 'wishlist_add', 'bottles_add', 'wine_match', 'wine_tell'];
 const NO_SUCH_ID = '0123456789abcdef01234567';
 const NO_SUCH_ROUTE = { error: 'Route not found' };
 
@@ -792,12 +792,12 @@ describeWithMongo('what an add-on can do with its key (real MongoDB)', () => {
 
   test('a right the member left out is named; a session and a member\'s own token have no use for the calls of an add-on', async () => {
     const narrow = await connect('alice', small, ['identity']);
-    const calls = [['GET', '/api/add-ons/cellars', 'bottles_add'], ['POST', '/api/bottles', 'bottles_add'], ['POST', '/api/wishlist', 'wishlist_add'], ['POST', '/api/wines/check', 'wine_match']];
+    const calls = [['GET', '/api/add-ons/cellars', 'bottles_add'], ['POST', '/api/bottles', 'bottles_add'], ['POST', '/api/wishlist', 'wishlist_add'], ['POST', '/api/wines/check', 'wine_match'], ['POST', '/api/wines/tell', 'wine_tell']];
     for (const [method, path, right] of calls) {
       const res = await call(method, path, { key: narrow, ...(method === 'GET' ? {} : { json: {} }) });
       expect([path, ...answer(res)]).toEqual([path, 403, { error: `The member has not allowed this: ${right}`, code: 'addon_right_missing', right }]);
     }
-    for (const [method, path] of [['GET', '/api/add-ons/me'], ['GET', '/api/add-ons/cellars'], ['POST', '/api/wines/check']]) {
+    for (const [method, path] of [['GET', '/api/add-ons/me'], ['GET', '/api/add-ons/cellars'], ['POST', '/api/wines/check'], ['POST', '/api/wines/tell']]) {
       const ask = (key) => call(method, path, { key, ...(method === 'GET' ? {} : { json: { wineDefinition: red } }) });
       expect([path, (await ask(sessions.alice)).status, (await ask(sessions.alice)).body.code]).toEqual([path, 403, 'addon_key_required']);
       expect([path, (await ask(world.tokens.write.raw)).status, (await ask()).status]).toEqual([path, 403, 401]);
@@ -807,7 +807,7 @@ describeWithMongo('what an add-on can do with its key (real MongoDB)', () => {
   test('switched off, its own calls are not there and the shared ones are closed to it, for the app nothing changes', async () => {
     setAddOns('off');
     try {
-      for (const [method, path] of [['GET', '/api/add-ons/me'], ['GET', '/api/add-ons/cellars'], ['POST', '/api/wines/check']]) {
+      for (const [method, path] of [['GET', '/api/add-ons/me'], ['GET', '/api/add-ons/cellars'], ['POST', '/api/wines/check'], ['POST', '/api/wines/tell']]) {
         for (const key of [plannerKey, sessions.alice]) {
           expect([path, ...answer(await call(method, path, { key, ...(method === 'GET' ? {} : { json: { wineDefinition: red } }) }))]).toEqual([path, 404, NO_SUCH_ROUTE]);
         }

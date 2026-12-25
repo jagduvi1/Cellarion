@@ -1,8 +1,8 @@
 /**
  * Add-ons in the public API document (openapi/document.js): the operations an
- * add-on calls with its own key (routes/addOns.js, POST /api/wishlist and POST
- * /api/wines/check), its security scheme, and what an add-on has to know about
- * the operations it shares with a personal token.
+ * add-on calls with its own key (routes/addOns.js, POST /api/wishlist, POST
+ * /api/wines/check and POST /api/wines/tell), its security scheme, and what an
+ * add-on has to know about the operations it shares with a personal token.
  *
  * The document is built without any of it, and passed through withAddOns while
  * the feature is open. So a server whose add-ons are off describes none, by
@@ -10,8 +10,8 @@
  * reworded (openapi/document.test.js holds both).
  *
  * The answers themselves are services/addOnMember, services/apiBottleAdd,
- * services/apiWishlistAdd and services/wineCheck; openapi/contract.test.js
- * holds them to these schemas, key for key.
+ * services/apiWishlistAdd, services/wineCheck and services/apiWineTell;
+ * openapi/contract.test.js holds them to these schemas, key for key.
  */
 const { ADDON_BASE_SCOPE, REGISTRABLE_SCOPES, ADDON_LIMITS } = require('../config/addOnRights');
 const { LIMITS } = require('../utils/labelRanking');
@@ -23,6 +23,7 @@ const RIGHTS = Object.freeze({
   wishlist_add: 'Put a wine on the member\'s wishlist.',
   bottles_add: 'Add a bottle to a cellar the member owns or may edit, and read the names of those cellars.',
   wine_match: 'Ask about one wine at a time: how many bottles of it the member has, how it is rated, how well it fits their taste, and whether it is on their wishlist.',
+  wine_tell: 'Tell Cellarion about a wine it does not know, with a photo of the label if the member adds one.',
 });
 
 const EXPERIMENTAL = '**Experimental:** add-ons are in early access, so this operation may change without the six months\' notice (see *Experimental operations*).';
@@ -157,6 +158,36 @@ function schemasOf({ ref, OBJECT_ID, RATING_SCALE, candidate }) {
         url: { type: ['string', 'null'], format: 'uri', description: 'The wine\'s public page, to link to. Null when it has none, such as while the wine waits for a curator.' },
       },
     },
+    TellWineRequest: {
+      type: 'object',
+      required: ['newWine'],
+      description: 'A field not listed here is ignored.',
+      properties: {
+        newWine: ref('NewWine'),
+        photo: {
+          type: 'string',
+          contentEncoding: 'base64',
+          description: 'A photo of the front label: a JPEG, PNG or WebP of at most about 600 kB and 4096 x 4096 pixels, in base64 and without a `data:` prefix. 1280 pixels on the long side are enough to read a label. The whole request can be 900 kB; a larger one answers `413`. Anything that is no such photo answers `400` with `code: label_photo_invalid`, and then the wine is not told either.',
+        },
+      },
+    },
+    TellWineResponse: {
+      type: 'object',
+      required: ['told', 'wine'],
+      properties: {
+        told: { type: 'boolean', const: true, description: 'Cellarion has it, and a curator will check it. The answer is the same when the member told the wine before.' },
+        wine: {
+          type: 'object',
+          required: ['name', 'producer'],
+          properties: { name: { type: 'string' }, producer: { type: ['string', 'null'] } },
+        },
+      },
+    },
+    KnownWine: {
+      type: 'object',
+      required: ['wine'],
+      properties: { wine: ref('CheckedWine') },
+    },
     OwnedBottles: {
       type: 'object',
       required: ['bottles', 'onOrder', 'vintages'],
@@ -240,7 +271,7 @@ function schemasOf({ ref, OBJECT_ID, RATING_SCALE, candidate }) {
   };
 }
 
-/** The four operations that only an add-on's key opens. `candidates` is the example of a close wine. */
+/** The five operations that only an add-on's key opens. `candidates` is the example of a close wine. */
 function pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine }) {
   const right = (name) => [{ addOn: [name] }];
   const text = (...paragraphs) => [...(early ? [EXPERIMENTAL] : []), ...paragraphs].join('\n\n');
@@ -283,6 +314,12 @@ function pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine }) {
         withoutType: { summary: 'The same, and you did not say its type', value: { ...nothing, fit: { percentile: null, missing: 'type_needed' } } },
       },
     },
+  };
+
+  const nothingTold = ok('Nothing was sent to the curators, because there may be no need: the registry has the wine (`wine`), or wines close to it (`candidates`).', { oneOf: [ref('KnownWine'), ref('WineCandidates')] });
+  nothingTold.content['application/json'].examples = {
+    known: { summary: 'The registry has the wine', value: { wine: { ...identity, url: addedWine.url } } },
+    close: { summary: 'Several wines come close', value: { candidates } },
   };
 
   return {
@@ -372,6 +409,42 @@ function pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine }) {
         responses: { 200: checked, ...errors(400, 401, 403, 404) },
       },
     },
+    '/api/wines/tell': {
+      post: {
+        operationId: 'tellAboutWine',
+        tags: ['Add-ons'],
+        summary: 'Tell Cellarion about a wine it does not know',
+        description: text(
+          'For a member who looked up a wine that the registry does not have, and wants it there. The wine goes to Cellarion\'s curators, who check it and add it. The member gets a notification when the registry has it. It is not added to their cellar or their wishlist.',
+          '**Send it only when the member asks for it,** with a button of its own. A wine check keeps nothing, and a member who only looks up a wine has not sent anything.',
+          [
+            'Describe the wine with `newWine`, as in `POST /api/bottles`. The answer is one of these:',
+            '',
+            '- **`201`:** it is told. Until a curator has checked it, only the curators and this member see the wine: a wine check for the member finds it, without a `url`, and they can add it to a cellar or the wishlist.',
+            '- **`200` with a `wine`:** nothing is told, because the member can see the wine. With a `url` the registry has it; on a server that does not check the wines of its members, that is so from now on. Without a `url` it is one that only they see: a private draft, or a wine of theirs that waits and has the same name but another type, colour, country or classification. Show it, and do not say that the wine was told.',
+            '- **`200` with `candidates`:** several wines come close. Let the member choose. Send it again with `newWine.confirmCreate: true` when it is none of them.',
+          ].join('\n'),
+          'A `photo` of the label helps the curators most of all. They see it, and nobody else but the member does. It is deleted at the latest a week after the wine is in the registry, or together with the wine, which goes half a year after it was last told when no curator could settle it and the member has not added it. A wine keeps the first photo it is told with.',
+          'A telling counts as an add, and as a new wine when it makes one, in the same daily limits. Send an `Idempotency-Key`, new for each wine, so that a retry after a lost answer is safe.',
+        ),
+        security: right('wine_tell'),
+        parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }],
+        requestBody: { required: true, content: json(ref('TellWineRequest'), { newWine: described }) },
+        responses: {
+          201: ok('The wine is told.', ref('TellWineResponse'), { told: true, wine: { name: described.name, producer: described.producer } }),
+          200: nothingTold,
+          409: {
+            description: 'Nothing was told. A request with this `Idempotency-Key` is still being answered: wait `Retry-After` seconds. Or the wine was being changed at that moment. Either way, send the same request again with the same key.',
+            content: json(ref('Error'), { error: 'Request in progress' }),
+          },
+          413: {
+            description: 'The request is larger than 900 kB, so nothing was read of it. Make the photo smaller, to at most about 600 kB before base64: a JPEG of 1280 pixels on the long side is enough. Then send it again.',
+            content: json(ref('Error'), { error: 'request entity too large' }),
+          },
+          ...errors(400, 401, 403, 422),
+        },
+      },
+    },
   };
 }
 
@@ -399,7 +472,7 @@ function sharedTexts({ schemas, parameters, responses }) {
         },
       },
       NewWine: {
-        ...saying(newWine, '\n\nOn the wishlist (`POST /api/wishlist`) it works the same way. A wine check (`POST /api/wines/check`) takes the same object and never creates a wine. An add-on cannot read the bottle again: when an id it has stored answers `404`, it describes the wine once more.'),
+        ...saying(newWine, '\n\nOn the wishlist (`POST /api/wishlist`), and when a wine is told (`POST /api/wines/tell`), it works the same way. A wine check (`POST /api/wines/check`) takes the same object and never creates a wine. An add-on cannot read the bottle again: when an id it has stored answers `404`, it describes the wine once more.'),
         properties: {
           ...newWine.properties,
           confirmCreate: saying(newWine.properties.confirmCreate, ' In a wine check nothing is created: `true` only says that none of the candidates is the wine.'),
@@ -407,12 +480,12 @@ function sharedTexts({ schemas, parameters, responses }) {
       },
     },
     parameters: {
-      IdempotencyKey: saying(parameters.IdempotencyKey, ' A wish works like a bottle. The keys of an add-on are its own: they never meet the keys of the member\'s other programs. They stay good after a refresh, and on another device of the member.'),
+      IdempotencyKey: saying(parameters.IdempotencyKey, ' A wish works like a bottle, and so does a wine that is told. The keys of an add-on are its own: they never meet the keys of the member\'s other programs. They stay good after a refresh, and on another device of the member.'),
     },
     responses: {
       Unauthorized: saying(responses.Unauthorized, ' An add-on\'s key is different, because it lasts an hour: refresh it once and send the request again. When the refresh answers `invalid_grant`, the connection is over, and only the member can connect the add-on again.'),
       Forbidden: saying(responses.Forbidden, ' For an add-on, `code: addon_right_missing` means that the member has not allowed this; `right` names what is missing.'),
-      TooManyRequests: saying(responses.TooManyRequests, ` \`POST /api/wishlist\` answers \`new_wine_limit\` too, and an add-on can create at most ${ADDON_LIMITS.newWinesPerDay} new wines a day for one member. \`code: addon_daily_limit\` means that the add-on has used up its calls of this kind for this member until the next UTC day. Today it has ${ADDON_LIMITS.checksPerDay} wine checks, and ${ADDON_LIMITS.addsPerDay} bottles and wishes together. These numbers may change: read \`limit\`.`),
+      TooManyRequests: saying(responses.TooManyRequests, ` \`POST /api/wishlist\` and \`POST /api/wines/tell\` answer \`new_wine_limit\` too, and an add-on can create at most ${ADDON_LIMITS.newWinesPerDay} new wines a day for one member. \`code: addon_daily_limit\` means that the add-on has used up its calls of this kind for this member until the next UTC day. Today it has ${ADDON_LIMITS.checksPerDay} wine checks, and ${ADDON_LIMITS.addsPerDay} bottles, wishes and told wines together. These numbers may change: read \`limit\`.`),
     },
   };
 }

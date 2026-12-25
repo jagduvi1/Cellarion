@@ -36,7 +36,7 @@ test('a personal token is asked for its own scopes, and an add-on\'s key for its
   const needs = (scheme) => tokenOps.flatMap((o) => o.op.security.flatMap((s) => s[scheme] || []));
   expect(needs('apiToken').filter((s) => ADDON_SCOPES.includes(s))).toEqual([]);
   expect(needs('addOn').filter((s) => !ADDON_SCOPES.includes(s))).toEqual([]);
-  expect(needs('addOn')).toHaveLength(5);
+  expect(needs('addOn')).toHaveLength(6);
 });
 
 test('every allowlist rule is a documented operation', () => {

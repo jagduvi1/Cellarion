@@ -54,7 +54,7 @@ const VERIFIER = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
 const CHALLENGE = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
 const HOSTED = { site: 'https://cellarion.app', returnTo: 'https://scan.cellarion.app/connected' };
 const OWN = { site: 'https://wine.example.com', returnTo: 'https://scan.cellarion.app/connected/own' };
-const RIGHTS = ['identity', 'wishlist_add', 'bottles_add', 'wine_match'];
+const RIGHTS = ['identity', 'wishlist_add', 'bottles_add', 'wine_match', 'wine_tell'];
 const SUPER_ADMIN = 'root@contract.test';
 
 describeWithMongo('the add-on every server has (real app, real MongoDB)', () => {

@@ -170,7 +170,7 @@ test('no operation is labelled experimental: cellar lights is stable, on its own
 describe('add-ons', () => {
   const OPEN = ['beta', 'everyone'];
   const operations = (state) => Object.fromEntries(createValidator(build(state)).operations().map((o) => [o.operationId, o]));
-  const ADDON_OPERATIONS = ['addToWishlist', 'checkWine', 'listAddOnCellars', 'whoAmIAddOn'];
+  const ADDON_OPERATIONS = ['addToWishlist', 'checkWine', 'listAddOnCellars', 'tellAboutWine', 'whoAmIAddOn'];
 
   /** Where `now` is not `was` with more added: a key or an entry gone, a value changed, a text that does not begin with the old one. */
   const reworded = (was, now, path = '') => {
@@ -268,6 +268,22 @@ describe('add-ons', () => {
     expect(WishedWine.properties.vintages.description).toMatch(/`NV` and `Unknown` are no year here/);
   });
 
+  // The member reads on the consent screen that a wine goes to Cellarion when they send it, and a builder has to keep that.
+  test('telling a wine: only when the member asks, answered without a word on who else did, with a photo as large as the call takes', () => {
+    const { TellWineRequest, TellWineResponse } = build('beta').components.schemas;
+    const { description, responses } = operations('beta').tellAboutWine.op;
+    expect(description).toMatch(/\*\*Send it only when the member asks for it,\*\*/);
+    expect(description).toMatch(/A wine check keeps nothing/);
+    expect(TellWineResponse.properties.told.description).toMatch(/The answer is the same when the member told the wine before/);
+    expect([Object.keys(TellWineResponse.properties), Object.keys(TellWineResponse.properties.wine.properties)]).toEqual([['told', 'wine'], ['name', 'producer']]);
+    // routes/wineTell.mongo.test.js sends one of each size.
+    expect(TellWineRequest.properties.photo.description).toMatch(/at most about 600 kB and 4096 x 4096 pixels.+The whole request can be 900 kB/);
+    expect(responses[413].description).toMatch(/Make the photo smaller, to at most about 600 kB/);
+    expect(responses[200]).toBeDefined();
+    expect(description).toMatch(/Show it, and do not say that the wine was told/);
+    expect(Object.keys(responses[200].content['application/json'].examples)).toEqual(['known', 'close']);
+  });
+
   // On such a server it is neither the wine nor the moment, and asking again never helps.
   test('a missing closeness is explained for a server with few members too', () => {
     const { missing } = build('beta').components.schemas.WineFit.properties;
@@ -276,7 +292,7 @@ describe('add-ons', () => {
 
   test('a code that is named to them is one the server knows', () => {
     const named = new Set(JSON.stringify({ paths: build('beta').paths, components: build('beta').components })
-      .match(/\b(?:addon|cellar|wine|wishlist)_(?:\w+_)?(?:missing|refused|limit|found|invalid)\b/g));
+      .match(/\b(?:addon|cellar|label|wine|wishlist)_(?:\w+_)?(?:missing|refused|limit|found|invalid)\b/g));
     expect(named.size).toBeGreaterThan(5);
     expect([...named].filter((code) => !(code in ERROR_CODES))).toEqual([]);
   });

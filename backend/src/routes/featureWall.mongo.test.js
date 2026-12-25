@@ -59,7 +59,7 @@ const DAY_S = 24 * 60 * 60;
 // Our own app, as a server that is not cellarion.app knows it, and one a member registered while add-ons were open.
 const OURS = { name: DEJA_BU.name, clientId: DEJA_BU.clientId, redirectUri: 'https://scan.cellarion.app/connected/own' };
 const THEIRS = { name: 'Wine Planner', clientId: `addon_${'7'.repeat(48)}`, redirectUri: 'https://planner.example/callback' };
-const RIGHTS = ['identity', 'wishlist_add', 'bottles_add', 'wine_match'];
+const RIGHTS = ['identity', 'wishlist_add', 'bottles_add', 'wine_match', 'wine_tell'];
 const SUPER_ADMIN = 'super-admin@contract.test';
 // The panel is open from this address alone; every request here comes from others.
 const PANEL_IP = '192.0.2.1';
@@ -261,7 +261,7 @@ describeWithMongo('a feature that only the super admin has (real app, real Mongo
     const requests = [
       ...who.flatMap(({ key }) => ['/api/add-ons', '/api/add-ons/me', '/api/tastings', '/api/tasting-groups', `/api/tasting-guest/invite/${OBJECT_ID}`, `/api/tasting-writeups/${OBJECT_ID}`]
         .map((path) => () => call('GET', path, { key }))),
-      () => call('POST', '/api/wines/check', { key: models.ApiToken.generateToken(), json: {} }),
+      ...['check', 'tell'].map((ask) => () => call('POST', `/api/wines/${ask}`, { key: models.ApiToken.generateToken(), json: {} })),
       ...[OURS, THEIRS].flatMap(({ clientId }) => [() => exchange('no such code', clientId), () => refresh('no such token', clientId)]),
     ];
     const queriesOf = async () => {
@@ -286,6 +286,7 @@ describeWithMongo('a feature that only the super admin has (real app, real Mongo
   test('the routes a key shares with others, and the public documents, are the same for everybody else', async () => {
     const SHARED = [
       ['POST', '/api/wines/check', { json: { name: 'Barolo', producer: 'Somebody' } }],
+      ['POST', '/api/wines/tell', { json: { name: 'Barolo', producer: 'Somebody' } }],
       ['POST', '/api/bottles', { json: {} }],
       ['POST', '/api/bottles/bulk-add', { json: {} }],
       ['POST', '/api/wishlist', { json: {} }],
@@ -326,10 +327,13 @@ describeWithMongo('a feature that only the super admin has (real app, real Mongo
       'the super admin: POST /api/mcp/oauth/approve',
       'the super admin: POST /api/mcp/oauth/approve',
       "the super admin's key: POST /api/wines/check",
+      "the super admin's key: POST /api/wines/tell",
       "the super admin's key: POST /api/bottles",
       "the super admin's key: POST /api/wishlist",
       "the super admin's key that ran out: POST /api/wines/check",
+      "the super admin's key that ran out: POST /api/wines/tell",
       "the super admin's key that was ended: POST /api/wines/check",
+      "the super admin's key that was ended: POST /api/wines/tell",
     ]);
   });
 

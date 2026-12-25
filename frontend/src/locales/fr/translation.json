@@ -7175,6 +7175,10 @@
       "wine_match": {
         "label": "Demander, pour un vin à la fois, combien de bouteilles vous en avez, comment il est noté, à quel point il correspond à vos goûts et s'il est dans votre liste d'envies",
         "hint": "Cela ne lui donne pas la liste de vos vins. Les caves partagées que vous pouvez modifier comptent aussi : une note peut donc venir de quelqu'un d'autre."
+      },
+      "wine_tell": {
+        "label": "Faire connaître à Cellarion un vin qui n'y figure pas encore, avec une photo de l'étiquette si vous en ajoutez une",
+        "hint": "Cellarion vérifie le vin et peut l'ajouter pour tout le monde. La photo ne sert qu'à cette vérification. Rien n'est ajouté à vos caves ni à votre liste d'envies."
       }
     }
   },

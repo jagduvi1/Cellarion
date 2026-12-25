@@ -70,6 +70,25 @@ describe('gcOrphanMintedWine guards', () => {
     expect(WineDefinition.deleteOne).not.toHaveBeenCalled();
   });
 
+  test('a member who tells Cellarion about it while it is being cleaned up keeps it', async () => {
+    firstMemberReference.mockResolvedValueOnce(null).mockResolvedValueOnce('WineTip');
+    expect((await gcOrphanMintedWine(WINE_ID, REQ)).removed).toBe(false);
+    expect(WineDefinition.deleteOne).not.toHaveBeenCalled();
+  });
+
+  test('a wine that stays at the last look keeps its photos and profiles', async () => {
+    BottleImage.find.mockResolvedValue([{ _id: 'img1', originalUrl: '/api/uploads/originals/a.webp' }]);
+    for (const saved of [
+      () => firstMemberReference.mockResolvedValueOnce(null).mockResolvedValueOnce('WineTip'),
+      () => WineDefinition.deleteOne.mockResolvedValueOnce({ deletedCount: 0 }),
+    ]) {
+      saved();
+      expect((await gcOrphanMintedWine(WINE_ID, REQ)).removed).toBe(false);
+    }
+    expect(require('./imageProcessor').unlinkImageFiles).not.toHaveBeenCalled();
+    for (const Model of [BottleImage, WineVintageProfile, WineEmbedding]) expect(Model.deleteMany).not.toHaveBeenCalled();
+  });
+
   test('an admin-approved official wine image keeps it', async () => {
     BottleImage.countDocuments.mockResolvedValue(1);
     expect((await gcOrphanMintedWine(WINE_ID, REQ)).removed).toBe(false);
