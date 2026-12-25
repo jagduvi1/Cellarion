@@ -15,6 +15,9 @@ router.use(require('./og/wine'));
 // The blog index and a post.
 router.use(require('./og/blog'));
 
+// The list of add-ons and one add-on.
+router.use(require('./og/addOns'));
+
 // A region, a country, a grape, a wine type.
 router.use(require('./og/taxonomy'));
 
