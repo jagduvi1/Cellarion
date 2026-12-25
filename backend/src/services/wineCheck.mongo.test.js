@@ -261,10 +261,89 @@ describeWithMongo('the wine check (real MongoDB)', () => {
       wished: { on_wishlist: true, vintages: ['2016', '2018'] },
       fit: { percentile: facts.fit.percentile },
       fit_missing: null,
+      similar_at_home: [],
     });
     expect((await ask(ELSEWHERE)).data.candidates).toEqual([expect.objectContaining({ wine_id: String(wines.crais._id), score: expect.any(Number) })]);
     expect((await ask({ ...ELSEWHERE, none_of_candidates: true })).data).toMatchObject({ wine: null, owned: null, rated: null, wished: null, fit: { percentile: expect.any(Number) } });
     expect((await ask({ wine_id: String(oid()) })).error).toEqual({ code: 'not_found', message: 'Wine not found' });
+  });
+
+  describe('the wines at home that are like it', () => {
+    const PEAK = Array.from({ length: 8 }, (_, i) => (i === 5 ? 10 : 0)); // what the wines below are made like
+    const like = (nearly) => PEAK.map((n, i) => (i === 2 ? nearly : n));
+    const alike = {};
+    const withRight = (user = ANNA) => { const who = caller(user); who.req.apiToken.scopes.push('wine_similar'); return who; };
+    const similarTo = async (asked, who = withRight()) => (await checkWine(who, asked)).data.similar;
+    const names = (list) => list && list.map(({ wine }) => wine.name);
+
+    beforeAll(async () => {
+      const { country, region } = wines.crais;
+      const rows = [['Asked', 0], ['Nearest', 1], ['Second', 2], ['Third', 3], ['Fourth', 4], ['Drunk', 0.5], ['Only seen', 0.6], ['Other colour', 0.7], ['On its way', 0.8], ['No wine', 0.9]];
+      for (const [name, nearly] of rows) {
+        alike[name] = await WineDefinition.create({
+          name: `Plateau ${name}`, producer: `Mas ${name}`, normalizedKey: `plateau ${name}`, country, region, createdBy: BEN,
+          type: name === 'Other colour' ? 'white' : 'red', nonWine: name === 'No wine' || undefined,
+        });
+        await vectorStore.storeVector({ wineDefId: alike[name]._id, vintage: 'NV', model: 'voyage-4-large', indexVersion: 'v1', textHash: 'x', values: like(nearly) });
+      }
+      const at = (name, cellar, over) => bottle(cellar, alike[name], { location: 'plateau', ...over });
+      await db().collection('bottles').insertMany([
+        at('Asked', HERS), at('Nearest', BENS, { vintage: '2019', rating: 4, ratingScale: '5' }), at('Nearest', BENS, { vintage: '2019' }), at('Second', HERS), at('Third', HERS), at('Fourth', HERS),
+        at('Drunk', HERS, { status: 'drank' }), at('Only seen', BENS_OTHER), at('Other colour', HERS), at('On its way', HERS, { status: 'ordered' }), at('No wine', HERS),
+      ]);
+    });
+    afterAll(() => db().collection('bottles').deleteMany({ location: 'plateau' }));
+
+    test('three at most, the nearest first, with the bottles and ratings of each; from her cellars and the one she may edit', async () => {
+      const list = await similarTo({ wineDefinition: String(alike.Asked._id) });
+      // Not the asked one, one she has drunk, has on order or may only look at, nor one of another type.
+      expect(names(list)).toEqual(['Plateau Nearest', 'Plateau Second', 'Plateau Third']);
+      expect(JSON.parse(JSON.stringify(list[0]))).toEqual({
+        wine: { _id: String(alike.Nearest._id), name: 'Plateau Nearest', producer: 'Mas Nearest', appellation: null, type: 'red', image: null, country: expect.objectContaining({ name: 'France' }), region: expect.objectContaining({ name: 'Burgundy' }), url: expect.any(String) },
+        owned: { bottles: 2, onOrder: 0, vintages: [{ vintage: '2019', bottles: 2, onOrder: 0 }] },
+        rated: { ratingScale: '20', vintages: [{ vintage: '2019', average: 17.5, count: 1 }] },
+      });
+    });
+
+    test('one that is nearest and still not like it is not named', async () => {
+      expect(await similarTo({ wineDefinition: String(wines.crais._id) })).toEqual([]);
+    });
+
+    test('a described wine is compared by its label, and once: the fit uses the same vector', async () => {
+      embedSingle.mockImplementationOnce(async () => like(0.2));
+      const { data } = await checkWine(withRight(), { newWine: { ...NEW, name: 'Plateau Inconnu' } });
+      expect([names(data.similar), data.fit]).toEqual([['Plateau Asked', 'Plateau Nearest', 'Plateau Second'], RANK]);
+      expect(embedSingle).toHaveBeenCalledTimes(1);
+    });
+
+    test('null where there is nothing to compare', async () => {
+      const asked = { type: { newWine: { ...NEW, type: undefined } }, choice: { newWine: ELSEWHERE }, cider: { wineDefinition: String(wines.cider._id) }, label: { label: { lines: ['Zwyxig Riesling'] } } };
+      for (const [why, wine] of Object.entries(asked)) expect([why, await similarTo(wine)]).toEqual([why, null]);
+    });
+
+    test('without the right the key is not there; an assistant is told in its own words', async () => {
+      const asked = { wineDefinition: String(alike.Asked._id) };
+      const { data } = await check(asked);
+      expect(data).not.toHaveProperty('similar');
+      const withIt = await checkWine(withRight(), asked);
+      const { similar, ...rest } = withIt.data;
+      expect(rest).toEqual(data);
+      const [assistant] = await checkWines({ ...caller(), via: 'mcp' }, [asked]);
+      expect(assistant.data.similar).toEqual(similar);
+      const tool = require('../mcp/registry').allTools().find((t) => t.name === 'wine_fit');
+      const told = JSON.parse((await tool.handler({ wine_id: asked.wineDefinition }, { user: { id: String(ANNA) }, req: caller().req })).content[0].text);
+      expect(told.data.similar_at_home[0]).toEqual({
+        wine_id: String(alike.Nearest._id), name: 'Plateau Nearest', producer: 'Mas Nearest', type: 'red', country: 'France', region: 'Burgundy', appellation: null,
+        owned: { bottles: 2, on_order: 0, vintages: [{ vintage: '2019', bottles: 2, on_order: 0 }] },
+        rated: { rating_scale: '20', vintages: [{ vintage: '2019', average: 17.5, count: 1 }] },
+      });
+    });
+
+    test('of a list each wine has its own', async () => {
+      const list = [alike.Asked, wines.crais, alike.Second].map((wine) => ({ wineDefinition: String(wine._id) }));
+      const answers = await checkWines(withRight(), [...list, {}]);
+      expect(answers.map(({ data }) => names(data?.similar))).toEqual([['Plateau Nearest', 'Plateau Second', 'Plateau Third'], [], ['Plateau Nearest', 'Plateau Third', 'Plateau Fourth'], undefined]);
+    });
   });
 
   describe('the wishlist', () => {

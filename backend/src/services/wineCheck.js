@@ -27,6 +27,10 @@
  * the 2020. A rating in a review is not counted, as the statistics and the
  * rating filters do not count it either.
  *
+ * The wines at home that are like the asked one are told to an assistant, and to an
+ * add-on with the right wine_similar beside wine_match: that is the one answer here that
+ * names wines of the member's which nobody asked about.
+ *
  * Of the wishlist only this is told: whether the one wine is wished for, and for
  * which years. Never the rest of the list, and never what else a wish holds (a
  * note, a priority, a shop link, a date). It is the member's own list: sharing a
@@ -53,6 +57,7 @@ const { recordRead, readerFor } = require('./registryReadTracker');
 const { resolveOrMintWine } = require('./wineCommit');
 const { fitFor } = require('./wineFit');
 const { WINE_TYPES } = require('./wineProfileOps');
+const { similarAtHome } = require('./wineSimilar');
 const { findVisibleWine } = require('./wineVisibility');
 
 const refuse = (status, body) => ({ refusal: { status, body } });
@@ -221,6 +226,16 @@ async function wishFacts(userId, wineIds) {
   };
 }
 
+const maySeeSimilar = (req, via) => via === 'mcp' || !!req.apiToken?.scopes?.includes('wine_similar');
+
+/** For each of these wines the ones in the member's cellars now that are like it (services/wineSimilar); null for one that is not there to compare. */
+async function similarOf(userId, wines, thatCount) {
+  if (!wines.some(Boolean)) return wines.map(() => null);
+  const cellars = await Cellar.find(thatCount).distinct('_id');
+  const atHome = (await Bottle.distinct('wineDefinition', { cellar: { $in: cellars }, status: { $nin: NOT_IN_CELLAR_STATUSES }, wineDefinition: { $ne: null } })).map(String);
+  return onEach(wines, (wine) => (wine ? similarAtHome(userId, wine, atHome) : null));
+}
+
 // A drink that is not wine is kept out of every comparison.
 const fitOf = (userId, wine, thatCount) => (wine.nonWine === true ? { percentile: null, missing: 'not_available' } : fitFor(userId, wine, thatCount));
 
@@ -228,7 +243,8 @@ const fitOf = (userId, wine, thatCount) => (wine.nonWine === true ? { percentile
  * Check these wines for one member. REST: POST /api/wines/check-list.
  *
  * @param {{ req: object, userId: string }} caller – `req` says who reads the
- *   registry. The callers also pass `via`; the answer is the same for both
+ *   registry. The callers also pass `via`: an assistant (`mcp`) reads the whole cellar
+ *   anyway and is always told `similar`, everything else is the same for both
  * @param {{ wineDefinition?: string, newWine?: object, label?: object }[]} list –
  *   of each exactly one: an id, the documented NewWine, or what a phone read off
  *   a label ({ lines?: string[], barcode?: string }), which the route of a list
@@ -237,30 +253,34 @@ const fitOf = (userId, wine, thatCount) => (wine.nonWine === true ? { percentile
  *   one for each, in the order they were asked. `data` always has the same six
  *   keys: wine and candidates (neither when the registry does not know the wine),
  *   owned, rated and wished (null without a wine: the bottle or the wish may lie
- *   under another spelling), and fit. For a
+ *   under another spelling), and fit. With the right for it, `similar` too. For a
  *   label it has `read` too, candidates can stand beside a wine, as the others it
  *   could have been, and a wine that is not known has no fit: which line is its
  *   name and which its producer is not told.
  */
-async function checkWines({ req, userId }, list) {
+async function checkWines({ req, userId, via }, list) {
   const found = await onEach(list, (asked) => findWine(asked, req, userId));
   const thatCount = req.apiToken?.addOn ? addOnCellars(userId) : editableCellars(userId);
   const shown = found.flatMap(({ wine, candidates = [] }) => [...(wine ? [wine] : []), ...candidates.map((c) => c.wine)]);
   if (shown.length) await recordRead(readerFor(req), registryWineIds(shown));
 
-  const known = found.flatMap(({ wine }) => (wine ? [wine._id] : []));
+  const compared = found.map(({ wine, described }) => (wine?.nonWine === true ? null : wine || described || null));
+  const similar = maySeeSimilar(req, via) ? await similarOf(userId, compared, thatCount) : null;
+  const known = [...found.flatMap(({ wine }) => (wine ? [wine] : [])), ...(similar || []).flatMap((list) => list || [])].map((wine) => wine._id);
   const [facts, wishes, fits] = await Promise.all([
     known.length ? bottleFacts(userId, known, thatCount) : null,
     known.length ? wishFacts(userId, known) : null,
     onEach(found, ({ wine, described }) => (wine && fitOf(userId, wine, thatCount)) || (described && fitFor(userId, described, thatCount)) || null),
   ]);
 
+  const told = (wine) => ({ ...apiWineIdentity(wine), url: publicWineUrl(wine) });
   const nothing = { wine: null, candidates: [], owned: null, rated: null, wished: null, fit: null };
   return found.map(({ refusal, wine, candidates = [], read }, i) => {
     if (refusal) return { ok: false, ...refusal };
     const data = { ...nothing, candidates: apiCandidates(candidates), fit: fits[i], ...(read ? { read } : {}) };
+    if (similar) data.similar = similar[i] && similar[i].map((one) => ({ wine: told(one), ...facts(one._id) }));
     if (!wine) return { ok: true, data };
-    return { ok: true, data: { ...data, wine: { ...apiWineIdentity(wine), url: publicWineUrl(wine) }, ...facts(wine._id), wished: wishes(wine._id) } };
+    return { ok: true, data: { ...data, wine: told(wine), ...facts(wine._id), wished: wishes(wine._id) } };
   });
 }
 

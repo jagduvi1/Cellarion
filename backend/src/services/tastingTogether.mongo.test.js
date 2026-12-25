@@ -190,7 +190,8 @@ describeWithMongo('the parts of a tasting together (real MongoDB)', () => {
       await api('POST', `/${id}/start`, HOST);
       await api('PUT', `/${id}/entries/A`, ANNA, { score: 90 });
       await api('POST', `/${id}/reveal`, HOST, { all: true });
-      for (const as of [HOST, ANNA]) expect(JSON.stringify(await viewOf(id, as))).not.toContain(String(PAID));
+      // As a number of its own: the same digits can stand inside an id.
+      for (const as of [HOST, ANNA]) expect(JSON.stringify(await viewOf(id, as))).not.toMatch(new RegExp(`\\b${PAID}\\b`));
       expect((await viewOf(id, HOST)).stats.value).toBeNull();
     });
   });

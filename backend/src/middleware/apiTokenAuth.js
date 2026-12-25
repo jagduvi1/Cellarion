@@ -167,6 +167,7 @@ const SCOPE_ALLOWLIST = {
   wishlist_add: [
     { method: 'POST', pattern: /^\/api\/wishlist$/ },
   ],
+  // What wine_similar adds is in the same answers (services/wineCheck).
   wine_match: [
     { method: 'POST', pattern: /^\/api\/wines\/check$/ },
     { method: 'POST', pattern: /^\/api\/wines\/check-list$/ },

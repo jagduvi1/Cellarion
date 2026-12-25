@@ -24,6 +24,7 @@ const RIGHTS = Object.freeze({
   wishlist_add: 'Put a wine on the member\'s wishlist.',
   bottles_add: 'Add a bottle to a cellar the member owns or may edit, and read the names of those cellars.',
   wine_match: 'Ask about wines you name, one or a list of them: how many bottles of each the member has, how it is rated, how well it fits their taste, and whether it is on their wishlist.',
+  wine_similar: 'With `wine_match`: also up to three wines in the member\'s cellars that are most like the asked one.',
   wine_tell: 'Tell Cellarion about a wine it does not know, with a photo of the label if the member adds one.',
   taste_read: 'Read a summary of the member\'s taste. It counts wines and names none.',
   wishlist_read: 'Read the member\'s wishlist, with their notes and shop links.',
@@ -147,6 +148,12 @@ function schemasOf({ ref, OBJECT_ID, RATING_SCALE, candidate }) {
         rated: { oneOf: orNull('BottleRatings'), description: 'How the member\'s bottles of the wine are rated. Null when the answer names no `wine`.' },
         wished: { oneOf: orNull('WishedWine'), description: 'Whether the wine is on the member\'s wishlist. Null when the answer names no `wine`: it was not looked for.' },
         fit: { oneOf: orNull('WineFit'), description: 'How close the wine is to the wines the member chooses. Null when nothing was compared, such as while the member has to choose between `candidates`, or when the registry does not have the wine of a `label`.' },
+        similar: {
+          type: ['array', 'null'],
+          maxItems: 3,
+          items: ref('SimilarWine'),
+          description: 'Only with the right `wine_similar`; without it this key is left out. Wines in the member\'s cellars now that are much like the asked one, the nearest first. Empty when none of them is. Null when it cannot be told: the member has to choose between `candidates`, a described wine has no `type`, or the registry does not have the wine of a `label`.',
+        },
         read: {
           type: 'object',
           required: ['by', 'vintage'],
@@ -303,6 +310,12 @@ function schemasOf({ ref, OBJECT_ID, RATING_SCALE, candidate }) {
       type: 'object',
       required: ['wine'],
       properties: { wine: ref('CheckedWine') },
+    },
+    SimilarWine: {
+      type: 'object',
+      required: ['wine', 'owned', 'rated'],
+      description: 'A wine the member has at home that is much like the one you asked about, in kind and taste as Cellarion knows them. Say "like this one", not "as good as". It has the same type, and lies nearer to the asked wine than 95 of 100 wines of the registry do.',
+      properties: { wine: ref('CheckedWine'), owned: ref('OwnedBottles'), rated: ref('BottleRatings') },
     },
     OwnedBottles: {
       type: 'object',

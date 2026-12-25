@@ -19,6 +19,10 @@
  *                  restaurant's): how many bottles of each the member has, how it
  *                  is rated, how well it fits their taste, whether it is on their
  *                  wishlist. Not list their wines or their wishes.
+ *   wine_similar — with wine_match, up to three wines in the member's cellars that are most
+ *                  like the asked one, with their bottles and ratings. A right of its own,
+ *                  because it names wines nobody asked about: an add-on that asks about
+ *                  many can get to know much of a cellar. Alone it opens nothing.
  *   wine_tell    — tell Cellarion about a wine it does not know, with a photo of
  *                  the label if there is one. Not part of wine_match, because
  *                  something is sent and kept. Not add the wine to anything of
@@ -44,8 +48,9 @@
  *                  what was there before. Not delete a bottle, push another one out of its
  *                  place or hand one over to somebody else.
  *
- * The cellars behind bottles_add, bottles_drink, bottles_change, wine_match and taste_read are those the member owns
- * or may edit (utils/cellarAccess addOnCellars), never one they may only view. The
+ * The cellars behind bottles_add, bottles_drink, bottles_change, wine_match, wine_similar
+ * and taste_read are those the member owns or may edit (utils/cellarAccess addOnCellars),
+ * never one they may only view. The
  * two cellar rights read every cellar the member can see (addOnReadableCellars). The
  * wishlist is only the member's own.
  *
@@ -61,7 +66,8 @@
  *
  * The calls each one opens are its rules in middleware/apiTokenAuth. A right
  * without a rule there opens nothing: `cellar_details` has none, and only adds to
- * what cellar_read answers (services/addOnReads).
+ * what cellar_read answers (services/addOnReads), and `wine_similar` to what wine_match
+ * does (services/wineCheck).
  *
  * REGISTRABLE_SCOPES is what a builder can ask for beside `identity` when they
  * register an add-on (services/addOnOps), in the order a member reads them: the
@@ -78,7 +84,7 @@
  */
 const API_AUDIENCE = 'api';
 const ADDON_BASE_SCOPE = 'identity';
-const REGISTRABLE_SCOPES = Object.freeze(['wishlist_add', 'bottles_add', 'wine_match', 'wine_tell', 'taste_read', 'wishlist_read', 'cellar_read', 'cellar_details', 'bottles_drink', 'bottles_change']);
+const REGISTRABLE_SCOPES = Object.freeze(['wishlist_add', 'bottles_add', 'wine_match', 'wine_similar', 'wine_tell', 'taste_read', 'wishlist_read', 'cellar_read', 'cellar_details', 'bottles_drink', 'bottles_change']);
 const ADDON_SCOPES = Object.freeze([ADDON_BASE_SCOPE, ...REGISTRABLE_SCOPES]);
 
 // How many connections there may be (services/addOnConnections counts them), and

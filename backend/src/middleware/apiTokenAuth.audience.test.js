@@ -96,6 +96,7 @@ const ADDON_CALLS = {
   bottles_add: ['GET /api/add-ons/cellars', 'POST /api/bottles'],
   wishlist_add: ['POST /api/wishlist'],
   wine_match: ['POST /api/wines/check', 'POST /api/wines/check-list'],
+  wine_similar: [],
   wine_tell: ['POST /api/wines/tell'],
   taste_read: ['GET /api/add-ons/taste'],
   wishlist_read: ['GET /api/add-ons/wishlist'],

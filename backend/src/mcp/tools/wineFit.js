@@ -64,7 +64,10 @@ registerTool({
     'the user which one it is and call again with its wine_id. owned and rated are per vintage and never averaged over ' +
     'vintages; in a shared cellar a rating may be somebody else\'s. fit.percentile is closeness, NOT a rating: 90 = ' +
     'closer to the user\'s wines than 90 % of the registry, ' +
-    'about 50 = no closer than a wine picked at random. Say it in words, never as points or a predicted rating, and ' +
+    'about 50 = no closer than a wine picked at random. similar_at_home names up to three wines in the user\'s cellars ' +
+    'now that are much like this one, the nearest first: good for "I have something like it already" or "you liked ' +
+    'your X, this is close to it". An empty list = nothing there is like it, null = it cannot be told. Say' +
+    ' it in words, never as points or a predicted rating, and ' +
     'read rated first: a wine the user rated low can still lie close to their other wines. wished.vintages are the years ' +
     'their wishes for it name; empty beside on_wishlist:true means that no single year is known, so say only that it is ' +
     'on the wishlist. A year that is not among them may still be wished for: list_wishlist has each wish, and the rest ' +
@@ -99,7 +102,7 @@ registerTool({
     const r = await checkWine({ req: ctx.req, userId: ctx.user.id, via: 'mcp' }, asked);
     if (!r.ok) return fail(REFUSAL_CODE[r.status] || 'unavailable', r.body.error);
 
-    const { wine, candidates, owned, rated, wished, fit } = r.data;
+    const { wine, candidates, owned, rated, wished, fit, similar } = r.data;
     if (candidates.length) {
       return ok(`${candidates.length} close candidate(s) — none certain`, {
         candidates: candidates.map((c) => ({ ...wineOut(c.wine), score: c.score })),
@@ -114,6 +117,7 @@ registerTool({
       wished: wished && wishedOut(wished),
       fit: fit.percentile === null ? null : { percentile: fit.percentile },
       fit_missing: fit.missing,
+      similar_at_home: similar && similar.map((one) => ({ ...wineOut(one.wine), owned: ownedOut(one.owned), rated: ratedOut(one.rated) })),
       ...(wine ? {} : {
         guidance: 'The registry does not know this wine, so owned, rated and wished cannot be told. Check the spelling with the '
           + 'user, or look for their bottle with search_bottles (status all).',

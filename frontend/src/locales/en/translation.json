@@ -8029,6 +8029,10 @@
         "label": "Ask about wines, one or a whole list: how many bottles you have of each, how they are rated, how well they fit your taste, and whether they are on your wishlist",
         "hint": "It has to name the wines itself, and gets no list of yours. Shared cellars you may change count too, so a rating can be somebody else’s."
       },
+      "wine_similar": {
+        "label": "Name up to three wines in your cellars that are most like the one it asks about, with how many you have and how they are rated",
+        "hint": "It needs the right to ask about wines too. An add-on that asks about many wines can get to know much of your cellar this way."
+      },
       "wine_tell": {
         "label": "Tell Cellarion about a wine it does not know, with a photo of the label if you add one",
         "hint": "Cellarion checks the wine and can add it for everybody. It uses the photo only for the check. Nothing is added to your cellars or your wishlist."
