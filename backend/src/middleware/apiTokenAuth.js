@@ -5,9 +5,9 @@ const { logAudit } = require('../services/audit');
 const { DEPRECATED_RULES, SUNSET } = require('../config/apiDeprecations');
 const { API_AUDIENCE, ADDON_BASE_SCOPE, ADDON_SCOPES } = require('../config/addOnRights');
 const { errorBody } = require('../config/errorCodes');
-const { isOpen } = require('../config/featureFlags');
 const { setDeprecationHeaders, recordDeprecatedUse } = require('../services/apiDeprecation');
 const { markTokenDeprecatedUse } = require('../services/apiDeprecationNotices');
+const { isAddOnOpenFor } = require('../services/featureAccess');
 const { touchLastActive } = require('../services/lastActive');
 
 const { TOKEN_PREFIX } = ApiToken;
@@ -298,15 +298,16 @@ function classifyRequest(scopes, method, path, now = Date.now()) {
  * took away, and an add-on that was removed, end at the next request, also on a
  * key created while the edit or the removal was running.
  *
- * While add-ons are switched off the list is empty and nothing is read: the key
- * can still end itself (SELF_REVOKE).
+ * Where the add-on is not `open` to its member (services/featureAccess
+ * isAddOnOpenFor) the list is empty and nothing is read: the key can still end
+ * itself (SELF_REVOKE).
  *
  * Only names in ADDON_SCOPES count. The model refuses a row that mixes them
  * with `read` or `write`, but update queries skip its validator, and one such
  * scope would open every route it has a rule for.
  */
-async function addOnScopes(token) {
-  if (!isOpen('addOns')) return [];
+async function addOnScopes(token, open) {
+  if (!open) return [];
   const client = await OAuthClient.findOne({ clientId: token.oauthClientId, audience: API_AUDIENCE })
     .select('scopes').lean();
   if (!client) return null;
@@ -317,11 +318,10 @@ async function addOnScopes(token) {
 /**
  * What an add-on's key is told on a route its rights do not open: the right it
  * would take, when there is one. The builder can then ask for it, or leave the
- * button out. Null while add-ons are switched off, and on a route no right
- * opens: there the key gets the words every other token gets.
+ * button out. Null on a route no right opens: there the key gets the words every
+ * other token gets, and so it does everywhere while add-ons are closed to it.
  */
 function missingRight(method, path) {
-  if (!isOpen('addOns')) return null;
   const right = ADDON_SCOPES.find((scope) => classifyRequest([scope], method, path) === 'allowed');
   return right ? errorBody('addon_right_missing', { right }) : null;
 }
@@ -367,12 +367,13 @@ async function authenticateApiToken(req, res, next, rawToken) {
     if (refusal) return res.status(403).json({ error: refusal });
 
     const isAddOn = token.audience === API_AUDIENCE;
-    const scopes = isAddOn ? await addOnScopes(token) : token.scopes;
+    const open = isAddOn && await isAddOnOpenFor(token.oauthClientId, token.user);
+    const scopes = isAddOn ? await addOnScopes(token, open) : token.scopes;
     // The key of an add-on that is gone is answered like a revoked one.
     if (isAddOn && !scopes) return res.status(401).json({ error: 'Invalid token' });
     const verdict = classifyRequest(scopes, req.method, path);
     if (verdict === 'denied') {
-      const refused = isAddOn && missingRight(req.method, path);
+      const refused = open && missingRight(req.method, path);
       return res.status(403).json(refused || { error: 'API token scope insufficient for this request' });
     }
     if (verdict === 'deprecated') {

@@ -62,7 +62,7 @@ const ERROR_CODES = {
   addon_limit: 'An account can have {{max}} add-ons. Remove one to add another.',
   addon_rules_required: 'Accept the add-on rules first.',
   addon_name_invalid: 'Give the add-on a name of {{min}} to {{max}} characters.',
-  addon_name_reserved: 'The name of the add-on, and of who runs it, cannot contain "Cellarion".',
+  addon_name_reserved: 'The name of the add-on, and of who runs it, cannot contain "Cellarion" or "Déjà Bu".',
   addon_name_characters: 'The name of the add-on, or of who runs it, has an emoji or a hidden character, or mixes two alphabets. Use the letters of one alphabet.',
   addon_name_taken: 'Another add-on already has this name, or one that looks the same.',
   addon_field_invalid: 'A field is empty, too short, too long, or has a hidden character (some emoji have one): {{field}}',

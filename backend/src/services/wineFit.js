@@ -5,8 +5,8 @@
  * edit, are their set, less the wines rated below 3 of 5 stars. A cellar two
  * people keep together holds the wines both of them choose, under whichever
  * account it is; one the member may only view is somebody else's choice
- * (utils/cellarAccess editableCellars). The closeness of a wine is the mean
- * cosine of the three nearest of the set
+ * (utils/cellarAccess editableCellars, or the filter the caller gives). The
+ * closeness of a wine is the mean cosine of the three nearest of the set
  * (services/vectorStore closeness). It says little on its own, so the answer
  * is a rank: the share of a fixed sample of registry wines that lies further
  * away from the same set.
@@ -66,7 +66,7 @@ const PAUSE_MS = MINUTE;           // nothing is embedded for so long after the 
 const REFUSED_TEXT = [400, 413, 422]; // the provider's answers about one text, not about itself
 const LABELS_PER_DAY = 100;        // new label texts embedded for one member in a UTC day
 
-const members = new Map();       // user id -> { stamp, at, wines, samples }
+const members = new Map();       // user id -> { stamp, at, wines, samples }; `stamp` holds the cellars too
 const labelVectors = new Map();  // hash of model, index and text -> { at, vector }
 let embeddedToday = { day: '', byUser: new Map() };
 let pausedUntil = 0;
@@ -106,8 +106,8 @@ const labelIndexFor = (index) => ({ ...index, indexVersion: `${index.indexVersio
 
 // ── The member's side ──────────────────────────────────────────────────────
 
-async function chosenWines(userId) {
-  const cellars = await Cellar.find(editableCellars(userId)).distinct('_id');
+async function chosenWines(cellarFilter) {
+  const cellars = await Cellar.find(cellarFilter).distinct('_id');
   const bottles = await Bottle.find({ cellar: { $in: cellars }, wineDefinition: { $ne: null }, status: { $nin: LEFT_UNTASTED } })
     .select('wineDefinition status rating ratingScale consumedRating consumedRatingScale').lean();
   const ratings = new Map();
@@ -122,13 +122,13 @@ async function chosenWines(userId) {
 }
 
 /** The member's set and, once worked out, how close each sample wine lies to it. */
-function memberOf(userId, { model, indexVersion }) {
+function memberOf(userId, cellarFilter, { model, indexVersion }) {
   // The version is read before the wines are: a change that lands while they
   // load then counts at the next check.
-  const stamp = `${getDataVersion(userId)}|${model}|${indexVersion}`;
+  const stamp = `${getDataVersion(userId)}|${model}|${indexVersion}|${JSON.stringify(cellarFilter)}`;
   const known = members.get(userId);
   if (known && known.stamp === stamp && Date.now() - known.at < MEMBER_TTL_MS) return known;
-  return remember(members, userId, { stamp, at: Date.now(), wines: chosenWines(userId), samples: {} }, MAX_MEMBERS);
+  return remember(members, userId, { stamp, at: Date.now(), wines: chosenWines(cellarFilter), samples: {} }, MAX_MEMBERS);
 }
 
 async function measureSample(member, kind, index) {
@@ -191,13 +191,13 @@ function percentileOf(score, sample) {
   return Math.round((100 * further) / sample.length / STEP) * STEP;
 }
 
-async function measure(userId, wine) {
+async function measure(userId, wine, cellarFilter) {
   if (!isEmbeddingConfigured()) return notCompared('not_available');
   const { embeddingModel, vectorIndex } = aiConfig.get();
   const index = indexFor(embeddingModel, vectorIndex);
   const id = wine._id ? String(wine._id) : null;
 
-  const member = memberOf(userId, index);
+  const member = memberOf(userId, cellarFilter, index);
   const chosen = await member.wines;
   const others = chosen.filter((other) => other !== id);
   if (others.length < MIN_WINES) return notCompared('too_few_wines');
@@ -231,11 +231,12 @@ async function measure(userId, wine) {
  * @param {string} userId
  * @param {object} wine – a registry wine with country, region and grapes
  *   populated, or the same fields of a wine known from its label (no _id)
+ * @param {object} [cellarFilter] – the cellars whose wines are the member's set
  * @returns {Promise<{ percentile: number|null, missing: null|'too_few_wines'|'type_needed'|'not_available' }>}
  */
-async function fitFor(userId, wine) {
+async function fitFor(userId, wine, cellarFilter = editableCellars(userId)) {
   try {
-    return await measure(String(userId), wine);
+    return await measure(String(userId), wine, cellarFilter);
   } catch (err) {
     members.delete(String(userId)); // it may hold the failed promise: work it out again next time
     logger.warn({ err: err.message, wine: wine._id ? String(wine._id) : null }, 'The fit of a wine could not be worked out');

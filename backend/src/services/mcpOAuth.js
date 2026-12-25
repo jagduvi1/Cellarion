@@ -14,6 +14,7 @@ const ApiToken = require('../models/ApiToken');
 const OAuthAuthCode = require('../models/OAuthAuthCode');
 const { API_AUDIENCE, ADDON_BASE_SCOPE, ADDON_SCOPES } = require('../config/addOnRights');
 const { isOpen } = require('../config/featureFlags');
+const { isAddOnOpenFor } = require('./featureAccess');
 
 // Access tokens are short-lived; the client refreshes silently. The refresh
 // token rotates on every use and the ApiToken row lives until revoked, so the
@@ -182,12 +183,40 @@ function clientTerms(client) {
 }
 
 /**
- * Whether a client is an add-on that is switched off. /authorize, /approve and
- * /token in routes/mcpOAuth.js answer it as they answer an id they do not know.
- * /revoke does not ask: ending a key always works.
+ * Whether a client is an add-on that is closed to this member (services/
+ * featureAccess isAddOnOpenFor). `whose` is their id, null where nobody is known,
+ * or a function that finds it. That one is called in the state off as well, so
+ * that the time /token takes does not tell off from the super admin's alone.
+ * /authorize, /approve and /token in routes/mcpOAuth.js answer such a client as
+ * they answer an id they do not know. /revoke does not ask: ending a key always
+ * works.
  */
-function isSwitchedOffAddOn(client) {
-  return client.audience === API_AUDIENCE && !isOpen('addOns');
+async function isAddOnClosedTo(client, whose) {
+  if (client.audience !== API_AUDIENCE || isOpen('addOns')) return false;
+  const member = typeof whose === 'function' ? await whose() : whose;
+  return !(await isAddOnOpenFor(client.clientId, member));
+}
+
+/**
+ * The member whose code or refresh token a request to /token brings (its body,
+ * read by the grant it names), or null. Nothing is spent. One that was used,
+ * replaced or ended says whose it is as long as its row is there: the app is then
+ * told `invalid_grant`, the one answer on which it forgets its keys and asks to be
+ * connected again. `invalid_client` it reads as add-ons being switched off.
+ */
+async function memberOfGrant(client, { grant_type: grant, code, refresh_token: refreshToken }) {
+  if (grant === 'authorization_code' && typeof code === 'string') {
+    const row = await OAuthAuthCode.findOne({ codeHash: OAuthAuthCode.hashCode(code), clientId: client.clientId }).select('user').lean();
+    return row?.user || null;
+  }
+  if (grant === 'refresh_token' && typeof refreshToken === 'string') {
+    const hash = ApiToken.hashToken(refreshToken);
+    const row = await ApiToken.findOne({
+      oauthClientId: client.clientId, ...connectionFilter(client.audience), $or: [{ refreshTokenHash: hash }, { prevRefreshTokenHash: hash }],
+    }).select('user').lean();
+    return row?.user || null;
+  }
+  return null;
 }
 
 /**
@@ -366,7 +395,8 @@ module.exports = {
   grantedScopes,
   isAddOnId,
   clientTerms,
-  isSwitchedOffAddOn,
+  isAddOnClosedTo,
+  memberOfGrant,
   scopesLeft,
   connectionFilter,
   parseClientBasicAuth,

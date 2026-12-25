@@ -15,13 +15,15 @@ const { siteBaseUrl } = require('../utils/siteUrl');
 /**
  * A router that serves one document, built once for each state of the add-ons
  * flag: a super admin changes it while the server runs, and the next reader
- * must see it. The Registry API's document is the same in every state.
+ * must see it. Everybody reads the same document, so a feature that only the
+ * super admin has is off in it. The Registry API's document is the same in
+ * every state.
  */
 function documentRoute(build) {
   const router = express.Router();
   const cached = new Map();
   const document = () => {
-    const addOns = featureFlags.get('addOns').state;
+    const addOns = featureFlags.publicState('addOns');
     if (!cached.has(addOns)) cached.set(addOns, JSON.stringify(build({ version, serverUrl: siteBaseUrl(), addOns })));
     return cached.get(addOns);
   };

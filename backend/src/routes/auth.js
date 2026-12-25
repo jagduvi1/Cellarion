@@ -6,7 +6,7 @@ const rateLimit = require('express-rate-limit');
 const User = require('../models/User');
 const { requireAuth, requireNonDemo } = require('../middleware/auth');
 const liveWindowLimiter = require('../middleware/liveWindowLimiter');
-const { checkIsSuperAdmin } = require('../middleware/superAdmin');
+const { superAdminStamp } = require('../middleware/superAdmin');
 const { logAudit } = require('../services/audit');
 const eventBus = require('../services/eventBus');
 const { revokeOAuthConnectionsForUser } = require('../services/mcpOAuth');
@@ -402,13 +402,10 @@ router.post('/login', authLimiter, async (req, res) => {
       { username: user.username }
     );
 
-    const loginUserJson = user.toJSON();
-    loginUserJson.isSuperAdmin = checkIsSuperAdmin(req, user.email);
-
     res.json({
       token: accessToken,
       persistent: rememberMe !== false, // see POST /refresh
-      user: loginUserJson
+      user: { ...user.toJSON(), ...superAdminStamp(req, user.email) }
     });
   } catch (error) {
     console.error('Login error:', error);
@@ -493,9 +490,7 @@ router.post('/verify-email', async (req, res) => {
       { type: 'user', id: user._id },
       { username: user.username, via: 'email_verification' }
     );
-    const userJson = user.toJSON();
-    userJson.isSuperAdmin = checkIsSuperAdmin(req, user.email);
-    res.json({ verified: true, token: accessToken, persistent: true, user: userJson });
+    res.json({ verified: true, token: accessToken, persistent: true, user: { ...user.toJSON(), ...superAdminStamp(req, user.email) } });
   } catch (error) {
     console.error('Email verification error:', error);
     res.status(500).json({ error: 'Email verification failed' });
@@ -808,12 +803,7 @@ router.get('/me', requireAuth, async (req, res) => {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    const userJson = user.toJSON();
-    // Stamp isSuperAdmin: true only when email + IP conditions are both satisfied.
-    // This controls whether the super admin nav link appears in the frontend.
-    userJson.isSuperAdmin = checkIsSuperAdmin(req, user.email);
-
-    res.json({ user: userJson });
+    res.json({ user: { ...user.toJSON(), ...superAdminStamp(req, user.email) } });
   } catch (error) {
     console.error('Get user error:', error);
     res.status(500).json({ error: 'Failed to get user' });

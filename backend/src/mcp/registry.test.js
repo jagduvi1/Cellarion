@@ -132,6 +132,14 @@ describe('MCP registry — scope gating (the security-relevant logic)', () => {
     }
   });
 
+  test('what is open to the caller decides, where the server says so: the tools of a feature and the words about it', () => {
+    registerTool({ name: 'unit_test_for_one', description: 'Always.', scope: 'read', feature: 'tastings', featureText: { addOns: 'With add-ons.' }, handler: async () => ({}) });
+    const toldTo = (...isOpen) => toolsForScopes(['read'], [], ...isOpen).filter((t) => t.name === 'unit_test_for_one').map((t) => describedNow(t, ...isOpen));
+    expect(toldTo()).toEqual([]);
+    expect(toldTo((key) => key === 'tastings')).toEqual(['Always.']);
+    expect(toldTo(() => true)).toEqual(['Always. With add-ons.']);
+  });
+
   test('a tool without a flag keeps the handler it was registered with', () => {
     const handler = async () => ({ content: [] });
     registerTool({ name: 'unit_test_unflagged_tool', scope: 'read', handler });

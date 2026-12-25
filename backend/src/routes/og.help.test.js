@@ -71,6 +71,7 @@ describe('a section about a feature behind a flag', () => {
   // The Help page shows it to whoever has the feature on, and asks here where its page is.
   test.each([
     ['off', false, false],
+    ['superadmin', false, false],
     ['beta', false, true],
     ['everyone', true, true],
   ])('while the flag is %s: printed for crawlers %s, given to the Help page %s', async (state, printed, given) => {

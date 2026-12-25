@@ -488,7 +488,8 @@ describeWithMongo('add-ons on the real app (real MongoDB)', () => {
       const ask = async (who) => [
         await authorize(who), await answerConsent(member, who), await answerConsent(member, who, { approved: false }),
         await exchange(who, code), await refresh(who, waiting.refreshToken),
-      ].map(answer);
+        // The id itself is in the address the browser is sent to, whoever's it is.
+      ].map(answer).map(([status, told]) => [status, typeof told === 'string' ? told.replace(who.clientId, 'ID') : told]);
       const told = await ask(addOn);
       expect(told.map(([status]) => status)).toEqual([302, 400, 400, 401, 401]);
       expect(told).toEqual(await ask(nobody));

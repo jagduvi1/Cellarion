@@ -109,10 +109,10 @@ const LINES = [
 // mcp/resources.test.js reads this: each tool must be named here).
 const INSTRUCTIONS = LINES.join('\n');
 
-/** What a session is told now: INSTRUCTIONS without the lines of features still switched off. */
-function instructionsNow() {
+/** What a session is told now: INSTRUCTIONS without the lines of features that are not open to the caller (`isOpen` as in mcp/registry toolsForScopes). */
+function instructionsNow(isOpen = featureFlags.isOpen) {
   const closed = new Set(Object.entries(FEATURE_LINES)
-    .filter(([key]) => (featureFlags.get(key) || { state: 'off' }).state === 'off')
+    .filter(([key]) => !isOpen(key))
     .map(([, line]) => line));
   return closed.size ? LINES.filter((line) => !closed.has(line)).join('\n') : INSTRUCTIONS;
 }

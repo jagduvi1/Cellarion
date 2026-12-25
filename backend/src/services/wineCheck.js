@@ -14,10 +14,11 @@
  * program was shown counts as registry reads, as on every other surface.
  *
  * The cellars that count are those the member owns or may edit
- * (utils/cellarAccess editableCellars): a couple often keeps one cellar under
- * one account, and "you have none" would be wrong for the other of the two. A
- * cellar the member may only view does not count. A bottle does not say who
- * rated it, so in a shared cellar the rating may be the other person's.
+ * (utils/cellarAccess editableCellars, and addOnCellars where an add-on asks): a
+ * couple often keeps one cellar under one account, and "you have none" would be
+ * wrong for the other of the two. A cellar the member may only view does not
+ * count. A bottle does not say who rated it, so in a shared cellar the rating may
+ * be the other person's.
  *
  * Vintages are never merged, neither the bottles nor the ratings
  * (services/drunkRatings has the rule): the rating of a 2015 says nothing about
@@ -36,7 +37,7 @@ const Cellar = require('../models/Cellar');
 const Country = require('../models/Country');
 const User = require('../models/User');
 const WishlistItem = require('../models/WishlistItem');
-const { editableCellars } = require('../utils/cellarAccess');
+const { editableCellars, addOnCellars } = require('../utils/cellarAccess');
 const {
   normalizeString, resolveCountryName, resolveGrapeName, isRecognizedCountry, isUnknownName,
 } = require('../utils/normalize');
@@ -154,9 +155,9 @@ function ratedOf(bottles, ratingScale) {
   };
 }
 
-/** What the member has of the wine and how it is rated: { owned, rated }. Read anew for every question. */
-async function bottleFacts(userId, wineId) {
-  const cellars = await Cellar.find(editableCellars(userId)).distinct('_id');
+/** What the member has of the wine in the cellars that count and how it is rated: { owned, rated }. Read anew for every question. */
+async function bottleFacts(userId, wineId, thatCount) {
+  const cellars = await Cellar.find(thatCount).distinct('_id');
   const [bottles, user] = await Promise.all([
     Bottle.find({ cellar: { $in: cellars }, wineDefinition: wineId })
       .select('vintage status rating ratingScale consumedRating consumedRatingScale').lean(),
@@ -184,7 +185,7 @@ async function wishedOf(userId, wineId) {
 }
 
 // A drink that is not wine is kept out of every comparison.
-const fitOf = (userId, wine) => (wine.nonWine === true ? { percentile: null, missing: 'not_available' } : fitFor(userId, wine));
+const fitOf = (userId, wine, thatCount) => (wine.nonWine === true ? { percentile: null, missing: 'not_available' } : fitFor(userId, wine, thatCount));
 
 /**
  * Check one wine for one member. REST: POST /api/wines/check; MCP: wine_fit.
@@ -206,13 +207,14 @@ async function checkWine({ req, userId }, { wineDefinition, newWine, label } = {
   const { refusal, wine, candidates = [], described, read } = await findWine({ wineDefinition, newWine, label }, req, userId);
   if (refusal) return { ok: false, ...refusal };
 
+  const thatCount = req.apiToken?.addOn ? addOnCellars(userId) : editableCellars(userId);
   const nothing = { wine: null, candidates: [], owned: null, rated: null, wished: null, fit: null };
-  if (described) return { ok: true, data: { ...nothing, fit: await fitFor(userId, described) } };
+  if (described) return { ok: true, data: { ...nothing, fit: await fitFor(userId, described, thatCount) } };
 
   await recordRead(readerFor(req), registryWineIds([...(wine ? [wine] : []), ...candidates.map((c) => c.wine)]));
   const data = { ...nothing, candidates: apiCandidates(candidates), ...(read ? { read } : {}) };
   if (!wine) return { ok: true, data };
-  const [facts, wished, fit] = await Promise.all([bottleFacts(userId, wine._id), wishedOf(userId, wine._id), fitOf(userId, wine)]);
+  const [facts, wished, fit] = await Promise.all([bottleFacts(userId, wine._id, thatCount), wishedOf(userId, wine._id), fitOf(userId, wine, thatCount)]);
   return { ok: true, data: { ...data, wine: { ...apiWineIdentity(wine), url: publicWineUrl(wine) }, ...facts, wished, fit } };
 }
 

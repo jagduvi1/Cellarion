@@ -32,7 +32,7 @@ const { hiddenFrom } = require('./tastingNames');
 const { peopleIn, offerIn, noPlaceRefusal, takePlace, fillSeats } = require('./tastingSeats');
 const { sharesStay } = require('./tastingCost');
 const {
-  REFUSE, DEMO_REFUSAL, SAID_YES, invalid, asMember, asGuest, hashGuestKey, mintGuestKey,
+  REFUSE, DEMO_REFUSAL, SAID_YES, invalid, inviteRefusal, asMember, asGuest, hashGuestKey, mintGuestKey,
   tasterMatch, loadFor, loadForHost, rowById, auditDetail, auditRequestOf, LINK_STAGES, pastJoining, linkAdmits, JOIN_CODE, displayNames,
 } = require('./tastingShared');
 
@@ -89,7 +89,8 @@ const saidYes = (tasting, me) => ({ tasting, waiting: me.state === 'waiting', al
  * those past what is left of the host's invitations for the day
  * (LIMITS.invitesPerDay, reason invites_spent); with none left it is refused.
  * The day's budget is taken before the invitations are written
- * (services/tastingInviteBudget) and given back when they do not land.
+ * (services/tastingInviteBudget) and given back when they do not land. Refused
+ * while only the super admin has tastings (tastingShared.inviteRefusal).
  * REST POST /api/tastings/:id/invitations and MCP update_tasting.
  * → { tasting, invited, skipped: [{ id, reason }] } | { error }, with
  * `quiet: [ids]` where there is anybody who was invited without a notification
@@ -103,6 +104,8 @@ async function inviteMembers({ req, via }, id, userIds, { byUsername = [] } = {}
   if (loaded.error) return loaded;
   const { tasting } = loaded;
   if (!LINK_STAGES.includes(tasting.status)) return pastJoining(tasting);
+  const refused = inviteRefusal();
+  if (refused) return refused;
 
   const wanted = [...new Set(userIds.map((u) => u.toLowerCase()))];
   const existing = new Map(tasting.tasters.filter((t) => t.user).map((t) => [String(t.user), t]));

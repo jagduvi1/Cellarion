@@ -10,7 +10,7 @@ const Cellar = require('../models/Cellar');
 const OAuthClient = require('../models/OAuthClient');
 const User = require('../models/User');
 const { API_AUDIENCE } = require('../config/addOnRights');
-const { editableCellars, getCellarRole } = require('../utils/cellarAccess');
+const { addOnCellars, getCellarRole } = require('../utils/cellarAccess');
 
 const MEMBER_ID_LENGTH = 32;
 
@@ -49,17 +49,17 @@ async function describeMember(userId, { clientId, rights }) {
 
 /**
  * The cellars an add-on can add to: those the member owns or may edit
- * (utils/cellarAccess editableCellars), in the order GET /api/cellars lists
+ * (utils/cellarAccess addOnCellars), in the order GET /api/cellars lists
  * them. REST: GET /api/add-ons/cellars. Returns { cellars: [{ _id, name, userRole }] }.
  * userRole, 'owner' or 'editor', tells the member's own "Home" from one that is
  * shared with them. Whose that one is, an add-on is not told.
  */
 async function listEditableCellars(userId) {
-  const cellars = await Cellar.find(editableCellars(userId)).sort({ createdAt: -1 }).select('name user members').lean();
+  const cellars = await Cellar.find(addOnCellars(userId)).sort({ createdAt: -1 }).select('name user members').lean();
   return { cellars: cellars.map((cellar) => ({ _id: cellar._id, name: cellar.name, userRole: getCellarRole(cellar, userId) })) };
 }
 
 /** One of those cellars, or null: for one the member may only view, a stranger's, a deleted one and an unknown id alike. */
-const findEditableCellar = (userId, cellarId) => Cellar.findOne({ _id: cellarId, ...editableCellars(userId) });
+const findEditableCellar = (userId, cellarId) => Cellar.findOne({ _id: cellarId, ...addOnCellars(userId) });
 
 module.exports = { describeMember, listEditableCellars, findEditableCellar };

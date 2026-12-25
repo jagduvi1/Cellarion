@@ -8,7 +8,7 @@
  * honest names alone, in every alphabet: a key that came out empty for Greek or
  * Japanese would let the first such add-on block all the others.
  */
-const { nameKey, nameProblem, hasHiddenCharacters } = require('./addOnName');
+const { nameKey, nameProblem, readsAsOurApp, hasHiddenCharacters } = require('./addOnName');
 
 describe('nameKey: two names that look the same share a key', () => {
   test.each([
@@ -76,7 +76,17 @@ describe('nameProblem', () => {
   });
 
   test.each([
-    'Cellar Lion', 'Cellar Radio', 'Cellar Planner', '3M', 'Vinothèque', 'Вино', 'ワイン', 'Κρασί', 'Wine & Co. (Oslo)', 'O’Brien',
+    'Déjà Bu', 'deja bu', 'DEJA-BU', 'DejaBu', 'Déjà Bu™', 'D\u00e9\u0237\u00e0 Bu', 'Déjà Bu App', 'Déjà Bu for Android', 'Déjà Bu (official)', 'My Déjà Bu', 'D e j a B u',
+  ])('reads as our own app: %s', (name) => {
+    expect([nameProblem(name), readsAsOurApp(name)]).toEqual(['reserved', true]);
+  });
+
+  test('only our own app reads as it, not Cellarion and not a name that shares some letters', () => {
+    for (const name of ['Cellarion', 'Déjà Vu', 'Deja Wine', 'Bu Deja', '']) expect([name, readsAsOurApp(name)]).toEqual([name, false]);
+  });
+
+  test.each([
+    'Déjà Vu Wines', 'Cellar Lion', 'Cellar Radio', 'Cellar Planner', '3M', 'Vinothèque', 'Вино', 'ワイン', 'Κρασί', 'Wine & Co. (Oslo)', 'O’Brien',
     // The letters meet in these too, but across a space from inside a word.
     'Marcel Larionov', 'Pascel Larion',
     // A flag is letters, and these three signs belong to names.

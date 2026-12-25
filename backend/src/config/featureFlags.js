@@ -5,10 +5,13 @@
  * (User.preferences.earlyAccess) before everyone gets it. Each flagged
  * feature has one state, set by a super admin without a deploy:
  *
- *   off      — nobody sees it: unfinished work can be merged and deployed
- *   beta     — only users with early access on
- *   everyone — all users; the flag and the branches it guards are deleted
- *              from the code in a later cleanup
+ *   off        — nobody sees it: unfinished work can be merged and deployed
+ *   superadmin — only the super admin's own account: a feature tried on the
+ *                live site. For everybody else it is off, and nothing public
+ *                says otherwise (services/featureAccess)
+ *   beta       — only users with early access on
+ *   everyone   — all users; the flag and the branches it guards are deleted
+ *                from the code in a later cleanup
  *
  * The user has ONE switch for all of them; there is no per-feature opt-in.
  *
@@ -26,7 +29,7 @@
  * row runs in its defaultState.
  */
 
-const STATES = Object.freeze(['off', 'beta', 'everyone']);
+const STATES = Object.freeze(['off', 'superadmin', 'beta', 'everyone']);
 
 // `title` is the English name admins see (the SuperAdmin panel, the subject
 // of a beta-feedback ticket); users read the translated name from the
@@ -69,7 +72,9 @@ const FEATURES = Object.freeze([
   // while this is off (middleware/featureOpen): a guest is a kind of person
   // the Privacy Policy has to describe before one can exist. From beta on the
   // API answers every caller alike and the flag only decides who sees the
-  // screens.
+  // screens. In `superadmin` it answers that one account, which can invite nobody
+  // (services/tastingShared inviteRefusal); a guest has none, so there are no
+  // guests.
   Object.freeze({
     key: 'tastings',
     title: 'Tastings',
@@ -81,15 +86,23 @@ const FEATURES = Object.freeze([
   // models/AddOn). While this is off, /api/add-ons is closed
   // (middleware/featureOpen) but for the list of what a member connected and
   // removing it, no add-on gets or refreshes a key (routes/mcpOAuth), and a key
-  // that exists can only end itself (middleware/apiTokenAuth). From beta on the
-  // server answers every caller alike and the flag only decides who sees the
-  // screens. So it stays off, also for early access, until all three are there:
+  // that exists can only end itself (middleware/apiTokenAuth). In `superadmin`
+  // our own app works for that one account, and no other add-on
+  // (services/featureAccess isAddOnOpenFor). It reaches the cellars that account
+  // owns and none that is shared with it (utils/cellarAccess addOnCellars), so no
+  // other member's data comes to an add-on, which is why that state needs none of
+  // what follows. From beta on the server answers every caller alike and the flag
+  // only decides who sees the screens. So it stays closed to members, also in
+  // early access, until all of this is there:
   //  - the Privacy Policy describes connected add-ons: whoever runs one is a new
   //    recipient of a member's data;
   //  - the MCP tools mark what an add-on wrote (`addOn` on a bottle and on a
   //    wish) as text of somebody else, in written_by_others and in the rule in
   //    mcp/instructions, or an assistant takes it for the member's own words;
-  //  - an admin can stop one add-on, and not only all of them with this flag.
+  //  - an admin can stop one add-on, and not only all of them with this flag;
+  //  - scan.cellarion.app is online: the approve page links to the website and the
+  //    privacy policy of our own app there, and sends the browser back to it
+  //    (config/builtInAddOn).
   Object.freeze({
     key: 'addOns',
     title: 'Add-ons',
@@ -164,15 +177,29 @@ function list() {
   return FEATURES.map((f) => get(f.key));
 }
 
+// Open to the super admin's account alone.
+const isOnlyForSuperAdmin = (key) => get(key)?.state === 'superadmin';
+
+/** The features that are open to the super admin's account alone: what middleware/superAdmin tells that account's own browser. */
+const superAdminKeys = () => FEATURE_KEYS.filter(isOnlyForSuperAdmin);
+
 /**
- * Whether the server answers for a feature at all: the flag exists and its
- * state is not 'off'. Read by middleware/featureOpen, middleware/apiTokenAuth
- * and services/mcpOAuth. Who SEES the feature is enabledKeys.
+ * The state of a flag as anybody may know it: 'off' for a feature only the
+ * super admin has, and for a key the code does not know. For what is public
+ * and the same for every reader (the API document, /developers).
  */
-function isOpen(key) {
+function publicState(key) {
   const feature = get(key);
-  return feature !== null && feature.state !== 'off';
+  return !feature || isOnlyForSuperAdmin(key) ? 'off' : feature.state;
 }
+
+/**
+ * Whether the server answers anybody at all for a feature. It knows no caller,
+ * so the answer for a feature only the super admin has is no: a place that asks
+ * nothing else stays closed. Where the caller is known, services/featureAccess
+ * isOpenFor asks for them. Who SEES the feature is enabledKeys.
+ */
+const isOpen = (key) => publicState(key) !== 'off';
 
 // The keys a user sees: every feature out for everyone, plus the ones in
 // beta when the user turned early access on.
@@ -224,4 +251,6 @@ function parseForumPath(input) {
   return { ok: true, value: path };
 }
 
-module.exports = { STATES, FEATURES, FEATURE_KEYS, load, get, list, isOpen, enabledKeys, set, storedValue, parseForumPath };
+module.exports = {
+  STATES, FEATURES, FEATURE_KEYS, load, get, list, publicState, isOpen, isOnlyForSuperAdmin, superAdminKeys, enabledKeys, set, storedValue, parseForumPath,
+};
