@@ -266,7 +266,8 @@ describeWithMongo('a feature that only the super admin has (real app, real Mongo
     ];
     const queriesOf = async () => {
       const queries = [];
-      mongoose.set('debug', (collection, method) => { queries.push(`${collection}.${method}`); });
+      // The indexes a start of the server builds in the background are no request's work.
+      mongoose.set('debug', (collection, method) => { if (method !== 'createIndex') queries.push(`${collection}.${method}`); });
       try { for (const send of requests) await send(); } finally { mongoose.set('debug', false); }
       return queries;
     };

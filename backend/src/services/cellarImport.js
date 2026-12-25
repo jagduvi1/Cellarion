@@ -607,7 +607,10 @@ async function attachImages(bottle, images, userId, getFileBuffer, result, dedup
     let storedHash = null; // of the bytes written (or matched) below; the archive hash until then
 
     // Dedup: does this user already have a byte-identical image still on disk?
-    const existing = await BottleImage.findOne({ uploadedBy: userId, contentHash: hash })
+    // Not a label scan: its file has another purpose, an address that ends, and
+    // goes when that purpose does.
+    const NOT_SCAN = { kind: { $ne: 'label-scan' } };
+    const existing = await BottleImage.findOne({ ...NOT_SCAN, uploadedBy: userId, contentHash: hash })
       .select('originalUrl processedUrl').lean();
     if (existing && (fileOnDisk(existing.processedUrl) || fileOnDisk(existing.originalUrl))) {
       processedUrl = fileOnDisk(existing.processedUrl) ? existing.processedUrl : null;
@@ -671,7 +674,7 @@ async function attachImages(bottle, images, userId, getFileBuffer, result, dedup
       // bytes hash to the record's hash again.
       storedHash = crypto.createHash('sha256').update(stored).digest('hex');
       const twin = storedHash !== hash
-        ? await BottleImage.findOne({ uploadedBy: userId, contentHash: storedHash }).select('originalUrl processedUrl').lean()
+        ? await BottleImage.findOne({ ...NOT_SCAN, uploadedBy: userId, contentHash: storedHash }).select('originalUrl processedUrl').lean()
         : null;
       if (twin && (fileOnDisk(twin.processedUrl) || fileOnDisk(twin.originalUrl))) {
         processedUrl = fileOnDisk(twin.processedUrl) ? twin.processedUrl : null;

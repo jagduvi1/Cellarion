@@ -13,6 +13,7 @@
  *   Without that, a curated (or still-pending) wine is left pointing at a row
  *   that no longer exists, and the pending queue 404s on it forever.
  */
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'label-photo-suite';
 jest.mock('./search', () => ({ indexDiscussion: jest.fn() }));
 jest.mock('../models/BottleImage', () => ({
   find: jest.fn(),
@@ -26,6 +27,7 @@ const BottleImage = require('../models/BottleImage');
 const WineDefinition = require('../models/WineDefinition');
 const { unlinkImageFiles } = require('./imageProcessor');
 const { REGISTRY } = require('./userDataRegistry');
+const { labelPhotoAddress } = require('../utils/labelPhotoAddress');
 
 const USER = 'user-1';
 const DELETED = 'deleted-sentinel';
@@ -50,14 +52,15 @@ const exportQueries = (imageRows, reportRows = []) => {
 
 test('the export labels every image with its kind (bottle vs label-scan)', async () => {
   exportQueries([
-    { originalUrl: '/api/uploads/originals/a.jpg', processedUrl: null, createdAt: new Date(0), kind: 'label-scan' },
+    { originalUrl: '/api/uploads/scans/a.jpg', processedUrl: null, createdAt: new Date(0), kind: 'label-scan' },
     { originalUrl: '/api/uploads/originals/b.jpg', processedUrl: '/api/uploads/processed/b.png', createdAt: new Date(0) },
   ]);
 
   const frag = await entry.exportFragment({ userId: USER, truncated: {} });
 
   expect(frag.images).toEqual([
-    { originalUrl: '/api/uploads/originals/a.jpg', processedUrl: null, uploadedAt: new Date(0), kind: 'label-scan', side: 'front', label: null },
+    // At an address that opens it: the plain one opens nothing.
+    { originalUrl: labelPhotoAddress('/api/uploads/scans/a.jpg'), processedUrl: null, uploadedAt: new Date(0), kind: 'label-scan', side: 'front', label: null },
     // Rows predating the field default to 'bottle' — no backfill needed.
     { originalUrl: '/api/uploads/originals/b.jpg', processedUrl: '/api/uploads/processed/b.png', uploadedAt: new Date(0), kind: 'bottle', side: 'front', label: null },
   ]);

@@ -42,7 +42,7 @@ jest.mock('../services/wineTips', () => {
 jest.mock('../config/upload', () => {
   const { mkdtempSync } = require('fs');
   const { join } = require('path');
-  return { ...jest.requireActual('../config/upload'), ORIGINALS_DIR: mkdtempSync(join(require('os').tmpdir(), 'cellarion-tell-')) };
+  return { ...jest.requireActual('../config/upload'), SCANS_DIR: mkdtempSync(join(require('os').tmpdir(), 'cellarion-tell-')) };
 });
 
 const fs = require('fs');
@@ -54,7 +54,7 @@ const sharp = require('sharp');
 const { ADDON_LIMITS } = require('../config/addOnRights');
 const contributionReview = require('../config/contributionReview');
 const featureFlags = require('../config/featureFlags');
-const { ORIGINALS_DIR } = require('../config/upload');
+const { SCANS_DIR } = require('../config/upload');
 const { draftWineKey } = require('../utils/normalize');
 const { utcDayKey } = require('../utils/utcDay');
 const { seedContractData, seedAddOn, assertContractDb } = require('../openapi/contract.fixtures');
@@ -114,9 +114,9 @@ describeWithMongo('telling Cellarion about a wine (real MongoDB)', () => {
   const tipsOf = (who) => models.WineTip.find({ user: who._id }).lean();
   const news = async (who) => (await models.Notification.find({ user: who._id, type: 'told_wine_known' }).lean()).map(({ message, link }) => [message, link]);
   const scans = () => models.BottleImage.find({ kind: 'label-scan' }).sort({ _id: 1 }).lean();
-  const fileOf = (image) => path.join(ORIGINALS_DIR, path.basename(image.originalUrl));
+  const fileOf = (image) => path.join(SCANS_DIR, path.basename(image.originalUrl));
   /** The files that are left are those of the photos that are left. */
-  const expectNoStrayFiles = async () => expect(fs.readdirSync(ORIGINALS_DIR).sort()).toEqual((await scans()).map((image) => path.basename(image.originalUrl)).sort());
+  const expectNoStrayFiles = async () => expect(fs.readdirSync(SCANS_DIR).sort()).toEqual((await scans()).map((image) => path.basename(image.originalUrl)).sort());
   const putBottle = (who, wineDefinition, status = 'active') => models.Bottle.create({ user: who._id, cellar: world.cellars.home._id, wineDefinition, vintage: '2020', status });
   /** Ask until the answer is one: the audit log is written after the response has gone. */
   const eventually = async (ask) => {
@@ -133,7 +133,7 @@ describeWithMongo('telling Cellarion about a wine (real MongoDB)', () => {
 
   beforeAll(async () => {
     const { unlink } = fs.promises;
-    jest.spyOn(fs.promises, 'unlink').mockImplementation((file) => unlink(path.join(ORIGINALS_DIR, path.basename(String(file)))));
+    jest.spyOn(fs.promises, 'unlink').mockImplementation((file) => unlink(path.join(SCANS_DIR, path.basename(String(file)))));
     await mongoose.connect(URI);
     assertContractDb();
     await mongoose.connection.dropDatabase();
@@ -160,7 +160,7 @@ describeWithMongo('telling Cellarion about a wine (real MongoDB)', () => {
 
   beforeEach(async () => {
     await settled();
-    for (const file of fs.readdirSync(ORIGINALS_DIR)) fs.rmSync(path.join(ORIGINALS_DIR, file));
+    for (const file of fs.readdirSync(SCANS_DIR)) fs.rmSync(path.join(SCANS_DIR, file));
     const waiting = await models.WineDefinition.distinct('_id', { createdVia: 'api' });
     await Promise.all([
       models.Bottle.deleteMany({ wineDefinition: { $in: waiting } }), models.WishlistItem.deleteMany({}), models.WineTip.deleteMany({}),
@@ -174,7 +174,7 @@ describeWithMongo('telling Cellarion about a wine (real MongoDB)', () => {
     await settled();
     featureFlags.set({});
     contributionReview.set({ enabled: true });
-    fs.rmSync(ORIGINALS_DIR, { recursive: true, force: true });
+    fs.rmSync(SCANS_DIR, { recursive: true, force: true });
     if (server) await new Promise((r) => server.close(r));
     if (mongoose.connection.readyState === 1) {
       assertContractDb();

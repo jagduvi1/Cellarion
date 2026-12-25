@@ -12,9 +12,11 @@ jest.mock('../models/BottleImage', () => ({ find: jest.fn(), deleteMany: jest.fn
 jest.mock('../models/WineDefinition', () => ({ updateMany: jest.fn().mockResolvedValue({}) }));
 jest.mock('./imageProcessor', () => ({ unlinkImageFiles: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('./labelScanAccess', () => ({ PROMOTED_SCAN_GRACE_DAYS: 7 }));
+jest.mock('./labelPhotoFolder', () => ({ moveLabelPhotos: jest.fn() }));
 
 const BottleImage = require('../models/BottleImage');
 const { unlinkImageFiles } = require('./imageProcessor');
+const { moveLabelPhotos } = require('./labelPhotoFolder');
 const {
   runUnattachedScanSweep,
   runPromotedScanExpirySweep,
@@ -99,5 +101,7 @@ test('a batch that deletes nothing (rows changed under it) ends the run instead 
 test('the daily entry point drains all three clocks', async () => {
   store(SWEEP_LIMIT + 10); // the same store answers each clock in turn
   const r = await runScanImageRetentionSweep();
+  // The scans that stay are moved to their folder after the ones that go have gone.
+  expect(moveLabelPhotos).toHaveBeenCalledTimes(1);
   expect(r).toEqual({ deleted: SWEEP_LIMIT + 10, expired: 0, orphanPhotos: 0 });
 });

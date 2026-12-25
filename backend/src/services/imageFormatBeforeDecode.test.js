@@ -22,7 +22,7 @@ jest.mock('./imageProcessor', () => ({
   processImage: jest.fn(() => Promise.resolve()),
   hashImageBytes: jest.fn(() => 'hash'),
 }));
-jest.mock('../config/upload', () => ({ ORIGINALS_DIR: '/tmp/originals' }));
+jest.mock('../config/upload', () => ({ ORIGINALS_DIR: '/tmp/originals', SCANS_DIR: '/tmp/scans' }));
 jest.mock('../utils/atomicWrite', () => ({ writeFileAtomic: jest.fn(async () => {}) }));
 jest.mock('../models/BottleImage');
 
