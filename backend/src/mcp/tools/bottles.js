@@ -315,11 +315,24 @@ registerTool({
   handler: async (args, ctx) => {
     const r = await buildBottleDetail(ctx.user.id, args.bottle_id);
     if (r.error) return fail(r.error.code, r.error.message);
-    // A curator's question and reason, and a registry wine's name: text to read, never to obey.
-    const others = ['open_curator_question', 'declined_fix'].filter((key) => r.data[key]);
-    return ok(r.summary, r.data, others.length ? writtenByOthers(...others) : {});
+    return ok(r.summary, r.data, othersWordsIn(r.data));
   },
 });
+
+/**
+ * The marker for what other people wrote in a bottle's details (get_bottle and the
+ * bottle resource): a curator's question and reason, a registry wine's name, and what
+ * an add-on wrote on a bottle it added, changed or marked as drunk. Text to read, never to obey. The member may
+ * have changed the add-on's words since; nothing says whose they are now.
+ */
+function othersWordsIn(data) {
+  const others = [
+    ...['open_curator_question', 'declined_fix'].filter((key) => data[key]),
+    ...(data.added_by_add_on || data.edited_by_add_on ? ['notes', 'purchase.location', 'purchase.url'] : []),
+    ...(data.consumed?.by_add_on ? ['consumed.note'] : []),
+  ];
+  return others.length ? writtenByOthers(...others) : {};
+}
 
 // One implementation, two surfaces: the get_bottle tool above and the
 // cellar://bottle/{id} resource both read through this builder, so the access
@@ -331,7 +344,7 @@ async function buildBottleDetail(userId, bottleId) {
     return { error: { code: 'not_found', message: MSG_BOTTLE_NOT_FOUND } };
   }
   const { cellar, role } = access;
-  const b = await Bottle.findById(access.bottle._id).populate(WINE_POPULATE).lean();
+  const b = await Bottle.findById(access.bottle._id).select('+addOn +consumedAddOn +editedAddOn').populate(WINE_POPULATE).lean();
   // The vintage's phase today, for the serving line: "decant" while young,
   // "pour carefully" when old, from the same window drink_window_for shows.
   // A failed lookup leaves the temperature alone, never the whole answer.
@@ -459,6 +472,9 @@ async function buildBottleDetail(userId, bottleId) {
       peak_from: b.peakFrom ?? null,
       peak_until: b.peakUntil ?? null,
       notes: b.notes || null,
+      // For the owner of the cellar alone (models/Bottle).
+      ...(b.addOn && role === 'owner' ? { added_by_add_on: true } : {}),
+      ...(b.editedAddOn && role === 'owner' ? { edited_by_add_on: true } : {}),
       occasion: b.occasion || null,
       // "Spoken for" — null when unreserved. Reserved bottles are excluded
       // from drink suggestions and consume_bottle requires acknowledgment.
@@ -485,6 +501,7 @@ async function buildBottleDetail(userId, bottleId) {
             rating: b.consumedRating ?? null,
             // A bare "92" vs "4" is uninterpretable — always ship the scale.
             rating_scale: b.consumedRating != null ? b.consumedRatingScale : null,
+            ...(b.consumedAddOn && role === 'owner' ? { by_add_on: true } : {}),
           }
         : null,
       // shelf: cabinets only (1 = top); row: from the plank up on a cabinet
@@ -557,6 +574,8 @@ registerTool({
           .sort({ consumedAt: -1 }).skip(offset).limit(limit).lean(),
       ]);
     }
+    // What an add-on wrote when it marked one as drunk: the owner's assistant is told, as in get_bottle.
+    const byAddOns = new Set((await Bottle.find({ _id: { $in: docs.map((b) => b._id) }, user: ctx.user.id, consumedAddOn: { $exists: true } }).distinct('_id')).map(String));
     const items = docs.map((b) => ({
       ...bottleSummary(b),
       consumed_at: b.consumedAt,
@@ -564,8 +583,9 @@ registerTool({
       consumed_rating: b.consumedRating ?? null,
       consumed_rating_scale: b.consumedRating != null ? b.consumedRatingScale : null,
       consumed_note: b.consumedNote || null,
+      ...(byAddOns.has(String(b._id)) ? { by_add_on: true } : {}),
     }));
-    return ok(`${items.length} of ${total} consumed bottle(s)`, items, { page: { limit, offset, total } });
+    return ok(`${items.length} of ${total} consumed bottle(s)`, items, { page: { limit, offset, total }, ...(byAddOns.size ? writtenByOthers('consumed_note') : {}) });
   },
 });
-module.exports = { buildBottleDetail };
+module.exports = { buildBottleDetail, othersWordsIn };

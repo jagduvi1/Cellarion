@@ -26,6 +26,7 @@ const REQUEST = {
   code_challenge_method: 'S256',
   scope: 'identity wishlist_add bottles_add',
   state: 's1',
+  nonce: 'a word of the sign-in library',
   resource: 'https://cellarion.app/api',
 };
 const address = (over = {}) => `/add-ons/connect?${new URLSearchParams({ ...REQUEST, ...over })}`;
@@ -255,17 +256,17 @@ describe('the ticks', () => {
 
   test('Select all ticks every right it has words for and unticks them again; one it does not know shows its bare name and is ticked by hand only', async () => {
     const { apiFetch } = await open(
-      consentOf({ rights: ['identity', 'wishlist_add', 'bottles_add', 'cellar_read'] }),
+      consentOf({ rights: ['identity', 'wishlist_add', 'bottles_add', 'a_later_right'] }),
       { [APPROVE]: () => answer(200, { redirect: SERVER_ADDRESS }) },
     );
     fireEvent.click(box('Select all'));
-    expect(boxes()).toEqual({ 'Select all': 'ticked', [IDENTITY]: 'ticked, fixed', [WISHLIST]: 'ticked', [BOTTLES]: 'ticked', cellar_read: 'open' });
+    expect(boxes()).toEqual({ 'Select all': 'ticked', [IDENTITY]: 'ticked, fixed', [WISHLIST]: 'ticked', [BOTTLES]: 'ticked', a_later_right: 'open' });
 
-    fireEvent.click(box('cellar_read'));
+    fireEvent.click(box('a_later_right'));
     fireEvent.click(box('Select all'));
-    expect(boxes()).toEqual({ 'Select all': 'open', [IDENTITY]: 'ticked, fixed', [WISHLIST]: 'open', [BOTTLES]: 'open', cellar_read: 'ticked' });
+    expect(boxes()).toEqual({ 'Select all': 'open', [IDENTITY]: 'ticked, fixed', [WISHLIST]: 'open', [BOTTLES]: 'open', a_later_right: 'ticked' });
     await press('Allow');
-    expect(sent(apiFetch)[0].scopes).toEqual(['identity', 'cellar_read']);
+    expect(sent(apiFetch)[0].scopes).toEqual(['identity', 'a_later_right']);
   });
 
   test('an add-on that asks for identity alone leaves nothing to tick', async () => {

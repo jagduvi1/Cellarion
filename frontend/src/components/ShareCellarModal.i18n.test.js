@@ -34,6 +34,7 @@ describe('ShareCellarModal in the person\'s language', () => {
     const hint = screen.getByText(/shareCellar\.viewerHint/).textContent;
     expect(hint).toContain('roles.viewer — shareCellar.viewerHint');
     expect(hint).toContain('roles.editor — shareCellar.editorHint');
+    expect(screen.getByText('shareCellar.appsHint')).toBeTruthy();
 
     await screen.findByText('shareCellar.sharedWith');
     expect(screen.getByLabelText('shareCellar.removeLabel:{"name":"kari"}').textContent.trim()).toBe('shareCellar.remove');

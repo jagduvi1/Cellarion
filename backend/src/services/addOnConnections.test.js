@@ -12,7 +12,7 @@
  *  - removing ends the codes before the keys, or a code kept back would bring
  *    the add-on in again;
  *  - the limits count the right thing: members and add-ons, never keys, and
- *    nobody who is connected already is shut out by one.
+ *    nobody who has an add-on and uses it is shut out by one.
  *
  * The real models with their reads and writes replaced by small in-memory
  * collections that apply the filters and updates the service sends.
@@ -50,7 +50,8 @@ const same = (a, b) => String(a ?? null) === String(b ?? null);
 const matches = (row, filter) => Object.entries(filter).every(([key, wanted]) => {
   if (wanted?.$in) return wanted.$in.some((v) => same(v, row[key]));
   if (wanted?.$gt) return row[key] > wanted.$gt;
-  if (wanted?.$ne) return !same(wanted.$ne, row[key]);
+  if (wanted?.$lt) return row[key] < wanted.$lt;
+  if (wanted?.$ne !== undefined) return !same(wanted.$ne, row[key]);
   return same(wanted, row[key]);
 });
 
@@ -134,7 +135,7 @@ function anAddOn(clientId = 'addon_planner', { scopes = ['wishlist_add', 'wine_m
 function aKey(clientId, over = {}) {
   const key = {
     _id: new mongoose.Types.ObjectId(), user: ME, name: 'Cellar Planner', origin: 'oauth', audience: 'api', oauthClientId: clientId,
-    scopes: ['identity', 'wishlist_add', 'wine_match'], createdAt: new Date(), expiresAt: new Date(Date.now() + 3600e3), lastUsedAt: null, revokedAt: null, ...over,
+    scopes: ['identity', 'wishlist_add', 'wine_match'], createdAt: new Date(Date.now() - 60e3), expiresAt: new Date(Date.now() + 3600e3), lastUsedAt: null, revokedAt: null, ...over,
   };
   db.ApiToken.push(key);
   return key;
@@ -160,7 +161,7 @@ describe('what the approve screen shows', () => {
     aKey('addon_planner', { user: OTHER });
     // Exactly these fields: no contact address, owner, other address or number of members.
     expect(await ask()).toEqual({
-      addOn: { ...TOLD, purpose: PURPOSE, checked: false },
+      addOn: { ...TOLD, purpose: PURPOSE, checked: false, checkedAt: null },
       version: VERSION,
       rights: ['identity', 'wishlist_add', 'wine_match'],
       held: [],
@@ -272,9 +273,13 @@ describe('an add-on that is not checked has places for 25 members', () => {
     expect(await whyBlocked(ME, client)).toBeNull();
   });
 
-  test('who is connected already is never shut out, not even after a year without it', async () => {
-    aKey(client.clientId, { user: OTHER });
-    aKey(client.clientId, { expiresAt: daysAgo(365) });
+  test('whoever uses it is never shut out, also when more members have it than fit; whoever came back after a year is, while it is full', async () => {
+    for (let n = 24; n < 40; n += 1) aKey(client.clientId, { user: memberNumber(n) });
+    const key = aKey(client.clientId);
+    expect(await whyBlocked(ME, client)).toBeNull();
+    key.expiresAt = daysAgo(365);
+    expect(await whyBlocked(ME, client)).toEqual(FULL);
+    db.ApiToken = db.ApiToken.filter((row) => row === key || String(row.user) === String(memberNumber(0)));
     expect(await whyBlocked(ME, client)).toBeNull();
   });
 });
@@ -429,7 +434,7 @@ describe('the connected add-ons', () => {
     const [entry, ...rest] = (await listConnected(ME)).connected;
     expect(rest).toEqual([]);
     expect(entry).toEqual({
-      ...WHO, clientId: 'addon_planner', name: 'Cellar Radio',
+      ...WHO, clientId: 'addon_planner', name: 'Cellar Radio', stopped: null,
       // wine_match is on the keys and not on the row any more.
       rights: ['identity', 'wishlist_add', 'bottles_add'],
       connectedAt: expect.any(Date), lastUsedAt: expect.any(Date), gone: false,
@@ -471,7 +476,7 @@ describe('the connected add-ons', () => {
     db.OAuthClient = [];
     expect((await listConnected(ME)).connected).toEqual([
       expect.objectContaining({ ...WHO, clientId: 'addon_half', rights: ['identity'], gone: true }),
-      { clientId: 'addon_bare', name: 'Bare Planner', operator: null, website: null, privacyUrl: null, rights: ['identity'], connectedAt: expect.any(Date), lastUsedAt: null, gone: true },
+      { clientId: 'addon_bare', name: 'Bare Planner', operator: null, website: null, privacyUrl: null, rights: ['identity'], stopped: null, connectedAt: expect.any(Date), lastUsedAt: null, gone: true },
       expect.objectContaining({ ...WHO, clientId: 'addon_gone', name: 'Old Planner', operator: 'Anna Example', rights: ['identity'], gone: true }),
     ]);
   });

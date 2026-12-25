@@ -14,16 +14,21 @@
  * member has no use for them.
  *
  * The real router, flag and limiter; the services (services/addOnOps,
- * services/addOnConnections and services/addOnMember, each its own suite) and
- * the session are mocked.
+ * services/addOnPage, services/addOnDirectory, services/addOnConnections and
+ * services/addOnMember, each its own suite) and the session are mocked. The pictures and
+ * the check are in addOnPages.mongo.test.js.
  */
 
 process.env.JWT_SECRET = 'test-secret';
 
 jest.mock('../services/audit', () => ({ logAudit: jest.fn(), logger: { warn: jest.fn() } }));
 jest.mock('../services/addOnOps', () => ({
-  listAddOns: jest.fn(), registerAddOn: jest.fn(), updateAddOn: jest.fn(), replaceSecret: jest.fn(), removeAddOn: jest.fn(),
+  registerAddOn: jest.fn(), updateAddOn: jest.fn(), replaceSecret: jest.fn(), removeAddOn: jest.fn(),
 }));
+jest.mock('../services/addOnPage', () => ({
+  listForBuilder: jest.fn(), savePage: jest.fn(), addPicture: jest.fn(), askForCheck: jest.fn(), takeBackQuestion: jest.fn(),
+}));
+jest.mock('../services/addOnDirectory', () => ({ listDirectory: jest.fn(), directoryPage: jest.fn() }));
 jest.mock('../services/addOnConnections', () => ({ consentView: jest.fn(), listConnected: jest.fn(), disconnect: jest.fn() }));
 jest.mock('../services/addOnMember', () => ({ describeMember: jest.fn(), listEditableCellars: jest.fn() }));
 let mockAuthMax = 1000;
@@ -46,7 +51,7 @@ jest.mock('../middleware/auth', () => ({
 const express = require('express');
 const http = require('http');
 const featureFlags = require('../config/featureFlags');
-const ops = { ...require('../services/addOnOps'), ...require('../services/addOnConnections'), ...require('../services/addOnMember') };
+const ops = { ...require('../services/addOnOps'), ...require('../services/addOnPage'), ...require('../services/addOnDirectory'), ...require('../services/addOnConnections'), ...require('../services/addOnMember') };
 const addOnsRouter = require('./addOns');
 
 let server; let baseUrl;
@@ -89,14 +94,15 @@ const CONSENT = '/consent?client_id=addon_1&redirect_uri=https%3A%2F%2Fa.example
 const ASKED = { clientId: 'addon_1', redirectUri: 'https://a.example/cb', scope: 'identity wine_match' };
 // Every route the feature closes: how it is called, what the service answers, and the status of that answer.
 const ROUTES = [
-  ['the list', 'GET', '', 'listAddOns', { addOns: [], max: 5, rules: { version: '2026-12' } }, 200],
+  ['the list', 'GET', '', 'listForBuilder', { addOns: [], max: 5, rules: { version: '2026-12' } }, 200],
   ['the approve screen', 'GET', CONSENT, 'consentView', { addOn: { name: 'Cellar Planner' }, held: [] }, 200],
+  ['its page', 'PUT', `/${ID}/page`, 'savePage', { addOn: { id: ID } }, 200],
   ['registering', 'POST', '', 'registerAddOn', { addOn: { id: ID }, clientSecret: 's3cret' }, 201],
   ['changing', 'PATCH', `/${ID}`, 'updateAddOn', { addOn: { id: ID } }, 200],
   ['a new secret', 'POST', `/${ID}/secret`, 'replaceSecret', { addOn: { id: ID }, clientSecret: 's3cret' }, 200],
   ['removing', 'DELETE', `/${ID}`, 'removeAddOn', { message: 'Add-on removed' }, 200],
 ];
-const WITH_PASSWORD = ROUTES.slice(2);
+const WITH_PASSWORD = ROUTES.slice(3);
 const bodyFor = (method) => (method === 'GET' ? undefined : { password: 'pw', name: 'Cellar Planner' });
 const noOpRan = () => Object.values(ops).every((fn) => fn.mock.calls.length === 0);
 

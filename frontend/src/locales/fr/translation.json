@@ -930,7 +930,8 @@
       "newSecretBtn": "Nouveau secret",
       "secretConfirm": "Créer un nouveau secret pour « {{name}} » ? L'ancien cesse de fonctionner immédiatement : mettez le nouveau sur votre serveur sans attendre. Les membres restent connectés.",
       "removeTitle": "Retirer le module complémentaire",
-      "removeConfirm": "Retirer « {{name}} » ? Tous ceux qui l'ont connecté perdent la connexion immédiatement. Cette action est irréversible."
+      "removeConfirm": "Retirer « {{name}} » ? Tous ceux qui l'ont connecté perdent la connexion immédiatement. Cette action est irréversible.",
+      "moved": "Vous créez vos propres modules complémentaires, avec leurs clés et leur page, là où se trouvent tous les modules."
     },
     "lightControllers": {
       "title": "Contrôleurs d'éclairage",
@@ -6600,8 +6601,8 @@
       },
       "addOns": {
         "name": "Modules complémentaires",
-        "description": "Vous créez une application ou un service pour les amateurs de vin ? Enregistrez-le comme module complémentaire, pour que les membres puissent le connecter à leur compte. Il peut ajouter quelque chose à Cellarion, mais jamais modifier ni supprimer ce qu'un membre possède.",
-        "where": "Dans les Paramètres, sous IA et connexions : Créer un module complémentaire."
+        "description": "Vous créez une application ou un service pour les amateurs de vin ? Enregistrez-le comme module complémentaire, pour que les membres puissent le connecter à leur compte. Il peut ajouter quelque chose à Cellarion, mais jamais supprimer ce qu'un membre possède.",
+        "where": "Dans le menu, sous Modules complémentaires : Créer le vôtre."
       }
     }
   },
@@ -7173,13 +7174,45 @@
         "hint": "Cela ne lui permet ni de voir, ni de déplacer, ni de modifier, ni de retirer les bouteilles que vous avez."
       },
       "wine_match": {
-        "label": "Demander, pour un vin à la fois, combien de bouteilles vous en avez, comment il est noté, à quel point il correspond à vos goûts et s'il est dans votre liste d'envies",
-        "hint": "Cela ne lui donne pas la liste de vos vins. Les caves partagées que vous pouvez modifier comptent aussi : une note peut donc venir de quelqu'un d'autre."
+        "label": "Demander, pour un vin ou pour toute une liste de vins, combien de bouteilles vous en avez, comment ils sont notés, à quel point ils correspondent à vos goûts et s'ils sont dans votre liste d'envies",
+        "hint": "Il doit nommer lui-même les vins et ne reçoit pas la liste des vôtres. Les caves partagées que vous pouvez modifier comptent aussi : une note peut donc venir de quelqu'un d'autre."
+      },
+      "wine_similar": {
+        "label": "Citer jusqu'à trois vins de vos caves qui ressemblent le plus à celui sur lequel il vous interroge, avec le nombre de bouteilles et leur note",
+        "hint": "Il lui faut aussi le droit de poser des questions sur des vins. Un module complémentaire qui interroge sur beaucoup de vins peut ainsi connaître une grande partie de votre cave."
       },
       "wine_tell": {
         "label": "Faire connaître à Cellarion un vin qui n'y figure pas encore, avec une photo de l'étiquette si vous en ajoutez une",
         "hint": "Cellarion vérifie le vin et peut l'ajouter pour tout le monde. La photo ne sert qu'à cette vérification. Rien n'est ajouté à vos caves ni à votre liste d'envies."
+      },
+      "taste_read": {
+        "label": "Voir un résumé de vos goûts : les types de vin, pays, régions, cépages et producteurs que vous avez le plus, et comment vous les notez",
+        "hint": "Il compte vos vins, mais ne dit pas lesquels ce sont."
+      },
+      "wishlist_read": {
+        "label": "Voir votre liste d'envies, avec vos notes et vos liens de boutiques",
+        "hint": "Cela ne lui permet ni de modifier ni de retirer ce qui est dans la liste."
+      },
+      "cellar_read": {
+        "label": "Voir vos caves, casiers et bouteilles : chaque vin que vous avez, où il se trouve et ce que vous avez bu",
+        "hint": "Y compris les caves que d'autres partagent avec vous. Cela ne lui montre ni vos prix, ni vos évaluations, ni vos notes, et il ne peut rien modifier."
+      },
+      "cellar_details": {
+        "label": "Voir ce que vous avez payé, vos évaluations, vos notes et vos propres champs de données",
+        "hint": "Seulement pour les bouteilles qu'il peut déjà voir : il lui faut aussi le droit de voir vos caves."
+      },
+      "bottles_drink": {
+        "label": "Marquer une bouteille de votre cave comme bue, avec l'évaluation et la note que vous lui donnez",
+        "hint": "Vous pouvez remettre la bouteille en cave pendant deux jours. Cela ne lui permet ni de modifier ni de retirer autre chose."
+      },
+      "bottles_change": {
+        "label": "Modifier des bouteilles de votre cave : les déplacer et changer ce qui y est inscrit, comme le prix, l'évaluation et les notes",
+        "hint": "Chaque modification figure dans le journal d'audit de la cave. Il ne peut ni supprimer une bouteille, ni modifier vos casiers, ni donner une bouteille à quelqu'un d'autre."
       }
+    },
+    "tabs": {
+      "browse": "Parcourir",
+      "build": "Créer le vôtre"
     }
   },
   "volumeUnits": {

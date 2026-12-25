@@ -1,7 +1,8 @@
 import { JSON_HEADERS } from './apiConstants';
 
 // Add-ons (backend routes/addOns.js): first the ones a member has registered
-// (Settings → Build an add-on), below them the ones a member connects.
+// (Add-ons → Build your own), then the ones a member connects, and last the list
+// everybody can look through.
 //
 // The four calls that change a registered one take the account password. Their
 // refusals: 403 for a wrong password or an account without one (not 401, which
@@ -12,8 +13,10 @@ const send = (apiFetch, url, method, body) =>
 
 // GET /api/add-ons — { addOns: [{ id, clientId, name, purpose, operator,
 // website, privacyUrl, contactEmail, cost, runsOn: 'server' | 'device', rights,
-// redirectUris, incomplete, … }], max, rules: { version } }. `rights` starts
-// with 'identity'. An `incomplete` one (a removal or a registration that
+// redirectUris, incomplete, page, check, slug, members: { taken, max } … }], max,
+// rules: { version } }. `page` and `check` are the add-on's page and what Cellarion
+// said about it (pages/AddOnBuilder); `members.max` is null for a checked one.
+// `rights` starts with 'identity'. An `incomplete` one (a removal or a registration that
 // stopped half-way) has runsOn null and can only be removed.
 export const listAddOns = (apiFetch) => apiFetch('/api/add-ons');
 
@@ -37,8 +40,30 @@ export const replaceAddOnSecret = (apiFetch, id, { password }) =>
 export const removeAddOn = (apiFetch, id, { password }) =>
   send(apiFetch, `/api/add-ons/${id}`, 'DELETE', { password });
 
+// PUT /api/add-ons/:id/page — body: any of { about, platforms, isFree, getUrl, pictures },
+// the last being the names of the pictures to keep, in order. Asks no password: an admin
+// reads the page before anybody else does. 200 { addOn }.
+export const saveAddOnPage = (apiFetch, id, page) => send(apiFetch, `/api/add-ons/${id}/page`, 'PUT', page);
+
+// POST /api/add-ons/:id/pictures?kind=logo|picture — 201 { addOn }. 400
+// addon_picture_invalid, addon_pictures_full.
+export const uploadAddOnPicture = (apiFetch, id, kind, file) => {
+  const body = new FormData();
+  body.append('picture', file);
+  return apiFetch(`/api/add-ons/${id}/pictures?kind=${kind}`, { method: 'POST', body });
+};
+
+// POST /api/add-ons/:id/check — ask Cellarion to check it: 200 { addOn }. 400
+// addon_page_incomplete with the missing `fields`. DELETE takes the question back.
+export const askForAddOnCheck = (apiFetch, id) => apiFetch(`/api/add-ons/${id}/check`, { method: 'POST' });
+export const takeBackAddOnCheck = (apiFetch, id) => apiFetch(`/api/add-ons/${id}/check`, { method: 'DELETE' });
+
+// GET /api/add-ons/guide — the API document with everything about add-ons in it, for the
+// super admin while only they have the feature (pages/Developers). 404 to others then.
+export const getAddOnGuide = (apiFetch) => apiFetch('/api/add-ons/guide');
+
 // GET /api/add-ons/consent — what the approve screen shows (pages/ConnectAddOn):
-// { addOn: { name, purpose, operator, website, privacyUrl, cost, checked },
+// { addOn: { name, purpose, operator, website, privacyUrl, cost, checked, checkedAt },
 // version, rights, held, returnTo: { host, thisDevice }, blocked }. `rights` are
 // the ones asked for, 'identity' first; `held` the ones the member's connection
 // has already ([] for a new one); `blocked` is null or the body of the refusal
@@ -56,3 +81,12 @@ export const listConnectedAddOns = (apiFetch) => apiFetch('/api/add-ons/connecte
 // password. 404 addon_not_connected when there is none.
 export const disconnectAddOn = (apiFetch, clientId) =>
   apiFetch(`/api/add-ons/connected/${encodeURIComponent(clientId)}`, { method: 'DELETE' });
+
+// GET /api/add-ons/directory — { addOns: [{ slug, clientId, name, operator, purpose,
+// platforms, isFree, cost, logoUrl, checkedAt }] }, the checked ones by name. Needs no
+// account. 404 while add-ons are closed.
+export const getAddOnDirectory = (apiFetch) => apiFetch('/api/add-ons/directory');
+
+// GET /api/add-ons/directory/:slug — { addOn }: the same with about, website, privacyUrl,
+// getUrl, pictures and rights.
+export const getAddOnPage = (apiFetch, slug) => apiFetch(`/api/add-ons/directory/${encodeURIComponent(slug)}`);

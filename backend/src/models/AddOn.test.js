@@ -30,9 +30,9 @@ test('the owner and the client of a stored add-on cannot change', () => {
   expect([String(stored.owner), stored.clientId]).toEqual([String(ROW.owner), 'addon_1']);
 });
 
-test('the name key and the client id are unique, and the rows of one owner are found by an index', () => {
+test('the name key, the client id and the address of its page are unique, and the rows of one owner are found by an index', () => {
   const indexes = AddOn.schema.indexes().map(([keys, { unique }]) => [Object.keys(keys).join(), !!unique]);
-  expect(indexes.sort()).toEqual([['clientId', true], ['nameKey', true], ['owner', false]]);
+  expect(indexes.sort()).toEqual([['clientId', true], ['nameKey', true], ['owner', false], ['shown.slug', true]]);
 });
 
 test('the rights, the return addresses and the secret have no place here', () => {

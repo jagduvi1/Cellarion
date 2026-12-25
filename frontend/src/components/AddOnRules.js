@@ -8,8 +8,8 @@ export default function AddOnRules({ version }) {
   return (
     <div lang="en">
       <h3>Add-on rules</h3>
-      {version && <p className="settings-hint">Version {version}</p>}
-      <ol className="settings-hint">
+      {version && <p className="add-on-hint">Version {version}</p>}
+      <ol className="add-on-hint">
         <li><strong>One purpose.</strong> Your add-on does something extra, or does one thing Cellarion has and does it better.</li>
         <li><strong>The cellar stays in Cellarion.</strong> What a member adds through your add-on is saved in Cellarion.</li>
         <li><strong>No moving members.</strong> Your add-on does not import the cellar into another cellar service, and does not ask members to switch.</li>

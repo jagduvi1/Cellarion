@@ -21,13 +21,16 @@ const AddOn = require('../models/AddOn');
 const ApiToken = require('../models/ApiToken');
 const OAuthClient = require('../models/OAuthClient');
 const User = require('../models/User');
-const { API_AUDIENCE, ADDON_BASE_SCOPE, ADDON_SCOPES, REGISTRABLE_SCOPES } = require('../config/addOnRights');
+const { API_AUDIENCE, ADDON_BASE_SCOPE, ADDON_LIMITS, ADDON_SCOPES, REGISTRABLE_SCOPES } = require('../config/addOnRights');
 const { DEJA_BU } = require('../config/builtInAddOn');
 const { CURRENT_ADDON_RULES_VERSION } = require('../config/legal');
 const { errorBody } = require('../config/errorCodes');
 const { nameKey, nameProblem, hasHiddenCharacters } = require('../utils/addOnName');
 const { isValidEmail, isValidId } = require('../utils/validation');
 const { noPasswordError } = require('../utils/staffAccount');
+const { tellAdminsOfChange } = require('./addOnCheck');
+const { checkView, isChecked } = require('./addOnChecked');
+const { deleteUnused, urlOf } = require('./addOnPictures');
 const { logAudit, logger } = require('./audit');
 const eventBus = require('./eventBus');
 const { connectionFilter, isAllowedRedirectUri, issuer } = require('./mcpOAuth');
@@ -35,7 +38,7 @@ const { connectionFilter, isAllowedRedirectUri, issuer } = require('./mcpOAuth')
 const { MAX_PER_OWNER, LIMITS, URL_MAX } = AddOn;
 const MAX_REDIRECT_URIS = 5;
 const REDIRECT_URI_MAX = 500;
-const CLIENT_FIELDS = 'clientId tokenEndpointAuthMethod scopes redirectUris';
+const CLIENT_FIELDS = 'clientId clientName tokenEndpointAuthMethod scopes redirectUris stopped';
 
 // Where an add-on runs decides how it proves itself: a server can keep a
 // secret, an app on a phone or a computer cannot. Fixed at registration.
@@ -51,6 +54,9 @@ const coded = (status, body) => {
 const notFound = () => coded(404, errorBody('addon_not_found'));
 const limitReached = () => coded(400, errorBody('addon_limit', { max: MAX_PER_OWNER }));
 const incomplete = () => coded(409, errorBody('addon_incomplete'));
+const ownerStopped = () => coded(409, errorBody('addon_owner_stopped'));
+/** Whether Cellarion has stopped an add-on of this builder. */
+const hasStopped = async (userId) => (await listAddOns(userId)).addOns.some((addOn) => addOn.stopped);
 const fieldInvalid = (field) => coded(400, errorBody('addon_field_invalid', { field }));
 const addressesInvalid = () => coded(400, errorBody('addon_return_addresses_invalid', { max: MAX_REDIRECT_URIS }));
 
@@ -82,10 +88,11 @@ function readText(field, raw) {
 
 // An address on this server's own host, or on that of our own app, would let an
 // add-on show Cellarion's name as its own website, or as the place a member is
-// sent back to. With the port: on one computer at home the add-on may be the next
-// service.
-const bareHost = ({ host }) => host.replace(/^www\./, '').replace(/\.+(?=:|$)/, '');
-const isOurHost = (url) => [issuer(), DEJA_BU.website].some((ours) => bareHost(url) === bareHost(new URL(ours)));
+// sent back to. On another port too, unless this server has a port of its own: on one
+// computer at home the add-on may be the next service.
+const bareHost = (host) => host.replace(/^www\./, '').replace(/\.+(?=:|$)/, '');
+const isOurHost = (url) => [issuer(), DEJA_BU.website].map((address) => new URL(address))
+  .some((ours) => (ours.port ? bareHost(url.host) === bareHost(ours.host) : bareHost(url.hostname) === bareHost(ours.hostname)));
 
 // Stored as the parser writes it: a look-alike host becomes punycode, and a
 // character that turns the text around is escaped.
@@ -166,6 +173,16 @@ const liveKeysOf = (addOn) => ({ oauthClientId: addOn.clientId, ...connectionFil
 const findOwn = (userId, id) => (isValidId(id) ? AddOn.findOne({ _id: id, owner: userId }).lean() : null);
 const findClient = (addOn) => OAuthClient.findOne(clientOf(addOn)).select(CLIENT_FIELDS).lean();
 
+const pageView = (page) => ({
+  about: page?.about || '',
+  platforms: page?.platforms || [],
+  isFree: !!page?.isFree,
+  getUrl: page?.getUrl || '',
+  logoUrl: urlOf(page?.logo),
+  // By their names the builder says which to keep, and in which order.
+  pictures: (page?.pictures || []).map((name) => ({ name, url: urlOf(name) })),
+});
+
 /**
  * An add-on as its owner sees it, from its two rows (`client` null or undefined
  * when that row is missing). Named fields only. Read by the functions below
@@ -190,6 +207,13 @@ function addOnView(addOn, client) {
     createdAt: addOn.createdAt,
     updatedAt: addOn.updatedAt,
     incomplete: !client,
+    // When Cellarion stopped it and why (services/addOnAdmin), or null.
+    stopped: client?.stopped ? { at: client.stopped.at, reason: client.stopped.reason } : null,
+    // Its page as the builder has it now (services/addOnPage), what Cellarion said about
+    // it, and the address where everybody sees the copy that was checked.
+    page: pageView(addOn.page),
+    check: checkView(addOn, client),
+    slug: addOn.shown?.slug || null,
   };
 }
 
@@ -279,6 +303,8 @@ async function registerAddOn({ req }, userId, body = {}) {
     return err(403, 'Your account is scheduled for deletion. Cancel the deletion first, then register the add-on.');
   }
   if (await AddOn.countDocuments({ owner: userId }) >= MAX_PER_OWNER) return limitReached();
+  // Or a stopped add-on would be back in a minute under another name.
+  if (await hasStopped(userId)) return ownerStopped();
 
   const { rights, redirectUris, ...own } = read.values;
   // The AddOn row first: only it can be refused (the name), and a client row
@@ -346,6 +372,8 @@ async function updateAddOn({ req }, userId, id, body = {}) {
   const refused = await refuseUnconfirmed(req, userId, body.password);
   if (refused) return refused;
   if (!client) return incomplete();
+  // The name of one that is stopped must not come back on another of the same builder.
+  if (read.values.name !== undefined && read.values.name !== addOn.name && await hasStopped(userId)) return coded(409, errorBody('addon_name_while_stopped'));
 
   const { rights, redirectUris, ...own } = read.values;
   // An update and not a save(): updatedAt moves also when only the client row
@@ -373,6 +401,10 @@ async function updateAddOn({ req }, userId, id, body = {}) {
   logAudit(req, 'addon.updated', { type: 'addOn', id: addOn._id }, { fields: changed });
 
   await settleName(addOn, claimed.addOn.name);
+  if (isChecked(addOn, client) && !isChecked(claimed.addOn, saved)) {
+    const members = (await ApiToken.distinct('user', liveKeysOf(addOn))).length;
+    if (members > ADDON_LIMITS.membersUnchecked) tellAdminsOfChange(claimed.addOn, members); // not waited for, and it never throws
+  }
 
   // Every request is judged by the client row as well (middleware/apiTokenAuth),
   // so this only keeps the stored keys true. Never `identity`: a key without a
@@ -406,7 +438,8 @@ async function replaceSecret({ req }, userId, id, body = {}) {
 }
 
 /**
- * Remove an add-on: everyone who connected it loses the connection at once.
+ * Remove an add-on: everyone who connected it loses the connection at once. Not one
+ * that is stopped: its name and the reason would go with it.
  * REST: DELETE /api/add-ons/:id. Returns { message }.
  */
 async function removeAddOn({ req }, userId, id, body = {}) {
@@ -414,6 +447,7 @@ async function removeAddOn({ req }, userId, id, body = {}) {
   if (!addOn) return notFound();
   const refused = await refuseUnconfirmed(req, userId, body.password);
   if (refused) return refused;
+  if ((await findClient(addOn))?.stopped) return ownerStopped();
 
   const keysEnded = await endAddOn(addOn);
   logAudit(req, 'addon.removed', { type: 'addOn', id: addOn._id }, { name: addOn.name, clientId: addOn.clientId, keysEnded });
@@ -422,7 +456,8 @@ async function removeAddOn({ req }, userId, id, body = {}) {
 
 /**
  * Take an add-on away with everything that works through it. Called by
- * removeAddOn, by a registration that failed or went past the cap, and by the
+ * removeAddOn, by an admin (services/addOnAdmin), by a registration that failed or
+ * went past the cap, and by the
  * erasure of its owner's account (services/userData/credentialsAndUsage), which is why it
  * writes no audit row and does not ask whether the feature is open. Returns how
  * many live keys it ended.
@@ -439,10 +474,17 @@ async function endAddOn(addOn) {
     await ApiToken.updateMany(liveKeysOf(addOn), { $set: { revokedAt: new Date() } });
     for (const key of live) eventBus.dropToken(key._id);
   }
+  // Who ran it may be a person's name: no key that has ended needs it.
+  await ApiToken.updateMany({ oauthClientId: addOn.clientId }, { $unset: { 'consent.operator': 1, 'consent.website': 1, 'consent.privacyUrl': 1 } });
+  // Read once more: a picture may have been added since the caller read the row.
+  const last = await AddOn.findOne({ _id: addOn._id }).select('page shown').lean();
   await AddOn.deleteOne({ _id: addOn._id });
+  await deleteUnused(last, null);
   return live.length;
 }
 
 module.exports = {
+  // For services/addOnPage, which looks after the page of the same rows.
+  coded, findClient, findOwn, notFound, readHttpsAddress,
   CLIENT_FIELDS, addOnView, listAddOns, registerAddOn, updateAddOn, replaceSecret, removeAddOn, endAddOn,
 };

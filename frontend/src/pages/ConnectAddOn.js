@@ -8,6 +8,7 @@ import { approveOAuthConnection } from '../api/mcp';
 import { ADD_ON_RIGHTS, BASE_RIGHT, addOnFieldLabel, addOnRightText, hostOf } from '../config/addOnRights';
 import { friendlyError, httpError, messageForCode } from '../utils/friendlyError';
 import AuthLogo from '../components/AuthLogo';
+import { CheckedMark } from '../components/AddOnPageView';
 import LoadError from '../components/LoadError';
 import './Login.css';
 import './ConnectAiAuthorize.css';
@@ -37,7 +38,7 @@ const LINK_REFUSALS = ['addon_not_found', 'addon_link_invalid'];
 function requestIn(search) {
   const params = new URLSearchParams(search);
   const request = {};
-  for (const name of ['client_id', 'redirect_uri', 'code_challenge', 'code_challenge_method', 'scope', 'state', 'resource']) {
+  for (const name of ['client_id', 'redirect_uri', 'code_challenge', 'code_challenge_method', 'scope', 'state', 'nonce', 'resource']) {
     request[name] = params.get(name) || '';
   }
   const error = params.get('error');
@@ -284,6 +285,7 @@ function Consent({ request }) {
           {t('addOns.consent.notChecked', 'Cellarion has not checked this add-on. Connect it only if you know who runs it and trust them.')}
         </p>
       )}
+      {addOn.checkedAt && !addOn.builtIn && <CheckedMark checkedAt={addOn.checkedAt} />}
       {addOn.builtIn && (
         <p className="alert alert-info">
           {/* The last sentence, because any program can ask in the app's name: its id is public. */}
@@ -346,7 +348,8 @@ export default function ConnectAddOn() {
       <main className="login-card oauth-consent-card connect-add-on">
         <div className="login-header">
           <AuthLogo />
-          <p>{t('settings.signedInAs', 'Signed in as')} <strong>{user.displayName || user.username}</strong></p>
+          {/* The user name, which the add-on will see, and not the name they show others. */}
+          <p>{t('settings.signedInAs', 'Signed in as')} <strong>{user.username}</strong></p>
         </div>
         <h1 className="oauth-consent-title">{title}</h1>
         {/* Keyed by the address: neither ticks nor a late answer carry over

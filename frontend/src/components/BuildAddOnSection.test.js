@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { render, screen, within, fireEvent, waitFor, act } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 
-// Settings → Build an add-on. Registering, editing, a new secret and removing
+// Add-ons → Build your own. Registering, editing, a new secret and removing
 // each ask for the password in a dialog that stays open with the reason when the
 // server refuses. The secret is shown once.
 
@@ -35,7 +36,8 @@ const addOn = (over = {}) => ({
   contactEmail: 'anna@labels.example', cost: 'Free', runsOn: 'server', rights: ['identity', 'bottles_add'],
   redirectUris: ['https://labels.example/callback', 'http://localhost:8080/callback'],
   rulesVersion: '2026-12', rulesAcceptedAt: '2026-01-10T09:00:00.000Z',
-  createdAt: '2026-01-10T09:00:00.000Z', updatedAt: '2026-01-10T09:00:00.000Z', incomplete: false, ...over,
+  createdAt: '2026-01-10T09:00:00.000Z', updatedAt: '2026-01-10T09:00:00.000Z', incomplete: false,
+  members: { taken: 3, max: 25 }, check: { state: 'none', isChecked: false, checkedAt: null, refused: null }, slug: null, ...over,
 });
 const listOf = (...addOns) => answer(200, { addOns, max: 5, rules: { version: '2026-12' } });
 const wrongPassword = () => answer(403, { error: 'Password is incorrect', code: 'password_incorrect' });
@@ -51,7 +53,7 @@ function renderWith(routes, { user = { id: 'u1', hasPassword: true } } = {}) {
     return handler(opts);
   });
   auth = { user, apiFetch };
-  return { apiFetch, ...render(<BuildAddOnSection />) };
+  return { apiFetch, ...render(<MemoryRouter><BuildAddOnSection /></MemoryRouter>) };
 }
 const calls = (apiFetch, start) => apiFetch.mock.calls.filter(([url, opts = {}]) => `${opts.method || 'GET'} ${url}`.startsWith(start));
 const bodyOf = (apiFetch, start) => JSON.parse(calls(apiFetch, start)[0][1].body);
@@ -127,8 +129,8 @@ describe('the list', () => {
 
     const server = await row('Label printer');
     expect(server).toHaveTextContent('Prints a label for each new bottle.');
-    expect(server).toHaveTextContent('What it may do: See your user name, language, currency and rating scale · See the names of your cellars, also shared ones you may change, and add bottles to the one you choose');
-    expect(server).toHaveTextContent(`Client id: ${CLIENT_ID}`);
+    expect(server).toHaveTextContent('What it may doSee your user name, language, currency and rating scale · See the names of your cellars, also shared ones you may change, and add bottles to the one you choose');
+    expect(server).toHaveTextContent(`Client id${CLIENT_ID}`);
     expect(within(server).getAllByRole('button').map((b) => b.textContent)).toEqual(['Copy', 'Edit', 'New secret', 'Remove']);
 
     const device = await row('Phone app');
@@ -180,7 +182,7 @@ describe('the list', () => {
     const { rerender } = renderWith({ 'GET /api/add-ons': () => old });
     // Signing in again gives a new apiFetch, and the card reads its list again.
     auth = { ...auth, apiFetch: vi.fn(async () => listOf(addOn({ name: 'The newer list' }))) };
-    rerender(<BuildAddOnSection />);
+    rerender(<MemoryRouter><BuildAddOnSection /></MemoryRouter>);
     await row('The newer list');
 
     await act(async () => { releaseOld(listOf(addOn({ name: 'The older list' }))); await old; });
@@ -366,7 +368,7 @@ describe('editing', () => {
 
     fill(dialog, 'Name', 'Label maker');
     fireEvent.click(within(dialog).getByRole('checkbox', { name: /add bottles to the one you choose/ }));
-    fireEvent.click(within(dialog).getByRole('checkbox', { name: /Ask about one wine at a time/ }));
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /Ask about wines, one or a whole list/ }));
     fill(dialog, PASSWORD, 'pw');
     fireEvent.click(button(dialog, 'Save'));
 
@@ -432,6 +434,13 @@ test('one that was removed in another tab leaves the card as well', async () => 
   expect(await screen.findByText('You have no add-ons yet.')).toBeInTheDocument();
 });
 
+test('one that Cellarion has stopped says why, and can still be edited', async () => {
+  renderWith({ 'GET /api/add-ons': () => listOf(addOn({ stopped: { at: '2026-12-20T09:00:00.000Z', reason: 'It sells what it reads.' } })) });
+  const listed = await row('Label printer');
+  expect(within(listed).getByRole('note')).toHaveTextContent('Cellarion has stopped this add-on. The reason: It sells what it reads. Put it right, and write to us on the support page.');
+  expect(button(listed, 'Edit')).toBeEnabled();
+});
+
 describe('a refusal is shown inside the dialog, which stays open', () => {
   const cases = [
     ['registering', null, 'Register add-on', 'POST /api/add-ons'],
@@ -450,7 +459,7 @@ describe('a refusal is shown inside the dialog, which stays open', () => {
     fireEvent.click(button(dialog, submit));
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(WRONG_PASSWORD);
-    expect(within(dialog).getByRole('alert')).toHaveFocus();
+    await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveFocus());
     expect(screen.getByRole('dialog')).toBe(dialog);
     expect(button(dialog, submit)).toBeEnabled();
     expect(screen.getAllByText(WRONG_PASSWORD)).toHaveLength(1); // not on the card as well

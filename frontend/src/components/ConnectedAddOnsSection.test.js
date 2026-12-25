@@ -54,6 +54,13 @@ const openDialog = async (name = 'Label printer') => {
   return screen.getByRole('dialog', { name: 'Remove add-on' });
 };
 
+test('one that Cellarion has stopped says why, and can still be removed', async () => {
+  renderWith({ [LIST]: () => listOf(connection({ stopped: 'It sells what it reads.' })) });
+  const stopped = await row('Label printer');
+  expect(stopped).toHaveTextContent('Cellarion has stopped this add-on. It cannot reach your account now. The reason: It sells what it reads.');
+  expect(within(stopped).getByRole('button', { name: 'Remove' })).toBeEnabled();
+});
+
 test('with the feature off and one connection the card and Remove are there', async () => {
   renderWith({ [LIST]: () => listOf(connection()) });
   expect(within(await row('Label printer')).getByRole('button', { name: 'Remove' })).toBeEnabled();

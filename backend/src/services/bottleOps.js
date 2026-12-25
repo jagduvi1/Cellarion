@@ -70,12 +70,18 @@ function parseConsumedAt(value) {
   return new Date(typeof raw === 'string' && DAY_ONLY_RX.test(raw) ? `${raw}T12:00:00Z` : raw);
 }
 
+/** The field is not loaded with a bottle, so it is written whether it seems to change or not. */
+function setConsumedAddOn(bottle, clientId) {
+  bottle.consumedAddOn = clientId;
+  bottle.markModified?.('consumedAddOn');
+}
+
 /**
  * Mark a bottle consumed (drank/gifted/sold/other), free its rack slot,
  * re-index, audit (which also emits the stats_changed SSE nudge), and fire the
  * restock-gap check. Mirrors POST /api/bottles/:id/consume exactly.
  */
-async function consumeBottle(bottle, { reason = 'drank', note, rating, ratingScale, consumedAt, skipRestockCheck = false } = {}, req) {
+async function consumeBottle(bottle, { reason = 'drank', note, rating, ratingScale, consumedAt, skipRestockCheck = false, from = null } = {}, req) {
   if (bottle.status === ORDERED_STATUS) return { error: { ...NOT_ARRIVED_ERROR } };
   if (!CONSUMED_STATUSES.includes(reason)) {
     return { error: { status: 400, message: 'Invalid reason' } };
@@ -112,6 +118,7 @@ async function consumeBottle(bottle, { reason = 'drank', note, rating, ratingSca
     bottle.consumedRating = resolvedRating;
     bottle.consumedRatingScale = resolvedScale;
   }
+  setConsumedAddOn(bottle, req?.apiToken?.addOn?.clientId);
 
   await bottle.save();
 
@@ -121,7 +128,7 @@ async function consumeBottle(bottle, { reason = 'drank', note, rating, ratingSca
 
   logAudit(req, 'bottle.consume',
     { type: 'bottle', id: bottle._id, cellarId: bottle.cellar },
-    { reason }
+    { reason, ...from } // `from`: where it lay (rackOps placeOf), when an add-on took it from there
   );
 
   // Fire-and-forget restock-gap check. Skipped for demo accounts: on an
@@ -175,6 +182,7 @@ async function restoreBottle(bottle, req) {
   bottle.consumedNote = undefined;
   bottle.consumedRating = undefined;
   bottle.consumedRatingScale = undefined;
+  setConsumedAddOn(bottle, undefined);
   await bottle.save();
 
   logAudit(req, 'bottle.restore',
@@ -1003,8 +1011,9 @@ async function updateBottleFields(bottle, fields, req, { restoringPrev = false }
       }
       // The old (wine, oldVintage) embedding is still stored but no longer
       // matches this bottle — embed the new pair. Skipped for demo accounts
-      // (a novel year misses the cache and would fire a paid Voyage call).
-      if (!req?.user?.isDemo) {
+      // (a novel year misses the cache and would fire a paid Voyage call) and for
+      // an add-on, which can change many in a row: the embedding job makes it.
+      if (!req?.user?.isDemo && !req?.apiToken?.addOn) {
         const { embedSinglePair } = require('./embeddingJob');
         embedSinglePair(wineId, bottle.vintage).catch(() => {});
       }
@@ -1116,8 +1125,8 @@ async function snapshotBottleForDelete(bottle) {
     : { ...bottle };
   // No ordinary read loads it (models/Bottle), and a bottle that comes back
   // must still say which add-on added it.
-  const stored = await Bottle.findById(bottle._id).select('addOn').lean();
-  if (stored?.addOn) raw.addOn = stored.addOn;
+  const stored = await Bottle.findById(bottle._id).select('addOn consumedAddOn editedAddOn').lean();
+  for (const field of ['addOn', 'consumedAddOn', 'editedAddOn']) if (stored?.[field]) raw[field] = stored[field];
   const rack = await Rack.findOne({ 'slots.bottle': bottle._id }).select('_id slots').lean();
   const slot = rack ? (rack.slots || []).find((s) => String(s.bottle) === String(bottle._id)) : null;
   const registryPhotos = await BottleImage.find({ bottle: bottle._id, ...REGISTRY_PHOTO }).select('_id').lean();

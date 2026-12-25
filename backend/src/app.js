@@ -4,7 +4,6 @@ const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const cookieParser = require('cookie-parser');
-const { rateLimitKey } = require('./utils/clientIp');
 const { requireAuth } = require('./middleware/auth');
 const { uploadsGuard, uploadsCacheHeaders, convertedPhotoFallback, isPublicUploadRead, allowCrossOriginEmbedding } = require('./middleware/uploadsStatic');
 const { thumbnailHandler } = require('./services/thumbnails');
@@ -37,6 +36,7 @@ const ownerInquiriesRoute = require('./routes/ownerInquiries');
 const adminStatsRoute = require('./routes/admin/stats');
 const adminMcpRoute = require('./routes/admin/mcp');
 const adminBridgeRoute = require('./routes/admin/bridge');
+const adminAddOnsRoute = require('./routes/admin/addOns');
 const aiBudgetRoute = require('./routes/aiBudget');
 const adminAiBudgetRequestsRoute = require('./routes/admin/aiBudgetRequests');
 const supportRoute = require('./routes/support');
@@ -104,6 +104,8 @@ const mcpOAuthRoute = require('./routes/mcpOAuth');
 const wellKnownOAuthRoute = require('./routes/wellKnownOAuth');
 const rateLimitsConfig = require('./config/rateLimits');
 const { logAudit, logger } = require('./services/audit');
+const { errorBody } = require('./config/errorCodes');
+const { trafficKey, totalPerAddOn } = require('./services/addOnTraffic');
 const { drainingConnectionClose } = require('./services/shutdown');
 
 const app = express();
@@ -170,6 +172,7 @@ app.use('/api/wines/find-or-create', express.json({ limit: '5mb' }));
 // letters pass 10 kB where a script takes three bytes for each, and one that
 // is escaped takes six.
 app.use('/api/wines/check', express.json({ limit: '32kb' }));
+app.use('/api/wines/check-list', express.json({ limit: '128kb' }));
 // A wine that is told may bring one photo of its label, a JPEG of 1280 px on the
 // long side: at most 600 kB, which is 800 in base64, beside the description.
 app.use('/api/wines/tell', express.json({ limit: '900kb' }));
@@ -358,12 +361,13 @@ const lightSetUpStep = (req) => {
 const LIGHT_SCENE = /^\/api\/cellars\/[a-f0-9]{24}\/lights\/scene$/;
 const isLightScene = (req) => req.method === 'POST' && LIGHT_SCENE.test(req.originalUrl.split('?')[0]);
 
-// Global API rate limiter — default 200 requests per 15 min per IP (admin-configurable).
+// Global API rate limiter — default 200 requests per 15 min per IP (admin-configurable),
+// or for each member an add-on calls for (services/addOnTraffic trafficKey).
 // Reads of the public uploads mount don't count (isPublicUploadRead says why).
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: () => rateLimitsConfig.get().api.max,
-  keyGenerator: (req) => rateLimitKey(req),
+  keyGenerator: trafficKey,
   standardHeaders: true,
   legacyHeaders: false,
   skip: (req) => isStripeWebhook(req) || isMcp(req) || isPublicUploadRead(req) || lightSetUpStep(req) === 'probe' || isLightScene(req),
@@ -373,6 +377,19 @@ const apiLimiter = rateLimit({
   }
 });
 app.use('/api/', apiLimiter);
+// What one add-on may ask for all its members together. After the limit above, so that
+// what one member is refused there does not use up what the others share. It writes no
+// RateLimit headers: those a program reads are the member's.
+app.use('/api/', rateLimit({
+  ...totalPerAddOn,
+  standardHeaders: false,
+  legacyHeaders: false,
+  handler: (req, res, next, { windowMs }) => {
+    logAudit(req, 'system.rate_limit_exceeded', {}, { limiter: 'addon', limit: totalPerAddOn.max });
+    const seconds = Math.ceil((req.rateLimit.resetTime ? req.rateLimit.resetTime - Date.now() : windowMs) / 1000);
+    res.set('Retry-After', String(Math.max(1, seconds))).status(429).json(errorBody('addon_busy'));
+  },
+}));
 
 // A session probe with no refresh cookie is not a write: the app sends one on
 // every cold start to learn whether a session exists, so every signed-out
@@ -384,11 +401,16 @@ app.use('/api/', apiLimiter);
 const isCookielessRefresh = (req) =>
   req.method === 'POST' && req.originalUrl.split('?')[0] === '/api/auth/refresh' && !req.cookies?.refreshToken;
 
+// An add-on that sorts a rack sends one request for each bottle. It has a limit of its own
+// for a day (services/addOnUsage `changes`), and each counts as a request (apiLimiter).
+const ADD_ON_CHANGE = /^\/add-ons\/bottles\/[a-f0-9]{24}(\/place)?$/i;
+const isAddOnChange = (req) => ['PATCH', 'PUT'].includes(req.method) && ADD_ON_CHANGE.test(req.path);
+
 // Stricter limiter for write operations (POST/PUT/DELETE/PATCH) — default 60 per 15 min
 const writeLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: () => rateLimitsConfig.get().write.max,
-  keyGenerator: (req) => rateLimitKey(req),
+  keyGenerator: trafficKey,
   standardHeaders: true,
   legacyHeaders: false,
   // /api/analytics/query and /api/wines/check are READS that use POST for
@@ -397,7 +419,8 @@ const writeLimiter = rateLimit({
   // write budget until real writes 429. They stay under apiLimiter like every
   // other read, and a check has a daily limit of its own (services/addOnUsage).
   skip: (req) => isStripeWebhook(req) || isMcp(req) || req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS'
-    || (req.method === 'POST' && ['/analytics/query', '/wines/check'].includes(req.path))
+    || (req.method === 'POST' && ['/analytics/query', '/wines/check', '/wines/check-list'].includes(req.path))
+    || isAddOnChange(req)
     || lightSetUpStep(req) !== null || isLightScene(req)
     || isCookielessRefresh(req),
   handler: (req, res) => {
@@ -407,7 +430,8 @@ const writeLimiter = rateLimit({
 });
 app.use('/api/', writeLimiter);
 
-// Serve uploaded images — no auth required (filenames are random UUIDs).
+// Serve uploaded images — no auth required (filenames are random UUIDs), but a
+// label photo asks for an address made for its viewer (utils/labelPhotoAddress).
 // Long cache for a file that EXISTS (setHeaders runs only on a hit); a miss
 // stays no-store, so a 404 can never be cached by a CDN — see uploadsStatic.
 // Card-size WebP thumbnails of processed photos, rendered on first request
@@ -464,6 +488,7 @@ app.use('/api/owner-inquiries', ownerInquiriesRoute);
 app.use('/api/admin/stats', adminStatsRoute);
 app.use('/api/admin/mcp', adminMcpRoute);
 app.use('/api/admin/bridge', adminBridgeRoute);
+app.use('/api/admin/add-ons', adminAddOnsRoute);
 app.use('/api/ai-budget', aiBudgetRoute);
 app.use('/api/admin/ai-budget-requests', adminAiBudgetRequestsRoute);
 app.use('/api/support', supportRoute);

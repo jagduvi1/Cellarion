@@ -162,6 +162,9 @@ function ShareCellarModal({ cellarId, cellarName, onClose }) {
             <strong>{t('roles.editor', 'Editor')}</strong> — {t('shareCellar.editorHint', 'can also add and remove bottles, and change the wine lists and publish them.')}
           </p>
           <p className="share-role-hint">
+            {t('shareCellar.appsHint', 'They can also use this cellar with the apps and AI assistants they have connected to Cellarion.')}
+          </p>
+          <p className="share-role-hint">
             {t('shareCellar.transferHint',
               'You can also hand a cellar over entirely: "Make owner" transfers it, along with its bottles, racks and wine lists, to that person. You stay on as an editor — but you cannot take it back.')}
           </p>

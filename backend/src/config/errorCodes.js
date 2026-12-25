@@ -73,16 +73,34 @@ const ERROR_CODES = {
   addon_rights_invalid: 'An add-on cannot ask for this right: {{right}}',
   addon_no_secret: 'This add-on has no secret.',
   addon_incomplete: 'This add-on was not removed completely. Remove it again.',
+  addon_owner_stopped: 'Cellarion has stopped one of your add-ons. Until that is settled you cannot add another one, or remove the stopped one. Write to us on the support page.',
   // Add-ons: connecting one and removing it again (/api/add-ons/consent, /api/add-ons/connected, /api/mcp/oauth/approve; services/addOnConnections.js)
   addon_link_invalid: 'This link is not complete, or the add-on is not there any more. Go back to the add-on and connect again.',
   addon_full: 'This add-on can have {{max}} members until Cellarion has checked it, and it has that many now.',
   addon_connections_full: 'You have connected {{max}} add-ons, which is the most an account can have. Remove one in Settings first.',
   addon_changed: 'This add-on changed while the page was open, so your answer was not saved. Read it again, and then choose again.',
   addon_not_connected: 'This add-on is not connected to your account.',
+  // Add-ons: stopping one (middleware/apiTokenAuth.js, services/addOnConnections.js, /api/admin/add-ons; services/addOnAdmin.js)
+  addon_stopped: 'Cellarion has stopped this add-on, so it does not work now.',
+  addon_not_stopped: 'This add-on is not stopped.',
+  addon_stop_reason: 'Give a reason of {{min}} to {{max}} characters. The builder and the members read it.',
+  // Add-ons: the page of one, and the check (/api/add-ons/:id/page, /pictures, /check, /api/admin/add-ons; services/addOnPage.js, services/addOnCheck.js)
+  addon_picture_invalid: 'Choose a JPEG, PNG or WebP picture of at most {{max}} MB.',
+  addon_pictures_full: 'A page can have {{max}} pictures. Remove one to add another.',
+  addon_page_incomplete: 'Fill in the page first. Something is missing or too short.',
+  addon_check_waiting: 'You have asked for the check already. You get an answer here.',
+  addon_check_not_asked: 'Nobody waits for this check any more. Load the page again.',
+  addon_not_checked: 'This add-on has no mark.',
+  addon_check_reason: 'Give a reason of {{min}} to {{max}} characters. The builder reads it.',
   // Add-ons: the calls an add-on makes with its own key (middleware/apiTokenAuth.js, middleware/addOnKey.js, services/apiBottleAdd.js, services/addOnUsage.js, services/apiWineTell.js)
   addon_key_required: "This call is for an add-on: send the add-on's own key.",
   addon_right_missing: 'The member has not allowed this: {{right}}',
   addon_field_refused: 'An add-on cannot send this field: {{field}}',
+  addon_name_while_stopped: 'While Cellarion has stopped one of your add-ons, you cannot change the name of any of them.',
+  addon_other_owner: 'Moving this bottle would give it to somebody else. Only you can do that, in Cellarion.',
+  addon_slot_taken: 'Another bottle is in this place.',
+  addon_bottle_gone: 'This bottle is not in the cellar any more, or has not arrived yet.',
+  addon_busy: 'This add-on is asking for too much right now. Try again in a few minutes.',
   addon_daily_limit: 'This add-on has used up its {{limit}} calls of this kind for today.',
   label_photo_invalid: 'The photo of the label must be a JPEG, PNG or WebP image.',
   told_wines_waiting: 'Cellarion has {{limit}} wines from you to look at already. You can tell it about more when some of them are done.',
@@ -98,8 +116,11 @@ const ERROR_CODES = {
   lights_streams_full: 'The server cannot take another live connection right now. Try again in a minute.',
   // Cellars
   cellar_not_found: 'Cellar not found',
+  // Bottles
+  bottle_not_found: 'Bottle not found',
   // Wines
   wine_not_found: 'Wine not found',
+  wine_list_size: 'Send a list of 1 to {{max}} wines.',
   // Wine lists (/api/wine-lists; middleware/wineListAccess.js)
   wine_list_not_found: 'Wine list not found',
   wine_list_read_only: 'Only the owner and the editors of a cellar can change its wine lists.',

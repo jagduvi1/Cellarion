@@ -247,7 +247,7 @@ const REFUSED = [
   ['rights', null, rightInvalid('null')],
   ['rights', { length: 1 }, rightInvalid('{"length":1}')],
   // The wide right cannot be asked for, and the scopes of the other keys are no rights at all.
-  ['rights', ['wishlist_add', 'cellar_read'], rightInvalid('cellar_read')],
+  ['rights', ['wishlist_add', 'write'], rightInvalid('write')],
   ['rights', ['read'], rightInvalid('read')],
   ['rights', [{ $ne: null }], rightInvalid('{"$ne":null}')],
   ['rights', ['x'.repeat(500)], rightInvalid('x'.repeat(40))],
@@ -305,11 +305,22 @@ test('what a field may hold is kept: at the limits, trimmed, and the return addr
   });
 });
 
-// On one computer at home the add-on can be the service next to this one.
-test('an address on another port, or whose host only ends like this server\'s, is not this server', async () => {
-  const redirectUris = ['https://cellar.example:8443/callback', 'https://my-cellar.example/callback'];
-  const { addOn } = await register({ website: 'https://cellar.example:8443/', privacyUrl: 'https://my-cellar.example/', redirectUris });
-  expect(addOn).toMatchObject({ website: 'https://cellar.example:8443/', privacyUrl: 'https://my-cellar.example/', redirectUris });
+test('an address whose host only ends like this server\'s is not this server', async () => {
+  const redirectUris = ['https://my-cellar.example/callback'];
+  const { addOn } = await register({ website: 'https://my-cellar.example/', redirectUris });
+  expect(addOn).toMatchObject({ website: 'https://my-cellar.example/', redirectUris });
+});
+
+test('another port of this server is this server, unless it has a port of its own: then the add-on can be the service next to it', async () => {
+  const beside = { website: 'https://cellar.example:8443/', redirectUris: ['https://cellar.example:8443/callback'] };
+  expect(await register(beside)).toEqual(HTTPS_REQUIRED);
+  process.env.FRONTEND_URL = 'https://cellar.example:5443';
+  try {
+    expect((await register(beside)).addOn).toMatchObject(beside);
+    expect(await register({ website: 'https://cellar.example:5443/' })).toEqual(HTTPS_REQUIRED);
+  } finally {
+    process.env.FRONTEND_URL = 'https://cellar.example';
+  }
 });
 
 test.each([
@@ -395,7 +406,9 @@ describe('registering', () => {
     expect(result).toEqual({
       addOn: {
         ...FORM, id: row._id, clientId: row.clientId, runsOn: 'server', rights: ['identity', 'wishlist_add', 'wine_match'],
-        rulesVersion: CURRENT_ADDON_RULES_VERSION, rulesAcceptedAt: row.rulesAcceptedAt, createdAt: undefined, updatedAt: undefined, incomplete: false,
+        rulesVersion: CURRENT_ADDON_RULES_VERSION, rulesAcceptedAt: row.rulesAcceptedAt, createdAt: undefined, updatedAt: undefined, incomplete: false, stopped: null,
+        page: { about: '', platforms: [], isFree: false, getUrl: '', logoUrl: null, pictures: [] },
+        check: { state: 'none', isChecked: false, askedAt: null, checkedAt: null, refused: null }, slug: null,
       },
       clientSecret: expect.stringMatching(/^[a-f0-9]{64}$/),
     });
@@ -412,7 +425,7 @@ describe('registering', () => {
 
   test('the add-on row is written first: only it can be refused', async () => {
     await register();
-    expect(steps).toEqual(['AddOn.countDocuments', 'AddOn.create', 'OAuthClient.create', 'AddOn.countDocuments']);
+    expect(steps).toEqual(['AddOn.countDocuments', 'AddOn.find', 'OAuthClient.find', 'AddOn.create', 'OAuthClient.create', 'AddOn.countDocuments']);
   });
 
   test('what only the server decides is not read from the body', async () => {
@@ -783,7 +796,8 @@ describe('removing', () => {
 
     expect(await remove(addOn.id)).toEqual({ message: 'Add-on removed' });
 
-    expect(writes()).toEqual(['OAuthClient.deleteOne', 'ApiToken.updateMany', 'AddOn.deleteOne']);
+    // The second time the keys lose the name of who ran it.
+    expect(writes()).toEqual(['OAuthClient.deleteOne', 'ApiToken.updateMany', 'ApiToken.updateMany', 'AddOn.deleteOne']);
     expect([db.AddOn, db.OAuthClient]).toEqual([[], []]);
     for (const key of keys) expect(key.revokedAt).toBeInstanceOf(Date);
     expect(eventBus.dropToken.mock.calls).toEqual(keys.map((key) => [key._id]));
@@ -862,10 +876,10 @@ test('no answer and no audit row ever holds the hash of a secret or the salt, an
 });
 
 test('the hash is not even read, and a view is built from named fields, whatever its rows hold', () => {
-  expect(CLIENT_FIELDS.split(' ')).toEqual(['clientId', 'tokenEndpointAuthMethod', 'scopes', 'redirectUris']);
+  expect(CLIENT_FIELDS.split(' ')).toEqual(['clientId', 'clientName', 'tokenEndpointAuthMethod', 'scopes', 'redirectUris', 'stopped']);
   const view = addOnView({ _id: 'a1', name: 'Cellar Planner', nameKey: 'k', owner: 'u1', clientId: 'addon_1' }, { clientSecretHash: 'the hash', memberIdSalt: 'the salt', scopes: ['cellar_read'] });
   expect(Object.keys(view)).toEqual(['id', 'clientId', 'name', 'purpose', 'operator', 'website', 'privacyUrl', 'contactEmail', 'cost', 'runsOn',
-    'rights', 'redirectUris', 'rulesVersion', 'rulesAcceptedAt', 'createdAt', 'updatedAt', 'incomplete']);
+    'rights', 'redirectUris', 'rulesVersion', 'rulesAcceptedAt', 'createdAt', 'updatedAt', 'incomplete', 'stopped', 'page', 'check', 'slug']);
   expect(JSON.stringify(view)).not.toMatch(/the hash|the salt/);
   // A row can hold the wide right although nobody can ask for it here.
   expect(view.rights).toEqual(['identity', 'cellar_read']);

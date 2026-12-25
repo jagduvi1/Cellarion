@@ -26,6 +26,7 @@ const { unlinkImageFiles } = require('./imageProcessor');
 const { encodeKeptPhoto } = require('./photoFormat');
 const { recordRead, readerFor } = require('./registryReadTracker');
 const { WAITING, isWaiting, wordsOf, settleTips } = require('./wineTips');
+const inTurn = require('../utils/inTurn');
 
 // A small file can open to a huge canvas, and a photo of a label needs far less than
 // the 64 megapixels an upload may have (services/imageSanitizer MAX_PIXELS).
@@ -67,14 +68,32 @@ async function meansThisRow(wine, words, req) {
  * can pass the limit by what the day still allows.
  */
 async function tellingAllowance(req, newWines) {
-  const limit = ADDON_LIMITS.toldWaiting;
-  if (await WineTip.countDocuments({ user: req.user.id }) < limit) return addOnNewWineAllowance(req, newWines);
+  // Of all their add-ons, and of this one: a faulty one must not take the place of the others.
+  const mine = { user: req.user.id };
+  const [all, its] = await Promise.all([WineTip.countDocuments(mine), WineTip.countDocuments({ ...mine, addOn: req.apiToken.addOn.clientId })]);
+  const { toldWaiting, toldWaitingPerAddOn } = ADDON_LIMITS;
+  if (all < toldWaiting && its < toldWaitingPerAddOn) return addOnNewWineAllowance(req, newWines);
+  const limit = all < toldWaiting ? toldWaitingPerAddOn : toldWaiting;
   return { left: 0, refusal: { status: 429, body: errorBody('told_wines_waiting', { limit }), freesKey: true } };
+}
+
+/**
+ * The member's row for the wine they tell, with their tip on it: { wine }. Or { answer }:
+ * there is no room for it, or nothing to tell.
+ */
+async function rowToTell(newWine, newWines, req) {
+  const { answer, wine, created } = await resolveApiWine({ newWine }, req, { allowance: await tellingAllowance(req, newWines) });
+  if (answer) return { answer };
+  if (!isWaiting(wine)) return { answer: await knownWine(wine, req, { created }) };
+  const words = wordsOf(newWine);
+  if (!created && !(await meansThisRow(wine, words, req))) return { answer: await knownWine(wine, req) };
+  await putTip(wine, words, req);
+  return { wine };
 }
 
 /** Put the member's tip on their row. Told again, it is kept as long as a new one. */
 async function putTip(wine, words, req) {
-  const put = () => WineTip.updateOne({ user: req.user.id, wineDefinition: wine._id }, { $set: { words, toldAt: new Date() } }, { upsert: true });
+  const put = () => WineTip.updateOne({ user: req.user.id, wineDefinition: wine._id }, { $set: { words, toldAt: new Date() }, $setOnInsert: { addOn: req.apiToken.addOn.clientId } }, { upsert: true });
   // Two at the same moment both make the row, and the unique index lets one of them.
   const { upsertedCount } = await put().catch((err) => { if (err?.code === 11000) return put(); throw err; });
   if (upsertedCount) logAudit(req, 'wine.tell', { type: 'wine', id: wine._id }, { via: 'api', name: wine.name, producer: wine.producer || null });
@@ -138,13 +157,9 @@ async function tellApiWine(req, body) {
     return { status: 400, body: errorBody('label_photo_invalid') };
   }
 
-  const { answer, wine, created } = await resolveApiWine({ newWine }, req, { allowance: await tellingAllowance(req, newWines) });
+  // One at a time for a member: how many wait is counted first, and the tip is put last.
+  const { answer, wine } = await inTurn(req.user.id, () => rowToTell(newWine, newWines, req));
   if (answer) return answer;
-  if (!isWaiting(wine)) return knownWine(wine, req, { created });
-  const words = wordsOf(newWine);
-  if (!created && !(await meansThisRow(wine, words, req))) return knownWine(wine, req);
-
-  await putTip(wine, words, req);
   const image = photo && await keepPhoto(photo, wine, req);
 
   // Read after the tip was put: a curator who publishes from here on finds it.

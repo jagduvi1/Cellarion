@@ -29,6 +29,7 @@ const { unlinkImageFiles } = require('../imageProcessor');
 const { EXPORT_MAX, markTrunc } = require('./shared');
 const { personalDataViewerOwners, dropHeadingOrders } = require('../personalData');
 const { bumpDataVersion } = require('../dataVersion');
+const { labelPhotoAddress } = require('../../utils/labelPhotoAddress');
 
 module.exports = [
   // ── The account itself ──────────────────────────────────────────────────
@@ -125,7 +126,7 @@ module.exports = [
     },
     // `addOn`: which add-on put a bottle there is for the cellar's owner to know,
     // and no ordinary read loads it (models/Bottle).
-    exportFragment: async (ctx) => ({ bottles: markTrunc(ctx, 'bottles', await Bottle.find({ user: ctx.userId }).select('+addOn').limit(EXPORT_MAX).lean()) }),
+    exportFragment: async (ctx) => ({ bottles: markTrunc(ctx, 'bottles', await Bottle.find({ user: ctx.userId }).select('+addOn +consumedAddOn +editedAddOn').limit(EXPORT_MAX).lean()) }),
   },
   {
     model: BottleImage, category: 'personal-data', userFields: ['uploadedBy', 'reviewedBy'],
@@ -194,11 +195,12 @@ module.exports = [
       // `side` distinguishes the front frame from the optional back-label
       // rescue frame: both are label scans of one bottle, and an export that
       // showed two indistinguishable images would be a worse answer to "what do
-      // you hold about me" than one that names them.
+      // you hold about me" than one that names them. The address of a label
+      // frame opens it for a day or two (utils/labelPhotoAddress).
       // `label` is the label close-up cut from the photo: where it sits (a box
       // the member may have drawn) and the crop's address.
       images: markTrunc(ctx, 'images', await BottleImage.find({ uploadedBy: ctx.userId }).limit(EXPORT_MAX).lean())
-        .map(i => ({ originalUrl: i.originalUrl, processedUrl: i.processedUrl, uploadedAt: i.createdAt, kind: i.kind || 'bottle', side: i.side || 'front', label: labelView(i.label) })),
+        .map(i => ({ originalUrl: labelPhotoAddress(i.originalUrl), processedUrl: i.processedUrl, uploadedAt: i.createdAt, kind: i.kind || 'bottle', side: i.side || 'front', label: labelView(i.label) })),
       // Reports the user filed on photos — their words about someone else's
       // image, so they belong in "what do you hold about me". The image is
       // named by id only: including its URL would put another user's photo

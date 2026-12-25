@@ -23,6 +23,8 @@ const wineTipSchema = new mongoose.Schema({
   // What the member said of the wine, as a hash (services/wineTips wordsOf): told in
   // other words, it is another wine that they mean.
   words: { type: String, required: true },
+  // The add-on they told it through (its OAuth client id), for the limit of each.
+  addOn: { type: String },
 });
 
 wineTipSchema.index({ user: 1, wineDefinition: 1 }, { unique: true });

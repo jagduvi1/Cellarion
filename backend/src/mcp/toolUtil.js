@@ -164,6 +164,8 @@ function wineSummary(wd, { termLoaded = false, styleLoaded = false, sweetness } 
     // states none): a summary built without it carries neither key.
     ...(sweetness === undefined ? {} : sweetnessCategoryOut(sweetness)),
     producer: wd.producer || null,
+    // The same producer under another name (services/producerNames): only when there is one.
+    ...(wd.otherProducers?.length ? { other_producer_names: wd.otherProducers.map((other) => other.name) } : {}),
     type: wd.type || null,
     // 'other' = a drink that is not wine (cider, beer, spirits), kept in the
     // user's cellar outside the shared wine registry; 'wine' otherwise.

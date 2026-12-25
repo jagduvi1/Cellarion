@@ -42,7 +42,7 @@ jest.mock('../services/wineTips', () => {
 jest.mock('../config/upload', () => {
   const { mkdtempSync } = require('fs');
   const { join } = require('path');
-  return { ...jest.requireActual('../config/upload'), ORIGINALS_DIR: mkdtempSync(join(require('os').tmpdir(), 'cellarion-tell-')) };
+  return { ...jest.requireActual('../config/upload'), SCANS_DIR: mkdtempSync(join(require('os').tmpdir(), 'cellarion-tell-')) };
 });
 
 const fs = require('fs');
@@ -54,7 +54,8 @@ const sharp = require('sharp');
 const { ADDON_LIMITS } = require('../config/addOnRights');
 const contributionReview = require('../config/contributionReview');
 const featureFlags = require('../config/featureFlags');
-const { ORIGINALS_DIR } = require('../config/upload');
+const rateLimitsConfig = require('../config/rateLimits');
+const { SCANS_DIR } = require('../config/upload');
 const { draftWineKey } = require('../utils/normalize');
 const { utcDayKey } = require('../utils/utcDay');
 const { seedContractData, seedAddOn, assertContractDb } = require('../openapi/contract.fixtures');
@@ -114,9 +115,9 @@ describeWithMongo('telling Cellarion about a wine (real MongoDB)', () => {
   const tipsOf = (who) => models.WineTip.find({ user: who._id }).lean();
   const news = async (who) => (await models.Notification.find({ user: who._id, type: 'told_wine_known' }).lean()).map(({ message, link }) => [message, link]);
   const scans = () => models.BottleImage.find({ kind: 'label-scan' }).sort({ _id: 1 }).lean();
-  const fileOf = (image) => path.join(ORIGINALS_DIR, path.basename(image.originalUrl));
+  const fileOf = (image) => path.join(SCANS_DIR, path.basename(image.originalUrl));
   /** The files that are left are those of the photos that are left. */
-  const expectNoStrayFiles = async () => expect(fs.readdirSync(ORIGINALS_DIR).sort()).toEqual((await scans()).map((image) => path.basename(image.originalUrl)).sort());
+  const expectNoStrayFiles = async () => expect(fs.readdirSync(SCANS_DIR).sort()).toEqual((await scans()).map((image) => path.basename(image.originalUrl)).sort());
   const putBottle = (who, wineDefinition, status = 'active') => models.Bottle.create({ user: who._id, cellar: world.cellars.home._id, wineDefinition, vintage: '2020', status });
   /** Ask until the answer is one: the audit log is written after the response has gone. */
   const eventually = async (ask) => {
@@ -133,7 +134,7 @@ describeWithMongo('telling Cellarion about a wine (real MongoDB)', () => {
 
   beforeAll(async () => {
     const { unlink } = fs.promises;
-    jest.spyOn(fs.promises, 'unlink').mockImplementation((file) => unlink(path.join(ORIGINALS_DIR, path.basename(String(file)))));
+    jest.spyOn(fs.promises, 'unlink').mockImplementation((file) => unlink(path.join(SCANS_DIR, path.basename(String(file)))));
     await mongoose.connect(URI);
     assertContractDb();
     await mongoose.connection.dropDatabase();
@@ -153,6 +154,8 @@ describeWithMongo('telling Cellarion about a wine (real MongoDB)', () => {
     };
     [dave, carol, bob] = await Promise.all([world.users.dave, world.users.carol, world.users.bob].map(connect));
     curator = session(world.users.alice, 'user', 'somm');
+    // An add-on's requests are counted for its member, whatever address they come from.
+    rateLimitsConfig.set({ ...rateLimitsConfig.defaults, api: { max: 100000 }, write: { max: 100000 } });
     featureFlags.set({ addOns: { state: 'everyone' } });
     server = http.createServer(require('../app')).listen(0);
     base = `http://127.0.0.1:${server.address().port}`;
@@ -160,7 +163,7 @@ describeWithMongo('telling Cellarion about a wine (real MongoDB)', () => {
 
   beforeEach(async () => {
     await settled();
-    for (const file of fs.readdirSync(ORIGINALS_DIR)) fs.rmSync(path.join(ORIGINALS_DIR, file));
+    for (const file of fs.readdirSync(SCANS_DIR)) fs.rmSync(path.join(SCANS_DIR, file));
     const waiting = await models.WineDefinition.distinct('_id', { createdVia: 'api' });
     await Promise.all([
       models.Bottle.deleteMany({ wineDefinition: { $in: waiting } }), models.WishlistItem.deleteMany({}), models.WineTip.deleteMany({}),
@@ -174,7 +177,8 @@ describeWithMongo('telling Cellarion about a wine (real MongoDB)', () => {
     await settled();
     featureFlags.set({});
     contributionReview.set({ enabled: true });
-    fs.rmSync(ORIGINALS_DIR, { recursive: true, force: true });
+    rateLimitsConfig.set(rateLimitsConfig.defaults);
+    fs.rmSync(SCANS_DIR, { recursive: true, force: true });
     if (server) await new Promise((r) => server.close(r));
     if (mongoose.connection.readyState === 1) {
       assertContractDb();
@@ -223,7 +227,7 @@ describeWithMongo('telling Cellarion about a wine (real MongoDB)', () => {
     expect(first.slice(0, 3)).toEqual([TOLD('Clos des Deux'), TOLD('Clos des Deux'), [200, expect.objectContaining({ wine: expect.objectContaining({ name: 'Clos des Deux', url: null }) })]]);
     // The label finds it too: it is theirs, and nobody but them is told so.
     expect(first[3][1].wine.name).toBe('Clos des Deux');
-    expect(first.slice(4, 7)).toEqual([[{ name: 'Clos des Deux', producer: 'Domaine Nouveau', toldAt: 'a time' }], [expect.objectContaining({ name: 'Clos des Deux' })], ['label-scan']]);
+    expect(first.slice(4, 7)).toEqual([[{ name: 'Clos des Deux', producer: 'Domaine Nouveau', toldAt: 'a time', addOn: world.addOn.clientId }], [expect.objectContaining({ name: 'Clos des Deux' })], ['label-scan']]);
 
     // Another member can neither find it nor see that it was asked for.
     expect((await check(bob, { newWine: wine })).body).toMatchObject({ wine: null, candidates: [] });
@@ -355,6 +359,19 @@ describeWithMongo('telling Cellarion about a wine (real MongoDB)', () => {
 
     await publish((await rowOf(dave, 'Clos Premier'))._id);
     expect((await send()).status).toBe(201);
+  });
+
+  test('one add-on cannot take every place of the others: it has fewer than the member', async () => {
+    const { toldWaitingPerAddOn: most } = ADDON_LIMITS;
+    await tell(dave, NEW('Clos Premier'));
+    const [{ words, addOn }] = await tipsOf(dave);
+    expect(addOn).toBe(world.addOn.clientId);
+    const waiting = (count, over) => models.WineTip.insertMany(Array.from({ length: count }, () => ({ user: dave._id, wineDefinition: new mongoose.Types.ObjectId(), toldAt: new Date(), words, ...over })));
+    await waiting(5, { addOn: 'addon_other' });
+    await waiting(most - 2, { addOn });
+    expect((await tell(dave, NEW('Clos Dernier'))).status).toBe(201);
+    const over = await tell(dave, NEW('Clos de Trop'));
+    expect([over.status, over.body.code, over.body.limit]).toEqual([429, 'told_wines_waiting', most]);
   });
 
   test('a request sent again under its Idempotency-Key is answered once', async () => {
@@ -656,7 +673,7 @@ describeWithMongo('telling Cellarion about a wine (real MongoDB)', () => {
       expect(tips.map((tip) => [String(tip.user), String(tip.wineDefinition)]).sort()).toEqual([dave, carol].map((who) => [String(who._id), String(daves._id)]).sort());
       expect(await listed()).toEqual([['Clos Un', 2, 0]]);
       const { toldWines } = (await call('GET', '/api/users/me/export', { key: carol.session })).body;
-      expect(toldWines).toEqual([{ name: null, producer: null, toldAt: expect.any(String) }]);
+      expect(toldWines).toEqual([{ name: null, producer: null, toldAt: expect.any(String), addOn: world.addOn.clientId }]);
     });
   });
 
@@ -677,6 +694,14 @@ describeWithMongo('telling Cellarion about a wine (real MongoDB)', () => {
       const both = await Promise.all([dave, carol].map((who) => tell(who, NEW('Clos Simultané'))));
       expect(both.map(answer)).toEqual([TOLD('Clos Simultané'), TOLD('Clos Simultané')]);
       expect(await listed()).toEqual([['Clos Simultané', 2, 0]]);
+    });
+
+    test('one member, more wines than may still wait: only as many as there is room for', async () => {
+      await tell(dave, NEW('Clos Premier'));
+      const [{ words }] = await tipsOf(dave);
+      await models.WineTip.insertMany(Array.from({ length: ADDON_LIMITS.toldWaiting - 3 }, () => ({ user: dave._id, wineDefinition: new mongoose.Types.ObjectId(), toldAt: new Date(), words })));
+      const all = await Promise.all(['Un', 'Deux', 'Trois', 'Quatre', 'Cinq'].map((nth) => tell(dave, NEW(`Clos ${nth} Ensemble`))));
+      expect(all.map(({ status }) => status).sort()).toEqual([201, 201, 429, 429, 429]);
     });
 
     test('one member, several times: one row and one tip', async () => {

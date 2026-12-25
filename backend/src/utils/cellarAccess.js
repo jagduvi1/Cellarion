@@ -50,4 +50,10 @@ function editableCellars(userId) {
  */
 const addOnCellars = (userId) => (isOnlyForSuperAdmin('addOns') ? { deletedAt: null, user: userId } : editableCellars(userId));
 
-module.exports = { getCellarRole, editableCellars, addOnCellars };
+/** Every cellar the member can see, as a MongoDB filter: their own and all that are shared with them (services/integrationInventory). */
+const readableCellars = (userId) => ({ deletedAt: null, $or: [{ user: userId }, { 'members.user': userId }] });
+
+/** The same for an add-on that reads the member's cellars (services/addOnReads), with the limit of addOnCellars. */
+const addOnReadableCellars = (userId) => (isOnlyForSuperAdmin('addOns') ? { deletedAt: null, user: userId } : readableCellars(userId));
+
+module.exports = { getCellarRole, editableCellars, addOnCellars, readableCellars, addOnReadableCellars };

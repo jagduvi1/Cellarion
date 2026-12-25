@@ -13,7 +13,7 @@
  * its bare name.
  */
 export const BASE_RIGHT = 'identity';
-export const ADD_ON_RIGHTS = [BASE_RIGHT, 'wishlist_add', 'bottles_add', 'wine_match', 'wine_tell'];
+export const ADD_ON_RIGHTS = [BASE_RIGHT, 'wishlist_add', 'bottles_add', 'wine_match', 'wine_similar', 'wine_tell', 'taste_read', 'wishlist_read', 'cellar_read', 'cellar_details', 'bottles_drink', 'bottles_change'];
 
 export function addOnRightText(t, right) {
   switch (right) {
@@ -34,13 +34,48 @@ export function addOnRightText(t, right) {
       };
     case 'wine_match':
       return {
-        label: t('addOns.rights.wine_match.label', 'Ask about one wine at a time: how many bottles of it you have, how it is rated, how well it fits your taste, and whether it is on your wishlist'),
-        hint: t('addOns.rights.wine_match.hint', 'This does not give it a list of your wines. Shared cellars you may change count too, so a rating can be somebody else’s.'),
+        label: t('addOns.rights.wine_match.label', 'Ask about wines, one or a whole list: how many bottles you have of each, how they are rated, how well they fit your taste, and whether they are on your wishlist'),
+        hint: t('addOns.rights.wine_match.hint', 'It has to name the wines itself, and gets no list of yours. Shared cellars you may change count too, so a rating can be somebody else’s.'),
+      };
+    case 'wine_similar':
+      return {
+        label: t('addOns.rights.wine_similar.label', 'Name up to three wines in your cellars that are most like the one it asks about, with how many you have and how they are rated'),
+        hint: t('addOns.rights.wine_similar.hint', 'It needs the right to ask about wines too. An add-on that asks about many wines can get to know much of your cellar this way.'),
       };
     case 'wine_tell':
       return {
         label: t('addOns.rights.wine_tell.label', 'Tell Cellarion about a wine it does not know, with a photo of the label if you add one'),
         hint: t('addOns.rights.wine_tell.hint', 'Cellarion checks the wine and can add it for everybody. It uses the photo only for the check. Nothing is added to your cellars or your wishlist.'),
+      };
+    case 'taste_read':
+      return {
+        label: t('addOns.rights.taste_read.label', 'See a summary of your taste: the kinds of wine, countries, regions, grapes and producers you have most, and how you rate them'),
+        hint: t('addOns.rights.taste_read.hint', 'It counts your wines and does not name them.'),
+      };
+    case 'wishlist_read':
+      return {
+        label: t('addOns.rights.wishlist_read.label', 'See your wishlist, with your notes and shop links'),
+        hint: t('addOns.rights.wishlist_read.hint', 'This does not let it change or remove what is on the list.'),
+      };
+    case 'cellar_read':
+      return {
+        label: t('addOns.rights.cellar_read.label', 'See your cellars, racks and bottles: every wine you have, where it lies, and what you have drunk'),
+        hint: t('addOns.rights.cellar_read.hint', 'Cellars that others share with you too. This does not show it your prices, ratings or notes, and it cannot change anything.'),
+      };
+    case 'cellar_details':
+      return {
+        label: t('addOns.rights.cellar_details.label', 'See what you paid, your ratings, your notes and your own data fields'),
+        hint: t('addOns.rights.cellar_details.hint', 'Only for the bottles it can already see: it needs the right to see your cellars too.'),
+      };
+    case 'bottles_drink':
+      return {
+        label: t('addOns.rights.bottles_drink.label', 'Mark a bottle in your cellar as drunk, with the rating and the note you give it'),
+        hint: t('addOns.rights.bottles_drink.hint', 'You can bring the bottle back for two days. This does not let it change or remove anything else.'),
+      };
+    case 'bottles_change':
+      return {
+        label: t('addOns.rights.bottles_change.label', 'Change bottles in your cellar: move them, and change what stands on them, such as price, rating and notes'),
+        hint: t('addOns.rights.bottles_change.hint', 'Every change stands in the log of the cellar. It cannot delete a bottle, change your racks or give a bottle to somebody else.'),
       };
     default:
       return { label: right, hint: '' };

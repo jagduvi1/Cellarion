@@ -61,10 +61,10 @@ const MINUTE = 60 * 1000;
 const MEMBER_TTL_MS = 30 * MINUTE;
 const MAX_MEMBERS = 200;
 const LABEL_TTL_MS = 60 * MINUTE;
-const MAX_LABELS = 300;
+const MAX_LABELS = 600;
 const PAUSE_MS = MINUTE;           // nothing is embedded for so long after the provider failed
 const REFUSED_TEXT = [400, 413, 422]; // the provider's answers about one text, not about itself
-const LABELS_PER_DAY = 100;        // new label texts embedded for one member in a UTC day
+const LABELS_PER_DAY = 300;        // new label texts embedded for one member in a UTC day: of a wine list, half can be unknown
 
 const members = new Map();       // user id -> { stamp, at, wines, samples }; `stamp` holds the cellars too
 const labelVectors = new Map();  // hash of model, index and text -> { at, vector }
@@ -191,10 +191,27 @@ function percentileOf(score, sample) {
   return Math.round((100 * further) / sample.length / STEP) * STEP;
 }
 
+/** The index the wines are compared in now. Callers: here and services/wineSimilar. */
+function currentIndex() {
+  const { embeddingModel, vectorIndex } = aiConfig.get();
+  return indexFor(embeddingModel, vectorIndex);
+}
+
+/**
+ * What a wine is looked up with: its stored vector, or one made of what its label says.
+ * Null when it has neither: no type is known, or no more may be made now. Caller:
+ * services/wineSimilar.
+ */
+async function vectorFor(userId, wine, index) {
+  const stored = wine._id ? await vectorStore.getVector(wine._id, null, index) : null;
+  if (stored) return stored;
+  const label = wine.type ? await labelVector(userId, labelText(wine), index) : null;
+  return label && vectorStore.asQuery(label.vector);
+}
+
 async function measure(userId, wine, cellarFilter) {
   if (!isEmbeddingConfigured()) return notCompared('not_available');
-  const { embeddingModel, vectorIndex } = aiConfig.get();
-  const index = indexFor(embeddingModel, vectorIndex);
+  const index = currentIndex();
   const id = wine._id ? String(wine._id) : null;
 
   const member = memberOf(userId, cellarFilter, index);
@@ -245,6 +262,17 @@ async function fitFor(userId, wine, cellarFilter = editableCellars(userId)) {
 }
 
 // ── The sample ─────────────────────────────────────────────────────────────
+
+let sampleKnown = { key: '', at: 0, ids: [] };
+
+/** The ids of the sample's wines, which has at least MIN_SAMPLE once the embedding job has run. Caller: services/wineSimilar. */
+async function sampleWines(index) {
+  const key = JSON.stringify(index);
+  if (sampleKnown.key !== key || Date.now() - sampleKnown.at > MEMBER_TTL_MS || sampleKnown.ids.length < MIN_SAMPLE) {
+    sampleKnown = { key, at: Date.now(), ids: (await WineEmbedding.distinct('wineDefinition', labelIndexFor(index))).map(String) };
+  }
+  return sampleKnown.ids;
+}
 
 // Published wines with a stored vector and a written tasting profile, the
 // SAMPLE_SIZE first in hash order. Read in batches: nearly every wine
@@ -309,8 +337,11 @@ async function refreshLabelSample({ model, indexVersion, delayMs = 0, stopped = 
 function forget() {
   members.clear();
   labelVectors.clear();
+  sampleKnown = { key: '', at: 0, ids: [] };
   embeddedToday = { day: '', byUser: new Map() };
   pausedUntil = 0;
 }
 
-module.exports = { fitFor, refreshLabelSample, forget, _internal: { chosenWines, labelText } };
+module.exports = {
+  fitFor, currentIndex, vectorFor, sampleWines, MIN_SAMPLE, refreshLabelSample, forget, _internal: { chosenWines, labelText },
+};

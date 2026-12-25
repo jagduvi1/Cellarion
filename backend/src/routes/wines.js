@@ -42,8 +42,10 @@ const { getReleaseCurve } = require('../services/communityPrice');
 const aiBurstLimiter = require('../middleware/aiBurstLimiter');
 const { addOnCall } = require('../middleware/addOnKey');
 const { idempotency } = require('../middleware/idempotency');
-const { takeOne } = require('../services/addOnUsage');
+const { takeOne, takeChecks } = require('../services/addOnUsage');
 const { tellApiWine } = require('../services/apiWineTell');
+const { ADDON_LIMITS } = require('../config/addOnRights');
+const { errorBody } = require('../config/errorCodes');
 const { sendApiAnswer } = require('../utils/apiAnswer');
 const asyncHandler = require('../utils/asyncHandler');
 const { tryDebitAi, isRefundableFailure, isRefundableScanError } = require('../services/aiBudget');
@@ -833,6 +835,23 @@ router.post('/check', addOnCall, asyncHandler(async (req, res) => {
   return res.json(result.data);
 }));
 
+// POST /api/wines/check-list { wines: [{ wineDefinition | newWine }, …] } — the same
+// question about a whole list, such as the wines an add-on found on a restaurant's menu
+// (services/wineCheck checkWines). No text of a menu or a label: finding the wines is its work.
+// Each wine counts as one check, and a list that does not fit into the day is not answered.
+// { results } has an answer or an { error, code? } for each, in the same order.
+router.post('/check-list', addOnCall, asyncHandler(async (req, res) => {
+  const { wines } = req.body;
+  const max = ADDON_LIMITS.winesPerList;
+  if (!Array.isArray(wines) || wines.length < 1 || wines.length > max) return res.status(400).json(errorBody('wine_list_size', { max }));
+  const { refusal } = await takeChecks(req, wines.length);
+  if (refusal) return sendApiAnswer(req, res, refusal);
+  const { checkWines } = require('../services/wineCheck');
+  const named = wines.map((asked) => ({ wineDefinition: asked?.wineDefinition, newWine: asked?.newWine }));
+  const results = await checkWines({ req, userId: req.user.id, via: 'api' }, named);
+  return res.json({ results: results.map((result) => (result.ok ? result.data : result.body)) });
+}));
+
 // POST /api/wines/tell { newWine, photo? } — the member asks for a wine the registry
 // does not have; it goes to the curators (services/apiWineTell). Only for an
 // add-on's key with the right `wine_tell`, sent with an Idempotency-Key.
@@ -1057,7 +1076,7 @@ router.post('/ai-info', requireAuth, aiBurstLimiter, asyncHandler(async (req, re
 // Accepts both ObjectId and slug. Used for shared links and social previews.
 // The sweetness style is public like the label term beside it, on the
 // anonymous tier too: a term, its source and a public page.
-const PUBLIC_PROJECTION = 'name producer slug country region appellation grapes type colour image communityRating classification classifications labelSweetness sweetnessStyle aiProfile canary';
+const PUBLIC_PROJECTION = 'name producer otherProducers slug country region appellation grapes type colour image communityRating classification classifications labelSweetness sweetnessStyle aiProfile canary';
 // The populated places and grapes on the public page carry their public
 // fields only: a bare populate also sent createdBy / reviewedBy, the ids of
 // the members who added or reviewed a region or grape. Descriptions feed the

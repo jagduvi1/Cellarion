@@ -61,12 +61,12 @@ export default function AddOnForm({ values, onChange, registering = false, rules
         required
         {...input}
       />
-      {hint && <p id={id(`${name}-hint`)} className="settings-hint">{hint}</p>}
+      {hint && <p id={id(`${name}-hint`)} className="add-on-hint">{hint}</p>}
     </div>
   );
 
   const runsOnOption = (value, label) => (
-    <label className="api-token-scope-option">
+    <label className="add-on-option">
       <input type="radio" name={id('runsOn')} checked={values.runsOn === value} onChange={() => set('runsOn', value)} required />
       {' '}{label}
     </label>
@@ -74,7 +74,7 @@ export default function AddOnForm({ values, onChange, registering = false, rules
 
   return (
     <>
-      <p className="settings-hint">
+      <p className="add-on-hint">
         {t('settings.addOns.whoSees', 'Members can see what you fill in here, except the contact email. Only Cellarion sees that.')}
       </p>
 
@@ -100,18 +100,18 @@ export default function AddOnForm({ values, onChange, registering = false, rules
 
       {registering && (
         <div className="form-group" role="radiogroup" aria-labelledby={id('runsOn')} aria-describedby={id('runsOn-hint')}>
-          <span id={id('runsOn')} className="api-token-scopes-label">{addOnFieldLabel(t, 'runsOn')}</span>
+          <span id={id('runsOn')} className="add-on-label">{addOnFieldLabel(t, 'runsOn')}</span>
           {runsOnOption('server', t('settings.addOns.runsOnServer', 'On a server'))}
           {runsOnOption('device', t('settings.addOns.runsOnDevice', 'In a phone or desktop app, with no server of its own'))}
-          <p id={id('runsOn-hint')} className="settings-hint">
+          <p id={id('runsOn-hint')} className="add-on-hint">
             {t('settings.addOns.runsOnHint', 'You cannot change this later. An add-on on a server also gets a secret. A web page without a server cannot connect.')}
           </p>
         </div>
       )}
 
       <div className="form-group" role="group" aria-labelledby={id('rights')} aria-describedby={id('rights-hint')}>
-        <span id={id('rights')} className="api-token-scopes-label">{addOnFieldLabel(t, 'rights')}</span>
-        <p id={id('rights-hint')} className="settings-hint">
+        <span id={id('rights')} className="add-on-label">{addOnFieldLabel(t, 'rights')}</span>
+        <p id={id('rights-hint')} className="add-on-hint">
           {registering
             ? t('settings.addOns.rightsHint', 'Members read these words before they connect. Choose only what your add-on needs.')
             : t('settings.addOns.rightsEditHint', 'What you take away ends at once for everyone who has connected. What you add starts for each member when they connect again.')}
@@ -120,7 +120,7 @@ export default function AddOnForm({ values, onChange, registering = false, rules
           const { label, hint } = addOnRightText(t, right);
           return (
             <div key={right}>
-              <label className="api-token-scope-option">
+              <label className="add-on-option">
                 <input
                   type="checkbox"
                   checked={right === BASE_RIGHT || values.rights.includes(right)}
@@ -130,7 +130,7 @@ export default function AddOnForm({ values, onChange, registering = false, rules
                 />
                 {' '}{label}
               </label>
-              <p id={id(right)} className="settings-hint">{hint}</p>
+              <p id={id(right)} className="add-on-hint">{hint}</p>
             </div>
           );
         })}
@@ -145,7 +145,7 @@ export default function AddOnForm({ values, onChange, registering = false, rules
         <>
           <AddOnRules version={rulesVersion} />
           <div className="form-group">
-            <label className="api-token-scope-option">
+            <label className="add-on-option">
               <input type="checkbox" checked={values.acceptRules} onChange={(e) => set('acceptRules', e.target.checked)} required />
               {' '}{t('settings.addOns.acceptRules', 'I accept the add-on rules')}
             </label>

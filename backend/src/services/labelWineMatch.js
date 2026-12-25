@@ -47,13 +47,14 @@ const TEXT_HITS = 60; // taken from MongoDB's text index, about what the lines f
 // Of the member's own waiting wines: the newest are looked through, as after an
 // import there can be thousands, and the few that share the most words compared.
 const WAITING = Object.freeze({ newest: 500, compared: 10 });
-const HIT_FIELDS = 'name producer appellation type colour classification labelSweetness country region grapes';
+const HIT_FIELDS = 'name producer otherProducers appellation type colour classification labelSweetness country region grapes';
 
 /** A stored wine in the shape the search index has it, which the ranking reads, and with what the index does not hold. */
 const asHit = (wine) => ({
   id: String(wine._id),
   name: wine.name,
   producer: wine.producer || '',
+  otherProducers: (wine.otherProducers || []).map((other) => other.name),
   appellation: wine.appellation || '',
   type: wine.type,
   colour: wine.colour,

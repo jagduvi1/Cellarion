@@ -7,6 +7,7 @@
  * per-row URL scoping is preserved (a shared map repeated on 25 rows is 25
  * copies of the same payload).
  */
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'label-photo-suite';
 jest.mock('../models/WineDefinition', () => ({ find: jest.fn(), findById: jest.fn(), countDocuments: jest.fn() }));
 jest.mock('../models/BottleImage', () => ({ find: jest.fn(), updateOne: jest.fn() }));
 jest.mock('../models/Bottle', () => ({ find: jest.fn(), distinct: jest.fn().mockResolvedValue([]) }));
@@ -34,6 +35,7 @@ jest.mock('./wineProfileOps', () => ({
 const WineDefinition = require('../models/WineDefinition');
 const BottleImage = require('../models/BottleImage');
 const Bottle = require('../models/Bottle');
+const { labelPhotoAddress } = require('../utils/labelPhotoAddress');
 const { queryPendingWines } = require('./pendingWineOps');
 
 const FRONT = 'scan-front';
@@ -62,8 +64,8 @@ const prime = (wineOver = {}, scanRows = null) => {
     call += 1;
     if (call === 1) return chain([]); // bottle gallery photos
     return chain(scanRows ?? [
-      { _id: FRONT, originalUrl: '/api/uploads/originals/front.jpg' },
-      { _id: BACK, originalUrl: '/api/uploads/originals/back.jpg' },
+      { _id: FRONT, originalUrl: '/api/uploads/scans/front.jpg' },
+      { _id: BACK, originalUrl: '/api/uploads/scans/back.jpg' },
     ]);
   });
 };
@@ -82,13 +84,13 @@ describe('queryPendingWines — the back frame on the row', () => {
     expect(rows[0].scanImageBackId).toBe(BACK);
   });
 
-  test('both URLs are in the row-scoped map, so an <img> can render either', async () => {
+  test('both are in the row-scoped map at an address that opens them, so an <img> can render either', async () => {
     prime();
     const { rows } = await queryPendingWines({});
 
     expect(rows[0].imageUrls).toEqual({
-      [FRONT]: '/api/uploads/originals/front.jpg',
-      [BACK]: '/api/uploads/originals/back.jpg',
+      [FRONT]: labelPhotoAddress('/api/uploads/scans/front.jpg'),
+      [BACK]: labelPhotoAddress('/api/uploads/scans/back.jpg'),
     });
   });
 
@@ -103,17 +105,17 @@ describe('queryPendingWines — the back frame on the row', () => {
 
   test('a one-frame row reports a null back id and an empty conflict list', async () => {
     prime({ scanImageBack: null, scanFieldConflicts: [] },
-      [{ _id: FRONT, originalUrl: '/api/uploads/originals/front.jpg' }]);
+      [{ _id: FRONT, originalUrl: '/api/uploads/scans/front.jpg' }]);
     const { rows } = await queryPendingWines({});
 
     expect(rows[0].scanImageBackId).toBeNull();
     expect(rows[0].scanFieldConflicts).toEqual([]);
-    expect(rows[0].imageUrls).toEqual({ [FRONT]: '/api/uploads/originals/front.jpg' });
+    expect(rows[0].imageUrls).toEqual({ [FRONT]: labelPhotoAddress('/api/uploads/scans/front.jpg') });
   });
 
   test('a row predating the fields is not broken by their absence', async () => {
     prime({ scanImageBack: undefined, scanFieldConflicts: undefined },
-      [{ _id: FRONT, originalUrl: '/api/uploads/originals/front.jpg' }]);
+      [{ _id: FRONT, originalUrl: '/api/uploads/scans/front.jpg' }]);
     const { rows } = await queryPendingWines({});
 
     expect(rows[0].scanImageBackId).toBeNull();

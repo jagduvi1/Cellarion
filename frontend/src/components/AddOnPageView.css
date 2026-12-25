@@ -1,0 +1,160 @@
+/* The page is also read in a dialog, so its own width decides the layout, not the window's. */
+.add-on-page {
+  container-type: inline-size;
+}
+
+/* The logo and the mark are also on the cards of pages/AddOns. */
+.add-on-logo {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  flex: none;
+  border-radius: 12px;
+  object-fit: cover;
+  background: var(--color-surface-hover);
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border);
+  font: var(--text-h2);
+}
+
+.add-on-logo--large {
+  width: 84px;
+  height: 84px;
+  border-radius: 18px;
+  font: var(--text-h1);
+}
+
+.add-on-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font: var(--text-meta);
+  color: var(--color-success);
+}
+
+.add-on-connected {
+  font: var(--text-ui);
+  color: var(--color-success);
+}
+
+.add-on-page-head {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.add-on-page-title {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.add-on-page-title > :first-child {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.add-on-page-facts {
+  margin: 0.25rem 0;
+  color: var(--color-text-secondary);
+}
+
+.add-on-page-get {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.add-on-page-purpose {
+  margin: 1.25rem 0;
+  font: var(--text-title);
+}
+
+.add-on-page-pictures {
+  display: flex;
+  gap: 0.9rem;
+  margin: 0 0 1.5rem;
+  padding: 0 0 0.5rem;
+  list-style: none;
+  overflow-x: auto;
+}
+
+.add-on-page-pictures li {
+  flex: none;
+}
+
+.add-on-page-pictures img {
+  display: block;
+  height: min(28rem, 60vh);
+  width: auto;
+  max-width: 85cqw;
+  object-fit: contain;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+}
+
+.add-on-page-columns {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.add-on-page-card {
+  padding: 1.25rem;
+  margin-bottom: 1rem;
+}
+
+.add-on-page-card > :first-child {
+  margin: 0 0 0.6rem;
+  font: var(--text-title);
+}
+
+.add-on-page-card ul {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.add-on-page-card li {
+  margin-bottom: 0.4rem;
+}
+
+.add-on-page-card p {
+  overflow-wrap: anywhere;
+}
+
+/* The single line breaks inside a paragraph are the builder's too. */
+.add-on-page-text {
+  white-space: pre-line;
+}
+
+.add-on-page-card p:last-child,
+.add-on-page-card ul:last-child {
+  margin-bottom: 0;
+}
+
+.add-on-page-quiet {
+  font: var(--text-meta);
+  color: var(--color-text-muted);
+}
+
+@container (max-width: 700px) {
+  .add-on-page-columns {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .add-on-page-pictures img {
+    height: 22rem;
+  }
+}
+
+@container (max-width: 460px) {
+  .add-on-page-get,
+  .add-on-page-get .btn {
+    width: 100%;
+  }
+}

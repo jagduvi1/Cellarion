@@ -33,6 +33,7 @@ const { WINE_COLOURS } = require('../utils/wineColour');
 const { buildSurfaceForms, inferGrapeIds } = require('./grapeInference');
 const { isLabelVariant, grapeTokenSet } = require('./labelVariantMatch');
 const { resolveCanonicalProducerSpelling } = require('./producerSpelling');
+const { currentProducerName } = require('./producerNames');
 const { resolveCanonicalAppellation, candidateKeys } = require('./appellationResolve');
 const { conflictingStyleTerms, sweetnessStated, pradikatOnlyValue, pradikatContradictsName } = require('../utils/styleTerms');
 const { splitChampagneCru } = require('../utils/champagneCru');
@@ -466,6 +467,11 @@ async function findOrCreateWine({ name, producer, country, region, appellation, 
   // Block 3 Pinot Noir" with producer "Felton Road Wines Ltd" — a common
   // duplicate shape the exact-string strip can't see.
   trimmedName = canonicalizeWineName(trimmedName, trimmedProducer);
+
+  // A former or a second name of a producer stands for the name its wines are stored under.
+  // Here, so that every key below is made with that one, and after the strip above, which
+  // needs the name as it was typed.
+  if (trimmedProducer) trimmedProducer = await currentProducerName(trimmedProducer, { countryName: country });
 
   // Registry canon, name-field twin of the misplaced-producer gate below:
   // shift a classification/appellation out of the name BEFORE any matching,

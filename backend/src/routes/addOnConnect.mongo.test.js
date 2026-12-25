@@ -264,7 +264,7 @@ describeWithMongo('connecting an add-on on the real app (real MongoDB)', () => {
     const shown = await call('GET', `/api/add-ons/consent?${new URLSearchParams({ client_id: given.client_id, redirect_uri: given.redirect_uri, scope: given.scope })}`, { key: member.session });
     const row = await AddOn.collection.findOne({ clientId: addOn.clientId });
     expect(answer(shown)).toEqual([200, {
-      addOn: { ...FACTS, name: 'Cork Keeper', purpose: PURPOSE, checked: false },
+      addOn: { ...FACTS, name: 'Cork Keeper', purpose: PURPOSE, checked: false, checkedAt: null },
       version: row.updatedAt.toISOString(),
       rights: RIGHTS, // `bottles_add` is not this add-on's, and `read` no add-on's
       held: [],
@@ -425,7 +425,7 @@ describeWithMongo('connecting an add-on on the real app (real MongoDB)', () => {
 
   // ── How many ──────────────────────────────────────────────────────────────
 
-  test('25 members fill an add-on: the next is told on the page, nobody who is in is stopped, and an unused place comes free', async () => {
+  test('25 members fill an add-on: the next is told on the page, nobody who uses it is stopped, and an unused place comes free', async () => {
     const addOn = await registered(await newMember('popular'), 'Full House');
     const members = await newMembers(24, 'guest');
     const keys = await Promise.all(members.map((member) => connect(member, addOn)));
@@ -440,7 +440,7 @@ describeWithMongo('connecting an add-on on the real app (real MongoDB)', () => {
     const { status, body: page } = await consentPage(next, addOn);
     expect([status, page.addOn.name, page.blocked]).toEqual([200, 'Full House', isFull]);
     expect(answer(await allow(next, addOn))).toEqual([409, page.blocked]);
-    expect(answer(await approve(next, addOn, { approved: false, state: 'xyz' }))).toEqual([200, { redirect: `${REDIRECT}?error=access_denied&state=xyz` }]);
+    expect(answer(await approve(next, addOn, { approved: false, state: 'xyz' }))).toEqual([200, { redirect: `${REDIRECT}?error=access_denied&state=xyz&iss=${encodeURIComponent(SITE)}` }]);
     // Allowed while there was a place, and too late for it.
     expect(answer(await exchange(addOn, lateCode))).toEqual([400, { error: 'invalid_grant', error_description: page.blocked.error }]);
     expect([await storedKeys(late, addOn), await storedKeys(next, addOn), await storedCodes(next, addOn)]).toEqual([[], [], []]);
@@ -463,16 +463,15 @@ describeWithMongo('connecting an add-on on the real app (real MongoDB)', () => {
     expect(await blocked(next)).toBeNull();
     await connect(next, addOn);
 
-    // It was never disconnected, so it can come back: that makes 26, and the days of two have to pass before another gets in.
-    expect(await blocked(idle)).toBeNull();
+    // Whoever was away so long still sees it among their add-ons, and can come back when a place is free.
     expect((await connected(idle)).map((entry) => entry.name)).toEqual(['Full House']);
+    expect([await blocked(idle), oauthRefusal(await refresh(addOn, idleKey))]).toEqual([isFull, [400, 'invalid_grant']]);
+    await lastRefreshed(removed, 31);
+    expect(await blocked(idle)).toBeNull();
     expect((await refresh(addOn, idleKey)).status).toBe(200);
-    const places = [await blocked(late)];
-    for (const member of [removed, signedOut]) {
-      await lastRefreshed(member, 31);
-      places.push(await blocked(late));
-    }
-    expect(places).toEqual([isFull, isFull, null]);
+    expect(await blocked(late)).toEqual(isFull);
+    await lastRefreshed(signedOut, 31);
+    expect(await blocked(late)).toBeNull();
     await connect(late, addOn);
   });
 
@@ -483,12 +482,12 @@ describeWithMongo('connecting an add-on on the real app (real MongoDB)', () => {
     const [app, other] = [await registered(builder, 'Tasting Club', { rights: [] }), await registered(builder, 'Wine Quiz', { rights: [] })];
     expect(app.rights).toEqual(['identity']);
 
-    /** Allow, the exchange, and what the user info address says. A library asks for `openid` too, whatever it is told. */
+    /** Allow, the exchange, and what the user info address says. A library asks for `openid` too, and gets an ID token (routes/addOnSignIn.mongo.test.js). */
     const signIn = async (who, addOn) => {
       const asked = ['openid', 'email', 'identity'];
       expect((await authorize(addOn, { scope: asked.join(' ') })).location).toContain('/add-ons/connect?');
       const keys = await exchange(addOn, await codeFrom(who, addOn, { asked, scopes: ['identity'] }));
-      expect(Object.keys(keys.body).sort()).toEqual(['access_token', 'expires_in', 'refresh_token', 'scope', 'token_type']);
+      expect(Object.keys(keys.body).sort()).toEqual(['access_token', 'expires_in', 'id_token', 'refresh_token', 'scope', 'token_type']);
       expect(keys.body.scope).toBe('identity');
       const me = await call('GET', '/api/add-ons/me', { key: keys.body.access_token });
       expect([me.status, me.body.rights, me.text.includes('@')]).toEqual([200, ['identity'], false]);
@@ -571,7 +570,7 @@ describeWithMongo('connecting an add-on on the real app (real MongoDB)', () => {
     const { operator, website, privacyUrl } = FACTS;
     const entry = {
       clientId: addOn.clientId, name: 'Vine Journal', operator, website, privacyUrl, rights: RIGHTS,
-      connectedAt: first.createdAt.toISOString(), lastUsedAt: null, gone: false,
+      connectedAt: first.createdAt.toISOString(), lastUsedAt: null, gone: false, stopped: null,
     };
     const list = await call('GET', '/api/add-ons/connected', { key: member.session });
     expect(answer(list)).toEqual([200, { connected: [{ ...entry, clientId: other.clientId, name: 'Cork Count', connectedAt: expect.any(String) }, entry] }]);
@@ -745,7 +744,9 @@ describeWithMongo('connecting an add-on on the real app (real MongoDB)', () => {
     expect(refusal(await consentPage(member, addOn))).toEqual([404, 'addon_not_found']);
     expect((await authorize(addOn)).location).toBe(`${SITE}/add-ons/connect?error=invalid_client`);
     expect((await connected(member)).map((entry) => entry.name)).toEqual(['Next Round']);
-    expect(await exportedConsents()).toEqual(allowed);
+    // Who ran it may be a person's name, and went with them.
+    const { operator, website, privacyUrl, ...left } = allowed['Last Orders'];
+    expect(await exportedConsents()).toEqual({ ...allowed, 'Last Orders': left });
 
     await erase(member);
     for (const res of [await refresh(kept, keptByMember), await exchange(kept, keptCode)]) expect(oauthRefusal(res)).toEqual([400, 'invalid_grant']);

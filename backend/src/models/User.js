@@ -507,6 +507,9 @@ const userSchema = new mongoose.Schema({
     type: Boolean,
     default: undefined
   },
+  // When a password change or reset last ended every connected assistant and add-on
+  // (services/mcpOAuth revokeOAuthConnectionsForUser).
+  connectionsEndedAt: { type: Date },
   // GDPR consent tracking
   gdprConsent: {
     privacyPolicy: {

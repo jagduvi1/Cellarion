@@ -1,7 +1,7 @@
 /**
  * Add-ons in the public API document (openapi/document.js): the operations an
  * add-on calls with its own key (routes/addOns.js, POST /api/wishlist, POST
- * /api/wines/check and POST /api/wines/tell), its security scheme, and what an
+ * /api/wines/check and /check-list, and POST /api/wines/tell), its security scheme, and what an
  * add-on has to know about the operations it shares with a personal token.
  *
  * The document is built without any of it, and passed through withAddOns while
@@ -16,14 +16,22 @@
 const { ADDON_BASE_SCOPE, REGISTRABLE_SCOPES, ADDON_LIMITS } = require('../config/addOnRights');
 const { LIMITS } = require('../utils/labelRanking');
 const { SHOP_URL_MAX_LENGTH } = require('../utils/shopUrl');
+const reads = require('./addOnReads');
 
 // What each right is for. The rights are the scopes of the sign-in flow.
 const RIGHTS = Object.freeze({
   identity: 'Who the add-on acts for: user name, language, currency and rating scale. Every add-on has it.',
   wishlist_add: 'Put a wine on the member\'s wishlist.',
   bottles_add: 'Add a bottle to a cellar the member owns or may edit, and read the names of those cellars.',
-  wine_match: 'Ask about one wine at a time: how many bottles of it the member has, how it is rated, how well it fits their taste, and whether it is on their wishlist.',
+  wine_match: 'Ask about wines you name, one or a list of them: how many bottles of each the member has, how it is rated, how well it fits their taste, and whether it is on their wishlist.',
+  wine_similar: 'With `wine_match`: also up to three wines in the member\'s cellars that are most like the asked one.',
   wine_tell: 'Tell Cellarion about a wine it does not know, with a photo of the label if the member adds one.',
+  taste_read: 'Read a summary of the member\'s taste. It counts wines and names none.',
+  wishlist_read: 'Read the member\'s wishlist, with their notes and shop links.',
+  cellar_read: 'Read the member\'s cellars, racks and bottles, without prices, ratings or notes.',
+  cellar_details: 'With `cellar_read`: also the prices, the ratings, the notes and the member\'s own data fields.',
+  bottles_drink: 'Mark a bottle that is in the cellar as drunk, with the rating and the note the member gives it.',
+  bottles_change: 'Change what stands on a bottle, and move it to another place, rack or cellar. Not delete it.',
 });
 
 const EXPERIMENTAL = '**Experimental:** add-ons are in early access, so this operation may change without the six months\' notice (see *Experimental operations*).';
@@ -41,13 +49,15 @@ function schemasOf({ ref, OBJECT_ID, RATING_SCALE, candidate }) {
   return {
     AddOnMember: {
       type: 'object',
-      required: ['id', 'username', 'language', 'currency', 'ratingScale', 'rights'],
+      required: ['id', 'sub', 'clientId', 'username', 'language', 'currency', 'ratingScale', 'rights'],
       properties: {
         id: {
           type: 'string',
           maxLength: 64,
           description: 'The member, as your add-on knows them. It stays the same for this member, also when they connect again or on another device. It is not their account id, and another add-on gets another one. Store it as text and do not count on its length.',
         },
+        sub: { type: 'string', maxLength: 64, description: 'The same as `id`, under the name a sign-in library looks for (OpenID Connect).' },
+        clientId: { type: 'string', description: 'The add-on this key was given to. When your app sends its key to a server of yours, look there whether this is your own client id.' },
         username: { type: 'string' },
         language: { type: 'string', examples: ['sv'], description: 'The language they use Cellarion in.' },
         currency: { type: 'string', examples: ['SEK'], description: 'The currency they use for prices.' },
@@ -139,6 +149,12 @@ function schemasOf({ ref, OBJECT_ID, RATING_SCALE, candidate }) {
         rated: { oneOf: orNull('BottleRatings'), description: 'How the member\'s bottles of the wine are rated. Null when the answer names no `wine`.' },
         wished: { oneOf: orNull('WishedWine'), description: 'Whether the wine is on the member\'s wishlist. Null when the answer names no `wine`: it was not looked for.' },
         fit: { oneOf: orNull('WineFit'), description: 'How close the wine is to the wines the member chooses. Null when nothing was compared, such as while the member has to choose between `candidates`, or when the registry does not have the wine of a `label`.' },
+        similar: {
+          type: ['array', 'null'],
+          maxItems: 3,
+          items: ref('SimilarWine'),
+          description: 'Only with the right `wine_similar`; without it this key is left out. Wines in the member\'s cellars now that are much like the asked one, the nearest first. Empty when none of them is. Null when it cannot be told: the member has to choose between `candidates`, a described wine has no `type`, or the registry does not have the wine of a `label`.',
+        },
         read: {
           type: 'object',
           required: ['by', 'vintage'],
@@ -146,6 +162,114 @@ function schemasOf({ ref, OBJECT_ID, RATING_SCALE, candidate }) {
           properties: {
             by: { type: 'string', enum: ['barcode', 'text'], description: '`barcode` when the barcode gave the `wine`, and `text` in every other case. Values may be added.' },
             vintage: { type: ['string', 'null'], examples: ['2016'], description: 'A guess at the vintage: the year in the text, unless its line speaks of something else, such as "since 1952" or "bottled in 2019". Null when there is none, or more than one. Let the member confirm it. `owned` and `rated` have every vintage, whatever is read here.' },
+          },
+        },
+      },
+    },
+    WineListCheckRequest: {
+      type: 'object',
+      required: ['wines'],
+      properties: {
+        wines: {
+          type: 'array',
+          minItems: 1,
+          maxItems: ADDON_LIMITS.winesPerList,
+          items: {
+            type: 'object',
+            properties: {
+              wineDefinition: { ...OBJECT_ID, description: 'A wine you have the id of from an earlier answer.' },
+              newWine: ref('NewWine'),
+            },
+          },
+          description: 'The wines. Send exactly one of `wineDefinition` and `newWine` for each. A list takes no `label`.',
+        },
+      },
+    },
+    WineListCheck: {
+      type: 'object',
+      required: ['results'],
+      properties: {
+        results: {
+          type: 'array',
+          description: 'One for each wine you sent, in the same order: an answer, or an `error` when that wine cannot be asked about, such as one without a name. The others are answered all the same.',
+          items: { oneOf: [ref('WineCheck'), ref('Error')] },
+        },
+      },
+    },
+    ChangeBottleRequest: {
+      type: 'object',
+      description: 'At least one field. `null` empties one.',
+      properties: {
+        vintage: { ...VINTAGE },
+        bottleSize: { type: 'string', examples: ['750ml', '1.5L', 'magnum'] },
+        price: { type: ['number', 'null'], minimum: 0 },
+        currency: { type: 'string', examples: ['EUR', 'SEK'] },
+        rating: { type: ['number', 'null'], description: 'On `ratingScale`. Send the two together.' },
+        ratingScale: RATING_SCALE,
+        notes: { type: ['string', 'null'], maxLength: 5000 },
+        location: { type: ['string', 'null'], maxLength: 500, description: 'A place in words, for a bottle that lies in no rack.' },
+        purchaseDate: { type: ['string', 'null'], examples: ['2026-12-01'] },
+        purchaseLocation: { type: ['string', 'null'], maxLength: 500 },
+        purchaseUrl: { type: ['string', 'null'], maxLength: SHOP_URL_MAX_LENGTH },
+      },
+    },
+    AddOnBottleIdentity: {
+      type: 'object',
+      required: ['_id', 'cellar', 'wineDefinition', 'vintage', 'bottleSize', 'status'],
+      properties: {
+        _id: OBJECT_ID,
+        cellar: OBJECT_ID,
+        wineDefinition: { ...OBJECT_ID, type: ['string', 'null'] },
+        vintage: { type: ['string', 'null'] },
+        bottleSize: { type: ['string', 'null'] },
+        status: { type: 'string', const: 'active' },
+      },
+    },
+    ChangeBottleResponse: {
+      type: 'object',
+      required: ['bottle', 'changed'],
+      properties: { bottle: ref('AddOnBottleIdentity'), changed: { type: 'array', items: { type: 'string' }, description: 'The fields that were written: those you sent.' } },
+    },
+    PlaceBottleRequest: {
+      type: 'object',
+      properties: {
+        cellar: { ...OBJECT_ID, description: 'Another cellar of the same owner.' },
+        rack: { ...OBJECT_ID, type: ['string', 'null'], description: 'A rack, together with `position`. `null` takes the bottle out of its rack.' },
+        position: { type: 'integer', minimum: 1, description: 'The number of the place in the rack.' },
+      },
+    },
+    PlaceBottleResponse: {
+      type: 'object',
+      required: ['bottle', 'location'],
+      properties: {
+        bottle: ref('AddOnBottleIdentity'),
+        location: { oneOf: [{ type: 'null' }, { type: 'object', required: ['rack', 'position'], properties: { rack: OBJECT_ID, position: { type: 'integer', minimum: 1 } } }], description: 'Null when it lies in no rack.' },
+      },
+    },
+    DrinkRequest: {
+      type: 'object',
+      description: 'A field not listed here is ignored.',
+      properties: {
+        rating: { type: 'number', description: 'What the member gave it, on `ratingScale`.' },
+        ratingScale: { ...RATING_SCALE, description: 'The scale of `rating`: `5` when it is left out. The member\'s own is in `GET /api/add-ons/me`.' },
+        note: { type: 'string', maxLength: 1000 },
+        drunkAt: { type: 'string', examples: ['2026-12-24'], description: 'The day it was drunk, when that is not today. Not in the future.' },
+      },
+    },
+    DrinkResponse: {
+      type: 'object',
+      required: ['bottle'],
+      properties: {
+        bottle: {
+          type: 'object',
+          required: ['_id', 'cellar', 'wineDefinition', 'vintage', 'status', 'consumedAt'],
+          properties: {
+            _id: OBJECT_ID,
+            cellar: OBJECT_ID,
+            wineDefinition: { ...OBJECT_ID, type: ['string', 'null'] },
+            vintage: { type: ['string', 'null'] },
+            status: { type: 'string', const: 'drank' },
+            consumedAt: { type: 'string', format: 'date-time' },
           },
         },
       },
@@ -187,6 +311,12 @@ function schemasOf({ ref, OBJECT_ID, RATING_SCALE, candidate }) {
       type: 'object',
       required: ['wine'],
       properties: { wine: ref('CheckedWine') },
+    },
+    SimilarWine: {
+      type: 'object',
+      required: ['wine', 'owned', 'rated'],
+      description: 'A wine the member has at home that is much like the one you asked about, in kind and taste as Cellarion knows them. Say "like this one", not "as good as". It has the same type, and lies nearer to the asked wine than 95 of 100 wines of the registry do.',
+      properties: { wine: ref('CheckedWine'), owned: ref('OwnedBottles'), rated: ref('BottleRatings') },
     },
     OwnedBottles: {
       type: 'object',
@@ -271,13 +401,15 @@ function schemasOf({ ref, OBJECT_ID, RATING_SCALE, candidate }) {
   };
 }
 
-/** The five operations that only an add-on's key opens. `candidates` is the example of a close wine. */
-function pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine }) {
+/** The operations that only an add-on's key opens, but for those of openapi/addOnReads.js. `candidates` is the example of a close wine. */
+function pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine, inventory, rateLimitHeaders }) {
   const right = (name) => [{ addOn: [name] }];
   const text = (...paragraphs) => [...(early ? [EXPERIMENTAL] : []), ...paragraphs].join('\n\n');
   const noStore = { 'Cache-Control': { description: 'Always `no-store`: the answer is about one member.', schema: { type: 'string', const: 'no-store' } } };
   const described = { name: 'Château Exemple', producer: 'Château Exemple', country: 'France', type: 'red' };
   const [{ wine: identity }] = candidates;
+
+  const changedBottle = { _id: ID.bottle, cellar: ID.cellar, wineDefinition: ID.wine, vintage: '2015', bottleSize: '750ml', status: 'active' };
 
   // One example of each answer, under the name the reference shows it by.
   const nothing = { wine: null, candidates: [], owned: null, rated: null, wished: null, fit: null };
@@ -332,7 +464,7 @@ function pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine }) {
         security: right('identity'),
         responses: {
           200: ok('The member.', ref('AddOnMember'), {
-            id: '9f2c4b7e1a6d4c3f8b0e5d7a2c91f604', username: 'anna', language: 'sv', currency: 'SEK', ratingScale: '5', rights: Object.keys(RIGHTS),
+            id: '9f2c4b7e1a6d4c3f8b0e5d7a2c91f604', sub: '9f2c4b7e1a6d4c3f8b0e5d7a2c91f604', clientId: 'addon_5d0c…', username: 'anna', language: 'sv', currency: 'SEK', ratingScale: '5', rights: Object.keys(RIGHTS),
           }, noStore),
           ...errors(401, 403),
         },
@@ -351,6 +483,65 @@ function pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine }) {
         },
       },
     },
+    ...reads.pathsOf({ ref, ok, errors, ID, noStore, text, right, rateLimitHeaders, inventory, wine: { ...identity, url: addedWine.url } }),
+    '/api/add-ons/bottles/{bottleId}/drink': {
+      post: {
+        operationId: 'drinkAddOnBottle',
+        tags: ['Add-ons'],
+        summary: 'Mark a bottle as drunk for the member',
+        description: text(
+          'The bottle leaves the cellar and its place in the rack, and stands in the member\'s history with the rating and the note. They can bring it back in Cellarion for two days.',
+          '**Only when the member says so,** for this one bottle: never because your add-on concludes that it was drunk. The rating and the note are what they give in your add-on. Send none that they did not write or choose.',
+          'You have the id of a bottle from `GET /api/add-ons/inventory`, with the right `cellar_read`, or from the answer when your add-on added it. The cellar must be one the member owns or may edit: any other bottle answers `404`.',
+          `One that has left already, or has not arrived yet, answers \`409\` with \`code: addon_bottle_gone\`, and its record stays as it is. So a second try after a lost answer is safe. An add-on can mark ${ADDON_LIMITS.drinksPerDay} bottles a day for one member.`,
+        ),
+        security: right('bottles_drink'),
+        parameters: [{ $ref: '#/components/parameters/BottleId' }],
+        requestBody: { required: false, content: json(ref('DrinkRequest'), { rating: 4, ratingScale: '5', note: 'With friends' }) },
+        responses: {
+          200: ok('The bottle, now out of the cellar.', ref('DrinkResponse'), { bottle: { _id: ID.bottle, cellar: ID.cellar, wineDefinition: ID.wine, vintage: '2015', status: 'drank', consumedAt: '2026-12-25T19:30:00.000Z' } }),
+          ...errors(400, 401, 403, 404, 409),
+        },
+      },
+    },
+    '/api/add-ons/bottles/{bottleId}': {
+      patch: {
+        operationId: 'changeAddOnBottle',
+        tags: ['Add-ons'],
+        summary: 'Change what stands on a bottle',
+        description: text(
+          'Send only what changes: a field you leave out stays as it is, and `null` empties one. `changed` in the answer names the fields that are another value now.',
+          'The bottle must be in a cellar the member owns or may edit: any other answers `404`, and one that has left the cellar `409` with `code: addon_bottle_gone`. When it was drunk, for whom it is reserved, its barcode and its wine are for the member to change: such a field answers `400` with `code: addon_field_refused`.',
+          `The cellar\'s log has each change, with what stood there before and the name of your add-on. An add-on can make ${ADDON_LIMITS.changesPerDay} changes a day for one member, this call and the one below together.`,
+        ),
+        security: right('bottles_change'),
+        parameters: [{ $ref: '#/components/parameters/BottleId' }],
+        requestBody: { required: true, content: json(ref('ChangeBottleRequest'), { price: 45, currency: 'EUR', notes: 'Bought two' }) },
+        responses: { 200: ok('The bottle as it is now.', ref('ChangeBottleResponse'), { bottle: changedBottle, changed: ['price', 'notes'] }), ...errors(400, 401, 403, 404, 409) },
+      },
+    },
+    '/api/add-ons/bottles/{bottleId}/place': {
+      put: {
+        operationId: 'placeAddOnBottle',
+        tags: ['Add-ons'],
+        summary: 'Move a bottle to another place, rack or cellar',
+        description: text(
+          [
+            'Send one of these:',
+            '',
+            '- **`rack` and `position`:** into that place of a rack. The rack must be in the cellar the bottle is in, or in the `cellar` you send with it.',
+            '- **`cellar`:** into another cellar. It then lies in no rack there, unless you send `rack` and `position` too.',
+            '- **`rack: null`:** out of its rack. It stays in the cellar.',
+          ].join('\n'),
+          'A place where another bottle lies answers `409` with `code: addon_slot_taken`: no bottle is ever pushed out. To swap two, take one of them out first. A cellar of another owner answers `409` with `code: addon_other_owner`, because moving a bottle there would give it away.',
+          'The ids of the racks and the numbers of the places are in `GET /api/add-ons/inventory`, with the right `cellar_read`. How many places a rack has is not told: a place it does not have answers `400`.',
+        ),
+        security: right('bottles_change'),
+        parameters: [{ $ref: '#/components/parameters/BottleId' }],
+        requestBody: { required: true, content: json(ref('PlaceBottleRequest'), { rack: ID.rack, position: 5 }) },
+        responses: { 200: ok('Where the bottle is now.', ref('PlaceBottleResponse'), { bottle: changedBottle, location: { rack: ID.rack, position: 5 } }), ...errors(400, 401, 403, 404, 409) },
+      },
+    },
     '/api/wishlist': {
       post: {
         operationId: 'addToWishlist',
@@ -358,7 +549,7 @@ function pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine }) {
         summary: 'Put a wine on the member\'s wishlist',
         description: text(
           'Adds one wine to the wishlist. Name it by its id or describe it, as in `POST /api/bottles`: when several wines come close the answer is `200` with `candidates` and nothing is added, and a wine the registry does not have is created, within a daily allowance.',
-          'This right does not show you the wishlist. When the wine is on it already, for the same vintage, nothing is changed and the answer is the same `201`: it does not tell you. For one wine at a time a wine check can tell you (`wished` in `POST /api/wines/check`), with the right `wine_match`.',
+          'This right does not show you the wishlist (`wishlist_read` does). When the wine is on it already, for the same vintage, nothing is changed and the answer is the same `201`: it does not tell you. A wine check can tell you (`wished` in `POST /api/wines/check`), with the right `wine_match`.',
           'Send an `Idempotency-Key`, new for each wish, so that a retry after a lost answer is safe.',
         ),
         security: right('wishlist_add'),
@@ -407,6 +598,29 @@ function pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine }) {
         security: right('wine_match'),
         requestBody: { required: true, content: json(ref('WineCheckRequest'), { newWine: described }) },
         responses: { 200: checked, ...errors(400, 401, 403, 404) },
+      },
+    },
+    '/api/wines/check-list': {
+      post: {
+        operationId: 'checkWines',
+        tags: ['Add-ons'],
+        summary: 'Ask about a whole list of wines for the member',
+        description: text(
+          `The same question as \`POST /api/wines/check\` for up to ${ADDON_LIMITS.winesPerList} wines at once, such as the wine list of a restaurant. Send a longer list in parts.`,
+          'Reading the list and finding the wines on it is your app\'s work. Describe each of them with `newWine`, and with its type: only then does a wine that the registry does not have get a `fit`. A list takes no text to search in.',
+          'Each wine counts as one check of the day. A list with more wines than are left today is not answered: you get `429`, `left` says how many still fit, and none of them is counted.',
+        ),
+        security: right('wine_match'),
+        requestBody: { required: true, content: json(ref('WineListCheckRequest'), { wines: [{ newWine: described }, { newWine: { ...described, name: 'Exemple Blanc', type: 'white' } }] }) },
+        responses: {
+          200: ok('What is known about each wine and this member.', ref('WineListCheck'), {
+            results: [
+              checked.content['application/json'].examples.known.value,
+              { ...nothing, fit: { percentile: 70, missing: null } },
+            ],
+          }, noStore),
+          ...errors(400, 401, 403),
+        },
       },
     },
     '/api/wines/tell': {
@@ -458,10 +672,12 @@ function sharedTexts({ schemas, parameters, responses }) {
         ...error,
         properties: {
           ...error.properties,
-          code: saying(error.properties.code, ' An add-on also meets `addon_right_missing`, `addon_field_refused`, `addon_daily_limit` and `told_wines_waiting`.'),
+          code: saying(error.properties.code, ' An add-on also meets `addon_right_missing`, `addon_stopped`, `addon_field_refused`, `addon_daily_limit`, `addon_bottle_gone`, `addon_slot_taken`, `addon_other_owner`, `wine_list_size` and `told_wines_waiting`.'),
           limit: saying(error.properties.limit, ' With `addon_daily_limit`: how many calls of this kind an add-on can make for one member in a day. With `told_wines_waiting`: how many wines a member told can wait for the curators.'),
           right: { type: 'string', description: 'With `addon_right_missing`: the right the member has not allowed.' },
           field: { type: 'string', description: 'With `addon_field_refused`: the field an add-on cannot send.' },
+          left: { type: 'integer', minimum: 0, description: 'With `addon_daily_limit` after a list of wines: how many more wines can be checked today.' },
+          max: { type: 'integer', description: 'With `wine_list_size`: the most wines a list can have.' },
         },
       },
       AddBottleRequest: {
@@ -473,7 +689,7 @@ function sharedTexts({ schemas, parameters, responses }) {
         },
       },
       NewWine: {
-        ...saying(newWine, '\n\nOn the wishlist (`POST /api/wishlist`), and when a wine is told (`POST /api/wines/tell`), it works the same way. A wine check (`POST /api/wines/check`) takes the same object and never creates a wine. An add-on cannot read the bottle again: when an id it has stored answers `404`, it describes the wine once more.'),
+        ...saying(newWine, '\n\nOn the wishlist (`POST /api/wishlist`), and when a wine is told (`POST /api/wines/tell`), it works the same way. A wine check (`POST /api/wines/check`, `POST /api/wines/check-list`) takes the same object and never creates a wine. When a wine id that an add-on has stored answers `404`, it describes the wine once more.'),
         properties: {
           ...newWine.properties,
           confirmCreate: saying(newWine.properties.confirmCreate, ' In a wine check nothing is created: `true` only says that none of the candidates is the wine.'),
@@ -485,8 +701,8 @@ function sharedTexts({ schemas, parameters, responses }) {
     },
     responses: {
       Unauthorized: saying(responses.Unauthorized, ' An add-on\'s key is different, because it lasts an hour: refresh it once and send the request again. When the refresh answers `invalid_grant`, the connection is over, and only the member can connect the add-on again.'),
-      Forbidden: saying(responses.Forbidden, ' For an add-on, `code: addon_right_missing` means that the member has not allowed this; `right` names what is missing.'),
-      TooManyRequests: saying(responses.TooManyRequests, ` \`POST /api/wishlist\` and \`POST /api/wines/tell\` answer \`new_wine_limit\` too, and an add-on can create at most ${ADDON_LIMITS.newWinesPerDay} new wines a day for one member. \`code: addon_daily_limit\` means that the add-on has used up its calls of this kind for this member until the next UTC day. Today it has ${ADDON_LIMITS.checksPerDay} wine checks, and ${ADDON_LIMITS.addsPerDay} bottles, wishes and told wines together. These numbers may change: read \`limit\`.`),
+      Forbidden: saying(responses.Forbidden, ' For an add-on, `code: addon_right_missing` means that the member has not allowed this; `right` names what is missing. `code: addon_stopped` means that Cellarion has stopped the add-on: keep the member\'s keys, because they work again when the add-on does.'),
+      TooManyRequests: saying(responses.TooManyRequests, ` \`POST /api/wishlist\` and \`POST /api/wines/tell\` answer \`new_wine_limit\` too, and an add-on can create at most ${ADDON_LIMITS.newWinesPerDay} new wines a day for one member. \`code: addon_daily_limit\` means that the add-on has used up its calls of this kind for this member until the next UTC day. Today it can check ${ADDON_LIMITS.checksPerDay} wines, and make ${ADDON_LIMITS.addsPerDay} adds: bottles, wishes and told wines together. It can mark ${ADDON_LIMITS.drinksPerDay} bottles as drunk and make ${ADDON_LIMITS.changesPerDay} changes. These numbers may change: read \`limit\`.`),
     },
   };
 }
@@ -499,7 +715,7 @@ function sharedTexts({ schemas, parameters, responses }) {
  * @param {object} helpers – document.js's own, so both build the same shapes.
  *   `early`: the feature is in early access, and the operations are labelled
  */
-function withAddOns(doc, { ref, json, ok, errors, OBJECT_ID, RATING_SCALE, ID, serverUrl, withSamples, early }) {
+function withAddOns(doc, { ref, json, ok, errors, OBJECT_ID, RATING_SCALE, ID, serverUrl, withSamples, early, rateLimitHeaders }) {
   const { components } = doc;
   const { get: listBottles, post: addBottle } = doc.paths['/api/bottles'];
   const { delete: revokeOwnToken } = doc.paths['/api/tokens/self'];
@@ -507,6 +723,7 @@ function withAddOns(doc, { ref, json, ok, errors, OBJECT_ID, RATING_SCALE, ID, s
   const { candidates } = exampleOf(200);
   const { wine: addedWine } = exampleOf(201);
   const candidate = components.schemas.WineCandidates.properties.candidates.items;
+  const inventory = doc.paths['/api/inventory'].get.responses[200].content['application/json'].example;
   const shared = sharedTexts(components);
   const oauth = `${serverUrl}/api/mcp/oauth`;
 
@@ -527,7 +744,7 @@ function withAddOns(doc, { ref, json, ok, errors, OBJECT_ID, RATING_SCALE, ID, s
             '), the cellar must be one the member owns or may edit (`GET /api/add-ons/cellars`): any other answers `404` with `code: cellar_not_found`.',
             ' `rating`, `ratingScale`, `drinkFrom` and `drinkTo` are for the member to decide, so each of them answers `400` with `code: addon_field_refused`.',
             ' The `bottle` in the answer holds only `_id`, `cellar`, `wineDefinition`, `vintage`, `bottleSize`, `status` and `createdAt`.',
-            ' The add-on cannot read, change or remove what it has added, and it stays when the add-on is removed.',
+            ' What it has added stays when the add-on is removed.',
           ].join('')),
           security: [...addBottle.security, { addOn: ['bottles_add'] }],
         },
@@ -538,7 +755,7 @@ function withAddOns(doc, { ref, json, ok, errors, OBJECT_ID, RATING_SCALE, ID, s
           security: [...revokeOwnToken.security, { addOn: [] }],
         },
       },
-      ...withSamples(serverUrl, pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine })),
+      ...withSamples(serverUrl, pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine, inventory, rateLimitHeaders })),
     },
     components: {
       ...components,
@@ -552,7 +769,7 @@ function withAddOns(doc, { ref, json, ok, errors, OBJECT_ID, RATING_SCALE, ID, s
           },
         },
       },
-      schemas: { ...components.schemas, ...shared.schemas, ...schemasOf({ ref, OBJECT_ID, RATING_SCALE, candidate }) },
+      schemas: { ...components.schemas, ...shared.schemas, ...schemasOf({ ref, OBJECT_ID, RATING_SCALE, candidate }), ...reads.schemasOf({ ref, OBJECT_ID, RATING_SCALE, components: components.schemas }) },
       parameters: { ...components.parameters, ...shared.parameters },
       responses: { ...components.responses, ...shared.responses },
     },

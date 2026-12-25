@@ -1,0 +1,116 @@
+.add-on-steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 1.25rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.add-on-step {
+  padding: 0.75rem 0.75rem 0 0;
+  border-top: 4px solid var(--color-border);
+  color: var(--color-text-muted);
+  font: var(--text-meta);
+}
+
+.add-on-step--done {
+  border-color: var(--color-success);
+  color: var(--color-text);
+}
+
+.add-on-step--now {
+  border-color: var(--color-primary);
+  color: var(--color-text);
+  font: var(--text-ui);
+}
+
+.add-on-build-card {
+  padding: 1.25rem;
+  margin-bottom: 1rem;
+}
+
+.add-on-build-card h2 {
+  margin: 0 0 0.5rem;
+  font: var(--text-title);
+}
+
+.add-on-build-hint {
+  margin: 0.35rem 0 0;
+  font: var(--text-meta);
+  color: var(--color-text-muted);
+}
+
+h2 + .add-on-build-hint {
+  margin: 0 0 1.25rem;
+}
+
+.add-on-build-label {
+  display: block;
+  margin-bottom: 0.4rem;
+  font: var(--text-ui);
+  color: var(--color-text-secondary);
+}
+
+.form-group .add-on-build-option {
+  margin-bottom: 0.35rem;
+  color: var(--color-text);
+}
+
+.add-on-build-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.add-on-build-logo {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.add-on-build-pictures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+  margin: 0.4rem 0 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.add-on-build-pictures li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.add-on-build-pictures img {
+  align-self: flex-start;
+  height: 11rem;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+
+@media (max-width: 560px) {
+  .add-on-steps {
+    grid-template-columns: 1fr;
+    gap: 0.4rem;
+  }
+
+  .add-on-step {
+    padding: 0.2rem 0 0.2rem 0.75rem;
+    border-top: 0;
+    border-left: 4px solid var(--color-border);
+  }
+
+  .add-on-step--done {
+    border-color: var(--color-success);
+  }
+
+  .add-on-step--now {
+    border-color: var(--color-primary);
+  }
+}

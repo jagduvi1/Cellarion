@@ -16,7 +16,7 @@ const { guideMarkdown, codeSamples } = require('./guide');
 const { ADDON_BASE_SCOPE, REGISTRABLE_SCOPES, ADDON_LIMITS } = require('../config/addOnRights');
 const { ERROR_CODES } = require('../config/errorCodes');
 const { SCOPE_ALLOWLIST } = require('../middleware/apiTokenAuth');
-const { authServerMetadata } = require('../services/mcpOAuth');
+const { authServerMetadata, openIdMetadata } = require('../services/mcpOAuth');
 const { normalizeBarcode } = require('../utils/barcode');
 const { readLabel } = require('../utils/labelRanking');
 
@@ -68,10 +68,10 @@ test('the chapter shows this server\'s address and no other, and the example fil
 
 test('the table of rights names the calls each right opens, and every call', () => {
   const rows = [...chapterOf('beta').matchAll(/^\| `(\w+)` \| (.+) \|$/gm)];
-  const calls = Object.fromEntries(rows.map(([, right, text]) => [right, [...text.matchAll(/`([A-Z]+) (\/api\/[\w/-]+)`/g)].map(([, method, address]) => ({ method, address }))]));
+  const calls = Object.fromEntries(rows.map(([, right, text]) => [right, [...text.matchAll(/`([A-Z]+) (\/api\/[\w/{}-]+)`/g)].map(([, method, address]) => ({ method, address: address.replace(/\{\w+\}/g, 'a'.repeat(24)) }))]));
   expect(Object.keys(calls).sort()).toEqual([ADDON_BASE_SCOPE, ...REGISTRABLE_SCOPES].sort());
   for (const [right, named] of Object.entries(calls)) {
-    const rules = SCOPE_ALLOWLIST[right];
+    const rules = SCOPE_ALLOWLIST[right] || []; // a right can open nothing by itself
     expect([right, named.length]).toEqual([right, rules.length]);
     for (const rule of rules) expect([right, named.some((c) => c.method === rule.method && rule.pattern.test(c.address))]).toEqual([right, true]);
   }
@@ -80,10 +80,11 @@ test('the table of rights names the calls each right opens, and every call', () 
 /** One section of the chapter, by its heading. */
 const section = (heading, state = 'beta') => chapterOf(state).split('\n### ').find((part) => part.startsWith(`${heading}\n`));
 
-test('the places in Settings are named as the app names them', () => {
+test('the places in the app are named as the app names them', () => {
   const en = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../frontend/src/locales/en/translation.json'), 'utf8'));
   const inConnections = (title) => `*Settings → ${en.settings.groups.connections.title} → ${title}*`;
-  expect(section('Register it')).toContain(inConnections(en.settings.addOns.title));
+  const own = `*${en.addOns.list.title} → ${en.addOns.tabs.build}*`;
+  for (const heading of ['Register it', 'Keep the connection', 'Limits and money', 'Be seen by everybody']) expect(section(heading)).toContain(own);
   expect(section('Keep the connection')).toContain(inConnections(en.addOns.connected.title));
 });
 
@@ -94,7 +95,9 @@ test('signing in is described for both open states, with the addresses a sign-in
     const { authorization_endpoint: authorize, token_endpoint: token } = authServerMetadata();
     for (const state of ['beta', 'everyone']) {
       const text = section('Sign in with Cellarion', state);
-      expect([...text.matchAll(/`(https:[^`]+)`/g)].map(([, address]) => address)).toEqual([authorize, token, `${SERVER}/api/add-ons/me`]);
+      expect([...text.matchAll(/`(https:[^`]+)`/g)].map(([, address]) => address)).toEqual([
+        openIdMetadata().issuer, `${SERVER}/.well-known/openid-configuration`, authorize, token, openIdMetadata().userinfo_endpoint,
+      ]);
     }
   } finally {
     if (before === undefined) delete process.env.FRONTEND_URL;
@@ -103,9 +106,12 @@ test('signing in is described for both open states, with the addresses a sign-in
 });
 
 test.each([
-  ['a right that is not on the add-on is left out without an error', 'Connect a member', /only the rights you have ticked in \*Settings\*/],
+  ['a right that is not on the add-on is left out without an error', 'Connect a member', /only the rights you have ticked in \*Add-ons → Build your own\*/],
   ['what to do when two refreshes meet', 'Keep the connection', /`invalid_grant` although the connection lives on: use the keys the other one got/],
-  ['there is no bulk add and no rack', 'Check a wine and add it', /no bulk add, and no call that places a bottle in a rack/],
+  ['what to do when the answer to a refresh is lost', 'Keep the connection', /Send the same refresh token again, also days later\. It works until one of the keys you were sent has been used/],
+  ['which server answers', 'Connect a member', /`iss`, the address of the server that answers/],
+  ['there is no bulk add, and a rack comes after', 'Check a wine and add it', /no bulk add[^]+To put it in a rack, move it there afterwards \(`bottles_change`\)/],
+  ['nothing is ever deleted', 'Change and move bottles', /There is no call that removes a bottle, a rack or a cellar/],
   ['a label\'s wine can be the wrong one, so there is always a way out', 'Check a wine and add it', /Always offer "None of these", also beside a `wine`/],
   ['the back of a bottle is for a second try', 'Check a wine and add it', /Start with the front alone.+Send the text of the back only when that answer names no `wine`/],
   ['what happens to the text of a label', 'Check a wine and add it', /The text is used for the search and not kept/],
@@ -114,6 +120,7 @@ test.each([
   ['a year that is not wished for by name is not a wrong one', 'Check a wine and add it', /When the year of the bottle is not among them, do not call it the wrong one: another wish can be for any year, and the answer does not show that/],
   ['nothing is told without the member', 'Tell Cellarion about a wine', /\*\*Never send it on your own\.\*\* Looking a wine up keeps nothing/],
   ['what a told wine is not yet', 'Tell Cellarion about a wine', /Say "Cellarion will look at it", not "added"/],
+  ['what a wine at home that is like it does not say', 'Check a wine and add it', /`similar`.+there only when the member allowed `wine_similar`.+An empty list means that nothing at home is much like it\. Null means that it cannot be told.+do not say that it is as good/],
   ['the check after a choice counts too', 'Limits and money', /so does the second check after a member has chosen a wine/],
   ['how long a member takes a place', 'Limits and money', new RegExp(`counts for ${ADDON_LIMITS.memberIdleDays} days after their keys were last issued or refreshed, also when the connection has ended`)],
 ])('the chapter says what a builder would not find out from an error: %s', (_what, heading, words) => {
@@ -135,6 +142,13 @@ test('the label in the chapter is one the call takes, with a barcode it can read
   expect(normalizeBarcode(label.barcode)).toBe(label.barcode);
   const { queries, vintage } = readLabel(label.lines);
   expect([queries, vintage]).toEqual([['pauillac', 'chateau exemple'], '2016']);
+});
+
+test('the list in the chapter is one the call takes: wines, and no text', () => {
+  const { wines } = JSON.parse([...section('Check a wine and add it').matchAll(/```json\n(.+)\n```/g)][1][1]);
+  const { NewWine } = buildOpenApiDocument({ version: '1.0.0', serverUrl: SERVER, addOns: 'beta' }).components.schemas;
+  expect(wines.map((asked) => Object.keys(asked))).toEqual([['newWine'], ['newWine']]);
+  for (const { newWine } of wines) expect(Object.keys(NewWine.properties)).toEqual(expect.arrayContaining(Object.keys(newWine)));
 });
 
 test('every refusal the chapter names is one the server sends', () => {

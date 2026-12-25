@@ -855,6 +855,10 @@
       "revokeConfirm": "Vil du trekke tilbake «{{name}}»? Appen som bruker den, mister tilgangen til registeret med en gang. Viner den allerede har lagret, beholder den.",
       "errorLoad": "Kunne ikke laste inn appnøklene."
     },
+    "addOns": {
+      "websiteLabel": "Nettsted",
+      "privacyLabel": "Personvernerklæring"
+    },
     "theme": "Tema",
     "themeHint": "Lagres på kontoen din, så det følger deg på alle enheter. «System» følger innstillingen i operativsystemet.",
     "themeLight": "Lyst",
@@ -4890,6 +4894,9 @@
         "name": "Flaskene dine først på årgangssiden",
         "description": "Siden for en vin og årgang viser flaskene dine først, i en tabell: hvor hver flaske står, prisen, butikken og når den ble kjøpt. Trykk på «Velg» for å legge inn kjøpsdetaljer for flere flasker samtidig, eller på blyanten for å redigere én. Årgangen og vinen kommer under.",
         "where": "På årgangssiden: trykk på en vin i kjelleren din."
+      },
+      "addOns": {
+        "name": "Tillegg"
       }
     }
   },
@@ -6073,6 +6080,52 @@
     "star": "Fem stjerner",
     "davis": "Davis 20 poeng",
     "parker": "Parker 100 poeng"
+  },
+  "addOns": {
+    "consent": {
+      "selectAll": "Velg alle",
+      "allow": "Tillat"
+    },
+    "platforms": {
+      "android": "Android",
+      "iphone": "iPhone",
+      "web": "Nett",
+      "smart_home": "Smarthjem",
+      "computer": "Datamaskin"
+    },
+    "list": {
+      "title": "Tillegg",
+      "all": "Alle",
+      "free": "Gratis",
+      "connected": "Tilkoblet",
+      "filter": "Vis bare"
+    },
+    "page": {
+      "all": "Alle tillegg",
+      "what": "Hva det gjør",
+      "asks": "Hva det ber om",
+      "tellUs": "Si fra",
+      "googlePlay": "Hent på Google Play",
+      "appStore": "Hent i App Store",
+      "by": "av {{operator}}"
+    },
+    "build": {
+      "step1": "Registrert",
+      "logo": "Logo",
+      "picturesName": "Bilder",
+      "addPicture": "Legg til et bilde",
+      "removePicture": "Fjern",
+      "forward": "Flytt frem",
+      "addLogo": "Legg til logo",
+      "changeLogo": "Bytt logo",
+      "see": "Se siden din",
+      "title": "Siden din på Cellarion",
+      "membersLabel": "Medlemmer"
+    },
+    "tabs": {
+      "browse": "Se deg om",
+      "build": "Lag ditt eget"
+    }
   },
   "grapeColor": {
     "red": "Rød",

@@ -252,6 +252,13 @@
       "addon_email_invalid": "Enter a valid contact email address.",
       "addon_return_addresses_invalid": "Give 1 to {{max}} return addresses that start with https:// (http:// only for localhost), without # or a user name.",
       "addon_incomplete": "This add-on was not removed completely. Remove it again.",
+      "addon_name_while_stopped": "While Cellarion has stopped one of your add-ons, you cannot change the name of any of them.",
+      "addon_owner_stopped": "Cellarion has stopped one of your add-ons. Until that is settled you cannot add another one, or remove the stopped one. Write to us on the support page.",
+      "addon_stopped": "Cellarion has stopped this add-on, so it does not work now.",
+      "addon_picture_invalid": "Choose a JPEG, PNG or WebP picture of at most {{max}} MB.",
+      "addon_pictures_full": "A page can have {{max}} pictures. Remove one to add another.",
+      "addon_page_incomplete": "Fill in the page first. This is missing or too short:",
+      "addon_check_waiting": "You have asked for the check already. You get an answer here.",
       "addon_link_invalid": "This link is not complete, or the add-on is not there any more. Go back to the add-on and connect again.",
       "addon_full": "You cannot connect this add-on now. It can have {{max}} members until Cellarion has checked it, and it has that many.",
       "addon_connections_full": "You have connected {{max}} add-ons, which is the most an account can have. Remove one in Settings first.",
@@ -719,7 +726,9 @@
       "newSecretBtn": "New secret",
       "secretConfirm": "Make a new secret for \"{{name}}\"? The old one stops working at once, so put the new one on your server straight away. Members stay connected.",
       "removeTitle": "Remove add-on",
-      "removeConfirm": "Remove \"{{name}}\"? Everyone who connected it loses the connection at once. This cannot be undone."
+      "removeConfirm": "Remove \"{{name}}\"? Everyone who connected it loses the connection at once. This cannot be undone.",
+      "stopped": "Cellarion has stopped this add-on. The reason: {{reason}} Put it right, and write to us on the support page.",
+      "moved": "You build your own add-ons, with their keys and their page, where all add-ons are."
     },
     "registryConnection": {
       "title": "Shared wine registry",
@@ -2323,6 +2332,7 @@
       "wineListUnpublish": "Wine list unpublished"
     },
     "anonymous": "anonymous",
+    "withAddOn": "(with the add-on {{name}})",
     "sharedAs": "{{user}} as {{role}}",
     "roleChanged": "Role changed: {{from}} → {{to}}",
     "bulkMoveDetail_one": "{{moved}} of {{count}} bottle moved",
@@ -4224,6 +4234,11 @@
     "addFailed": "Could not add to wishlist. Please try again.",
     "wineRemoved": "This wine is no longer in the registry"
   },
+  "producerNames": {
+    "now": "now {{name}}",
+    "formerly": "formerly {{name}}",
+    "also": "also known as {{name}}"
+  },
   "wineDetail": {
     "appellation": "Appellation",
     "classification": "Classification",
@@ -5056,6 +5071,50 @@
     "saving": "Saving…",
     "saved": "Saved. New wine profiles are also written in this language.",
     "savedOff": "Saved. New wine profiles are written in English only."
+  },
+  "adminAddOns": {
+    "title": "Add-ons",
+    "intro_one": "Apps and services that members can connect to their account. The use is that of the last {{count}} day.",
+    "intro_other": "Apps and services that members can connect to their account. The use is that of the last {{count}} days.",
+    "none": "There are no add-ons yet.",
+    "addOn": "Add-on",
+    "builder": "Builder",
+    "members": "Members",
+    "use": "Use",
+    "status": "Status",
+    "actions": "Actions",
+    "ours": "Our own app",
+    "works": "Works",
+    "stopped": "Stopped",
+    "incomplete": "Half removed",
+    "lastUsed": "Last used {{date}}",
+    "neverUsed": "Never used",
+    "usage": "{{checks}} questions, {{adds}} added, {{newWines}} new wines, {{drinks}} marked as drunk, {{changes}} changed",
+    "mostWines": "At most {{number}} different wines in a day",
+    "stop": "Stop",
+    "stopTitle": "Stop this add-on",
+    "stopText": "It cannot reach any account from now on, and nobody can connect it. Its builder and everybody who has it connected are told, with your reason. You can start it again.",
+    "reason": "The reason they read",
+    "start": "Start again",
+    "startTitle": "Start this add-on again",
+    "startText": "It works again at once for everybody who has it connected, and they are told.",
+    "remove": "Remove for good",
+    "removeTitle": "Remove this add-on for good",
+    "removeText": "All its connections end, and somebody else can take its name. This cannot be undone.",
+    "waits": "Waits for the check",
+    "changed": "Changed since the check, so it is not shown",
+    "look": "Look at it",
+    "unmark": "Take the mark back",
+    "unmarkTitle": "Take the mark back",
+    "unmarkText": "Nobody sees its page any more, and it can have no more than 25 members again. Whoever is connected stays connected. The builder reads your reason.",
+    "checkTitle": "Check this add-on",
+    "checkText": "Try it first: connect it to your own account. Then read the page. With a yes everybody sees it, and the add-on can have as many members as want it.",
+    "checkReason": "For a no: the reason the builder reads",
+    "checkNo": "No, with this reason",
+    "checkYes": "Yes, show it to everybody",
+    "inTheList": "In the list",
+    "shownFree": "Shown as \"Free\". Its builder says that it costs: {{cost}}",
+    "shownCost": "Shown with what it costs: {{cost}}"
   },
   "adminBridge": {
     "title": "Registry Bridge",
@@ -6842,6 +6901,7 @@
     "removeFailed": "Could not remove this person.",
     "viewerHint": "can look at the bottles, racks and wine lists.",
     "editorHint": "can also add and remove bottles, and change the wine lists and publish them.",
+    "appsHint": "They can also use this cellar with the apps and AI assistants they have connected to Cellarion.",
     "sharedWith": "Shared with",
     "empty": "Not shared with anyone yet.",
     "remove": "Remove",
@@ -7034,8 +7094,8 @@
       },
       "addOns": {
         "name": "Add-ons",
-        "description": "Do you build an app or a service for people who like wine? Register it as an add-on, so that members can connect it to their account. It can add something to Cellarion, but never change or delete what a member has.",
-        "where": "In Settings, under AI & connections: Build an add-on."
+        "description": "Do you build an app or a service for people who like wine? Register it as an add-on, so that members can connect it to their account. It can add something to Cellarion, but never delete what a member has.",
+        "where": "In the menu, under Add-ons: Build your own."
       }
     }
   },
@@ -7971,12 +8031,40 @@
         "hint": "This does not let it see, move, change or remove the bottles you have."
       },
       "wine_match": {
-        "label": "Ask about one wine at a time: how many bottles of it you have, how it is rated, how well it fits your taste, and whether it is on your wishlist",
-        "hint": "This does not give it a list of your wines. Shared cellars you may change count too, so a rating can be somebody else’s."
+        "label": "Ask about wines, one or a whole list: how many bottles you have of each, how they are rated, how well they fit your taste, and whether they are on your wishlist",
+        "hint": "It has to name the wines itself, and gets no list of yours. Shared cellars you may change count too, so a rating can be somebody else’s."
+      },
+      "wine_similar": {
+        "label": "Name up to three wines in your cellars that are most like the one it asks about, with how many you have and how they are rated",
+        "hint": "It needs the right to ask about wines too. An add-on that asks about many wines can get to know much of your cellar this way."
       },
       "wine_tell": {
         "label": "Tell Cellarion about a wine it does not know, with a photo of the label if you add one",
         "hint": "Cellarion checks the wine and can add it for everybody. It uses the photo only for the check. Nothing is added to your cellars or your wishlist."
+      },
+      "taste_read": {
+        "label": "See a summary of your taste: the kinds of wine, countries, regions, grapes and producers you have most, and how you rate them",
+        "hint": "It counts your wines and does not name them."
+      },
+      "wishlist_read": {
+        "label": "See your wishlist, with your notes and shop links",
+        "hint": "This does not let it change or remove what is on the list."
+      },
+      "cellar_read": {
+        "label": "See your cellars, racks and bottles: every wine you have, where it lies, and what you have drunk",
+        "hint": "Cellars that others share with you too. This does not show it your prices, ratings or notes, and it cannot change anything."
+      },
+      "cellar_details": {
+        "label": "See what you paid, your ratings, your notes and your own data fields",
+        "hint": "Only for the bottles it can already see: it needs the right to see your cellars too."
+      },
+      "bottles_drink": {
+        "label": "Mark a bottle in your cellar as drunk, with the rating and the note you give it",
+        "hint": "You can bring the bottle back for two days. This does not let it change or remove anything else."
+      },
+      "bottles_change": {
+        "label": "Change bottles in your cellar: move them, and change what stands on them, such as price, rating and notes",
+        "hint": "Every change stands in the log of the cellar. It cannot delete a bottle, change your racks or give a bottle to somebody else."
       }
     },
     "consent": {
@@ -7999,7 +8087,91 @@
       "title": "Connected add-ons",
       "since": "Connected {{date}}",
       "removeConfirm": "Remove this add-on? It loses access to your account at once. What it has added stays.",
-      "keeps": "What it has received stays with whoever runs it: ask them to delete it."
+      "keeps": "What it has received stays with whoever runs it: ask them to delete it.",
+      "stopped": "Cellarion has stopped this add-on. It cannot reach your account now. The reason: {{reason}}"
+    },
+    "platforms": {
+      "android": "Android",
+      "iphone": "iPhone",
+      "web": "Web",
+      "smart_home": "Smart home",
+      "computer": "Computer"
+    },
+    "tabs": {
+      "browse": "Browse",
+      "build": "Build your own"
+    },
+    "list": {
+      "title": "Add-ons",
+      "seoTitle": "Add-ons for your wine cellar | Cellarion",
+      "intro": "Apps and services that do something extra with your cellar. Most of them are made by other people. You choose what each one may do, and you can remove it at any time.",
+      "filter": "Show only",
+      "all": "All",
+      "free": "Free",
+      "connected": "Connected",
+      "empty": "There are no add-ons yet.",
+      "none": "No add-on fits all of that.",
+      "buildTitle": "Do you build something?",
+      "buildText": "Register your add-on, try it with up to 25 members, and ask us to check it. Then it is shown here."
+    },
+    "page": {
+      "all": "All add-ons",
+      "gone": "This add-on is not here, or not any more.",
+      "seoTitle": "{{name}}: an add-on for Cellarion",
+      "by": "by {{operator}}",
+      "checked": "Works with Cellarion, checked {{month}}",
+      "googlePlay": "Get it on Google Play",
+      "appStore": "Get it on the App Store",
+      "getIt": "Get it at {{host}}",
+      "picture": "Picture {{number}} of {{name}}",
+      "what": "What it does",
+      "asks": "What it asks for",
+      "tick": "You tick what you allow when you connect it.",
+      "never": "What it never gets",
+      "neverAccount": "Your email address or your password",
+      "neverList": "A list of your wines",
+      "wrong": "Something wrong with this add-on?",
+      "tellUs": "Tell us"
+    },
+    "build": {
+      "open": "Its page, and the check",
+      "members": "{{taken}} of {{max}}, until Cellarion has checked it",
+      "markGoes": "Cellarion has checked this add-on as it is. With another name, website, privacy policy, return address or person who runs it, or with one more right, it does not count as checked until you ask again.",
+      "step1": "Registered",
+      "step2": "Tried by {{taken}} of {{max}} members",
+      "step2Free": "Members: {{taken}}",
+      "step3": "Your page, and ask for the check",
+      "step3Waits": "We are looking at it",
+      "step4": "Shown to everybody",
+      "seeShown": "See what everybody sees",
+      "changed": "You changed what the add-on is or may do, so it does not count as checked now, and nobody sees its page. Ask for the check again.",
+      "refused": "We could not say yes. The reason: {{reason}}",
+      "title": "Your page on Cellarion",
+      "hint": "Everybody can read this page once we have checked it, also people without an account. You can change it at any time: everybody sees the old one until we have looked at the change.",
+      "logo": "Logo",
+      "addLogo": "Add a logo",
+      "changeLogo": "Change the logo",
+      "pictures": "Up to {{max}} pictures",
+      "picturesName": "Pictures",
+      "addPicture": "Add a picture",
+      "forward": "Move forward",
+      "removePicture": "Remove",
+      "sentence": "In one sentence, and what it costs",
+      "sentenceHint": "These are the words you registered.",
+      "about": "More about it",
+      "aboutHint": "What does a member get from it, and how does it work? At least {{min}} characters. An empty line begins a new paragraph.",
+      "platforms": "Where members use it",
+      "isFree": "It costs nothing, and nothing in it does",
+      "getUrl": "Where a member gets it",
+      "getUrlHint": "The page in the app shop, or the page on your website where a member begins. The button on your page leads there.",
+      "see": "See your page",
+      "askTitle": "Ask for the check",
+      "askText": "We try the add-on and read your page, and you get the answer as a notification. When it is checked, everybody sees the page, and the add-on can have as many members as want it.",
+      "ask": "Ask for the check",
+      "waiting": "You have asked, and we are looking at it.",
+      "takeBack": "Take the question back",
+      "membersLabel": "Members",
+      "toList": "Change them with Edit in your list"
     }
   }
 }

@@ -80,7 +80,7 @@ const { buildOpenApiDocument } = require('./document');
 const { createValidator } = require('./validator');
 const { seedContractData, seedAddOn, seedWineVectors, seedLabelSample, vectorAt, assertContractDb } = require('./contract.fixtures');
 const featureFlags = require('../config/featureFlags');
-const { ADDON_LIMITS } = require('../config/addOnRights');
+const { ADDON_LIMITS, REGISTRABLE_SCOPES } = require('../config/addOnRights');
 
 const URI = process.env.CONTRACT_MONGO_URI;
 const { version } = require('../../package.json');
@@ -804,7 +804,7 @@ describeWithMongo('public API contract', () => {
     const NEW = (name, over = {}) => ({ name, producer: 'Domaine Nouveau', country: 'France', type: 'red', ...over });
     // Close to a wine the registry has, and not sure to be it.
     const UNSURE = { name: 'Exemple Blanc', producer: 'Domaine Exemple', country: 'France' };
-    const CANDIDATE_KEYS = ['score', 'wine._id', 'wine.appellation', 'wine.country._id', 'wine.country.name', 'wine.image', 'wine.name', 'wine.producer', 'wine.region', 'wine.type'];
+    const CANDIDATE_KEYS = ['score', 'wine._id', 'wine.appellation', 'wine.country._id', 'wine.country.name', 'wine.image', 'wine.name', 'wine.otherProducers', 'wine.producer', 'wine.region', 'wine.type'];
     const WINE_KEYS = ['wine._id', 'wine.created', 'wine.name', 'wine.producer', 'wine.url', 'wine.waitsForCheck'];
     let daves; let bobs; let red; let ardoise;
 
@@ -842,7 +842,7 @@ describeWithMongo('public API contract', () => {
     test('who the member is, and what they allowed', async () => {
       const me = await ask('whoAmIAddOn', 200);
       expect(me.body).toStrictEqual({
-        id: expect.any(String), username: 'dave', language: 'en', currency: 'USD', ratingScale: '5', rights: ['identity', 'wishlist_add', 'bottles_add', 'wine_match', 'wine_tell'],
+        id: expect.any(String), sub: expect.any(String), clientId: expect.stringMatching(/^addon_/), username: 'dave', language: 'en', currency: 'USD', ratingScale: '5', rights: ['identity', ...REGISTRABLE_SCOPES],
       });
       expect(me.body.id).not.toBe(String(world.users.dave._id));
       expect(me.headers['cache-control']).toBe('no-store');
@@ -967,11 +967,11 @@ describeWithMongo('public API contract', () => {
       expect(await require('../models/WineDefinition').countDocuments({ name: 'Clos Flou' })).toBe(0);
     });
 
-    test('check a wine: known, not sure and not known have the same six keys; refusals', async () => {
+    test('check a wine: known, not sure and not known have the same seven keys; refusals', async () => {
       const KNOWN = [
-        'wine._id', 'wine.appellation', 'wine.country._id', 'wine.country.name', 'wine.image', 'wine.name', 'wine.producer', 'wine.region', 'wine.type', 'wine.url', 'candidates',
+        'wine._id', 'wine.appellation', 'wine.country._id', 'wine.country.name', 'wine.image', 'wine.name', 'wine.otherProducers', 'wine.producer', 'wine.region', 'wine.type', 'wine.url', 'candidates',
         'owned.bottles', 'owned.onOrder', 'owned.vintages[].bottles', 'owned.vintages[].onOrder', 'owned.vintages[].vintage',
-        'rated.ratingScale', 'rated.vintages[].average', 'rated.vintages[].count', 'rated.vintages[].vintage', 'wished.onWishlist', 'wished.vintages[]', 'fit.missing', 'fit.percentile',
+        'rated.ratingScale', 'rated.vintages[].average', 'rated.vintages[].count', 'rated.vintages[].vintage', 'wished.onWishlist', 'wished.vintages[]', 'fit.missing', 'fit.percentile', 'similar',
       ];
       await require('../models/WishlistItem').create(['2019', '2016'].map((vintage) => (
         { user: world.users.dave._id, wineDefinition: ardoise, vintage, notes: 'For the summer', shopUrl: 'https://shop.example/ardoise' })));
@@ -989,9 +989,9 @@ describeWithMongo('public API contract', () => {
         .toMatchObject({ owned: { bottles: 0, onOrder: 0, vintages: [] }, rated: { ratingScale: '5', vintages: [] }, wished: { onWishlist: false, vintages: [] } });
 
       const unsure = await ask('checkWine', 200, { body: { newWine: UNSURE } });
-      expect(keysIn(unsure.body)).toEqual([...CANDIDATE_KEYS.map((k) => `candidates[].${k}`), 'fit', 'owned', 'rated', 'wine', 'wished']);
+      expect(keysIn(unsure.body)).toEqual([...CANDIDATE_KEYS.map((k) => `candidates[].${k}`), 'fit', 'owned', 'rated', 'similar', 'wine', 'wished']);
       const notKnown = await ask('checkWine', 200, { body: { newWine: { ...UNSURE, confirmCreate: true } } });
-      expect(notKnown.body).toEqual({ wine: null, candidates: [], owned: null, rated: null, wished: null, fit: { percentile: null, missing: expect.any(String) } });
+      expect(notKnown.body).toEqual({ wine: null, candidates: [], owned: null, rated: null, wished: null, fit: { percentile: null, missing: expect.any(String) }, similar: null });
       expect(await require('../models/WineDefinition').countDocuments({ name: UNSURE.name, createdBy: world.users.dave._id })).toBe(0);
 
       await ask('checkWine', 400, { body: {} });
@@ -1006,6 +1006,169 @@ describeWithMongo('public API contract', () => {
       });
     });
 
+    describe('reading what is the member\'s own', () => {
+      const DETAILS = ['consumedNote', 'consumedRating', 'consumedRatingScale', 'currency', 'notes', 'ownFields', 'price', 'purchaseDate', 'purchaseLocation', 'rating', 'ratingScale'];
+
+      test('the inventory: every cellar they can see, without a year of a drink window; 304 for its ETag; refusals', async () => {
+        const { body, headers } = await ask('getAddOnInventory', 200);
+        expect(headers['cache-control']).toBe('no-store');
+        expect(body.cellars.map(({ name, role }) => [name, role]).sort()).toEqual([['Bob and Dave', 'editor'], ['Dave\'s', 'owner']]);
+        const mine = body.bottles.filter((b) => b.wine === ardoise);
+        expect(mine.map((b) => b.vintage).sort()).toEqual(['2015', '2015', 'NV']);
+        expect(mine.map((b) => b.rating).sort()).toEqual([4, 5, null]);
+        expect(JSON.stringify(body)).not.toMatch(/drinkFrom|peakFrom|peakUntil|drinkTo|"by"|"window"/);
+
+        const all = await ask('getAddOnInventory', 200, { query: '?include=consumed' });
+        expect(all.body.bottles.find((b) => b.vintage === '2012')).toMatchObject({ status: 'drank', consumedRating: 3 });
+        expect(all.headers.etag).not.toBe(headers.etag);
+        await ask('getAddOnInventory', 304, { headers: { 'If-None-Match': headers.etag } });
+        await ask('getAddOnInventory', 400, { query: '?include=everything' });
+        await ask('getAddOnInventory', 401, { token: 'addOnExpired' });
+        expect((await ask('getAddOnInventory', 403, { token: 'addOnIdentityOnly' })).body).toEqual(notAllowed('cellar_read'));
+        await ask('getAddOnInventory', 403, { token: 'read' });
+      });
+
+      test('without cellar_details the prices, ratings, notes and own fields are not there, not even as null, under another ETag', async () => {
+        const [whole, plain] = [await ask('getAddOnInventory', 200), await ask('getAddOnInventory', 200, { token: 'addOnCellarOnly' })];
+        const keys = ({ body }) => [...new Set(body.bottles.flatMap(Object.keys))].sort();
+        expect(keys(whole).filter((key) => !keys(plain).includes(key))).toEqual(DETAILS);
+        expect(plain.body.bottles.map((b) => b.id)).toEqual(whole.body.bottles.map((b) => b.id));
+        expect(plain.headers.etag).not.toBe(whole.headers.etag);
+      });
+
+      test('the wishlist: what they still wish for, with their words; refusals', async () => {
+        const { body } = await ask('listAddOnWishlist', 200);
+        expect(body.total).toBe(body.wishes.length);
+        expect(body.wishes.filter((wish) => wish.wine._id === ardoise).map((wish) => wish.vintage).sort()).toEqual(expect.arrayContaining(['2016', '2019']));
+        await ask('listAddOnWishlist', 401, { token: 'addOnExpired' });
+        expect((await ask('listAddOnWishlist', 403, { token: 'addOnIdentityOnly' })).body).toEqual(notAllowed('wishlist_read'));
+      });
+
+      test('the taste: counts and no wine by name; for somebody with an empty cellar too; refusals', async () => {
+        const { body, text } = await ask('getAddOnTaste', 200);
+        expect(body.wines).toBeGreaterThan(1);
+        expect(body.types[0]).toMatchObject({ name: 'red', averageRating: null });
+        expect(text).not.toMatch(/Ardoise"/);
+        expect((await ask('getAddOnTaste', 200, { token: 'addOnNewcomer' })).body).toMatchObject({ wines: 0, ratedWines: 0, types: [], producers: [] });
+        await ask('getAddOnTaste', 401, { token: 'addOnExpired' });
+        expect((await ask('getAddOnTaste', 403, { token: 'addOnIdentityOnly' })).body).toEqual(notAllowed('taste_read'));
+      });
+    });
+
+    test('mark a bottle as drunk: once, in a cellar they may change; refusals', async () => {
+      const Bottle = require('../models/Bottle');
+      const add = (over) => Bottle.create({ user: world.users.dave._id, cellar: daves, wineDefinition: ardoise, vintage: '2011', ...over });
+      const [mine, coming, strangers] = [await add(), await add({ status: 'ordered' }), await add({ user: world.users.alice._id, cellar: world.cellars.home._id })];
+      const drink = (status, bottle, opts = {}) => ask('drinkAddOnBottle', status, { params: { bottleId: String(bottle._id || bottle) }, body: {}, ...opts });
+      try {
+        const { body } = await drink(200, mine, { body: { rating: 4.5, note: 'With <b>friends</b>', drunkAt: '2026-01-05', reason: 'sold' } });
+        expect(body.bottle).toEqual({ _id: String(mine._id), cellar: daves, wineDefinition: ardoise, vintage: '2011', status: 'drank', consumedAt: '2026-01-05T12:00:00.000Z' });
+        const stored = await Bottle.findById(mine._id).select('+consumedAddOn').lean();
+        expect(stored).toMatchObject({ consumedRating: 4.5, consumedRatingScale: '5', consumedNote: 'With friends', consumedAddOn: world.addOn.clientId });
+        expect((await drink(409, mine, { body: { note: 'Again' } })).body.code).toBe('addon_bottle_gone');
+        expect((await Bottle.findById(mine._id).lean()).consumedNote).toBe('With friends');
+        expect((await drink(409, coming)).body.code).toBe('addon_bottle_gone');
+        for (const nobodys of [strangers, ID_ZERO]) expect((await drink(404, nobodys)).body).toEqual({ error: 'Bottle not found', code: 'bottle_not_found' });
+
+        const more = await add();
+        await drink(400, more, { body: { rating: 9 } });
+        await drink(401, more, { token: 'addOnExpired' });
+        expect((await drink(403, more, { token: 'addOnCellarOnly' })).body).toEqual(notAllowed('bottles_drink'));
+        await usedUp({ drinks: ADDON_LIMITS.drinksPerDay }, async () => { pastLimit(await drink(429, more), ADDON_LIMITS.drinksPerDay); });
+        expect((await Bottle.findById(more._id).lean()).status).toBe('active');
+      } finally {
+        await Bottle.deleteMany({ vintage: '2011' });
+      }
+    });
+
+    describe('changing and moving a bottle', () => {
+      const Bottle = require('../models/Bottle');
+      const Rack = require('../models/Rack');
+      let first; let second; let ordered; let strangers; let shelf; let attic; let atticRack;
+      const id = (doc) => String(doc._id || doc);
+      const change = (status, bottle, body, opts = {}) => ask('changeAddOnBottle', status, { params: { bottleId: id(bottle) }, body, ...opts });
+      const place = (status, bottle, body, opts = {}) => ask('placeAddOnBottle', status, { params: { bottleId: id(bottle) }, body, ...opts });
+      const stored = (bottle) => Bottle.findById(bottle._id).select('+editedAddOn').lean();
+
+      beforeAll(async () => {
+        const add = (over) => Bottle.create({ user: world.users.dave._id, cellar: daves, wineDefinition: ardoise, vintage: '2010', price: 30, currency: 'EUR', notes: 'His own words', ...over });
+        [first, second, ordered, strangers] = [await add(), await add(), await add({ status: 'ordered' }), await add({ user: world.users.alice._id, cellar: world.cellars.home._id })];
+        attic = await require('../models/Cellar').create({ name: 'Attic', user: world.users.dave._id });
+        const rack = (cellar, name) => Rack.create({ cellar, user: world.users.dave._id, name, type: 'grid', rows: 2, cols: 3 });
+        [shelf, atticRack] = [await rack(daves, 'Shelf'), await rack(attic._id, 'Attic rack')];
+      });
+      afterAll(async () => {
+        await Bottle.deleteMany({ vintage: { $in: ['2010', '2009'] } });
+        await Rack.deleteMany({ name: { $in: ['Shelf', 'Attic rack'] } });
+        await require('../models/Cellar').deleteOne({ _id: attic._id });
+      });
+
+      test('what is sent changes and the rest stays; what is the member\'s to decide is refused; refusals', async () => {
+        const { body } = await change(200, first, { vintage: '2009', bottleSize: 'magnum', price: 45, notes: 'From the <i>add-on</i>', status: 'drank', user: String(world.users.bob._id) });
+        expect(body).toEqual({ bottle: { _id: id(first), cellar: daves, wineDefinition: ardoise, vintage: '2009', bottleSize: '1500ml', status: 'active' }, changed: expect.any(Array) });
+        expect(body.changed.sort()).toEqual(['bottleSize', 'notes', 'price', 'vintage']);
+        expect(await stored(first)).toMatchObject({ price: 45, currency: 'EUR', notes: 'From the add-on', status: 'active', user: world.users.dave._id, editedAddOn: world.addOn.clientId });
+        expect((await change(200, first, { price: 45 })).body.changed).toEqual(['price']); // what was sent, whatever stood there
+        await change(200, second, { rating: 4, ratingScale: '5' });
+        expect(await stored(second)).not.toHaveProperty('editedAddOn'); // a figure is nobody's words
+
+        for (const field of ['drinkFrom', 'peakUntil', 'reservedFor', 'barcode', 'wineDefinition']) {
+          expect((await change(400, second, { price: 1, [field]: '2030' })).body).toMatchObject({ code: 'addon_field_refused', field });
+        }
+        for (const wrong of [{}, { status: 'drank' }, { rating: 9 }, { bottleSize: 'huge' }, { vintage: 'soon' }]) await change(400, second, wrong);
+        expect((await stored(second)).price).toBe(30);
+        expect((await change(409, ordered, { price: 1 })).body.code).toBe('addon_bottle_gone');
+        for (const nobodys of [strangers, ID_ZERO]) expect((await change(404, nobodys, { price: 1 })).body.code).toBe('bottle_not_found');
+        await change(401, second, { price: 1 }, { token: 'addOnExpired' });
+        expect((await change(403, second, { price: 1 }, { token: 'addOnCellarOnly' })).body).toEqual(notAllowed('bottles_change'));
+        await usedUp({ changes: ADDON_LIMITS.changesPerDay }, async () => { pastLimit(await change(429, second, { price: 1 }), ADDON_LIMITS.changesPerDay); });
+      });
+
+      test('into a rack, out of it and to another cellar of the same owner; never onto another bottle or to somebody else', async () => {
+        const at = (rack, position) => ({ rack: id(rack), position });
+        expect((await place(200, first, at(shelf, 2))).body).toMatchObject({ bottle: { cellar: daves }, location: at(shelf, 2) });
+        await place(200, second, at(shelf, 3));
+        expect((await place(409, second, at(shelf, 2))).body.code).toBe('addon_slot_taken');
+        expect((await place(200, second, at(shelf, 3))).body.location).toEqual(at(shelf, 3)); // where it is already
+        expect((await place(200, second, { cellar: id(attic), ...at(atticRack, 1) })).body).toMatchObject({ bottle: { cellar: id(attic) }, location: at(atticRack, 1) });
+        expect((await place(200, second, { cellar: daves })).body).toMatchObject({ bottle: { cellar: daves }, location: null });
+        expect((await place(200, first, { rack: null })).body.location).toBeNull();
+        expect((await Rack.find({ name: { $in: ['Shelf', 'Attic rack'] } }).lean()).flatMap((rack) => rack.slots)).toEqual([]);
+
+        expect((await place(409, first, { cellar: bobs })).body.code).toBe('addon_other_owner');
+        expect((await place(404, first, { cellar: id(world.cellars.home) })).body.code).toBe('cellar_not_found');
+        expect((await place(404, first, at(atticRack, 1))).body.code).toBe('rack_not_found'); // a rack of another cellar than the bottle's
+        for (const wrong of [{}, { position: 2 }, at(shelf, 99), { rack: id(shelf) }]) await place(400, first, wrong);
+        expect((await stored(first)).cellar.toString()).toBe(daves);
+        await place(404, strangers, at(shelf, 1));
+        await place(401, first, at(shelf, 1), { token: 'addOnExpired' });
+        await place(403, first, at(shelf, 1), { token: 'addOnCellarOnly' });
+        await usedUp({ changes: ADDON_LIMITS.changesPerDay }, async () => { await place(429, first, at(shelf, 1)); });
+      });
+    });
+
+    test('check a list: an answer or a refusal for each wine; refusals of the whole list', async () => {
+      const wines = [{ wineDefinition: ardoise }, { newWine: UNSURE }, {}, { label: { lines: ['Ardoise, Roche et Fils 2015'] } }];
+      const { body, headers } = await ask('checkWines', 200, { body: { wines } });
+      expect(headers['cache-control']).toBe('no-store');
+      const [byId, unsure, ...none] = body.results;
+      expect(byId).toEqual((await ask('checkWine', 200, { body: wines[0] })).body);
+      expect([unsure.wine, unsure.candidates.length]).toEqual([null, 1]);
+      expect(none).toEqual([{ error: expect.any(String) }, { error: expect.any(String) }]); // a list takes no label
+
+      for (const wrong of [{}, { wines: [] }, { wines: Array(ADDON_LIMITS.winesPerList + 1).fill(wines[0]) }]) {
+        expect((await ask('checkWines', 400, { body: wrong })).body.code).toBe('wine_list_size');
+      }
+      await ask('checkWines', 401, { token: 'addOnExpired', body: { wines } });
+      expect((await ask('checkWines', 403, { token: 'addOnIdentityOnly', body: { wines } })).body).toEqual(notAllowed('wine_match'));
+      await ask('checkWines', 403, { token: 'read', body: { wines } });
+      await usedUp({ checks: ADDON_LIMITS.checksPerDay - 3 }, async () => {
+        expect((await ask('checkWines', 429, { body: { wines } })).body).toMatchObject({ code: 'addon_daily_limit', left: 3 });
+        await ask('checkWines', 200, { body: { wines: wines.slice(1) } });
+        await ask('checkWines', 429, { body: { wines: wines.slice(0, 1) } });
+      });
+    });
+
     test('check a wine by its label: sure, not sure and not known, each with what was read; refusals', async () => {
       const READ = ['read.by', 'read.vintage'];
       const { body: byId } = await ask('checkWine', 200, { body: { wineDefinition: ardoise } });
@@ -1016,13 +1179,13 @@ describeWithMongo('public API contract', () => {
       expect(sure.body.candidates).toHaveLength(4);
 
       const unsure = await ask('checkWine', 200, { body: { label: { lines: ['ROCHE ET FILS', 'CUVÉE DU FONDATEUR'] } } });
-      expect(keysIn(unsure.body)).toEqual([...inCandidates, 'fit', 'owned', 'rated', ...READ, 'wine', 'wished'].sort());
+      expect(keysIn(unsure.body)).toEqual([...inCandidates, 'fit', 'owned', 'rated', ...READ, 'similar', 'wine', 'wished'].sort());
       expect(unsure.body).toMatchObject({ wine: null, owned: null, rated: null, wished: null, fit: null, read: { by: 'text', vintage: null } });
       expect(unsure.body.candidates).toHaveLength(5);
 
       for (const label of [{ lines: ['Riesling Kabinett', 'Weingut Beispiel'] }, { barcode: '3010000000099' }]) {
         const { body } = await ask('checkWine', 200, { body: { label } });
-        expect(body).toEqual({ wine: null, candidates: [], owned: null, rated: null, wished: null, fit: null, read: { by: 'text', vintage: null } });
+        expect(body).toEqual({ wine: null, candidates: [], owned: null, rated: null, wished: null, fit: null, similar: null, read: { by: 'text', vintage: null } });
       }
 
       for (const body of [{ label: {} }, { label: { lines: 'ARDOISE' } }, { label: { lines: ['ARDOISE'] }, wineDefinition: ardoise }]) await ask('checkWine', 400, { body });
@@ -1036,7 +1199,8 @@ describeWithMongo('public API contract', () => {
       expect([body.wine._id, body.candidates, body.read]).toEqual([ardoise, [], { by: 'barcode', vintage: null }]);
     });
 
-    test('the fit: why it is missing, and its number, for which the label of a wine without a vector is embedded once', async () => {
+    test('the fit: why it is missing, and its number, for which the label of a wine without a vector is embedded once; and what is like it at home', async () => {
+      const similarTo = async (body) => (await ask('checkWine', 200, { body })).body.similar;
       const fitOf = async (body, token = 'addOn') => (await ask('checkWine', 200, { token, body })).body.fit;
       /** As after a restart: what is stored counts at once. */
       const afresh = async (seed) => {
@@ -1057,13 +1221,18 @@ describeWithMongo('public API contract', () => {
       // A wine with a vector of its own, and one whose type nobody said, need no embedding.
       expect(await fitOf({ wineDefinition: ardoise })).toEqual({ percentile: 100, missing: null });
       expect(await fitOf({ newWine: NEW('Clos Lointain', { type: undefined }) })).toEqual(none('type_needed'));
+      const [nearest, ...others] = await similarTo({ wineDefinition: ardoise });
+      expect(keysIn(nearest)).toEqual(expect.arrayContaining(['wine._id', 'wine.name', 'wine.url', 'owned.bottles', 'rated.ratingScale']));
+      expect([nearest, ...others].map(({ wine }) => wine._id)).not.toContain(ardoise);
+      expect(others.length).toBeLessThan(3);
       expect(mockAiCalls).toEqual([]);
 
       mockLabelVector = vectorAt(14);
       try {
         expect(await fitOf(label)).toEqual({ percentile: 85, missing: null });
-        // Asked again, the vector is remembered.
+        // Asked again, the vector is remembered. Other wines lie much nearer to this one than his do.
         expect(await fitOf(label)).toEqual({ percentile: 85, missing: null });
+        expect(await similarTo(label)).toEqual([]);
         expect(mockAiCalls).toEqual([mockOneEmbedding]);
       } finally {
         mockLabelVector = null;
@@ -1166,8 +1335,13 @@ describeWithMongo('public API contract', () => {
     expect(res.headers.get('deprecation')).toMatch(/^@\d+$/);
     expect(res.headers.get('sunset')).toBe(SUNSET.toUTCString());
     expect(res.headers.get('link')).toMatch(/\/developers>; rel="deprecation"/);
-    await new Promise((resolve) => setTimeout(resolve, 200)); // the count is fire-and-forget
-    const row = await ApiDeprecatedUse.findOne({ route: 'GET /api/cellars/:id/statistics' }).lean();
+    // The count is written beside the answer, and nobody waits for it but we.
+    const counted = () => ApiDeprecatedUse.findOne({ route: 'GET /api/cellars/:id/statistics' }).lean();
+    let row = await counted();
+    for (let tries = 0; !row && tries < 50; tries += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      row = await counted();
+    }
     expect(row).toMatchObject({ count: 1, day: new Date().toISOString().slice(0, 10) });
     // Counts only: nothing about who.
     expect(Object.keys(row).filter((k) => k !== '_id' && k !== '__v').sort()).toEqual(['count', 'createdAt', 'day', 'route']);

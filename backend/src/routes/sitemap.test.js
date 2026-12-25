@@ -20,6 +20,7 @@ jest.mock('../models/Region', () => ({ find: jest.fn() }));
 jest.mock('../models/Grape', () => ({ find: jest.fn() }));
 jest.mock('../models/Discussion', () => ({ find: jest.fn(), countDocuments: jest.fn() }));
 jest.mock('./taxonomy', () => ({ countWinesBy: jest.fn() }));
+jest.mock('../services/addOnDirectory', () => ({ listDirectory: jest.fn(async () => ({ addOns: [{ slug: 'deja-bu', checkedAt: '2026-12-25T00:00:00.000Z' }] })) }));
 
 const http = require('http');
 const express = require('express');
@@ -31,6 +32,7 @@ const Region = require('../models/Region');
 const Grape = require('../models/Grape');
 const Discussion = require('../models/Discussion');
 const { countWinesBy } = require('./taxonomy');
+const featureFlags = require('../config/featureFlags');
 const { createSitemapRouter } = require('./sitemap');
 
 const SITE = 'https://cellarion.test';
@@ -115,6 +117,19 @@ beforeEach(async () => {
   ];
   stub();
   await mount();
+});
+
+test('add-ons are listed while everybody can see them, and not before', async () => {
+  const addOns = async () => locs((await get('?part=pages')).body).filter((address) => address.includes('/add-ons'));
+  try {
+    for (const [state, expected] of [['superadmin', []], ['everyone', [`${SITE}/add-ons`, `${SITE}/add-ons/deja-bu`]]]) {
+      featureFlags.set({ addOns: { state } });
+      await mount();
+      expect([state, await addOns()]).toEqual([state, expected]);
+    }
+  } finally {
+    featureFlags.set({});
+  }
 });
 
 describe('the index', () => {

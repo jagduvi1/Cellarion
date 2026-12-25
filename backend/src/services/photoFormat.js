@@ -25,12 +25,13 @@ const KEPT_MAX_EDGE = 2048;
 const KEPT_QUALITY = 82;
 const KEPT_EXTENSION = 'webp';
 const REMBG_MAX_EDGE = 2048;
+const LOGO_EDGE = 512;
 
 const MIME = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 const EXT = { jpeg: 'jpg', png: 'png', webp: 'webp' };
 
-// Both functions take a JPEG, PNG or WebP (an accepted upload, or what rembg
-// answered) and read that from the first bytes before sharp is given them.
+// Each function here takes a JPEG, PNG or WebP (an accepted upload, or what rembg
+// answered) and reads that from the first bytes before sharp is given them.
 function requirePhotoFormat(input) {
   if (!acceptedImageFormat(input)) throw new Error('Not a JPEG, PNG or WebP image');
 }
@@ -46,6 +47,16 @@ async function encodeKeptPhoto(input, { maxPixels = MAX_PIXELS } = {}) {
   return sharp(input, { limitInputPixels: maxPixels })
     .rotate()
     .resize({ width: KEPT_MAX_EDGE, height: KEPT_MAX_EDGE, fit: 'inside', withoutEnlargement: true })
+    .webp({ quality: KEPT_QUALITY })
+    .toBuffer();
+}
+
+/** A logo: a square WebP of LOGO_EDGE at most, cut from the middle of what is not square. Throws like encodeKeptPhoto. */
+async function encodeLogo(input, { maxPixels = MAX_PIXELS } = {}) {
+  requirePhotoFormat(input);
+  return sharp(input, { limitInputPixels: maxPixels })
+    .rotate()
+    .resize({ width: LOGO_EDGE, height: LOGO_EDGE, fit: 'cover' })
     .webp({ quality: KEPT_QUALITY })
     .toBuffer();
 }
@@ -77,6 +88,7 @@ async function prepareRembgInput(input) {
 
 module.exports = {
   encodeKeptPhoto,
+  encodeLogo,
   prepareRembgInput,
   KEPT_MAX_EDGE,
   KEPT_EXTENSION,

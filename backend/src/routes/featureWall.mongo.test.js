@@ -203,8 +203,8 @@ describeWithMongo('a feature that only the super admin has (real app, real Mongo
   // Members see and remove what they connected in every state.
   const isAlwaysOpen = (path) => path.startsWith('/api/add-ons/connected');
 
-  // The two calls that only an add-on's key can make.
-  const isForAKey = (path) => ['/api/add-ons/me', '/api/add-ons/cellars'].includes(path);
+  // The calls that only an add-on's key can make.
+  const isForAKey = (path) => ['me', 'cellars', 'inventory', 'wishlist', 'taste'].some((call) => path === `/api/add-ons/${call}`) || path.startsWith('/api/add-ons/bottles/');
   // Nobody signs in on these two, so they stay shut to the super admin as well.
   const isForGuests = (path) => path.startsWith('/api/tasting-guest') || path.startsWith('/api/tasting-writeups');
 
@@ -266,7 +266,8 @@ describeWithMongo('a feature that only the super admin has (real app, real Mongo
     ];
     const queriesOf = async () => {
       const queries = [];
-      mongoose.set('debug', (collection, method) => { queries.push(`${collection}.${method}`); });
+      // The indexes a start of the server builds in the background are no request's work.
+      mongoose.set('debug', (collection, method) => { if (method !== 'createIndex') queries.push(`${collection}.${method}`); });
       try { for (const send of requests) await send(); } finally { mongoose.set('debug', false); }
       return queries;
     };
@@ -275,6 +276,14 @@ describeWithMongo('a feature that only the super admin has (real app, real Mongo
     const walled = await queriesOf();
     expect(walled.length).toBeGreaterThan(0);
     expect(walled).toEqual(await inState('off', queriesOf));
+  });
+
+  test('the super admin reads how to build an add-on, and the document everybody reads says nothing of it', async () => {
+    const chapter = (body) => JSON.stringify(body).includes('## Build an add-on');
+    const own = await call('GET', '/api/add-ons/guide', { key: people.superAdmin.session });
+    expect([own.status, chapter(own.body)]).toEqual([200, true]);
+    const everybodys = await call('GET', '/api/openapi.json', { key: people.superAdmin.session });
+    expect([everybodys.status, chapter(everybodys.body)]).toEqual([200, false]);
   });
 
   test('what an owner whose credential ran out is told: to renew it, and not that the feature is gone', async () => {
@@ -286,6 +295,7 @@ describeWithMongo('a feature that only the super admin has (real app, real Mongo
   test('the routes a key shares with others, and the public documents, are the same for everybody else', async () => {
     const SHARED = [
       ['POST', '/api/wines/check', { json: { name: 'Barolo', producer: 'Somebody' } }],
+      ['POST', '/api/wines/check-list', { json: { wines: [{ newWine: { name: 'Barolo', producer: 'Somebody' } }] } }],
       ['POST', '/api/wines/tell', { json: { name: 'Barolo', producer: 'Somebody' } }],
       ['POST', '/api/bottles', { json: {} }],
       ['POST', '/api/bottles/bulk-add', { json: {} }],
@@ -327,12 +337,15 @@ describeWithMongo('a feature that only the super admin has (real app, real Mongo
       'the super admin: POST /api/mcp/oauth/approve',
       'the super admin: POST /api/mcp/oauth/approve',
       "the super admin's key: POST /api/wines/check",
+      "the super admin's key: POST /api/wines/check-list",
       "the super admin's key: POST /api/wines/tell",
       "the super admin's key: POST /api/bottles",
       "the super admin's key: POST /api/wishlist",
       "the super admin's key that ran out: POST /api/wines/check",
+      "the super admin's key that ran out: POST /api/wines/check-list",
       "the super admin's key that ran out: POST /api/wines/tell",
       "the super admin's key that was ended: POST /api/wines/check",
+      "the super admin's key that was ended: POST /api/wines/check-list",
       "the super admin's key that was ended: POST /api/wines/tell",
     ]);
   });

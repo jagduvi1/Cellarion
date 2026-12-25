@@ -7,6 +7,7 @@ const { API_AUDIENCE, ADDON_BASE_SCOPE, ADDON_SCOPES } = require('../config/addO
 const { errorBody } = require('../config/errorCodes');
 const { setDeprecationHeaders, recordDeprecatedUse } = require('../services/apiDeprecation');
 const { markTokenDeprecatedUse } = require('../services/apiDeprecationNotices');
+const { rememberKey } = require('../services/addOnTraffic');
 const { isAddOnOpenFor } = require('../services/featureAccess');
 const { touchLastActive } = require('../services/lastActive');
 
@@ -62,7 +63,7 @@ const utcDay = (d) => d.toISOString().slice(0, 10);
  *             (routes/lightsDevice.js), nothing else. The controller itself
  *             is managed from a signed-in session under /api/lights.
  *
- * The rights of an add-on's key (config/addOnRights; addOnScopes below decides
+ * The rights of an add-on's key (config/addOnRights; addOnStanding below decides
  * which of them still count):
  *   identity     — whom the add-on acts for.
  *   bottles_add  — the names of the cellars the member owns or may edit, and
@@ -166,11 +167,30 @@ const SCOPE_ALLOWLIST = {
   wishlist_add: [
     { method: 'POST', pattern: /^\/api\/wishlist$/ },
   ],
+  // What wine_similar adds is in the same answers (services/wineCheck).
   wine_match: [
     { method: 'POST', pattern: /^\/api\/wines\/check$/ },
+    { method: 'POST', pattern: /^\/api\/wines\/check-list$/ },
   ],
   wine_tell: [
     { method: 'POST', pattern: /^\/api\/wines\/tell$/ },
+  ],
+  taste_read: [
+    { method: 'GET', pattern: /^\/api\/add-ons\/taste$/ },
+  ],
+  wishlist_read: [
+    { method: 'GET', pattern: /^\/api\/add-ons\/wishlist$/ },
+  ],
+  bottles_drink: [
+    { method: 'POST', pattern: /^\/api\/add-ons\/bottles\/[a-f0-9]{24}\/drink$/ },
+  ],
+  bottles_change: [
+    { method: 'PATCH', pattern: /^\/api\/add-ons\/bottles\/[a-f0-9]{24}$/ },
+    { method: 'PUT', pattern: /^\/api\/add-ons\/bottles\/[a-f0-9]{24}\/place$/ },
+  ],
+  // What cellar_details adds is in the same answer (services/addOnReads).
+  cellar_read: [
+    { method: 'GET', pattern: /^\/api\/add-ons\/inventory$/ },
   ],
 };
 
@@ -296,7 +316,9 @@ function classifyRequest(scopes, method, path, now = Date.now()) {
 }
 
 /**
- * What an add-on's key may do at this moment, or null when its add-on is gone.
+ * What an add-on's key may do at this moment: { scopes, refusal? }, or null when its
+ * add-on is gone. `refusal` is what a call is answered when Cellarion has stopped the
+ * add-on (services/addOnAdmin): then no right counts, and the key can only end itself.
  * The key lists the rights its member approved; which of them still count is
  * read from the add-on's client row on every request. So a right the builder
  * took away, and an add-on that was removed, end at the next request, also on a
@@ -310,13 +332,14 @@ function classifyRequest(scopes, method, path, now = Date.now()) {
  * with `read` or `write`, but update queries skip its validator, and one such
  * scope would open every route it has a rule for.
  */
-async function addOnScopes(token, open) {
-  if (!open) return [];
+async function addOnStanding(token, open) {
+  if (!open) return { scopes: [] };
   const client = await OAuthClient.findOne({ clientId: token.oauthClientId, audience: API_AUDIENCE })
-    .select('scopes').lean();
+    .select('scopes stopped tokenEndpointAuthMethod').lean();
   if (!client) return null;
+  if (client.stopped) return { scopes: [], refusal: errorBody('addon_stopped') };
   const onTheRow = [ADDON_BASE_SCOPE, ...(client.scopes || [])];
-  return token.scopes.filter((s) => ADDON_SCOPES.includes(s) && onTheRow.includes(s));
+  return { scopes: token.scopes.filter((s) => ADDON_SCOPES.includes(s) && onTheRow.includes(s)), client };
 }
 
 /**
@@ -372,12 +395,14 @@ async function authenticateApiToken(req, res, next, rawToken) {
 
     const isAddOn = token.audience === API_AUDIENCE;
     const open = isAddOn && await isAddOnOpenFor(token.oauthClientId, token.user);
-    const scopes = isAddOn ? await addOnScopes(token, open) : token.scopes;
+    const standing = isAddOn ? await addOnStanding(token, open) : { scopes: token.scopes };
     // The key of an add-on that is gone is answered like a revoked one.
-    if (isAddOn && !scopes) return res.status(401).json({ error: 'Invalid token' });
+    if (!standing) return res.status(401).json({ error: 'Invalid token' });
+    if (standing.client) rememberKey(token, standing.client);
+    const { scopes } = standing;
     const verdict = classifyRequest(scopes, req.method, path);
     if (verdict === 'denied') {
-      const refused = open && missingRight(req.method, path);
+      const refused = standing.refusal || (open && missingRight(req.method, path));
       return res.status(403).json(refused || { error: 'API token scope insufficient for this request' });
     }
     if (verdict === 'deprecated') {
@@ -415,7 +440,10 @@ async function authenticateApiToken(req, res, next, rawToken) {
     const now = new Date();
     const hourUp = !token.lastUsedAt || now.getTime() - token.lastUsedAt.getTime() > LAST_USED_THROTTLE_MS;
     const newDay = !token.lastUsedAt || utcDay(token.lastUsedAt) !== utcDay(now);
-    if (hourUp || newDay) {
+    // The first use of a renewed key is written whatever the hour says: from then on the
+    // refresh token before it is a stolen one (neverArrived in routes/mcpOAuth).
+    const hasArrived = isAddOn && token.refreshRotatedAt && !(token.lastUsedAt > token.refreshRotatedAt);
+    if (hourUp || newDay || hasArrived) {
       ApiToken.updateOne({ _id: token._id }, { $set: { lastUsedAt: now } }).catch(() => {});
       // Audit the token id, never the token itself — once a day (see utcDay).
       // The same day counts as account activity: an integration at work is the

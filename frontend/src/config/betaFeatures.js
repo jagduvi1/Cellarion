@@ -34,8 +34,8 @@ export function betaFeatureText(t, key) {
     case 'addOns':
       return {
         name: t('earlyAccess.features.addOns.name', 'Add-ons'),
-        description: t('earlyAccess.features.addOns.description', 'Do you build an app or a service for people who like wine? Register it as an add-on, so that members can connect it to their account. It can add something to Cellarion, but never change or delete what a member has.'),
-        where: t('earlyAccess.features.addOns.where', 'In Settings, under AI & connections: Build an add-on.'),
+        description: t('earlyAccess.features.addOns.description', 'Do you build an app or a service for people who like wine? Register it as an add-on, so that members can connect it to their account. It can add something to Cellarion, but never delete what a member has.'),
+        where: t('earlyAccess.features.addOns.where', 'In the menu, under Add-ons: Build your own.'),
       };
     default:
       return { name: key, description: '', where: '' };

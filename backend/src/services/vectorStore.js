@@ -44,6 +44,7 @@ const IDLE_MS = 15 * 60 * 1000;
 const FRESH_MS = 30 * 1000;
 // How long closeness computes before it lets other requests run.
 const SLICE_MS = 8;
+const ROWS_A_LOOK = 64; // rows scored between two looks at the clock
 
 // ── Encoding ────────────────────────────────────────────────────────────────
 
@@ -218,9 +219,15 @@ async function search(queryValues, {
   const only = Array.isArray(wineIds) ? new Set(wineIds.map(String)) : null;
   const exclude = excludeWineId ? String(excludeWineId) : null;
 
-  // Score only the rows in scope.
+  // Score only the rows in scope, a piece at a time: a member's cellar can hold thousands,
+  // and a list of wines asks for each of its wines.
   let cands = [];
+  let sliceStart = performance.now();
   for (let r = 0; r < table.n; r++) {
+    if (r % ROWS_A_LOOK === 0 && performance.now() - sliceStart > SLICE_MS) {
+      await letOthersRun();
+      sliceStart = performance.now();
+    }
     const w = table.wine[r];
     if ((only && !only.has(w)) || w === exclude) continue;
     const off = r * dim;
@@ -276,8 +283,8 @@ async function search(queryValues, {
  * Prefers the given vintage, else the newest vintage with a vector.
  * @returns {Promise<Float32Array|null>}
  */
-async function getVector(wineDefinitionId, vintage, { model, indexVersion }) {
-  const filter = { wineDefinition: wineDefinitionId, model, indexVersion, dim: { $gt: 0 } };
+async function getVector(wineDefinitionId, vintage, { model, indexVersion, dim }) {
+  const filter = { wineDefinition: wineDefinitionId, model, indexVersion, dim: dim || { $gt: 0 } };
   let row = vintage
     ? await WineEmbedding.findOne({ ...filter, vintage }).select('dim +vector').lean()
     : null;
@@ -285,6 +292,9 @@ async function getVector(wineDefinitionId, vintage, { model, indexVersion }) {
   const v = row && int8Of(row.vector);
   return v ? Float32Array.from(v) : null;
 }
+
+/** A vector as encodeVector gives it, as floats for a query. Caller: services/wineFit. */
+const asQuery = (stored) => Float32Array.from(int8Of(stored));
 
 // ── Closeness ──────────────────────────────────────────────────────────────
 
@@ -401,5 +411,5 @@ function forget() {
 }
 
 module.exports = {
-  encodeVector, storeVector, search, getVector, rowsOf, closeness, stats, forget, _internal: { int8Of, unit, FRESH_MS },
+  encodeVector, storeVector, search, getVector, asQuery, rowsOf, closeness, stats, forget, _internal: { int8Of, unit, FRESH_MS },
 };

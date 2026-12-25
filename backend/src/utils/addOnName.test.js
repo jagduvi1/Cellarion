@@ -34,6 +34,10 @@ describe('nameKey: two names that look the same share a key', () => {
     ['قطر', 'قـــطر'],
     ['\u041c\u043e\u0438 \u0432\u0438\u043d\u0430', '\u041c\u043e\u0439 \u0432\u0438\u043d\u0430'],
     ['Wine Buddy', '\uff37\uff49\uff4e\uff45 \uff22\uff55\uff44\uff44\uff59'],
+    // Wholly in Cyrillic or in Greek, and every letter drawn like a Latin one.
+    ['COMET', '\u0421\u041e\u041c\u0415\u0422'],
+    ['Cocoa', '\u0421\u043e\u0441\u043e\u0430'],
+    ['ZENITH', '\u0396\u0395\u039d\u0399\u03a4\u0397'],
   ])('%s = %s', (one, other) => {
     expect(nameKey(other)).toBe(nameKey(one));
   });
@@ -42,6 +46,7 @@ describe('nameKey: two names that look the same share a key', () => {
     ['Cellar Planner', 'Cellar Scanner'],
     ['Weiß', 'Weib'],
     ['Вино', 'Погреб'],
+    ['Вино', 'Buho'],
     ['ワイン', '葡萄酒'],
     ['Κρασί', 'Κελάρι'],
     // Marks that are part of the word: another sound, or a vowel.
@@ -71,6 +76,12 @@ describe('nameProblem', () => {
     '\u{1f172}\u{1f174}\u{1f17b}\u{1f17b}\u{1f170}\u{1f181}\u{1f178}\u{1f17e}\u{1f17d} AB',
     '\u{1f152}\u{1f154}\u{1f15b}\u{1f15b}\u{1f150}\u{1f161}\u{1f158}\u{1f15e}\u{1f15d}',
     '\u{1f1e8}\u{1f1ea}\u{1f1f1}\u{1f1f1}\u{1f1e6}\u{1f1f7}\u{1f1ee}\u{1f1f4}\u{1f1f3}',
+    'Cella\u027eion', 'Ce\u0234\u0234arion', 'C\u2c78llarion', '\u0188ellarion', 'Cellario\u0272',
+    // Nothing but Cyrillic, and yet our name.
+    '\u0421\u0435\u04cf\u04cf\u0430\u0433\u0456\u043e\u043f',
+    // A sign, or a letter of Chinese or Japanese, in the place of one of ours.
+    'Cell*rion', 'Cell@rion', 'C*ll@ri*n', 'Cell**rion', 'Cellar\u00a1on', 'C3ll4rion',
+    'Cellari\u53e3n', 'Cellari\u30edn', 'Cellar\u5de5on', '\u531aellarion', 'Ce\u4e5a\u4e5aarion',
     'Cellar\u00edon', 'Ce\u013alarion', 'Céllarïon', '\uff23\uff45\uff4c\uff4c\uff41\uff52\uff49\uff4f\uff4e',
   ])('reads as Cellarion: %s', (name) => {
     expect(nameProblem(name)).toBe('reserved');
@@ -78,7 +89,8 @@ describe('nameProblem', () => {
 
   test.each([
     'Déjà Bu', 'deja bu', 'DEJA-BU', 'DejaBu', 'Déjà Bu™', 'D\u00e9\u0237\u00e0 Bu', 'Déjà Bu App', 'Déjà Bu for Android', 'Déjà Bu (official)', 'My Déjà Bu', 'D e j a B u',
-    'Déjà \u0181u', 'Déjà \u0253u', 'Déjà \u0182u', 'Déjà \u0184u', 'Déjà \ua796u', '\u018aéjà Bu', '\u0189éjà Bu', '\u018béjà Bu', 'Déjà \u00dfu', 'Déjà \u1e9eu',
+    'D*jà Bu', 'Déjà 8u', 'Déjà \u0181u', 'Déjà \u0253u', 'Déjà \u0182u', 'Déjà \u0184u', 'Déjà \ua796u', '\u018aéjà Bu', '\u0189éjà Bu', '\u018béjà Bu', 'Déjà \u00dfu', 'Déjà \u1e9eu',
+    '\u00d0éjà Bu', 'Déjà \ua7b4u', 'Déjà B\u028b',
   ])('reads as our own app: %s', (name) => {
     expect([nameProblem(name), readsAsOurApp(name)]).toEqual(['reserved', true]);
   });
@@ -88,9 +100,13 @@ describe('nameProblem', () => {
   });
 
   test.each([
-    'Déjà Vu Wines', 'Cellar Lion', 'Cellar Radio', 'Cellar Planner', '3M', 'Vinothèque', 'Вино', 'ワイン', 'Κρασί', 'Wine & Co. (Oslo)', 'O’Brien',
+    'Déjà Vu Wines', 'Cellar Lion', 'Cellar Radio', 'Cellar Planner', '3M', 'Vinothèque', 'Вино', 'ワイン', 'Κρασί',
+    'Винный погреб', 'Сельдерей', 'Κελλάρι', 'Ðalir', 'Đà Lạt Wines', 'Þjóð', 'Weißbuch', 'नमस्ते', 'Wine & Co. (Oslo)', 'O’Brien',
     // The letters meet in these too, but across a space from inside a word.
     'Marcel Larionov', 'Pascel Larion',
+    // One letter short of ours, with nothing drawn in its place.
+    'Cellar-Online', 'Cellar + Online', 'Cellar & One', 'Cellar → Online', 'Cellar (On)', 'Cellar/Online',
+    'C****on', 'ワインレ', 'レストラン',
     // A flag is letters, and these three signs belong to names.
     '🇸🇪 Wine Notes', 'Wine Notes™', 'Wine® Notes', '© Wine Notes', 'Wine Notes #1', 'Wine → Home',
     'Smørrebrød', 'Weißwein', 'Łódź Wines', 'Rượu vang', 'माँ', 'ไวน์ Wine', 'Wine יין', 'نبيذ Wine', 'वाइन Wine', 'ワインApp', '와인 App', 'Hawaiʻi Wines',
@@ -102,11 +118,13 @@ describe('nameProblem', () => {
     ['Latin with Cyrillic', '\u0421ellar Planner'],
     ['Latin with the palochka', 'Ce\u04cflar Planner'],
     ['Latin with Greek', 'Cellar Pl\u03b1nner'],
+    ['Cyrillic with Greek', '\u0412\u0438\u043d\u043e \u039a\u03c1\u03b1\u03c3\u03af'],
     ['Latin with Cherokee', '\u13dfellar Planner'],
     ['Latin with Armenian', 'Cellar Pla\u0578ner'],
     ['Latin with Lisu', '\ua4daellar Planner'],
     ['nothing but Lisu, which is drawn as Latin capitals', '\ua4da\ua4f0\ua4e1\ua4e1\ua4ee\ua4e3'],
     ['nothing but Cherokee, for the same reason', '\u13df\u13ac\u13de\u13de'],
+    ['nothing but Canadian syllabics, for the same reason', '\u1455\u14aa\u14aa'],
     ['a letter of any other alphabet inside a Latin word', 'Cellari\u0b20n'],
     ['an Arabic digit inside a Latin word', 'Cellari\u0665n'],
     ['boxed letters with a Cyrillic one', '\u{1f172}\u{1f174}\u{1f17b}\u{1f17b}\u{1f170}\u{1f181}\u{1f178}\u041e\u{1f17d}'],
@@ -126,9 +144,15 @@ describe('nameProblem', () => {
     ['a check mark in a box', '\u2611 Wine Notes'],
     ['a green check mark', '\u2705 Wine Notes'],
     ['a root sign typed for a check mark', 'Wine Notes \u221a'],
+    ['the "or" of logic, typed for one', 'Wine Notes \u2228'],
+    ['a Japanese letter that stands alone like one', 'Wine Notes \u30ec'],
+    ['the same letter at half its width', '\uff9a Wine Notes'],
     ['a light check mark', '\u{1f5f8} Wine Notes'],
     ['a bold check mark in a box', '\u{1f5f9} Wine Notes'],
     ['a check mark cut out of a block', '\u{1fbb1} Wine Notes'],
+    ['an old sign that is drawn as a check mark', 'Wine Notes \u{10102}'],
+    ['a sign for a key that is one', 'Wine Notes \u237b'],
+    ['more marks on a letter than any language writes', 'W\u0301\u0302\u0303\u0304ine'],
     ['an emoji', 'Wine Notes 🍷'],
     ['nothing but emoji', '🍷🍷'],
     ['an emoji that is a letter', '\u{1f170}pp for wine'],

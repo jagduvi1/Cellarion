@@ -12,6 +12,7 @@
 const crypto = require('crypto');
 const ApiToken = require('../models/ApiToken');
 const OAuthAuthCode = require('../models/OAuthAuthCode');
+const User = require('../models/User');
 const { API_AUDIENCE, ADDON_BASE_SCOPE, ADDON_SCOPES } = require('../config/addOnRights');
 const { isOpen } = require('../config/featureFlags');
 const { isAddOnOpenFor } = require('./featureAccess');
@@ -83,6 +84,30 @@ function authServerMetadata() {
     revocation_endpoint_auth_methods_supported: [...CLIENT_AUTH_METHODS],
     code_challenge_methods_supported: ['S256'],
     service_documentation: 'https://github.com/jagduvi1/Cellarion',
+  };
+}
+
+/**
+ * What a sign-in library reads to let members sign in with Cellarion (OpenID Connect
+ * Discovery) — served at /.well-known/openid-configuration, while add-ons are open.
+ * It holds all of the document above: some assistants read this one instead.
+ */
+function openIdMetadata() {
+  const server = authServerMetadata();
+  return {
+    ...server,
+    userinfo_endpoint: `${issuer()}/api/add-ons/me`,
+    jwks_uri: `${OAUTH_BASE()}/keys`,
+    scopes_supported: ['openid', ...server.scopes_supported, ADDON_BASE_SCOPE],
+    // The same member has another `sub` in every add-on.
+    subject_types_supported: ['pairwise'],
+    id_token_signing_alg_values_supported: ['RS256'],
+    claims_supported: ['iss', 'sub', 'aud', 'exp', 'iat', 'nonce', 'preferred_username', 'locale'],
+    prompt_values_supported: ['consent'],
+    request_parameter_supported: false,
+    request_uri_parameter_supported: false,
+    authorization_response_iss_parameter_supported: true,
+    service_documentation: `${issuer()}/developers`,
   };
 }
 
@@ -318,15 +343,31 @@ function redirectUriRegistered(client, redirectUri) {
   return Array.isArray(client?.redirectUris) && client.redirectUris.includes(redirectUri);
 }
 
+// A refresh token names the connection it was issued for, signed: `<row id>.<random>.<mac>`.
+// So one that was spent long ago is still known for one of ours, whoever sends it.
+const REFRESH_TOKEN = /^([a-f0-9]{24})\.([a-f0-9]{64})\.([\w-]{43})$/;
+const refreshMac = (body) => crypto.createHmac('sha256', process.env.JWT_SECRET).update(`oauth-refresh|${body}`).digest();
+
+function newRefreshToken(rowId) {
+  const body = `${rowId}.${ApiToken.generateRefreshToken()}`;
+  return `${body}.${refreshMac(body).toString('base64url')}`;
+}
+
+/** The id of the connection a refresh token was issued for, or null when it is not one of ours, or from before they named it. */
+function connectionOfRefreshToken(raw) {
+  const [, id, random, mac] = REFRESH_TOKEN.exec(raw) || [];
+  return id && crypto.timingSafeEqual(Buffer.from(mac, 'base64url'), refreshMac(`${id}.${random}`)) ? id : null;
+}
+
 /**
- * Mint a fresh access+refresh token pair onto an ApiToken row and return the
+ * Mint a fresh access+refresh token pair for the ApiToken row with this id and return the
  * raw values + expiry. The row is the durable OAuth CONNECTION; this rotates
  * its credentials (used both at first code-exchange and on every refresh).
- * Returns { access_token, refresh_token, expiresAt }.
+ * Returns { raw: { access, refresh }, fields, expiresAt }.
  */
-function rotateCredentials() {
+function rotateCredentials(rowId) {
   const access = ApiToken.generateToken();          // cel_… (the Bearer)
-  const refresh = ApiToken.generateRefreshToken();  // opaque, refresh-grant only
+  const refresh = newRefreshToken(rowId);           // opaque to the client, refresh-grant only
   const expiresAt = new Date(Date.now() + ACCESS_TOKEN_TTL_SEC * 1000);
   return {
     raw: { access, refresh },
@@ -372,6 +413,8 @@ function tokenResponse(rawAccess, rawRefresh, scopes) {
  * Returns the number of connections revoked (0 when the user had none).
  */
 async function revokeOAuthConnectionsForUser(userId) {
+  // First of all: from now on a session from before it can approve no new one (/approve).
+  await User.updateOne({ _id: userId }, { $set: { connectionsEndedAt: new Date() } });
   await OAuthAuthCode.deleteMany({ user: userId });
   const res = await ApiToken.updateMany(
     { user: userId, oauthClientId: { $ne: null }, revokedAt: null },
@@ -389,6 +432,7 @@ module.exports = {
   apiResourceUrl,
   ADDON_CONSENT_PATH,
   authServerMetadata,
+  openIdMetadata,
   protectedResourceMetadata,
   s256,
   verifyPkce,
@@ -403,6 +447,7 @@ module.exports = {
   isAllowedRedirectUri,
   redirectUriRegistered,
   rotateCredentials,
+  connectionOfRefreshToken,
   tokenResponse,
   revokeOAuthConnectionsForUser,
 };

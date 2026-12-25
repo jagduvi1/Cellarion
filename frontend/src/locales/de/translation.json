@@ -912,7 +912,8 @@
       "newSecretBtn": "Neues Secret",
       "secretConfirm": "Ein neues Secret für „{{name}}“ erstellen? Das alte funktioniert dann sofort nicht mehr, hinterlege das neue also gleich auf deinem Server. Mitglieder bleiben verbunden.",
       "removeTitle": "Add-on entfernen",
-      "removeConfirm": "„{{name}}“ entfernen? Alle, die es verbunden haben, verlieren sofort die Verbindung. Das kann nicht rückgängig gemacht werden."
+      "removeConfirm": "„{{name}}“ entfernen? Alle, die es verbunden haben, verlieren sofort die Verbindung. Das kann nicht rückgängig gemacht werden.",
+      "moved": "Deine eigenen Add-ons, mit ihren Schlüsseln und ihrer Seite, entwickelst du dort, wo alle Add-ons sind."
     },
     "lightControllers": {
       "title": "Lichtsteuerungen",
@@ -6358,8 +6359,8 @@
       },
       "addOns": {
         "name": "Add-ons",
-        "description": "Entwickelst du eine App oder einen Dienst für Weinfreunde? Registriere dein Projekt als Add-on, damit Mitglieder es mit ihrem Konto verbinden können. Es kann Cellarion um etwas ergänzen, aber nie ändern oder löschen, was ein Mitglied hat.",
-        "where": "In den Einstellungen unter „KI & Verbindungen“: „Add-on entwickeln“."
+        "description": "Entwickelst du eine App oder einen Dienst für Weinfreunde? Registriere dein Projekt als Add-on, damit Mitglieder es mit ihrem Konto verbinden können. Es kann Cellarion um etwas ergänzen, aber nie löschen, was ein Mitglied hat.",
+        "where": "Im Menü unter „Add-ons“: „Selbst entwickeln“."
       }
     }
   },
@@ -6909,13 +6910,45 @@
         "hint": "Deine vorhandenen Flaschen kann es damit nicht sehen, verschieben, ändern oder entfernen."
       },
       "wine_match": {
-        "label": "Zu jeweils einem Wein abfragen, wie viele Flaschen du davon hast, wie er bewertet ist, wie gut er zu deinem Geschmack passt und ob er auf deiner Wunschliste steht",
-        "hint": "Eine Liste deiner Weine bekommt es damit nicht. Geteilte Keller, die du ändern darfst, zählen mit, eine Bewertung kann also von jemand anderem sein."
+        "label": "Zu Weinen, einem einzelnen oder einer ganzen Liste, abfragen, wie viele Flaschen du davon hast, wie sie bewertet sind, wie gut sie zu deinem Geschmack passen und ob sie auf deiner Wunschliste stehen",
+        "hint": "Es muss die Weine selbst nennen und bekommt keine Liste deiner Weine. Geteilte Keller, die du ändern darfst, zählen mit, eine Bewertung kann also von jemand anderem sein."
+      },
+      "wine_similar": {
+        "label": "Bis zu drei Weine in deinen Kellern nennen, die dem angefragten Wein am ähnlichsten sind, mit der Anzahl deiner Flaschen und ihrer Bewertung",
+        "hint": "Dafür braucht es auch das Recht, nach Weinen zu fragen. Ein Add-on, das nach vielen Weinen fragt, kann so einen großen Teil deines Kellers kennenlernen."
       },
       "wine_tell": {
         "label": "Cellarion auf einen Wein hinweisen, den es noch nicht kennt, mit einem Foto des Etiketts, wenn du eines hinzufügst",
         "hint": "Cellarion prüft den Wein und kann ihn für alle aufnehmen. Das Foto dient nur dieser Prüfung. Deinen Kellern und deiner Wunschliste wird nichts hinzugefügt."
+      },
+      "taste_read": {
+        "label": "Eine Zusammenfassung deines Geschmacks sehen: welche Weinarten, Länder, Regionen, Rebsorten und Erzeuger du am meisten hast und wie du sie bewertest",
+        "hint": "Sie zählt deine Weine, nennt sie aber nicht."
+      },
+      "wishlist_read": {
+        "label": "Deine Wunschliste sehen, mit deinen Notizen und Shop-Links",
+        "hint": "Was auf der Liste steht, kann es damit nicht ändern oder entfernen."
+      },
+      "cellar_read": {
+        "label": "Deine Keller, Regale und Flaschen sehen: jeden Wein, den du hast, wo er liegt und was du getrunken hast",
+        "hint": "Auch Keller, die andere mit dir teilen. Deine Preise, Bewertungen und Notizen sieht es damit nicht, und es kann nichts ändern."
+      },
+      "cellar_details": {
+        "label": "Sehen, was du bezahlt hast, deine Bewertungen, deine Notizen und deine eigenen Datenfelder",
+        "hint": "Nur für Flaschen, die es schon sehen darf: Es braucht auch das Recht, deine Keller zu sehen."
+      },
+      "bottles_drink": {
+        "label": "Eine Flasche in deinem Keller als getrunken markieren, mit der Bewertung und der Notiz, die du ihr gibst",
+        "hint": "Zwei Tage lang kannst du die Flasche zurückholen. Sonst kann es damit nichts ändern oder entfernen."
+      },
+      "bottles_change": {
+        "label": "Flaschen in deinem Keller ändern: sie umlagern und ändern, was bei ihnen steht, etwa Preis, Bewertung und Notizen",
+        "hint": "Jede Änderung steht im Aktivitätsprotokoll des Kellers. Es kann keine Flasche löschen, deine Regale nicht ändern und keine Flasche jemand anderem geben."
       }
+    },
+    "tabs": {
+      "browse": "Stöbern",
+      "build": "Selbst entwickeln"
     }
   },
   "volumeUnits": {

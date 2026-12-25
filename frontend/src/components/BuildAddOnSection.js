@@ -1,20 +1,23 @@
 import { useState, useEffect, useCallback, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { friendlyError, messageForResponse } from '../utils/friendlyError';
 import { useFeature } from '../utils/featureFlags';
 import { addOnFieldLabel, addOnRightText } from '../config/addOnRights';
+import { checkedLabel } from '../config/addOnPlatforms';
 import { listAddOns, registerAddOn, updateAddOn, replaceAddOnSecret, removeAddOn } from '../api/addOns';
 import LoadError from './LoadError';
 import Modal from './Modal';
 import SetPasswordNotice from './SetPasswordNotice';
 import AddOnForm, { EMPTY_ADD_ON, formOfAddOn, toAddOnBody } from './AddOnForm';
+import { AddOnLogo } from './AddOnPageView';
+import './BuildAddOnSection.css';
 
-// Build an add-on (Settings card): a member registers an app or a service of
-// their own, and gets the client id other members connect it with; one that
-// runs on a server also gets a secret, shown once. Registering, editing, a new
-// secret and removing all ask for the account password, in one kind of dialog
-// (AddOnDialog).
+// Build your own add-on (pages/AddOnsBuild): a member registers an app or a service of
+// their own, and gets the client id other members connect it with; one that runs on a
+// server also gets a secret, shown once. Registering, editing, a new secret and removing
+// all ask for the account password, in one kind of dialog (AddOnDialog).
 
 /**
  * The guide's chapter for builders (backend openapi/guide.js). Redoc makes the
@@ -22,13 +25,9 @@ import AddOnForm, { EMPTY_ADD_ON, formOfAddOn, toAddOnBody } from './AddOnForm';
  */
 const ADD_ON_GUIDE = '/developers#section/Build-an-add-on';
 
-/**
- * The card, only while the feature is on for this member. The gate sits outside
- * the card because a closed settings group still mounts what is in it: a card
- * that is not shown must not ask the server for anything.
- */
+/** Only while the feature is on for this member: what is not shown must not ask the server for anything. */
 export default function BuildAddOnSection() {
-  return useFeature('addOns') ? <AddOnsCard /> : null;
+  return useFeature('addOns') ? <OwnAddOns /> : null;
 }
 
 function CopyButton({ value, labelledBy }) {
@@ -62,8 +61,8 @@ function Credential({ label, value }) {
   const labelId = useId();
   return (
     <div className="form-group">
-      <span id={labelId} className="api-token-scopes-label">{label}</span>
-      <code className="api-token-plain">{value}</code>
+      <span id={labelId} className="add-on-label">{label}</span>
+      <code className="add-on-credential">{value}</code>
       <CopyButton value={value} labelledBy={labelId} />
     </div>
   );
@@ -75,7 +74,7 @@ function Credential({ label, value }) {
  * `send(password)` makes the request and `onSent` runs once it is done; the
  * dialog then closes, or with `showsKeys` stays to show the id and the secret
  * under `sentText`, which only "Done" closes. After a failure `onStale` runs:
- * the server may have done the work, or the list on the card is out of date.
+ * the server may have done the work, or the list on the page is out of date.
  * The password lives here, so closing forgets it.
  */
 function AddOnDialog({ title, submitLabel, busyLabel, danger, wide, showsKeys, sentText, send, onSent, onStale, onClose, children }) {
@@ -89,7 +88,7 @@ function AddOnDialog({ title, submitLabel, busyLabel, danger, wide, showsKeys, s
 
   // The button that was pressed loses the focus: it is off while the server
   // works, and gone when the answer takes the form's place. From outside the box
-  // the keyboard would reach the card behind it, and another dialog opened there
+  // the keyboard would reach the page behind it, and another dialog opened there
   // would take the secret away.
   const answerRef = useRef(null);
   const errorRef = useRef(null);
@@ -202,37 +201,52 @@ function AddOnRow({ addOn, onAction }) {
 
   if (addOn.incomplete) {
     return (
-      <li className="api-token-row api-token-row--three">
-        <div className="api-token-info">
-          <strong>{addOn.name}</strong>
-          <span className="api-token-meta">{t('errors.codes.addon_incomplete', 'This add-on was not removed completely. Remove it again.')}</span>
-        </div>
-        {remove}
+      <li className="card own-add-on">
+        <h2>{addOn.name}</h2>
+        <p>{t('errors.codes.addon_incomplete', 'This add-on was not removed completely. Remove it again.')}</p>
+        <div className="own-add-on-actions">{remove}</div>
       </li>
     );
   }
   return (
-    <li className="api-token-row api-token-row--three">
-      <div className="api-token-info">
-        <strong>{addOn.name}</strong>
-        <span className="api-token-meta">{addOn.purpose}</span>
-        <span className="api-token-meta">
-          {addOnFieldLabel(t, 'rights')}: {addOn.rights.map((right) => addOnRightText(t, right).label).join(' · ')}
-        </span>
-        <span className="api-token-meta">
-          <span id={idLabel}>{t('settings.addOns.clientId', 'Client id')}</span>: <code>{addOn.clientId}</code>
-          {' '}
-          <CopyButton value={addOn.clientId} labelledBy={idLabel} />
-        </span>
+    <li className="card own-add-on">
+      <div className="own-add-on-head">
+        <AddOnLogo addOn={{ name: addOn.name, logoUrl: addOn.page?.logoUrl }} />
+        <div>
+          <h2>{addOn.name}</h2>
+          <p>{addOn.purpose}</p>
+        </div>
       </div>
-      {action('edit', t('common.edit', 'Edit'), 'btn-secondary')}
-      {addOn.runsOn === 'server' && action('secret', t('settings.addOns.newSecretBtn', 'New secret'), 'btn-secondary')}
-      {remove}
+      {addOn.stopped && (
+        <p className="alert alert-warning" role="note">
+          {t('settings.addOns.stopped', 'Cellarion has stopped this add-on. The reason: {{reason}} Put it right, and write to us on the support page.', { replace: { reason: addOn.stopped.reason } })}
+        </p>
+      )}
+      <dl>
+        <dt id={idLabel}>{t('settings.addOns.clientId', 'Client id')}</dt>
+        <dd><code>{addOn.clientId}</code> <CopyButton value={addOn.clientId} labelledBy={idLabel} /></dd>
+        <dt>{t('addOns.build.membersLabel', 'Members')}</dt>
+        <dd>
+          {addOn.members.max === null
+            ? addOn.members.taken
+            : t('addOns.build.members', '{{taken}} of {{max}}, until Cellarion has checked it', addOn.members)}
+          {addOn.check.isChecked && <> · {checkedLabel(t, addOn.check.checkedAt)}</>}
+          {addOn.check.state === 'waiting' && <> · {t('addOns.build.step3Waits', 'We are looking at it')}</>}
+        </dd>
+        <dt>{addOnFieldLabel(t, 'rights')}</dt>
+        <dd>{addOn.rights.map((right) => addOnRightText(t, right).label).join(' · ')}</dd>
+      </dl>
+      <div className="own-add-on-actions">
+        <Link to={`/add-ons/build/${addOn.id}`} className="btn btn-primary btn-small">{t('addOns.build.open', 'Its page, and the check')}</Link>
+        {action('edit', t('common.edit', 'Edit'), 'btn-secondary')}
+        {addOn.runsOn === 'server' && action('secret', t('settings.addOns.newSecretBtn', 'New secret'), 'btn-secondary')}
+        {remove}
+      </div>
     </li>
   );
 }
 
-function AddOnsCard() {
+function OwnAddOns() {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
 
@@ -245,7 +259,7 @@ function AddOnsCard() {
   const [edited, setEdited] = useState(null);
 
   // The latest list request wins; one that answers after a newer one was sent,
-  // or after the card is gone, is dropped.
+  // or after the page is gone, is dropped.
   const listSeq = useRef(0);
   const load = useCallback(async () => {
     const seq = ++listSeq.current;
@@ -280,40 +294,34 @@ function AddOnsCard() {
   const registerLabel = t('settings.addOns.registerBtn', 'Register add-on');
 
   return (
-    <div className="card settings-card">
-      <h2 className="settings-section-title">{t('settings.addOns.title', 'Build an add-on')}</h2>
-      <p className="settings-hint">
+    <section>
+      <p className="own-add-ons-intro">
         {t('settings.addOns.hint', 'Do you build an app or a service that does something extra with Cellarion? Register it here as an add-on. Members see what it may do and choose for themselves whether to connect it.')}
       </p>
-      <p className="settings-hint">
+
+      <div className="own-add-ons-start">
+        <button type="button" className="btn btn-primary" onClick={() => open('register')} disabled={list === null || atCap}>
+          {registerLabel}
+        </button>
         {/* A new tab: a builder reads it with the form beside it, and leaving this page would empty the form. */}
         <a href={ADD_ON_GUIDE} target="_blank" rel="noopener noreferrer">
           {t('settings.addOns.guideLink', 'Read how to build an add-on')}
         </a>
-      </p>
+      </div>
+      {atCap && (
+        <p className="add-on-hint">
+          {t('errors.codes.addon_limit', 'An account can have {{max}} add-ons. Remove one to add another.', { max: list.max })}
+        </p>
+      )}
 
       {listError && <LoadError message={listError} onRetry={load} />}
-
-      {list?.addOns.length === 0 && (
-        <p className="settings-hint">{t('settings.addOns.empty', 'You have no add-ons yet.')}</p>
-      )}
+      {list?.addOns.length === 0 && <p>{t('settings.addOns.empty', 'You have no add-ons yet.')}</p>}
       {list?.addOns.length > 0 && (
-        <ul className="api-token-list add-on-list">
+        <ul className="own-add-ons">
           {list.addOns.map((addOn) => (
             <AddOnRow key={addOn.id} addOn={addOn} onAction={(kind) => open(kind, addOn)} />
           ))}
         </ul>
-      )}
-
-      <div className="settings-actions">
-        <button type="button" className="btn btn-secondary" onClick={() => open('register')} disabled={list === null || atCap}>
-          {registerLabel}
-        </button>
-      </div>
-      {atCap && (
-        <p className="settings-hint">
-          {t('errors.codes.addon_limit', 'An account can have {{max}} add-ons. Remove one to add another.', { max: list.max })}
-        </p>
       )}
 
       {dialog?.kind === 'register' && (
@@ -343,6 +351,11 @@ function AddOnsCard() {
           // stopped half-way on the server.
           send={(password) => updateAddOn(apiFetch, target.id, { ...toAddOnBody(edited), password })}
         >
+          {target.check.isChecked && (
+            <p className="alert alert-warning">
+              {t('addOns.build.markGoes', 'Cellarion has checked this add-on as it is. With another name, website, privacy policy, return address or person who runs it, or with one more right, it does not count as checked until you ask again.')}
+            </p>
+          )}
           <AddOnForm values={edited} onChange={setEdited} />
         </AddOnDialog>
       )}
@@ -372,6 +385,6 @@ function AddOnsCard() {
           <p>{t('settings.addOns.removeConfirm', 'Remove "{{name}}"? Everyone who connected it loses the connection at once. This cannot be undone.', { name: target.name })}</p>
         </AddOnDialog>
       )}
-    </div>
+    </section>
   );
 }

@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { pageSchema, checkSchema, shownSchema } = require('./addOnPageSchema');
 
 /**
  * AddOn — an add-on a member registered: whose it is, and what it says about
@@ -12,6 +13,9 @@ const mongoose = require('mongoose');
  * services/addOnOps writes the rows and holds every rule a field has to pass;
  * the limits below are read there. The name's key is unique across all
  * accounts, so the index decides who has a name (utils/addOnName).
+ *
+ * `page`, `check` and `shown` are its page in the list of add-ons: what the builder
+ * writes, what Cellarion said, and what everybody sees (models/addOnPageSchema).
  *
  * Personal data of the owner: exported and erased with the account
  * (services/userData/credentialsAndUsage).
@@ -47,7 +51,13 @@ const addOnSchema = new mongoose.Schema({
   // The add-on rules the builder accepted (config/legal), and when.
   rulesVersion: { type: String, required: true },
   rulesAcceptedAt: { type: Date, required: true },
+  page: { type: pageSchema, default: undefined },
+  check: { type: checkSchema, default: undefined },
+  shown: { type: shownSchema, default: undefined },
 }, { timestamps: true });
+
+// Who has an address is decided here, like the name. Only for the add-ons that have one.
+addOnSchema.index({ 'shown.slug': 1 }, { unique: true, partialFilterExpression: { 'shown.slug': { $type: 'string' } } });
 
 module.exports = mongoose.model('AddOn', addOnSchema);
 module.exports.MAX_PER_OWNER = MAX_PER_OWNER;

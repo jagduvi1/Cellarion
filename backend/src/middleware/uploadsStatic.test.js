@@ -13,7 +13,9 @@
  * with no purge available.
  */
 
-const { uploadsGuard, uploadsCacheHeaders, ALLOWED_EXTENSIONS, IMMUTABLE_CACHE } = require('../middleware/uploadsStatic');
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'label-photo-suite';
+const { uploadsGuard, uploadsCacheHeaders, ALLOWED_EXTENSIONS, IMMUTABLE_CACHE, LABEL_PHOTO_CACHE } = require('../middleware/uploadsStatic');
+const { labelPhotoAddress } = require('../utils/labelPhotoAddress');
 
 function run(reqPath) {
   const req = { path: reqPath };
@@ -40,6 +42,9 @@ describe('uploadsGuard private receipts', () => {
     '/RECEIPTS/x.webp',
     '/%72eceipts/x.jpg',
     '/receipts',
+    '/originals/../receipts/x.jpg',
+    '/originals/%2e%2e/receipts/x.jpg',
+    '/./receipts/x.jpg',
   ])('refuses %s with a 404', (p) => {
     const { nextCalled, statusCode } = run(p);
     expect(nextCalled).toBe(false);
@@ -111,16 +116,93 @@ describe('uploadsGuard caching', () => {
 
   test('a file that IS served becomes immutable — express.static setHeaders', () => {
     const headers = {};
-    uploadsCacheHeaders({ setHeader: (k, v) => { headers[k] = v; } });
+    uploadsCacheHeaders({ setHeader: (k, v) => { headers[k] = v; } }, '/app/uploads/processed/bottle.webp');
     expect(headers['Cache-Control']).toBe(IMMUTABLE_CACHE);
     expect(IMMUTABLE_CACHE).toBe('public, max-age=31536000, immutable');
+  });
+
+  test('a picture of an add-on is kept for an hour, so one that is taken down is soon gone', () => {
+    const headers = {};
+    uploadsCacheHeaders({ setHeader: (k, v) => { headers[k] = v; } }, '/app/uploads/add-ons/logo.webp');
+    expect(headers['Cache-Control']).toBe('public, max-age=3600');
   });
 
   test('the hit header replaces the miss header, so a served file is never no-store', () => {
     const { headers } = run('/processed/bottle.webp');
     expect(headers['Cache-Control']).toBe('no-store');
-    uploadsCacheHeaders({ setHeader: (k, v) => { headers[k] = v; } });
+    uploadsCacheHeaders({ setHeader: (k, v) => { headers[k] = v; } }, '/app/uploads/processed/bottle.webp');
     expect(headers['Cache-Control']).toBe(IMMUTABLE_CACHE);
+  });
+});
+
+describe('the label photos open only to an address made for their viewer', () => {
+  // A real express stack in app.js order. Asked over http.request, because fetch tidies a path before it sends it.
+  const fs = require('fs');
+  const os = require('os');
+  const path = require('path');
+  const http = require('http');
+  const express = require('express');
+  const rateLimit = require('express-rate-limit');
+  let root;
+  let server;
+
+  beforeAll(async () => {
+    root = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'uploads-'));
+    for (const folder of ['originals', 'scans', 'receipts']) {
+      await fs.promises.mkdir(path.join(root, folder));
+      await fs.promises.writeFile(path.join(root, folder, 'a.webp'), folder);
+    }
+    const app = express();
+    app.use(rateLimit({ windowMs: 60 * 1000, max: 10000, standardHeaders: false, legacyHeaders: false }));
+    app.use('/api/uploads', uploadsGuard, express.static(root, { setHeaders: uploadsCacheHeaders }));
+    app.use((req, res) => res.status(404).json({ error: 'Not found' }));
+    server = http.createServer(app);
+    await new Promise((r) => server.listen(0, r));
+  });
+  afterAll(async () => {
+    await new Promise((r) => server.close(r));
+    await fs.promises.rm(root, { recursive: true, force: true });
+  });
+
+  const ask = (address) => new Promise((resolve, reject) => {
+    http.get({ host: '127.0.0.1', port: server.address().port, path: address, agent: false }, (res) => {
+      let body = '';
+      res.on('data', (part) => { body += part; }).on('end', () => resolve([res.statusCode, res.headers['cache-control'], body]));
+    }).on('error', reject);
+  });
+  const PHOTO = '/api/uploads/scans/a.webp';
+
+  test('with it the photo is served, and only the viewer\'s own browser may keep it', async () => {
+    expect(await ask(labelPhotoAddress(PHOTO))).toEqual([200, LABEL_PHOTO_CACHE, 'scans']);
+    expect(LABEL_PHOTO_CACHE).toMatch(/^private/);
+    expect(await ask('/api/uploads/originals/a.webp')).toEqual([200, IMMUTABLE_CACHE, 'originals']);
+  });
+
+  test('without it, with one that has ended or with that of another photo there is nothing there', async () => {
+    const signed = (url) => labelPhotoAddress(url).split('?')[1];
+    for (const address of [
+      PHOTO,
+      labelPhotoAddress(PHOTO, Date.now() - 3 * 24 * 60 * 60 * 1000),
+      `${PHOTO}?${signed('/api/uploads/scans/b.webp')}`,
+    ]) {
+      const [status, cache, body] = await ask(address);
+      expect([address, status, cache]).toEqual([address, 404, 'no-store']);
+      expect(body).not.toContain('scans');
+    }
+  });
+
+  test.each([
+    '/api/uploads//scans/a.webp',
+    '/api/uploads/./scans/a.webp',
+    '/api/uploads/%73cans/a.webp',
+    '/api/uploads/scans/./a.webp',
+    '/api/uploads/scans//a.webp',
+    '/api/uploads/originals/../scans/a.webp',
+    '/api/uploads/originals/%2e%2e/scans/a.webp',
+    '/api/uploads/originals%2f..%2fscans%2fa.webp',
+    '/api/uploads/originals/../receipts/a.webp',
+  ])('no other way of writing the path gets in: %s', async (address) => {
+    expect((await ask(address))[0]).toBe(404);
   });
 });
 

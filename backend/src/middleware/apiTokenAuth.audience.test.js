@@ -95,9 +95,15 @@ const ADDON_CALLS = {
   identity: ['GET /api/add-ons/me'],
   bottles_add: ['GET /api/add-ons/cellars', 'POST /api/bottles'],
   wishlist_add: ['POST /api/wishlist'],
-  wine_match: ['POST /api/wines/check'],
+  wine_match: ['POST /api/wines/check', 'POST /api/wines/check-list'],
+  wine_similar: [],
   wine_tell: ['POST /api/wines/tell'],
-  cellar_read: [],
+  taste_read: ['GET /api/add-ons/taste'],
+  wishlist_read: ['GET /api/add-ons/wishlist'],
+  cellar_read: ['GET /api/add-ons/inventory'],
+  cellar_details: [],
+  bottles_drink: [`POST /api/add-ons/bottles/${OID}/drink`],
+  bottles_change: [`PATCH /api/add-ons/bottles/${OID}`, `PUT /api/add-ons/bottles/${OID}/place`],
 };
 const SELF_REVOKE = ['DELETE /api/tokens/self'];
 // Signed-in sessions only. The first four lie under a prefix the deprecated

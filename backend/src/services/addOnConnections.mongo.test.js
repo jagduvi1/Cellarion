@@ -28,6 +28,7 @@ const { assertContractDb } = require('../openapi/contract.fixtures');
 const {
   consentView, whyBlocked, consentRecord, takeBack, makeRoom, listConnected, disconnect,
 } = require('./addOnConnections');
+const { factsOf } = require('./addOnChecked');
 
 const BASE_URI = process.env.CONTRACT_MONGO_URI;
 const URI = BASE_URI ? (() => { const u = new URL(BASE_URI); u.pathname = '/cellarion_contract_addon_connections'; return u.toString(); })() : null;
@@ -90,7 +91,9 @@ describeWithMongo('the add-ons a member connects (real MongoDB)', () => {
     await aKey(newcomer, client);
     expect(await whyBlocked(String(oid()), client)).toMatchObject({ code: 'addon_full', max: 25 });
     // Connected is connected, whether the caller holds the id as text or not.
-    for (const user of [newcomer, members[0], String(idle)]) expect(await whyBlocked(user, client)).toBeNull();
+    for (const user of [newcomer, members[0]]) expect(await whyBlocked(user, client)).toBeNull();
+    // The month is over, and somebody else has that place.
+    expect(await whyBlocked(String(idle), client)).toMatchObject({ code: 'addon_full' });
   });
 
   test('a member who removed a full add-on, or whose keys it ended itself, keeps their place for the 30 days', async () => {
@@ -131,6 +134,15 @@ describeWithMongo('the add-ons a member connects (real MongoDB)', () => {
     await new Promise((r) => setTimeout(r, 5));
     await AddOn.findOneAndUpdate({ clientId: client.clientId }, { $set: { operator: 'Somebody Else' } });
     expect(await consentRecord(client, RIGHTS, version)).toEqual({ error: 'changed' });
+  });
+
+  test('the price in the record is the one the member read: beside the mark the one an admin has read', async () => {
+    const client = await anAddOn();
+    const own = await AddOn.findOne({ clientId: client.clientId }).lean();
+    await AddOn.collection.updateOne({ _id: own._id }, { $set: { check: { checkedAt: new Date(), facts: factsOf(own, client) }, shown: { purpose: 'Plans.', cost: '3 € a month' } } });
+    const { addOn, version } = await consentView(String(oid()), { clientId: client.clientId, redirectUri: REDIRECT, scope: RIGHTS.join(' ') });
+    expect(addOn).toMatchObject({ checked: true, cost: '3 € a month' });
+    expect((await consentRecord(client, RIGHTS, version)).consent).toMatchObject({ checked: true, cost: '3 € a month' });
   });
 
   test('a right that is taken back leaves this member\'s keys and unused codes and nothing else', async () => {

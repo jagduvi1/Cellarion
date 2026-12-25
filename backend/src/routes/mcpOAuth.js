@@ -1,14 +1,16 @@
 const express = require('express');
 const crypto = require('crypto');
+const mongoose = require('mongoose');
 const rateLimit = require('express-rate-limit');
 const router = express.Router();
 const ApiToken = require('../models/ApiToken');
 const OAuthClient = require('../models/OAuthClient');
 const OAuthAuthCode = require('../models/OAuthAuthCode');
+const User = require('../models/User');
 const { requireAuth, requireNonDemo } = require('../middleware/auth');
 const { rateLimitKey } = require('../utils/clientIp');
 const { logAudit } = require('../services/audit');
-const { whyBlocked, consentRecord, takeBack, makeRoom } = require('../services/addOnConnections');
+const { whyBlocked, isFullFor, consentRecord, takeBack, makeRoom } = require('../services/addOnConnections');
 const { errorBody } = require('../config/errorCodes');
 const { readsAsOurApp } = require('../utils/addOnName');
 const asyncHandler = require('../utils/asyncHandler');
@@ -75,10 +77,12 @@ const oauthLimiter = rateLimit({
     });
   },
 });
+const { rememberKey } = require('../services/addOnTraffic');
 const eventBus = require('../services/eventBus');
+const { issueIdToken, publicKeys } = require('../services/idToken');
 const {
   CLIENT_AUTH_METHODS, ADDON_CONSENT_PATH, issuer, isAddOnId, clientTerms, isAddOnClosedTo, memberOfGrant, scopesLeft, connectionFilter, verifyPkce,
-  isAllowedRedirectUri, redirectUriRegistered, parseClientBasicAuth, rotateCredentials, tokenResponse,
+  isAllowedRedirectUri, redirectUriRegistered, parseClientBasicAuth, rotateCredentials, connectionOfRefreshToken, tokenResponse,
 } = require('../services/mcpOAuth');
 
 // The OAuth 2.1 authorization server (docs/mcp-oauth.md): the MCP connector's,
@@ -159,12 +163,18 @@ function invalidClient(res, viaHeader) {
 }
 // Errors that happen AFTER redirect_uri is validated go back to the client as
 // query params on the redirect (RFC 6749 §4.1.2.1), preserving state.
-function redirectError(res, redirectUri, error, description, state) {
+function redirectError(res, redirectUri, error, description, { state, client }) {
   const u = new URL(redirectUri);
   u.searchParams.set('error', error);
   if (description) u.searchParams.set('error_description', description);
   if (state) u.searchParams.set('state', state);
+  sayWhoAnswers(u, client);
   return res.redirect(302, u.toString());
+}
+// Which server answers (RFC 9207), for an app that members can point at a server of
+// their own. Only to add-ons: some assistants do not expect it.
+function sayWhoAnswers(address, client) {
+  if (clientTerms(client).audience) address.searchParams.set('iss', issuer());
 }
 // A member who pressed Connect in an add-on is looking at the answer of
 // /authorize, so it refuses an add-on on a page of the app and not with JSON.
@@ -175,7 +185,7 @@ function addOnErrorPage(res, reason) {
   return res.redirect(302, `${issuer()}${ADDON_CONSENT_PATH}?error=${reason}`);
 }
 // What that page reads from its address (frontend pages/ConnectAddOn.js).
-const ADDON_PAGE_PARAMETERS = ['client_id', 'redirect_uri', 'code_challenge', 'code_challenge_method', 'scope', 'state', 'resource'];
+const ADDON_PAGE_PARAMETERS = ['client_id', 'redirect_uri', 'code_challenge', 'code_challenge_method', 'scope', 'state', 'nonce', 'resource'];
 /**
  * Where a request with the id of an add-on goes while add-ons are not open to
  * everybody: to our own page, as it came. /authorize knows no member, and the
@@ -274,7 +284,7 @@ router.post('/register', registerLimiter, async (req, res) => {
 // ── GET /authorize — validate, then hand off to the frontend consent page ────
 router.get('/authorize', oauthLimiter, async (req, res) => {
   try {
-    const { client_id, redirect_uri, response_type, code_challenge, code_challenge_method, scope, state, resource } = req.query;
+    const { client_id, redirect_uri, response_type, code_challenge, code_challenge_method, scope, state, nonce, resource, prompt } = req.query;
 
     // Client + redirect_uri are validated FIRST and pre-redirect: an unknown
     // client or unregistered redirect_uri must never be redirected to (open-
@@ -293,14 +303,15 @@ router.get('/authorize', oauthLimiter, async (req, res) => {
     }
 
     // From here the redirect_uri is trusted, so protocol errors go back to it.
-    if (response_type !== 'code') return redirectError(res, redirect_uri, 'unsupported_response_type', 'only response_type=code is supported', state);
+    const goBack = (error, description) => redirectError(res, redirect_uri, error, description, { state, client });
+    if (response_type !== 'code') return goBack('unsupported_response_type', 'only response_type=code is supported');
     if (!code_challenge || code_challenge_method !== 'S256') {
-      return redirectError(res, redirect_uri, 'invalid_request', 'PKCE code_challenge with method S256 is required', state);
+      return goBack('invalid_request', 'PKCE code_challenge with method S256 is required');
     }
     const terms = clientTerms(client);
-    if (resource && resource !== terms.resource) {
-      return redirectError(res, redirect_uri, 'invalid_target', `resource must be ${terms.resourceName}`, state);
-    }
+    if (resource && resource !== terms.resource) return goBack('invalid_target', `resource must be ${terms.resourceName}`);
+    // A library that asks for an answer without a page (OpenID Connect): the member has to press Allow.
+    if (terms.audience && prompt === 'none') return goBack('interaction_required', 'the member has to allow it');
 
     // Hand off to the frontend consent screen, carrying the (validated) request.
     // The user authenticates there (they have their session) and approves; the
@@ -312,6 +323,7 @@ router.get('/authorize', oauthLimiter, async (req, res) => {
     consent.searchParams.set('code_challenge_method', 'S256');
     consent.searchParams.set('scope', typeof scope === 'string' ? scope : '');
     if (state) consent.searchParams.set('state', state);
+    if (terms.audience && typeof nonce === 'string' && nonce) consent.searchParams.set('nonce', nonce);
     if (resource) consent.searchParams.set('resource', resource);
     // No name: anybody can write an address. The page asks the server who is
     // asking (GET /consent below, for an add-on GET /api/add-ons/consent).
@@ -348,6 +360,12 @@ function chosenScopes(terms, offered, chosen) {
   return { scopes: offered.filter((s) => chosen.includes(s)) }; // canonical order, deduped
 }
 
+/** For the code of an add-on: whether its library asks for an ID token (OpenID Connect), and the word that has to stand in it. */
+function idTokenWish({ scope, nonce }) {
+  if (!String(scope || '').split(/\s+/).includes('openid')) return {};
+  return { openId: true, ...(typeof nonce === 'string' && nonce ? { nonce: nonce.slice(0, MAX_ADDON_PAGE_ADDRESS) } : {}) };
+}
+
 /**
  * What an Allow takes for an add-on, before its code is made: { consent,
  * declined }, the receipt for the code row and the rights the member left out,
@@ -375,6 +393,13 @@ async function allowAddOn(userId, client, { offered, choice, version }) {
   return { consent: record.consent, declined };
 }
 
+// ── GET /keys — the public keys of the ID tokens (OpenID Connect) ────────────
+// Never from a cache: a library that meets a new key asks here at once.
+router.get('/keys', oauthLimiter, asyncHandler(async (req, res, next) => {
+  if (!isOpen('addOns')) return next();
+  res.set({ 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-cache' }).json(await publicKeys());
+}));
+
 // ── GET /consent?client_id= → { name } — who is asking ──────────────────────
 // What the connect page (pages/ConnectAiAuthorize) shows of an AI client: the
 // name it registered with, or null when it gave none that can be shown. An add-on
@@ -385,6 +410,17 @@ router.get('/consent', oauthLimiter, requireAuth, requireNonDemo, asyncHandler(a
   res.set('Cache-Control', 'no-store').json({ name: client.clientName || null });
 }));
 
+/**
+ * Whether a session was issued before a password change that ended every connection. It
+ * lives on for some minutes and must not make a new one. The page renews its token and
+ * asks again; whoever only has the old token cannot. A token says the second it was
+ * issued in, so one of the same second counts as before.
+ */
+async function isFromBeforeTheEnd({ id, issuedAt }) {
+  const account = await User.findById(id).select('connectionsEndedAt').lean();
+  return !!account?.connectionsEndedAt && !(issuedAt * 1000 >= account.connectionsEndedAt.getTime());
+}
+
 // ── POST /approve — the logged-in user's consent decision ────────────────────
 // JWT-only (requireAuth + requireNonDemo): the consenting party is a real
 // logged-in user, never a cel_ token or a demo account. Re-validates the whole
@@ -393,6 +429,8 @@ router.get('/consent', oauthLimiter, requireAuth, requireNonDemo, asyncHandler(a
 router.post('/approve', oauthLimiter, requireAuth, requireNonDemo, async (req, res) => {
   try {
     const { client_id, redirect_uri, code_challenge, code_challenge_method, scope, state, resource, approved } = req.body || {};
+
+    if (await isFromBeforeTheEnd(req.user)) return res.status(401).json({ error: 'Token expired' });
 
     // typeof guard before the query: this body is JSON, so an object value
     // (`{"$ne":null}`) would otherwise reach Mongo as an operator. Same guard as
@@ -413,6 +451,7 @@ router.post('/approve', oauthLimiter, requireAuth, requireNonDemo, async (req, r
       const u = new URL(redirect_uri);
       u.searchParams.set('error', 'access_denied');
       if (state) u.searchParams.set('state', state);
+      sayWhoAnswers(u, client);
       return res.json({ redirect: u.toString() });
     }
 
@@ -432,7 +471,7 @@ router.post('/approve', oauthLimiter, requireAuth, requireNonDemo, async (req, r
     const { scopes } = choice;
 
     const rawCode = OAuthAuthCode.generateCode();
-    await OAuthAuthCode.create({
+    const code = await OAuthAuthCode.create({
       codeHash: OAuthAuthCode.hashCode(rawCode),
       clientId: client_id,
       user: req.user.id,
@@ -441,9 +480,14 @@ router.post('/approve', oauthLimiter, requireAuth, requireNonDemo, async (req, r
       codeChallengeMethod: 'S256',
       scopes,
       resource: resource || terms.resource,
-      ...(addOn ? { consent: addOn.consent } : {}),
+      ...(addOn ? { consent: addOn.consent, ...idTokenWish(req.body) } : {}),
       expiresAt: new Date(Date.now() + OAuthAuthCode.AUTH_CODE_TTL_MS),
     });
+    // Once more: a password change that came while this ran has deleted the codes before this one.
+    if (await isFromBeforeTheEnd(req.user)) {
+      await OAuthAuthCode.deleteOne({ _id: code._id });
+      return res.status(401).json({ error: 'Token expired' });
+    }
 
     logAudit(req, 'oauth.consent_granted', { type: 'user', id: req.user.id }, {
       clientId: client_id, scopes, ...(addOn ? { name: addOn.consent.name, declined: addOn.declined } : {}),
@@ -452,6 +496,7 @@ router.post('/approve', oauthLimiter, requireAuth, requireNonDemo, async (req, r
     const u = new URL(redirect_uri);
     u.searchParams.set('code', rawCode);
     if (state) u.searchParams.set('state', state);
+    sayWhoAnswers(u, client);
     return res.json({ redirect: u.toString() });
   } catch (err) {
     console.error('OAuth approve error:', err);
@@ -460,8 +505,9 @@ router.post('/approve', oauthLimiter, requireAuth, requireNonDemo, async (req, r
 });
 
 /**
- * Whether an add-on may keep the key /token has just stored for it. While that
- * request runs, after the keys were looked up, the builder can remove the add-on
+ * Whether a client may keep the key /token has just stored for it. While that
+ * request runs, after the keys were looked up, a password change can end every
+ * connection (the code is gone), the builder can remove the add-on
  * (the client's row is gone, services/addOnOps), and the member can remove it or
  * untick a right (their code is gone, or has fewer scopes,
  * services/addOnConnections).
@@ -473,6 +519,9 @@ async function stillConnecting(client, codeDoc) {
   ]);
   return rows.every(Boolean);
 }
+
+/** The live connection with this id, when it is this client's. */
+const liveConnection = (id, client) => (id ? ApiToken.findOne({ _id: id, oauthClientId: client.clientId, origin: 'oauth', revokedAt: null }) : null);
 
 /**
  * Authenticate the client at the token/revoke endpoints (RFC 6749 §2.3.1).
@@ -547,13 +596,16 @@ router.post('/token', oauthLimiter, async (req, res) => {
     const auth = await authenticateClient(req);
     viaHeader = auth.viaHeader;
     const { client } = auth;
-    // Asked here and not in authenticateClient, which /revoke shares.
-    if (!client || await isAddOnClosedTo(client, () => memberOfGrant(client, req.body))) {
+    // Asked here and not in authenticateClient, which /revoke shares. An add-on that
+    // Cellarion has stopped gets the answer of one that is closed: its app keeps its
+    // keys, and works again when the add-on does.
+    if (!client || client.stopped || await isAddOnClosedTo(client, () => memberOfGrant(client, req.body))) {
       logRefusal(client, 401, 'invalid_client');
       return invalidClient(res, viaHeader);
     }
 
     if (grantType === 'authorization_code') {
+      const since = new Date();
       const { code, code_verifier, redirect_uri, resource } = req.body;
       // typeof, not truthiness. The urlencoded parser above only ever
       // yields strings, but app.js mounts express.json() on the /api/mcp
@@ -603,8 +655,12 @@ router.post('/token', oauthLimiter, async (req, res) => {
         }
       }
 
-      const cred = rotateCredentials();
+      // Before the key: without this answer the library cannot use it.
+      const idToken = codeDoc.openId ? await issueIdToken(codeDoc.user, client, codeDoc.nonce) : null;
+      const connection = new mongoose.Types.ObjectId();
+      const cred = rotateCredentials(connection);
       const token = await ApiToken.create({
+        _id: connection,
         user: codeDoc.user,
         name: terms.connectionName,
         scopes,
@@ -614,15 +670,23 @@ router.post('/token', oauthLimiter, async (req, res) => {
         ...(terms.audience ? { audience: terms.audience, consent: codeDoc.consent } : {}),
         ...cred.fields,
       });
-      if (terms.audience && !(await stillConnecting(client, codeDoc))) {
+      if (!(await stillConnecting(client, codeDoc))) {
         await ApiToken.updateOne({ _id: token._id }, { $set: { revokedAt: new Date() } });
         return refuse(client, 400, 'invalid_grant', 'the approval was withdrawn');
       }
+      // Codes that are exchanged together have all found room above. Asked once more now that
+      // the key is there; it goes without a trace, or it would keep the place it did not get.
+      const full = terms.audience && await isFullFor(codeDoc.user, client, { newKey: token._id, since });
+      if (full) {
+        await ApiToken.deleteOne({ _id: token._id });
+        return refuse(client, 400, 'invalid_grant', full.error);
+      }
+      if (terms.audience) rememberKey(token, client);
       // Mark used → make the client permanent (drop the never-used TTL).
       OAuthClient.updateOne({ _id: client._id }, { $set: { lastUsedAt: new Date() }, $unset: { expiresAt: '' } }).catch(() => {});
       logAudit(req, 'oauth.token_issued', { type: 'apiToken', id: token._id }, { clientId: client.clientId, scopes, ...(keysEnded ? { keysEnded } : {}) });
       res.setHeader('Cache-Control', 'no-store');
-      return res.json(tokenResponse(cred.raw.access, cred.raw.refresh, scopes));
+      return res.json({ ...tokenResponse(cred.raw.access, cred.raw.refresh, scopes), ...(idToken ? { id_token: idToken } : {}) });
     }
 
     if (grantType === 'refresh_token') {
@@ -631,6 +695,7 @@ router.post('/token', oauthLimiter, async (req, res) => {
         return refuse(client, 400, 'invalid_request', 'refresh_token is required');
       }
       const presented = ApiToken.hashToken(refresh_token);
+      const forAddOn = !!clientTerms(client).audience;
       // Look up the connection by the CURRENT refresh hash.
       let token = await ApiToken.findOne({ refreshTokenHash: presented, origin: 'oauth', revokedAt: null });
       // Set when the presented token is the connection's just-spent one,
@@ -651,15 +716,22 @@ router.post('/token', oauthLimiter, async (req, res) => {
           prevRefreshTokenHash: presented, origin: 'oauth', revokedAt: null, oauthClientId: client.clientId,
         });
         const rotatedAt = reused?.refreshRotatedAt ? new Date(reused.refreshRotatedAt).getTime() : NaN;
-        if (reused && REFRESH_REUSE_GRACE_MS > 0 && Date.now() - rotatedAt <= REFRESH_REUSE_GRACE_MS) {
+        // An add-on on a phone loses an answer in a shop, and tries again when it is opened
+        // the next day. While nobody has used the pair it was sent, nobody has it: the spent
+        // token is then worth what it was before.
+        const neverArrived = forAddOn && reused && !(reused.lastUsedAt && reused.lastUsedAt.getTime() > rotatedAt);
+        if (reused && REFRESH_REUSE_GRACE_MS > 0 && (neverArrived || Date.now() - rotatedAt <= REFRESH_REUSE_GRACE_MS)) {
           token = reused;
           graced = true;
         } else {
-          if (reused) {
-            reused.revokedAt = new Date();
-            await reused.save();
-            eventBus.dropToken(reused._id);
-            logAudit(req, 'oauth.refresh_reuse_detected', { type: 'apiToken', id: reused._id }, { clientId: client.clientId });
+          // Spent more than one rotation ago, it matches no hash, but it still names its
+          // connection. (A token from before they did is only refused.)
+          const stolen = reused || await liveConnection(connectionOfRefreshToken(refresh_token), client);
+          if (stolen) {
+            stolen.revokedAt = new Date();
+            await stolen.save();
+            eventBus.dropToken(stolen._id);
+            logAudit(req, 'oauth.refresh_reuse_detected', { type: 'apiToken', id: stolen._id }, { clientId: client.clientId });
           }
           return refuse(client, 400, 'invalid_grant', 'refresh token is invalid or revoked');
         }
@@ -667,6 +739,9 @@ router.post('/token', oauthLimiter, async (req, res) => {
       if (token.oauthClientId !== client.clientId) {
         return refuse(client, 400, 'invalid_grant', 'refresh token is invalid or revoked');
       }
+      // After weeks without the add-on, somebody else may have the member's place.
+      const full = forAddOn && await isFullFor(token.user, client);
+      if (full) return refuse(client, 400, 'invalid_grant', full.error);
 
       // Rotate BOTH tokens (OAuth 2.1 §4.3.1), remembering the spent refresh
       // hash so a later replay of it is caught above, and stamping the
@@ -683,17 +758,19 @@ router.post('/token', oauthLimiter, async (req, res) => {
       // the second misses the filter and gets invalid_grant without revoking.
       // The rotation time is NOT moved: the window is measured from the last
       // real rotation, so a spent token is never kept alive by replaying it.
-      const cred = rotateCredentials();
+      const cred = rotateCredentials(token._id);
       const rotated = await ApiToken.findOneAndUpdate(
         graced
           ? { _id: token._id, prevRefreshTokenHash: presented, revokedAt: null }
           : { _id: token._id, refreshTokenHash: token.refreshTokenHash, revokedAt: null },
         graced
-          ? { $set: { ...cred.fields, prevRefreshTokenHash: token.refreshTokenHash } }
+          // An add-on keeps the token it has until a pair arrives: the next answer can be lost too.
+          ? { $set: { ...cred.fields, ...(forAddOn ? {} : { prevRefreshTokenHash: token.refreshTokenHash }) } }
           : { $set: { ...cred.fields, prevRefreshTokenHash: token.refreshTokenHash, refreshRotatedAt: new Date() } },
         { new: true }
       );
       if (!rotated) return refuse(client, 400, 'invalid_grant', 'refresh token is invalid or revoked');
+      if (clientTerms(client).audience) rememberKey(rotated, client);
       logAudit(req, 'oauth.token_refreshed', { type: 'apiToken', id: token._id }, { clientId: client.clientId, ...(graced ? { graced: true } : {}) });
       res.setHeader('Cache-Control', 'no-store');
       return res.json(tokenResponse(cred.raw.access, cred.raw.refresh, scopesLeft(client, rotated.scopes)));

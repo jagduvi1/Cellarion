@@ -12,21 +12,39 @@
 // NOTE: this mount is INTENTIONALLY unauthenticated. Bottle images must load
 // from plain <img src> tags (which cannot send Authorization headers), and
 // filenames are unguessable random UUIDs. Do not add requireAuth here without
-// also changing how the frontend renders images.
+// also changing how the frontend renders images. The label photos are the
+// exception: their folder opens only to an address that was made for somebody
+// who may see the photo (utils/labelPhotoAddress).
 const fs = require('fs');
 const path = require('path');
+const { opensLabelPhoto } = require('../utils/labelPhotoAddress');
 
 const ALLOWED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp'];
 
 const IMMUTABLE_CACHE = 'public, max-age=31536000, immutable';
+// A label photo is deleted when its purpose has ended, so no shared cache may
+// keep it. The browser of the one who looks at it may, for an hour.
+const LABEL_PHOTO_CACHE = 'private, max-age=3600';
+// A picture of an add-on goes when the add-on does, or when an admin takes it down, and
+// no cache can be told: so none keeps it for long.
+const ADD_ON_CACHE = 'public, max-age=3600';
+const CACHE_OF = Object.freeze({ scans: LABEL_PHOTO_CACHE, 'add-ons': ADD_ON_CACHE });
+
+/** The folder a request is for and the rest of its path, as express.static will read them. */
+function servedFrom(requestPath) {
+  let decoded = requestPath;
+  try { decoded = decodeURIComponent(requestPath); } catch { /* malformed: read raw */ }
+  const [, folder, ...rest] = path.posix.normalize(decoded).split('/');
+  return { folder: folder.toLowerCase(), file: rest.join('/') };
+}
 
 function uploadsGuard(req, res, next) {
   // Receipts kept during the receipt-scan beta (services/receiptArchive) share
   // the uploads volume but are private: never served, whatever the extension.
   // 404, not 403, so the folder's existence is not confirmed either.
-  let decoded = req.path;
-  try { decoded = decodeURIComponent(req.path); } catch { /* malformed: checked raw */ }
-  if (/^\/+receipts(\/|$)/i.test(decoded)) {
+  const { folder, file } = servedFrom(req.path);
+  if (folder === 'receipts' || (folder === 'scans' && !opensLabelPhoto(file, req.query))) {
+    res.setHeader('Cache-Control', 'no-store');
     return res.status(404).json({ error: 'Not found' });
   }
   const ext = path.extname(req.path).toLowerCase();
@@ -41,10 +59,12 @@ function uploadsGuard(req, res, next) {
 
 /**
  * express.static setHeaders hook: a file that really exists is immutable
- * (filenames are content-addressed or random UUIDs and never rewritten).
+ * (filenames are content-addressed or random UUIDs and never rewritten),
+ * except a label photo, which only its viewer's browser may keep, and a picture of an
+ * add-on, which is kept for an hour.
  */
-function uploadsCacheHeaders(res) {
-  res.setHeader('Cache-Control', IMMUTABLE_CACHE);
+function uploadsCacheHeaders(res, filePath) {
+  res.setHeader('Cache-Control', CACHE_OF[path.basename(path.dirname(filePath))] || IMMUTABLE_CACHE);
 }
 
 // `/processed/x.png` or `/originals/x.jpg` — a kept photo's pre-WebP address.
@@ -118,4 +138,5 @@ module.exports = {
   convertedPhotoFallback,
   ALLOWED_EXTENSIONS,
   IMMUTABLE_CACHE,
+  LABEL_PHOTO_CACHE,
 };
