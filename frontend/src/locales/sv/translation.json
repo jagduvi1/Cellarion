@@ -7004,6 +7004,14 @@
       "cellar_details": {
         "label": "Se vad du har betalat, dina betyg, dina anteckningar och dina egna datafält",
         "hint": "Bara för flaskor som det redan får se: det behöver också rätten att se dina källare."
+      },
+      "bottles_drink": {
+        "label": "Markera en flaska i din källare som drucken, med betyget och anteckningen du ger den",
+        "hint": "Du kan ta tillbaka flaskan i två dagar. Det kan inte ändra eller ta bort något annat."
+      },
+      "bottles_change": {
+        "label": "Ändra flaskor i din källare: flytta dem och ändra det som står på dem, till exempel pris, betyg och anteckningar",
+        "hint": "Varje ändring syns i källarens aktivitetslogg. Det kan inte ta bort en flaska, ändra dina ställ eller ge en flaska till någon annan."
       }
     },
     "consent": {

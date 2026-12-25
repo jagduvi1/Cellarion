@@ -68,7 +68,7 @@ test('the chapter shows this server\'s address and no other, and the example fil
 
 test('the table of rights names the calls each right opens, and every call', () => {
   const rows = [...chapterOf('beta').matchAll(/^\| `(\w+)` \| (.+) \|$/gm)];
-  const calls = Object.fromEntries(rows.map(([, right, text]) => [right, [...text.matchAll(/`([A-Z]+) (\/api\/[\w/-]+)`/g)].map(([, method, address]) => ({ method, address }))]));
+  const calls = Object.fromEntries(rows.map(([, right, text]) => [right, [...text.matchAll(/`([A-Z]+) (\/api\/[\w/{}-]+)`/g)].map(([, method, address]) => ({ method, address: address.replace(/\{\w+\}/g, 'a'.repeat(24)) }))]));
   expect(Object.keys(calls).sort()).toEqual([ADDON_BASE_SCOPE, ...REGISTRABLE_SCOPES].sort());
   for (const [right, named] of Object.entries(calls)) {
     const rules = SCOPE_ALLOWLIST[right] || []; // a right can open nothing by itself
@@ -105,7 +105,8 @@ test('signing in is described for both open states, with the addresses a sign-in
 test.each([
   ['a right that is not on the add-on is left out without an error', 'Connect a member', /only the rights you have ticked in \*Settings\*/],
   ['what to do when two refreshes meet', 'Keep the connection', /`invalid_grant` although the connection lives on: use the keys the other one got/],
-  ['there is no bulk add and no rack', 'Check a wine and add it', /no bulk add, and no call that places a bottle in a rack/],
+  ['there is no bulk add, and a rack comes after', 'Check a wine and add it', /no bulk add[^]+To put it in a rack, move it there afterwards \(`bottles_change`\)/],
+  ['nothing is ever deleted', 'Change and move bottles', /There is no call that removes a bottle, a rack or a cellar/],
   ['a label\'s wine can be the wrong one, so there is always a way out', 'Check a wine and add it', /Always offer "None of these", also beside a `wine`/],
   ['the back of a bottle is for a second try', 'Check a wine and add it', /Start with the front alone.+Send the text of the back only when that answer names no `wine`/],
   ['what happens to the text of a label', 'Check a wine and add it', /The text is used for the search and not kept/],

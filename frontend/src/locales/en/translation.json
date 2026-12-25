@@ -5082,7 +5082,7 @@
     "incomplete": "Half removed",
     "lastUsed": "Last used {{date}}",
     "neverUsed": "Never used",
-    "usage": "{{checks}} questions, {{adds}} added, {{newWines}} new wines",
+    "usage": "{{checks}} questions, {{adds}} added, {{newWines}} new wines, {{drinks}} marked as drunk, {{changes}} changed",
     "mostWines": "At most {{number}} different wines in a day",
     "stop": "Stop",
     "stopTitle": "Stop this add-on",
@@ -7084,7 +7084,7 @@
       },
       "addOns": {
         "name": "Add-ons",
-        "description": "Do you build an app or a service for people who like wine? Register it as an add-on, so that members can connect it to their account. It can add something to Cellarion, but never change or delete what a member has.",
+        "description": "Do you build an app or a service for people who like wine? Register it as an add-on, so that members can connect it to their account. It can add something to Cellarion, but never delete what a member has.",
         "where": "In Settings, under AI & connections: Build an add-on."
       }
     }
@@ -8043,6 +8043,14 @@
       "cellar_details": {
         "label": "See what you paid, your ratings, your notes and your own data fields",
         "hint": "Only for the bottles it can already see: it needs the right to see your cellars too."
+      },
+      "bottles_drink": {
+        "label": "Mark a bottle in your cellar as drunk, with the rating and the note you give it",
+        "hint": "You can bring the bottle back for two days. This does not let it change or remove anything else."
+      },
+      "bottles_change": {
+        "label": "Change bottles in your cellar: move them, and change what stands on them, such as price, rating and notes",
+        "hint": "Every change stands in the log of the cellar. It cannot delete a bottle, change your racks or give a bottle to somebody else."
       }
     },
     "consent": {

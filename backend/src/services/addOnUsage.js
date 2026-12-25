@@ -4,7 +4,9 @@
  *
  * REST callers: POST /api/wines/check and /check-list (routes/wines), and with an add-on's key
  * POST /api/bottles (services/apiBottleAdd), POST /api/wishlist
- * (services/apiWishlistAdd) and POST /api/wines/tell (services/apiWineTell).
+ * (services/apiWishlistAdd), POST /api/wines/tell (services/apiWineTell) and POST
+ * /api/add-ons/bottles/:id/drink (services/addOnDrink), PATCH /api/add-ons/bottles/:id
+ * and PUT /api/add-ons/bottles/:id/place (services/addOnChange).
  * There is no MCP twin: an add-on's key never reaches the MCP endpoint, which has
  * budgets of its own.
  *
@@ -26,7 +28,7 @@ const { errorBody } = require('../config/errorCodes');
 const { utcDayKey, secondsToNextUtcDay } = require('../utils/utcDay');
 const { newWineAllowance } = require('./apiNewWines');
 
-const DAILY_LIMITS = Object.freeze({ checks: ADDON_LIMITS.checksPerDay, adds: ADDON_LIMITS.addsPerDay });
+const DAILY_LIMITS = Object.freeze({ checks: ADDON_LIMITS.checksPerDay, adds: ADDON_LIMITS.addsPerDay, drinks: ADDON_LIMITS.drinksPerDay, changes: ADDON_LIMITS.changesPerDay });
 const RETENTION_MS = AddOnUsageDay.RETENTION_DAYS * 24 * 60 * 60 * 1000;
 
 /** Raise one of today's counters. Returns the whole row as it is after that. */
@@ -48,8 +50,8 @@ async function count(req, counter, by = 1, now = new Date()) {
 }
 
 /**
- * Take one of today's wine checks (`checks`) or adds (`adds`), before the work
- * it is for.
+ * Take one of today's wine checks (`checks`), adds (`adds`), bottles marked as
+ * drunk (`drinks`) or changes (`changes`), before the work it is for.
  * @returns {Promise<{ refusal: object|null, newWines: number }>} `refusal`: the
  *   429 to send (utils/apiAnswer), null within the limit. `newWines`: how many
  *   wines the add-on has created today.

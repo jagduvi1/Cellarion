@@ -6097,17 +6097,29 @@
       "title": "Tillegg",
       "all": "Alle",
       "free": "Gratis",
-      "connected": "Tilkoblet"
+      "connected": "Tilkoblet",
+      "filter": "Vis bare"
     },
     "page": {
-      "all": "Alle tillegg"
+      "all": "Alle tillegg",
+      "what": "Hva det gjør",
+      "asks": "Hva det ber om",
+      "tellUs": "Si fra",
+      "googlePlay": "Hent på Google Play",
+      "appStore": "Hent i App Store",
+      "by": "av {{operator}}"
     },
     "build": {
       "step1": "Registrert",
       "logo": "Logo",
       "picturesName": "Bilder",
       "addPicture": "Legg til et bilde",
-      "removePicture": "Fjern"
+      "removePicture": "Fjern",
+      "forward": "Flytt frem",
+      "addLogo": "Legg til logo",
+      "changeLogo": "Bytt logo",
+      "see": "Se siden din",
+      "title": "Siden din på Cellarion"
     }
   },
   "grapeColor": {

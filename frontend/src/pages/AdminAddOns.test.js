@@ -28,7 +28,7 @@ const addOn = (over = {}) => ({
   clientId: 'addon_1', name: 'Label printer', purpose: 'Prints a label for each new bottle.', operator: 'Anna Andersson',
   website: 'https://labels.example/', privacyUrl: 'https://labels.example/privacy', contactEmail: 'help@labels.example', cost: 'Free',
   runsOn: 'server', rights: ['identity', 'bottles_add'], owner: { username: 'anna', email: 'anna@labels.example' }, builtIn: false,
-  members: 12, lastUsedAt: null, usage: { checks: 1200, adds: 3, newWines: 1 }, mostWinesInADay: 45, stopped: null, incomplete: false,
+  members: 12, lastUsedAt: null, usage: { checks: 1200, adds: 3, newWines: 1, drinks: 2, changes: 4 }, mostWinesInADay: 45, stopped: null, incomplete: false,
   updatedAt: '2026-12-20T08:00:00.000Z', redirectUris: ['https://labels.example/callback'], check: NEVER,
   page: { about: 'It prints a label for each bottle you add.', platforms: ['web'], isFree: true, getUrl: 'https://labels.example/', logoUrl: null, pictures: [] }, ...over,
 });

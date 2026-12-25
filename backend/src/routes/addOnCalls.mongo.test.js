@@ -826,12 +826,12 @@ describeWithMongo('what an add-on can do with its key (real MongoDB)', () => {
 
   test('a right the member left out is named; a session and a member\'s own token have no use for the calls of an add-on', async () => {
     const narrow = await connect('alice', small, ['identity']);
-    const calls = [['GET', '/api/add-ons/cellars', 'bottles_add'], ['GET', '/api/add-ons/inventory', 'cellar_read'], ['GET', '/api/add-ons/wishlist', 'wishlist_read'], ['GET', '/api/add-ons/taste', 'taste_read'], ['POST', '/api/bottles', 'bottles_add'], ['POST', '/api/wishlist', 'wishlist_add'], ['POST', '/api/wines/check', 'wine_match'], ['POST', '/api/wines/check-list', 'wine_match'], ['POST', '/api/wines/tell', 'wine_tell']];
+    const calls = [['GET', '/api/add-ons/cellars', 'bottles_add'], ['GET', '/api/add-ons/inventory', 'cellar_read'], ['GET', '/api/add-ons/wishlist', 'wishlist_read'], ['GET', '/api/add-ons/taste', 'taste_read'], ['POST', `/api/add-ons/bottles/${NO_SUCH_ID}/drink`, 'bottles_drink'], ['PATCH', `/api/add-ons/bottles/${NO_SUCH_ID}`, 'bottles_change'], ['PUT', `/api/add-ons/bottles/${NO_SUCH_ID}/place`, 'bottles_change'], ['POST', '/api/bottles', 'bottles_add'], ['POST', '/api/wishlist', 'wishlist_add'], ['POST', '/api/wines/check', 'wine_match'], ['POST', '/api/wines/check-list', 'wine_match'], ['POST', '/api/wines/tell', 'wine_tell']];
     for (const [method, path, right] of calls) {
       const res = await call(method, path, { key: narrow, ...(method === 'GET' ? {} : { json: {} }) });
       expect([path, ...answer(res)]).toEqual([path, 403, { error: `The member has not allowed this: ${right}`, code: 'addon_right_missing', right }]);
     }
-    for (const [method, path] of [['GET', '/api/add-ons/me'], ['GET', '/api/add-ons/cellars'], ['GET', '/api/add-ons/inventory'], ['GET', '/api/add-ons/wishlist'], ['GET', '/api/add-ons/taste'], ['POST', '/api/wines/check'], ['POST', '/api/wines/check-list'], ['POST', '/api/wines/tell']]) {
+    for (const [method, path] of [['GET', '/api/add-ons/me'], ['GET', '/api/add-ons/cellars'], ['GET', '/api/add-ons/inventory'], ['GET', '/api/add-ons/wishlist'], ['GET', '/api/add-ons/taste'], ['POST', `/api/add-ons/bottles/${NO_SUCH_ID}/drink`], ['PATCH', `/api/add-ons/bottles/${NO_SUCH_ID}`], ['PUT', `/api/add-ons/bottles/${NO_SUCH_ID}/place`], ['POST', '/api/wines/check'], ['POST', '/api/wines/check-list'], ['POST', '/api/wines/tell']]) {
       const ask = (key) => call(method, path, { key, ...(method === 'GET' ? {} : { json: { wineDefinition: red } }) });
       expect([path, (await ask(sessions.alice)).status, (await ask(sessions.alice)).body.code]).toEqual([path, 403, 'addon_key_required']);
       expect([path, (await ask(world.tokens.write.raw)).status, (await ask()).status]).toEqual([path, 403, 401]);
@@ -841,7 +841,7 @@ describeWithMongo('what an add-on can do with its key (real MongoDB)', () => {
   test('switched off, its own calls are not there and the shared ones are closed to it, for the app nothing changes', async () => {
     setAddOns('off');
     try {
-      for (const [method, path] of [['GET', '/api/add-ons/me'], ['GET', '/api/add-ons/cellars'], ['GET', '/api/add-ons/inventory'], ['GET', '/api/add-ons/wishlist'], ['GET', '/api/add-ons/taste'], ['POST', '/api/wines/check'], ['POST', '/api/wines/check-list'], ['POST', '/api/wines/tell']]) {
+      for (const [method, path] of [['GET', '/api/add-ons/me'], ['GET', '/api/add-ons/cellars'], ['GET', '/api/add-ons/inventory'], ['GET', '/api/add-ons/wishlist'], ['GET', '/api/add-ons/taste'], ['POST', `/api/add-ons/bottles/${NO_SUCH_ID}/drink`], ['PATCH', `/api/add-ons/bottles/${NO_SUCH_ID}`], ['PUT', `/api/add-ons/bottles/${NO_SUCH_ID}/place`], ['POST', '/api/wines/check'], ['POST', '/api/wines/check-list'], ['POST', '/api/wines/tell']]) {
         for (const key of [plannerKey, sessions.alice]) {
           expect([path, ...answer(await call(method, path, { key, ...(method === 'GET' ? {} : { json: { wineDefinition: red } }) }))]).toEqual([path, 404, NO_SUCH_ROUTE]);
         }
@@ -885,7 +885,7 @@ describeWithMongo('what an add-on can do with its key (real MongoDB)', () => {
     await check(plannerKey, { wineDefinition: red });
 
     const exported = await call('GET', '/api/users/me/export', { key: sessions.carol });
-    expect(exported.body.addOnUsage).toEqual([{ day: utcDayKey(), clientId: planner.clientId, checks: 1, adds: 1, newWines: 1 }]);
+    expect(exported.body.addOnUsage).toEqual([{ day: utcDayKey(), clientId: planner.clientId, checks: 1, adds: 1, newWines: 1, drinks: 0, changes: 0 }]);
     expect(exported.body.wishlist.at(-1)).toMatchObject({ addOn: planner.clientId });
 
     await purgeUserData(String(carol._id), carol.email);

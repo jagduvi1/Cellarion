@@ -242,7 +242,7 @@ describeWithMongo('stopping an add-on (real MongoDB)', () => {
     await connect(member, addOn); // a second phone is no second member
     const today = utcDayKey();
     const longAgo = utcDayKey(new Date(Date.now() - 40 * 86400000));
-    const used = (day, checks) => ({ user: member._id, clientId: addOn.clientId, day, checks, adds: 2, newWines: 1, expiresAt: new Date(Date.now() + 86400000) });
+    const used = (day, checks) => ({ user: member._id, clientId: addOn.clientId, day, checks, adds: 2, newWines: 1, drinks: 1, expiresAt: new Date(Date.now() + 86400000) });
     await models.AddOnUsageDay.insertMany([used(today, 5), used(longAgo, 100)]);
     const shown = (day, count) => ({ readerKey: `addon:${addOn.clientId}`, day, kind: 'addon', wines: Array.from({ length: count }, () => new mongoose.Types.ObjectId()), expiresAt: new Date(Date.now() + 86400000) });
     await models.RegistryReadDay.insertMany([shown(today, 3), shown(utcDayKey(new Date(Date.now() - 86400000)), 7)]);
@@ -250,7 +250,7 @@ describeWithMongo('stopping an add-on (real MongoDB)', () => {
     const { username, email } = await models.User.findById(builder._id).lean();
     expect(await listed(addOn)).toMatchObject({
       name: 'Pairing Pal', owner: { username, email }, contactEmail: 'builder@planner.example', rights: RIGHTS, members: 2,
-      usage: { checks: 5, adds: 2, newWines: 1 }, mostWinesInADay: 7, builtIn: false, incomplete: false,
+      usage: { checks: 5, adds: 2, newWines: 1, drinks: 1, changes: 0 }, mostWinesInADay: 7, builtIn: false, incomplete: false,
     });
     expect((await listed(addOn, 90)).usage.checks).toBe(105);
   });

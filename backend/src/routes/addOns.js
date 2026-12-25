@@ -13,6 +13,7 @@ const { errorBody } = require('../config/errorCodes');
 const rateLimitsConfig = require('../config/rateLimits');
 const { logAudit } = require('../services/audit');
 const { buildOpenApiDocument } = require('../openapi/document');
+const { sendApiAnswer } = require('../utils/apiAnswer');
 const asyncHandler = require('../utils/asyncHandler');
 const { siteBaseUrl } = require('../utils/siteUrl');
 const { coerceStringQuery } = require('../utils/validation');
@@ -21,6 +22,8 @@ const { savePage, addPicture, askForCheck, takeBackQuestion, listForBuilder } = 
 const { listDirectory, directoryPage } = require('../services/addOnDirectory');
 const { consentView, listConnected, disconnect } = require('../services/addOnConnections');
 const { describeMember, listEditableCellars } = require('../services/addOnMember');
+const { changeBottle, placeBottle } = require('../services/addOnChange');
+const { drinkBottle } = require('../services/addOnDrink');
 const { inventoryFor, inventoryTagFor, wishlistFor } = require('../services/addOnReads');
 const { tasteOf } = require('../services/addOnTaste');
 const { parseInclude } = require('../services/integrationInventory');
@@ -109,6 +112,21 @@ router.get('/wishlist', addOnCall, readLimiter, asyncHandler(async (req, res) =>
 // GET /api/add-ons/taste → { wines, ratedWines, ratingScale, types, countries, regions, grapes, producers, style }
 router.get('/taste', addOnCall, readLimiter, asyncHandler(async (req, res) => {
   res.json(await tasteOf(req.user.id));
+}));
+
+// POST /api/add-ons/bottles/:id/drink { rating?, ratingScale?, note?, drunkAt? } → { bottle }
+router.post('/bottles/:id/drink', addOnCall, asyncHandler(async (req, res) => {
+  sendApiAnswer(req, res, await drinkBottle(req, req.params.id, req.body || {}));
+}));
+
+// PATCH /api/add-ons/bottles/:id { vintage?, price?, notes?, … } → { bottle, changed }
+router.patch('/bottles/:id', addOnCall, asyncHandler(async (req, res) => {
+  sendApiAnswer(req, res, await changeBottle(req, req.params.id, req.body || {}));
+}));
+
+// PUT /api/add-ons/bottles/:id/place { cellar?, rack?, position? } → { bottle, location }
+router.put('/bottles/:id/place', addOnCall, asyncHandler(async (req, res) => {
+  sendApiAnswer(req, res, await placeBottle(req, req.params.id, req.body || {}));
 }));
 
 // ── Closed while the feature is off ─────────────────────────────────────────

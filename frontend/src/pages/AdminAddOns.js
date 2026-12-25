@@ -85,8 +85,8 @@ function AddOnRow({ addOn, onAction }) {
         </span>
       </td>
       <td>
-        {t('adminAddOns.usage', '{{checks}} questions, {{adds}} added, {{newWines}} new wines', {
-          checks: formatNumber(addOn.usage.checks), adds: formatNumber(addOn.usage.adds), newWines: formatNumber(addOn.usage.newWines),
+        {t('adminAddOns.usage', '{{checks}} questions, {{adds}} added, {{newWines}} new wines, {{drinks}} marked as drunk, {{changes}} changed', {
+          checks: formatNumber(addOn.usage.checks), adds: formatNumber(addOn.usage.adds), newWines: formatNumber(addOn.usage.newWines), drinks: formatNumber(addOn.usage.drinks), changes: formatNumber(addOn.usage.changes),
         })}
         {addOn.mostWinesInADay !== null && (
           <span className="admin-bridge-sub">{t('adminAddOns.mostWines', 'At most {{number}} different wines in a day', { number: formatNumber(addOn.mostWinesInADay) })}</span>

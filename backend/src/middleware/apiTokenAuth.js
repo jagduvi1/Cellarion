@@ -180,6 +180,13 @@ const SCOPE_ALLOWLIST = {
   wishlist_read: [
     { method: 'GET', pattern: /^\/api\/add-ons\/wishlist$/ },
   ],
+  bottles_drink: [
+    { method: 'POST', pattern: /^\/api\/add-ons\/bottles\/[a-f0-9]{24}\/drink$/ },
+  ],
+  bottles_change: [
+    { method: 'PATCH', pattern: /^\/api\/add-ons\/bottles\/[a-f0-9]{24}$/ },
+    { method: 'PUT', pattern: /^\/api\/add-ons\/bottles\/[a-f0-9]{24}\/place$/ },
+  ],
   // What cellar_details adds is in the same answer (services/addOnReads).
   cellar_read: [
     { method: 'GET', pattern: /^\/api\/add-ons\/inventory$/ },

@@ -6600,7 +6600,7 @@
       },
       "addOns": {
         "name": "Modules complémentaires",
-        "description": "Vous créez une application ou un service pour les amateurs de vin ? Enregistrez-le comme module complémentaire, pour que les membres puissent le connecter à leur compte. Il peut ajouter quelque chose à Cellarion, mais jamais modifier ni supprimer ce qu'un membre possède.",
+        "description": "Vous créez une application ou un service pour les amateurs de vin ? Enregistrez-le comme module complémentaire, pour que les membres puissent le connecter à leur compte. Il peut ajouter quelque chose à Cellarion, mais jamais supprimer ce qu'un membre possède.",
         "where": "Dans les Paramètres, sous IA et connexions : Créer un module complémentaire."
       }
     }
@@ -7195,6 +7195,14 @@
       "cellar_details": {
         "label": "Voir ce que vous avez payé, vos évaluations, vos notes et vos propres champs de données",
         "hint": "Seulement pour les bouteilles qu'il peut déjà voir : il lui faut aussi le droit de voir vos caves."
+      },
+      "bottles_drink": {
+        "label": "Marquer une bouteille de votre cave comme bue, avec l'évaluation et la note que vous lui donnez",
+        "hint": "Vous pouvez remettre la bouteille en cave pendant deux jours. Cela ne lui permet ni de modifier ni de retirer autre chose."
+      },
+      "bottles_change": {
+        "label": "Modifier des bouteilles de votre cave : les déplacer et changer ce qui y est inscrit, comme le prix, l'évaluation et les notes",
+        "hint": "Chaque modification figure dans le journal d'audit de la cave. Il ne peut ni supprimer une bouteille, ni modifier vos casiers, ni donner une bouteille à quelqu'un d'autre."
       }
     }
   },

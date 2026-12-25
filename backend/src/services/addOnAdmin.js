@@ -44,7 +44,7 @@ const connections = async () => byClient(await ApiToken.aggregate([
 
 const usageSince = async (day) => byClient(await AddOnUsageDay.aggregate([
   { $match: { day: { $gte: day } } },
-  { $group: { _id: '$clientId', checks: { $sum: '$checks' }, adds: { $sum: '$adds' }, newWines: { $sum: '$newWines' } } },
+  { $group: { _id: '$clientId', checks: { $sum: '$checks' }, adds: { $sum: '$adds' }, newWines: { $sum: '$newWines' }, drinks: { $sum: '$drinks' }, changes: { $sum: '$changes' } } },
 ]));
 
 /** The most different registry wines each add-on was shown in one day, as far back as that is kept. */
@@ -73,7 +73,7 @@ async function listForAdmin({ days }) {
   const clientOf = new Map(clients.map((client) => [client.clientId, client]));
   const figures = ({ clientId }) => ({
     members: 0, lastUsedAt: null, ...connected.get(clientId),
-    usage: { checks: 0, adds: 0, newWines: 0, ...usage.get(clientId) },
+    usage: { checks: 0, adds: 0, newWines: 0, drinks: 0, changes: 0, ...usage.get(clientId) },
     mostWinesInADay: wines.get(clientId) ?? null,
   });
   const own = clientOf.get(DEJA_BU.clientId);

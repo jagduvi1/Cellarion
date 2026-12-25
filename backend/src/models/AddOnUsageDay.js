@@ -3,7 +3,8 @@ const mongoose = require('mongoose');
 /**
  * One row for a member, an add-on and a UTC day: how many wine checks the
  * add-on made for the member, how many bottles and wishes it added and wines it
- * told, and how many registry wines those created. The limits it is held to are
+ * told, how many registry wines those created, and how many bottles it marked as
+ * drunk and changed. The limits it is held to are
  * ADDON_LIMITS in config/addOnRights; services/addOnUsage does the counting.
  *
  * The add-on is its client id and not the key that called: a member can hold
@@ -24,6 +25,8 @@ const addOnUsageDaySchema = new mongoose.Schema({
   checks: { type: Number, default: 0 },
   adds: { type: Number, default: 0 },
   newWines: { type: Number, default: 0 },
+  drinks: { type: Number, default: 0 },
+  changes: { type: Number, default: 0 },
   expiresAt: { type: Date, required: true },
 });
 

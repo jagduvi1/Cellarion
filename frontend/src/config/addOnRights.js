@@ -13,7 +13,7 @@
  * its bare name.
  */
 export const BASE_RIGHT = 'identity';
-export const ADD_ON_RIGHTS = [BASE_RIGHT, 'wishlist_add', 'bottles_add', 'wine_match', 'wine_tell', 'taste_read', 'wishlist_read', 'cellar_read', 'cellar_details'];
+export const ADD_ON_RIGHTS = [BASE_RIGHT, 'wishlist_add', 'bottles_add', 'wine_match', 'wine_tell', 'taste_read', 'wishlist_read', 'cellar_read', 'cellar_details', 'bottles_drink', 'bottles_change'];
 
 export function addOnRightText(t, right) {
   switch (right) {
@@ -61,6 +61,16 @@ export function addOnRightText(t, right) {
       return {
         label: t('addOns.rights.cellar_details.label', 'See what you paid, your ratings, your notes and your own data fields'),
         hint: t('addOns.rights.cellar_details.hint', 'Only for the bottles it can already see: it needs the right to see your cellars too.'),
+      };
+    case 'bottles_drink':
+      return {
+        label: t('addOns.rights.bottles_drink.label', 'Mark a bottle in your cellar as drunk, with the rating and the note you give it'),
+        hint: t('addOns.rights.bottles_drink.hint', 'You can bring the bottle back for two days. This does not let it change or remove anything else.'),
+      };
+    case 'bottles_change':
+      return {
+        label: t('addOns.rights.bottles_change.label', 'Change bottles in your cellar: move them, and change what stands on them, such as price, rating and notes'),
+        hint: t('addOns.rights.bottles_change.hint', 'Every change stands in the log of the cellar. It cannot delete a bottle, change your racks or give a bottle to somebody else.'),
       };
     default:
       return { label: right, hint: '' };
