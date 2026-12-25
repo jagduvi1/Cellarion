@@ -2326,6 +2326,7 @@
       "wineListUnpublish": "Wine list unpublished"
     },
     "anonymous": "anonymous",
+    "withAddOn": "(with the add-on {{name}})",
     "sharedAs": "{{user}} as {{role}}",
     "roleChanged": "Role changed: {{from}} → {{to}}",
     "bulkMoveDetail_one": "{{moved}} of {{count}} bottle moved",
@@ -6875,6 +6876,7 @@
     "removeFailed": "Could not remove this person.",
     "viewerHint": "can look at the bottles, racks and wine lists.",
     "editorHint": "can also add and remove bottles, and change the wine lists and publish them.",
+    "appsHint": "They can also use this cellar with the apps and AI assistants they have connected to Cellarion.",
     "sharedWith": "Shared with",
     "empty": "Not shared with anyone yet.",
     "remove": "Remove",

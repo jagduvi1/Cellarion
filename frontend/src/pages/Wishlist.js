@@ -12,6 +12,7 @@ import { WINE_TYPES } from '../config/wineTypes';
 import './Wishlist.css';
 import { formatVintage, parseVintageInput } from '../utils/vintage';
 import { messageForResponse } from '../utils/friendlyError';
+import shopLink from '../utils/shopLink';
 import { formatDate } from '../utils/appLocale';
 import Icon from '../components/Icon';
 import { Heart, Plus, SquarePen, Trash2 } from 'lucide-react';
@@ -25,17 +26,6 @@ const PRIORITY_KEYS = { high: 'wishlist.priorityHigh', medium: 'wishlist.priorit
 // 'other' is a drink that is not wine, the one its type pill shows as Other;
 // GET /api/wishlist filters it the same way.
 const TYPE_FILTERS = [...WINE_TYPES, 'other'];
-
-// An entry's shop link as the list shows it: only an http(s) address (the
-// server stores nothing else), labelled by its site.
-function shopLink(url) {
-  if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return null;
-  try {
-    return { href: url, host: new URL(url).hostname.replace(/^www\./, '') };
-  } catch {
-    return null;
-  }
-}
 
 function Wishlist() {
   const { t } = useTranslation();

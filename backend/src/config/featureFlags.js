@@ -93,16 +93,9 @@ const FEATURES = Object.freeze([
   // other member's data comes to an add-on, which is why that state needs none of
   // what follows. From beta on the server answers every caller alike and the flag
   // only decides who sees the screens. So it stays closed to members, also in
-  // early access, until all of this is there:
-  //  - the Privacy Policy describes connected add-ons: whoever runs one is a new
-  //    recipient of a member's data;
-  //  - the MCP tools mark what an add-on wrote (`addOn` on a bottle and on a
-  //    wish) as text of somebody else, in written_by_others and in the rule in
-  //    mcp/instructions, or an assistant takes it for the member's own words;
-  //  - an admin can stop one add-on, and not only all of them with this flag;
-  //  - scan.cellarion.app is online: the approve page links to the website and the
-  //    privacy policy of our own app there, and sends the browser back to it
-  //    (config/builtInAddOn).
+  // early access, until the Privacy Policy describes connected add-ons: whoever
+  // runs one is a new recipient of a member's data. One add-on alone is stopped in
+  // Admin → Add-ons (services/addOnAdmin).
   Object.freeze({
     key: 'addOns',
     title: 'Add-ons',
