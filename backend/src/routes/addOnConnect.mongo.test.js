@@ -298,11 +298,17 @@ describeWithMongo('connecting an add-on on the real app (real MongoDB)', () => {
     expect((await consentPage(member, addOn)).body.held).toEqual(['identity', 'wine_match']);
   });
 
-  test('an assistant is sent to its own page, with its name, whether add-ons are on or off', async () => {
+  test('an assistant is sent to its own page whether add-ons are on or off, and the page can ask for its name', async () => {
     const assistant = await newAssistant();
     const expected = `${SITE}/connect-ai/authorize?client_id=${assistant.clientId}&redirect_uri=https%3A%2F%2Fassistant.example%2Fcallback`
       + `&code_challenge=${CHALLENGE}&code_challenge_method=S256&scope=read+write+offline_access&state=a+b%26c%3D1`
-      + '&resource=http%3A%2F%2F127.0.0.1%3A9%2Fapi%2Fmcp&client_name=Test+Assistant';
+      + '&resource=http%3A%2F%2F127.0.0.1%3A9%2Fapi%2Fmcp';
+    const { session } = await newMember('name-asker');
+    const addOn = await registered(await newMember('name-builder'), 'Named Elsewhere');
+    const asked = (clientId, key) => call('GET', `/api/mcp/oauth/consent?client_id=${clientId}`, { key }).then(({ status, body }) => [status, body]);
+    expect(await asked(assistant.clientId, session)).toEqual([200, { name: 'Test Assistant' }]);
+    expect(await asked(addOn.clientId, session)).toEqual([404, { error: 'unknown client' }]);
+    expect((await asked(assistant.clientId))[0]).toBe(401);
     for (const state of ['beta', 'off']) {
       setAddOns(state);
       try {

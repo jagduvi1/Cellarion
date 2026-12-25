@@ -11,6 +11,8 @@ const { logAudit } = require('../services/audit');
 const { whyBlocked, consentRecord, takeBack, makeRoom } = require('../services/addOnConnections');
 const { errorBody } = require('../config/errorCodes');
 const { readsAsOurApp } = require('../utils/addOnName');
+const asyncHandler = require('../utils/asyncHandler');
+const { coerceStringQuery } = require('../utils/validation');
 const { isOpen } = require('../config/featureFlags');
 const rateLimitsConfig = require('../config/rateLimits');
 
@@ -311,9 +313,8 @@ router.get('/authorize', oauthLimiter, async (req, res) => {
     consent.searchParams.set('scope', typeof scope === 'string' ? scope : '');
     if (state) consent.searchParams.set('state', state);
     if (resource) consent.searchParams.set('resource', resource);
-    // The add-on page asks the server who is asking (GET /api/add-ons/consent),
-    // so an address somebody else wrote cannot put a name on it.
-    if (client.clientName && !terms.audience) consent.searchParams.set('client_name', client.clientName);
+    // No name: anybody can write an address. The page asks the server who is
+    // asking (GET /consent below, for an add-on GET /api/add-ons/consent).
     const page = consent.toString();
     // Not back to the add-on: that address would carry the same long `state`.
     if (terms.audience && page.length > MAX_ADDON_PAGE_ADDRESS) return addOnErrorPage(res, 'request_too_long');
@@ -373,6 +374,16 @@ async function allowAddOn(userId, client, { offered, choice, version }) {
   if (declined.length) await takeBack(userId, client, declined);
   return { consent: record.consent, declined };
 }
+
+// ── GET /consent?client_id= → { name } — who is asking ──────────────────────
+// What the connect page (pages/ConnectAiAuthorize) shows of an AI client: the
+// name it registered with, or null when it gave none that can be shown. An add-on
+// is described by GET /api/add-ons/consent, so here it is as unknown as any other id.
+router.get('/consent', oauthLimiter, requireAuth, requireNonDemo, asyncHandler(async (req, res) => {
+  const client = await OAuthClient.findOne({ clientId: coerceStringQuery(req.query.client_id) }).lean();
+  if (!client || clientTerms(client).audience) return res.status(404).json({ error: 'unknown client' });
+  res.set('Cache-Control', 'no-store').json({ name: client.clientName || null });
+}));
 
 // ── POST /approve — the logged-in user's consent decision ────────────────────
 // JWT-only (requireAuth + requireNonDemo): the consenting party is a real
