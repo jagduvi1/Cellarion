@@ -34,7 +34,7 @@ const { notifyGroupInvited } = require('./tastingNotify');
 const { hiddenFrom } = require('./tastingNames');
 const { reserveInvitations, releaseInvitations } = require('./tastingInviteBudget');
 const {
-  REFUSE, DEMO_REFUSAL, invalid, loadForHost, loadGroupFor, loadJoinedGroup, loadGroupForOwner, memberIn, rowById, cutTo, nextTastingName, auditDetail,
+  REFUSE, DEMO_REFUSAL, invalid, inviteRefusal, loadForHost, loadGroupFor, loadJoinedGroup, loadGroupForOwner, memberIn, rowById, cutTo, nextTastingName, auditDetail,
 } = require('./tastingShared');
 
 const oid = (id) => new mongoose.Types.ObjectId(String(id));
@@ -49,9 +49,13 @@ function parseName(raw) {
   return { name };
 }
 
-/** Of these accounts, the ones that can be in a group: they exist, and none of them is a demo account. → Set of ids */
+/**
+ * Of these accounts, the ones that can be in a group: they exist, and none of
+ * them is a demo account. None at all while only the super admin has tastings.
+ * → Set of ids
+ */
 async function canBeMembers(userIds) {
-  if (!userIds.length) return new Set();
+  if (!userIds.length || inviteRefusal()) return new Set();
   const users = await User.find({ _id: { $in: userIds }, isDemo: { $ne: true } }).select('_id').lean();
   return new Set(users.map((user) => String(user._id)));
 }
@@ -224,6 +228,8 @@ async function inviteToGroup({ req, via }, id, userIds, { byUsername = [] } = {}
   const loaded = await loadGroupForOwner(req.user.id, id);
   if (loaded.error) return loaded;
   const { group } = loaded;
+  const refused = inviteRefusal();
+  if (refused) return refused;
 
   const wanted = [...new Set(userIds.map((userId) => userId.toLowerCase()))];
   const possible = await canBeMembers(wanted);
@@ -515,7 +521,8 @@ async function seedFrom(userId, { group: groupId, copyFrom } = {}) {
  * Count one more tasting started from the group today, and read who is in it, in
  * one write that also asks whether the member still is (config/tastings
  * groupSendsPerDay). For services/tastingOps.createTasting, once nothing else
- * can refuse the tasting.
+ * can refuse the tasting. Nobody is invited by it while only the super admin has
+ * tastings.
  * → { members: the ids of the others who have joined, giveBack } | { error }
  */
 async function reserveSend(userId, groupId, now = new Date()) {
@@ -531,7 +538,7 @@ async function reserveSend(userId, groupId, now = new Date()) {
   const group = await oneMore() || await firstToday() || await oneMore();
   if (!group) return await TastingGroup.exists(theirs) ? REFUSE.groupSends() : REFUSE.groupNotFound();
   return {
-    members: group.members.filter((row) => row.state === 'joined' && !sameId(row.user, userId)).map((row) => String(row.user)),
+    members: inviteRefusal() ? [] : group.members.filter((row) => row.state === 'joined' && !sameId(row.user, userId)).map((row) => String(row.user)),
     giveBack: () => TastingGroup.updateOne({ _id: groupId, 'sends.day': day, 'sends.count': { $gt: 0 } }, { $inc: { 'sends.count': -1 } }),
   };
 }

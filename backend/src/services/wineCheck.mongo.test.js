@@ -173,6 +173,32 @@ describeWithMongo('the wine check (real MongoDB)', () => {
   const LES_CRAIS = ['DOMAINE EXEMPLE', 'LES CRAIS', 'FIXIN', '2015', 'Mis en bouteille au domaine'];
   const CRAIS_CHENES = ['DOMAINE EXEMPLE', 'LES CRAIS DE CHENE ZWYXIG', '2015'];
 
+  test("while add-ons are the super admin's alone an add-on is told nothing of a cellar somebody shares with them, neither in the counts nor in the fit; an assistant is", async () => {
+    const featureFlags = require('../config/featureFlags');
+    const CARL = oid(); // owns no cellar, and may edit Anna's
+    await db().collection('cellars').updateOne({ _id: HERS }, { $push: { members: { user: CARL, role: 'editor' } } });
+    const asked = { wineDefinition: String(wines.crais._id) };
+    const told = async (apiToken) => {
+      const { req, ...who } = caller(CARL);
+      const { data: { owned, rated, fit } } = await checkWine({ ...who, req: { ...req, apiToken: { ...req.apiToken, ...apiToken } } }, asked);
+      return { bottles: owned.bottles, ratings: rated.vintages.length, fit };
+    };
+    const byAddOn = { addOn: { clientId: 'addon_deja_bu', name: 'Déjà Bu' } };
+    const NOTHING = { bottles: 0, ratings: 0, fit: { percentile: null, missing: 'too_few_wines' } };
+    try {
+      featureFlags.set({ addOns: { state: 'superadmin' } });
+      const shared = await told({});
+      expect([shared.bottles > 0, shared.ratings > 0, shared.fit]).toEqual([true, true, RANK]);
+      expect(await told(byAddOn)).toEqual(NOTHING);
+      expect(await told({})).toEqual(shared);
+      featureFlags.set({ addOns: { state: 'beta' } });
+      expect(await told(byAddOn)).toEqual(shared);
+    } finally {
+      featureFlags.set({});
+      await db().collection('cellars').updateOne({ _id: HERS }, { $pull: { members: { user: CARL } } });
+    }
+  });
+
   test('a wine by its id: what it is, where to see it, and every vintage on its own line', async () => {
     const { ok, data } = await check({ wineDefinition: String(wines.crais._id) });
     expect(ok).toBe(true);

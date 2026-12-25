@@ -75,6 +75,12 @@ jest.mock('../services/shutdown', () => ({ createShutdown: jest.fn(() => () => {
 jest.mock('../services/imageVintageBackfill', () => ({
   backfillImageVintages: jest.fn(async () => { mockOrder.push('migration'); return 0; }),
 }));
+jest.mock('../services/builtInAddOn', () => ({
+  ensureBuiltInAddOn: jest.fn(async () => {
+    mockOrder.push('builtInAddOn');
+    if (mockLoadFailures.builtInAddOn) throw mockLoadFailures.builtInAddOn;
+  }),
+}));
 jest.mock('../services/ownerInquiryEmail', () => ({ storeOptedOutOwnerQuestions: jest.fn(async () => 0) }));
 jest.mock('../services/ownerInquiryOps', () => ({ extendAnswerWindows: jest.fn(async () => 0) }));
 jest.mock('../services/drinkWindowNotifier', () => ({ storeDrinkWindowDefaultsOff: jest.fn(async () => 0) }));
@@ -87,7 +93,7 @@ const CONFIG_NAMES = ['rateLimits', 'aiConfig', 'announcement', 'featureFlags'];
 let warn;
 beforeEach(() => {
   mockOrder.length = 0;
-  for (const name of CONFIG_NAMES) delete mockLoadFailures[name];
+  for (const name of Object.keys(mockLoadFailures)) delete mockLoadFailures[name];
   process.env.JWT_SECRET = 'boot-order-test-secret-0123456789abcdef';
   process.env.MEILI_MASTER_KEY = 'boot-order-test-meili-key';
   process.env.MAILGUN_API_KEY = 'key';
@@ -130,6 +136,19 @@ describe('server.js start-up', () => {
       expect(at(`${name}.loaded`)).toBeGreaterThan(at(`${name}.load`));
       expect(at(`${name}.loaded`)).toBeLessThan(firstUser);
     }
+  });
+
+  test('the built-in add-on is written before the server listens, and one that cannot be written does not stop the start', async () => {
+    await boot();
+    expect(mockOrder.indexOf('builtInAddOn')).toBeGreaterThan(mockOrder.indexOf('db.connected'));
+    expect(mockOrder.indexOf('builtInAddOn')).toBeLessThan(mockOrder.indexOf('listen'));
+
+    mockOrder.length = 0;
+    mockLoadFailures.builtInAddOn = new Error('write failed');
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    await boot();
+    expect(mockOrder).toContain('listen');
+    expect(error).toHaveBeenCalledWith('[boot] The built-in add-on could not be written (will retry next boot):', 'write failed');
   });
 
   test('a config that cannot be read keeps its defaults and the server still starts', async () => {

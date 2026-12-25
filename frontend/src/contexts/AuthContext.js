@@ -693,13 +693,14 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  // Only GET /api/auth/me stamps isSuperAdmin (it checks the request's address
-  // as well as the email); the other endpoints that echo the user don't. Keep
-  // the stamp when one of those replaces the user, or the SuperAdmin link and
-  // page would vanish after every preference save until the next reload.
+  // Only a sign-in and GET /api/auth/me stamp the user with isSuperAdmin (they
+  // check the request's address as well as the email) and with the features only
+  // the super admin has; the other endpoints that echo the user don't. Keep both
+  // when one of those replaces the user, or the SuperAdmin link and those screens
+  // would vanish after every preference save until the next reload.
   const replaceUser = (next) => setUser((prev) => (
     prev?.isSuperAdmin !== undefined && next?.isSuperAdmin === undefined
-      ? { ...next, isSuperAdmin: prev.isSuperAdmin }
+      ? { ...next, isSuperAdmin: prev.isSuperAdmin, ...(prev.superAdminFeatures && { superAdminFeatures: prev.superAdminFeatures }) }
       : next
   ));
 

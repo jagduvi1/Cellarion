@@ -26,7 +26,7 @@
  *                  and an add-on gets none of them.
  *
  * The cellars behind bottles_add and wine_match are those the member owns or may
- * edit (utils/cellarAccess editableCellars), never one they may only view. The
+ * edit (utils/cellarAccess addOnCellars), never one they may only view. The
  * wishlist is only the member's own.
  *
  * Rules for all of them, and for any right added here:
@@ -64,7 +64,7 @@ const REGISTRABLE_SCOPES = Object.freeze(['wishlist_add', 'bottles_add', 'wine_m
 // how much one of them can do in a day.
 const ADDON_LIMITS = Object.freeze({
   // Members of an add-on that Cellarion has not checked. Nothing marks one as
-  // checked, so this holds for every add-on.
+  // checked, so this holds for every add-on but our own (config/builtInAddOn).
   membersUnchecked: 25,
   // A member counts among them for this many days after a key of theirs was
   // last issued or refreshed, also when the connection has ended.

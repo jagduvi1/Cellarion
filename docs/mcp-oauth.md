@@ -44,6 +44,22 @@ knows its members by (`GET /api/add-ons/me`) and, for one that runs on a server,
 the hash of its secret. It has no `expiresAt`, so it is never reaped as unused,
 and no reference to the member who built it.
 
+**The add-on every server has.** Our own app for a phone, *Déjà Bu*, is not
+registered by anybody: `config/builtInAddOn.js` holds what it says about itself,
+and `services/builtInAddOn.js` writes its client row at every start, with the same
+id on every server (`addon_deja_bu`) and no secret. It has no `AddOn` row and so no
+owner: it is in nobody's list, and no member can change or remove it or register
+another add-on under its name. A member connects and removes it like any other,
+and the same switch closes it. Its return address is `…/connected` on
+cellarion.app and `…/connected/own` on every other server (`FRONTEND_URL` decides):
+the comment on `returnAddress` says why no server may accept both.
+
+No other add-on can give the app's own host as its website, its privacy policy or a
+return address, and an AI client that calls itself Déjà Bu is shown without a name.
+An add-on somebody had registered as Déjà Bu before keeps what it has. The app's id
+is public and it has no secret, so any program can ask in its name: the approve page
+says to allow it only after pressing Connect in the app.
+
 The calls each right opens are its rules in `middleware/apiTokenAuth.js`. Beside
 those a key can only end itself (`DELETE /api/tokens/self`). On a route that
 another right would open, it is told which one: `403 addon_right_missing`.
@@ -73,11 +89,34 @@ in this paragraph applies to an AI connection.
 - `/api/add-ons` answers `404`, except `/api/add-ons/connected`: a member can
   always see what they connected, and remove it. `/api/wines/check` answers `404`
   too;
-- `/authorize`, `/approve` and `/token` answer an add-on as they answer an add-on
-  they do not know;
+- `/authorize` sends the browser of anybody who asks for an add-on, known or not,
+  on to `/add-ons/connect` with the request as it came. The page asks its reader to
+  sign in, asks the server, and says that the link leads to no add-on;
+- `/approve` and `/token` answer an add-on as they answer an add-on they do not
+  know;
 - an add-on's key counts as one without rights, so it can only end itself;
 - `/revoke` works as always;
 - the API document and the guide on `/developers` do not mention add-ons.
+
+In the state *Only me* (`superadmin`) all of this stays true for everybody but
+the account with the address `SUPER_ADMIN_EMAIL`, so our own app can be tried on a
+live server. No answer to a member or a stranger says that it is so: every one is
+that of the state off, headers included. For that one account the pages, the
+approval and its own keys work, from any address: `SUPER_ADMIN_IPS` guards the
+SuperAdmin panel only, and the phone an add-on runs on has another one. That is why
+`/authorize`, which knows nobody, does not judge the request in either state. The
+API document and `/developers` are the same for every reader, so they do not
+mention add-ons to that account either (`services/featureAccess.js`).
+
+- Déjà Bu is the only add-on that works then. One that a member registered while
+  add-ons were open stays closed for that account too, or its builder would be
+  handed a key of it.
+- It reaches the cellars that account owns, and none that is shared with it: what
+  an add-on adds stands in the owner's log and data export.
+- Another account with the admin role is told by the records an administrator can
+  always read: the audit log has the change of the flag and what the super admin
+  does with the feature, and the MCP usage page lists the tools of one that has
+  any. They are kept whole on purpose.
 
 AI connections, personal tokens and device tokens are the same in every state of
 the flag.
@@ -91,7 +130,8 @@ when the key is used, because the address follows `FRONTEND_URL`.
 parameters the AI page gets, except `client_name`: the page asks the server who
 is asking (`GET /api/add-ons/consent`), so an address somebody else wrote cannot
 put a name on it. It shows what the builder says about the add-on, that Cellarion
-has not checked it, and a tick box for each right. `/approve` takes the ticked
+has not checked it (or, for our own app, that it is ours), and a tick box for each
+right. `/approve` takes the ticked
 rights and the `version` of what the page showed. If the add-on was edited
 meanwhile it answers `409 addon_changed`, and the page shows the add-on again.
 Cancel works whatever else is refused, as long as the add-on and its return
@@ -101,7 +141,7 @@ account on the way, and has to confirm their email address first, does not come
 back to the request: they press Connect in the add-on again.
 
 **The error page.** When the client id is an add-on's (`addon_…`) and `/authorize`
-does not know it, or its return address is not one of the registered ones, the
+does not know it while add-ons are open to members, or its return address is not one of the registered ones, the
 browser goes to `/add-ons/connect?error=invalid_client` or `?error=redirect_uri`:
 Cellarion's own page, never the address in the request. So does a request that
 would make the address of the page longer than 2500 characters
@@ -112,7 +152,7 @@ the add-on as a standard OAuth error. An unknown AI client gets the JSON answer.
 
 | Limit | Number | At the limit |
 |---|---|---|
-| Members of an add-on that Cellarion has not checked | 25 | `/approve` answers `409 addon_full`, `/token` `invalid_grant` |
+| Members of an add-on that Cellarion has not checked: every one but our own | 25 | `/approve` answers `409 addon_full`, `/token` `invalid_grant` |
 | Add-ons one member can have connected | 20 | `/approve` answers `409 addon_connections_full`, `/token` `invalid_grant` |
 | Keys one member can hold for one add-on (phone, tablet, reinstall) | 5 | the oldest ends |
 | Wine checks of one add-on for one member in a day (UTC) | 200 | `429 addon_daily_limit` |

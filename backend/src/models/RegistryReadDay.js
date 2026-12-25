@@ -9,7 +9,7 @@ const mongoose = require('mongoose');
  * reads thousands. Rate limiters count requests in a 15-minute window and
  * cannot tell the two apart; this can. A reader is an anonymous address
  * (`ip:` + the /64-masked rateLimitKey), a signed-in user (`user:` + id), a
- * bridge key (`key:` + id) or an add-on (`addon:` + its client id); the last two
+ * bridge key (`key:` + id) or a member's add-on (`addon:` + its client id); the last two
  * beside the row of the member they read for. Anonymous readers over the daily distinct cap are
  * refused for the rest of the day (services/registryReadTracker.js); members
  * are never refused, only reported (services/registryReadReportJob.js) —

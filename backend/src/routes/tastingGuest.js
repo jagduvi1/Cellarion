@@ -1,5 +1,5 @@
 const express = require('express');
-const { requireFeatureOpen } = require('../middleware/featureOpen');
+const { requireFeatureOpen, toNobody } = require('../middleware/featureOpen');
 const { addressLimiter, joinLimiter, personLimiters } = require('../middleware/tastingLimits');
 const asyncHandler = require('../utils/asyncHandler');
 const { asGuest, isGuestOf, REFUSE } = require('../services/tastingShared');
@@ -22,11 +22,12 @@ const { vocabulary, flavourWords } = require('../services/tastingVocabulary');
 // joined, sent as `Authorization: Bearer ctg_…`. No route here takes a
 // member's session.
 //
-// Closed while the `tastings` flag is off. Mounted ahead of the app's
-// per-address limiters, with its own (middleware/tastingLimits).
+// Closed while the `tastings` flag is off, and to everybody while only the super
+// admin has tastings: a guest has no account to tell them by. Mounted ahead of
+// the app's per-address limiters, with its own (middleware/tastingLimits).
 
 const router = express.Router();
-router.use(requireFeatureOpen('tastings'));
+router.use(requireFeatureOpen('tastings', toNobody));
 router.use(addressLimiter);
 
 const sendError = (res, error) => res.status(error.status).json(error.body || { error: error.message });

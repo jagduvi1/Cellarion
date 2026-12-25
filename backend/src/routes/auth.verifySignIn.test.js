@@ -61,6 +61,7 @@ const cookieParser = require('cookie-parser');
 const User = require('../models/User');
 const { issueTokens } = require('../services/authTokens');
 const { logAudit } = require('../services/audit');
+const featureFlags = require('../config/featureFlags');
 const { setSignupBinding, hasSignupBinding } = require('../services/signupBinding');
 const authRouter = require('./auth');
 
@@ -129,6 +130,23 @@ test('the registering browser is signed in when it opens its own verification li
   expect(issueTokens).toHaveBeenCalledTimes(1);
   expect(logAudit).toHaveBeenCalledWith(expect.anything(), 'auth.login.success', { type: 'user', id: 'u1' }, { username: 'u1', via: 'email_verification' });
   expect(res.headers.get('set-cookie') || '').toMatch(/signupBinding=;/);
+});
+
+test('the super admin learns from this sign-in too which features only their account has, and nobody else is told', async () => {
+  const saved = process.env.SUPER_ADMIN_EMAIL;
+  process.env.SUPER_ADMIN_EMAIL = 'root@example.com';
+  featureFlags.set({ addOns: { state: 'superadmin' } });
+  try {
+    for (const [id, expected] of [['root', ['addOns']], ['u9', undefined]]) {
+      unverifiedAccount(id, `tok-${id}`);
+      const { user } = await (await verify(`tok-${id}`, `signupBinding=${bindingFor(id)}`)).json();
+      expect([id, user.superAdminFeatures]).toEqual([id, expected]);
+    }
+  } finally {
+    featureFlags.set({});
+    if (saved === undefined) delete process.env.SUPER_ADMIN_EMAIL;
+    else process.env.SUPER_ADMIN_EMAIL = saved;
+  }
 });
 
 test('any other browser only verifies (no session)', async () => {

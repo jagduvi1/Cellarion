@@ -1,6 +1,6 @@
 /**
  * Feature flags (config/featureFlags) — the states a super admin moves a
- * flagged feature through (off / beta / everyone), what a user sees for each
+ * flagged feature through (off / superadmin / beta / everyone), what a user sees for each
  * (one "Try new features early" switch for all of them), and the forum link
  * a beta feature can carry.
  *
@@ -51,15 +51,26 @@ describe('who sees what', () => {
     featureFlags.set({ tableEdit: { state: 'everyone' } });
     expect(featureFlags.enabledKeys(false)).toContain('tableEdit');
 
-    featureFlags.set({ tableEdit: { state: 'off' } });
-    expect(featureFlags.enabledKeys(true)).not.toContain('tableEdit');
+    for (const state of ['off', 'superadmin']) {
+      featureFlags.set({ tableEdit: { state } });
+      expect(featureFlags.enabledKeys(true)).not.toContain('tableEdit');
+    }
   });
 
-  test('isOpen: from beta on the server answers, off and an unknown key it does not', () => {
+  test('isOpen: from beta on the server answers anybody, before that and for an unknown key nobody', () => {
     const openIn = (state) => { featureFlags.set({ addOns: { state } }); return featureFlags.isOpen('addOns'); };
-    expect({ off: openIn('off'), beta: openIn('beta'), everyone: openIn('everyone') })
-      .toEqual({ off: false, beta: true, everyone: true });
+    expect(featureFlags.STATES.map((state) => [state, openIn(state)]))
+      .toEqual([['off', false], ['superadmin', false], ['beta', true], ['everyone', true]]);
     expect(featureFlags.isOpen('noSuchFeature')).toBe(false);
+  });
+
+  test('what anybody may know of a feature that only the super admin has: that it is off', () => {
+    featureFlags.set({ addOns: { state: 'superadmin' }, tableEdit: { state: 'everyone' } });
+    expect(['addOns', 'tableEdit', 'bottlesFirst', 'noSuchFeature'].map(featureFlags.publicState)).toEqual(['off', 'everyone', 'beta', 'off']);
+    expect(featureFlags.superAdminKeys()).toEqual(['addOns']);
+    expect(['addOns', 'tableEdit', 'noSuchFeature'].map(featureFlags.isOnlyForSuperAdmin)).toEqual([true, false, false]);
+    // The panel is told the truth.
+    expect(featureFlags.get('addOns').state).toBe('superadmin');
   });
 
   // Nothing about it is ready to be used: only a super admin may open it.

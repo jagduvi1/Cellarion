@@ -35,6 +35,7 @@ const Bottle = require('../models/Bottle');
 const Cellar = require('../models/Cellar');
 const WineDefinition = require('../models/WineDefinition');
 const WineEmbedding = require('../models/WineEmbedding');
+const { editableCellars } = require('../utils/cellarAccess');
 const { embedSingle } = require('./embedding');
 const embeddingJob = require('./embeddingJob');
 const vectorStore = require('./vectorStore');
@@ -110,7 +111,7 @@ describeWithMongo('the wine fit (real MongoDB)', () => {
         return list.map((bottle) => ({ user: ANNA, cellar: HERS, wineDefinition: wine, status: 'active', ...bottle }));
       });
       await Bottle.collection.insertMany(bottles);
-      return (await _internal.chosenWines(String(ANNA))).map((id) => nameOf.get(id)).sort();
+      return (await _internal.chosenWines(editableCellars(ANNA))).map((id) => nameOf.get(id)).sort();
     };
 
     test('wines in the cellar, on order or drunk, in cellars she owns or may edit; never given away, sold, lost or in a cellar she only views', async () => {
@@ -137,7 +138,7 @@ describeWithMongo('the wine fit (real MongoDB)', () => {
     test('of more than 400 wines the same 400 every time, picked by the hash of their id', async () => {
       const ids = Array.from({ length: 450 }, oid);
       await Bottle.collection.insertMany(ids.map((wineDefinition) => ({ user: ANNA, cellar: HERS, wineDefinition, status: 'active' })));
-      expect(await _internal.chosenWines(String(ANNA))).toEqual(inHashOrder(ids).slice(0, 400));
+      expect(await _internal.chosenWines(editableCellars(ANNA))).toEqual(inHashOrder(ids).slice(0, 400));
     });
   });
 

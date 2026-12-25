@@ -38,6 +38,7 @@ jest.mock('../models/OAuthClient', () => ({
 jest.mock('../models/OAuthAuthCode', () => {
   const M = {
     create: jest.fn(),
+    findOne: jest.fn(),
     findOneAndUpdate: jest.fn(),
     exists: jest.fn(),
     generateCode: () => require('crypto').randomBytes(32).toString('hex'),
@@ -1038,7 +1039,7 @@ describe('a client whose row has no audience gets keys for the MCP endpoint only
 // Exactly what an assistant is answered, and what is stored for it. Its code
 // here names scopes out of order and an address the client does not list, so
 // that a rule meant for add-ons would show.
-describe.each(['off', 'beta', 'everyone'])('an AI connection is answered the same with add-ons %s', (state) => {
+describe.each(featureFlags.STATES)('an AI connection is answered the same with add-ons %s', (state) => {
   beforeAll(() => featureFlags.set({ addOns: { state } }));
   afterAll(() => featureFlags.set({}));
 
@@ -1461,11 +1462,13 @@ describe('add-ons switched off', () => {
     expect(unknown.status).toBe(status);
 
     OAuthClient.findOne.mockResolvedValue(client);
+    // Whose the code or the key is, is looked up all the same (services/mcpOAuth isAddOnClosedTo).
+    for (const Model of [OAuthAuthCode, ApiToken]) Model.findOne.mockReturnValue({ select: () => ({ lean: async () => ({ user: USER }) }) });
     expect(await answerOf(await send())).toEqual(unknown);
-    // Nothing is spent either: the code and the key still work once it is on again.
+    // Nothing is spent: the code and the key still work once it is on again.
     expect(OAuthAuthCode.create).not.toHaveBeenCalled();
     expect(OAuthAuthCode.findOneAndUpdate).not.toHaveBeenCalled();
-    expect(ApiToken.findOne).not.toHaveBeenCalled();
+    expect(ApiToken.findOneAndUpdate).not.toHaveBeenCalled();
   });
 
   test('/revoke still ends an add-on\'s key', async () => {

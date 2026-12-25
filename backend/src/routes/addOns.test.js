@@ -155,7 +155,7 @@ test('the approve screen asks with text or with nothing', async () => {
 describe('what a member connected', () => {
   const LIST = { connected: [{ clientId: 'addon_1', name: 'Cellar Planner', gone: false }] };
 
-  test.each(['off', 'beta', 'everyone'])('can be seen and removed while the feature is %s', async (state) => {
+  test.each(featureFlags.STATES)('can be seen and removed while the feature is %s', async (state) => {
     featureFlags.set({ addOns: { state } });
     ops.listConnected.mockResolvedValue(LIST);
     ops.disconnect.mockResolvedValue({ message: 'Removed' });
