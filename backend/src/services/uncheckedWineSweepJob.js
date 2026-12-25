@@ -77,7 +77,9 @@ async function runUncheckedWineSweep({ now = new Date() } = {}) {
         const gc = await gcOrphanMintedWine(id, null, {
           action: 'wine.unchecked_orphan_delete', via: 'sweep',
           // Still waiting when it is deleted: a wine a curator published a
-          // moment ago is registry content, bottles or not.
+          // moment ago is registry content, bottles or not. Never a private
+          // draft, which waits too: the read above leaves them out, and no
+          // wine becomes one later.
           onlyIf: { pendingIdentity: true },
         });
         if (gc.removed) result.removed += 1;
