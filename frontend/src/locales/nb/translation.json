@@ -6119,7 +6119,12 @@
       "addLogo": "Legg til logo",
       "changeLogo": "Bytt logo",
       "see": "Se siden din",
-      "title": "Siden din på Cellarion"
+      "title": "Siden din på Cellarion",
+      "membersLabel": "Medlemmer"
+    },
+    "tabs": {
+      "browse": "Se deg om",
+      "build": "Lag ditt eget"
     }
   },
   "grapeColor": {

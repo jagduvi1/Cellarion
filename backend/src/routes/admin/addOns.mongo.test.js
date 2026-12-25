@@ -192,7 +192,7 @@ describeWithMongo('stopping an add-on (real MongoDB)', () => {
     await stop(addOn);
     const stopped = await news('addon_stopped', 2);
     expect(stopped).toHaveLength(2);
-    expect(toldTo(stopped, builder)).toEqual([['Cellarion has stopped an add-on', `Your add-on "Cork Counter" does not work now. The reason: ${REASON}`, '/settings#add-ons']]);
+    expect(toldTo(stopped, builder)).toEqual([['Cellarion has stopped an add-on', `Your add-on "Cork Counter" does not work now. The reason: ${REASON}`, '/add-ons/build']]);
     expect(toldTo(stopped, member)).toEqual([['Cellarion has stopped an add-on', `"Cork Counter" cannot reach your account now. The reason: ${REASON}`, '/settings#add-ons']]);
     await start(addOn);
     expect((await news('addon_started', 2)).map((row) => row.title)).toEqual(['An add-on works again', 'An add-on works again']);

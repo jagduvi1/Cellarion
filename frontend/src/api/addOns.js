@@ -1,7 +1,7 @@
 import { JSON_HEADERS } from './apiConstants';
 
 // Add-ons (backend routes/addOns.js): first the ones a member has registered
-// (Settings → Build an add-on), then the ones a member connects, and last the list
+// (Add-ons → Build your own), then the ones a member connects, and last the list
 // everybody can look through.
 //
 // The four calls that change a registered one take the account password. Their

@@ -80,10 +80,11 @@ test('the table of rights names the calls each right opens, and every call', () 
 /** One section of the chapter, by its heading. */
 const section = (heading, state = 'beta') => chapterOf(state).split('\n### ').find((part) => part.startsWith(`${heading}\n`));
 
-test('the places in Settings are named as the app names them', () => {
+test('the places in the app are named as the app names them', () => {
   const en = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../frontend/src/locales/en/translation.json'), 'utf8'));
   const inConnections = (title) => `*Settings → ${en.settings.groups.connections.title} → ${title}*`;
-  expect(section('Register it')).toContain(inConnections(en.settings.addOns.title));
+  const own = `*${en.addOns.list.title} → ${en.addOns.tabs.build}*`;
+  for (const heading of ['Register it', 'Keep the connection', 'Limits and money', 'Be seen by everybody']) expect(section(heading)).toContain(own);
   expect(section('Keep the connection')).toContain(inConnections(en.addOns.connected.title));
 });
 
@@ -103,7 +104,7 @@ test('signing in is described for both open states, with the addresses a sign-in
 });
 
 test.each([
-  ['a right that is not on the add-on is left out without an error', 'Connect a member', /only the rights you have ticked in \*Settings\*/],
+  ['a right that is not on the add-on is left out without an error', 'Connect a member', /only the rights you have ticked in \*Add-ons → Build your own\*/],
   ['what to do when two refreshes meet', 'Keep the connection', /`invalid_grant` although the connection lives on: use the keys the other one got/],
   ['there is no bulk add, and a rack comes after', 'Check a wine and add it', /no bulk add[^]+To put it in a rack, move it there afterwards \(`bottles_change`\)/],
   ['nothing is ever deleted', 'Change and move bottles', /There is no call that removes a bottle, a rack or a cellar/],

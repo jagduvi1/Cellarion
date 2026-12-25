@@ -912,7 +912,8 @@
       "newSecretBtn": "Neues Secret",
       "secretConfirm": "Ein neues Secret für „{{name}}“ erstellen? Das alte funktioniert dann sofort nicht mehr, hinterlege das neue also gleich auf deinem Server. Mitglieder bleiben verbunden.",
       "removeTitle": "Add-on entfernen",
-      "removeConfirm": "„{{name}}“ entfernen? Alle, die es verbunden haben, verlieren sofort die Verbindung. Das kann nicht rückgängig gemacht werden."
+      "removeConfirm": "„{{name}}“ entfernen? Alle, die es verbunden haben, verlieren sofort die Verbindung. Das kann nicht rückgängig gemacht werden.",
+      "moved": "Deine eigenen Add-ons, mit ihren Schlüsseln und ihrer Seite, entwickelst du dort, wo alle Add-ons sind."
     },
     "lightControllers": {
       "title": "Lichtsteuerungen",
@@ -6359,7 +6360,7 @@
       "addOns": {
         "name": "Add-ons",
         "description": "Entwickelst du eine App oder einen Dienst für Weinfreunde? Registriere dein Projekt als Add-on, damit Mitglieder es mit ihrem Konto verbinden können. Es kann Cellarion um etwas ergänzen, aber nie löschen, was ein Mitglied hat.",
-        "where": "In den Einstellungen unter „KI & Verbindungen“: „Add-on entwickeln“."
+        "where": "Im Menü unter „Add-ons“: „Selbst entwickeln“."
       }
     }
   },
@@ -6940,6 +6941,10 @@
         "label": "Flaschen in deinem Keller ändern: sie umlagern und ändern, was bei ihnen steht, etwa Preis, Bewertung und Notizen",
         "hint": "Jede Änderung steht im Aktivitätsprotokoll des Kellers. Es kann keine Flasche löschen, deine Regale nicht ändern und keine Flasche jemand anderem geben."
       }
+    },
+    "tabs": {
+      "browse": "Stöbern",
+      "build": "Selbst entwickeln"
     }
   },
   "volumeUnits": {

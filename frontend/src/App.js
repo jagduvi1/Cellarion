@@ -23,6 +23,7 @@ const ConnectAiAuthorize = lazy(() => import('./pages/ConnectAiAuthorize'));
 const ConnectAddOn    = lazy(() => import('./pages/ConnectAddOn'));
 const AddOns          = lazy(() => import('./pages/AddOns'));
 const AddOnPage       = lazy(() => import('./pages/AddOnPage'));
+const AddOnsBuild     = lazy(() => import('./pages/AddOnsBuild'));
 const AddOnBuilder    = lazy(() => import('./pages/AddOnBuilder'));
 const VerifyEmail     = lazy(() => import('./pages/VerifyEmail'));
 const ResetPassword   = lazy(() => import('./pages/ResetPassword'));
@@ -155,10 +156,11 @@ function AppRoutes() {
             here for one). Protected: signing in brings the member back with the
             whole address. Without the menu: there is one question to answer. */}
         <Route path="/add-ons/connect" element={<ProtectedRoute><ConnectAddOn /></ProtectedRoute>} />
-        {/* The list everybody can look through, one add-on in it, and the page a
-            builder makes for their own. The addresses `connect` and `build` are no
+        {/* The list everybody can look through, one add-on in it, the ones a member
+            builds, and the page of one of those. The addresses `connect` and `build` are no
             add-on's (backend config/builtInAddOn RESERVED_SLUGS). */}
         <Route path="/add-ons" element={<Layout><AddOns /></Layout>} />
+        <Route path="/add-ons/build" element={<ProtectedRoute><Layout><AddOnsBuild /></Layout></ProtectedRoute>} />
         <Route path="/add-ons/build/:id" element={<ProtectedRoute><Layout><AddOnBuilder /></Layout></ProtectedRoute>} />
         <Route path="/add-ons/:slug" element={<Layout><AddOnPage /></Layout>} />
         <Route path="/verify-email" element={<VerifyEmail />} />

@@ -4,6 +4,7 @@ import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { getAddOnDirectory, listConnectedAddOns } from '../api/addOns';
 import { AddOnLogo, CheckedMark } from '../components/AddOnPageView';
+import AddOnTabs from '../components/AddOnTabs';
 import LoadError from '../components/LoadError';
 import SEOHead from '../components/SEOHead';
 import { ADD_ON_PLATFORMS, platformLabel } from '../config/addOnPlatforms';
@@ -44,6 +45,7 @@ export default function AddOns() {
   const [isClosed, setIsClosed] = useState(false);
   const [platform, setPlatform] = useState(null);
   const [onlyFree, setOnlyFree] = useState(false);
+  const [onlyMine, setOnlyMine] = useState(false);
 
   const seq = useRef(0);
   const load = useCallback(async () => {
@@ -85,7 +87,8 @@ export default function AddOns() {
   // Only what somebody could find something with.
   const platforms = ADD_ON_PLATFORMS.filter((name) => addOns?.some((addOn) => addOn.platforms.includes(name)));
   const hasFree = addOns?.some((addOn) => addOn.isFree) && addOns.some((addOn) => !addOn.isFree);
-  const found = (addOns || []).filter((addOn) => (!platform || addOn.platforms.includes(platform)) && (!onlyFree || addOn.isFree));
+  const hasMine = addOns?.some((addOn) => connected.includes(addOn.clientId));
+  const found = (addOns || []).filter((addOn) => (!platform || addOn.platforms.includes(platform)) && (!onlyFree || addOn.isFree) && (!onlyMine || connected.includes(addOn.clientId)));
   const chip = (label, isOn, onPress) => (
     <button key={label} type="button" className={`add-ons-chip${isOn ? ' active' : ''}`} aria-pressed={isOn} onClick={onPress}>{label}</button>
   );
@@ -97,7 +100,7 @@ export default function AddOns() {
         description={t('addOns.list.intro', 'Apps and services that do something extra with your cellar. Most of them are made by other people. You choose what each one may do, and you can remove it at any time.')}
         path="/add-ons"
       />
-      <h1>{t('addOns.list.title', 'Add-ons')}</h1>
+      <AddOnTabs />
       <p className="add-ons-intro">
         {t('addOns.list.intro', 'Apps and services that do something extra with your cellar. Most of them are made by other people. You choose what each one may do, and you can remove it at any time.')}
       </p>
@@ -105,7 +108,7 @@ export default function AddOns() {
       {error && <LoadError message={error} onRetry={load} />}
       {!addOns && !error && <p>{t('common.loading', 'Loading...')}</p>}
 
-      {addOns && (platforms.length > 1 || hasFree) && (
+      {addOns && (platforms.length > 1 || hasFree || hasMine) && (
         <div className="add-ons-chips" role="group" aria-label={t('addOns.list.filter', 'Show only')}>
           {platforms.length > 1 && (
             <>
@@ -113,6 +116,7 @@ export default function AddOns() {
               {platforms.map((name) => chip(platformLabel(t, name), platform === name, () => setPlatform(platform === name ? null : name)))}
             </>
           )}
+          {hasMine && chip(t('addOns.list.connected', 'Connected'), onlyMine, () => setOnlyMine(!onlyMine))}
           {hasFree && chip(t('addOns.list.free', 'Free'), onlyFree, () => setOnlyFree(!onlyFree))}
         </div>
       )}
@@ -132,7 +136,7 @@ export default function AddOns() {
             <p>{t('addOns.list.buildText', 'Register your add-on, try it with up to 25 members, and ask us to check it. Then it is shown here.')}</p>
           </div>
           {isSignedIn
-            ? <Link className="btn btn-secondary" to="/settings#add-ons">{t('settings.addOns.title', 'Build an add-on')}</Link>
+            ? <Link className="btn btn-secondary" to="/add-ons/build">{t('settings.addOns.title', 'Build an add-on')}</Link>
             : <a className="btn btn-secondary" href="/developers#section/Build-an-add-on">{t('settings.addOns.title', 'Build an add-on')}</a>}
         </aside>
       )}

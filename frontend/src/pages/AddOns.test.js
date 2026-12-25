@@ -97,8 +97,18 @@ test('a member sees which of them they have', async () => {
   show('/add-ons', { ...all(DEJA_BU, card()), [CONNECTED]: answer(200, { connected: [{ clientId: 'addon_1' }] }) }, { id: 'u1' });
   const menu = (await screen.findByText('Menu Match')).closest('li');
   expect(await within(menu).findByText('Connected')).toBeInTheDocument();
-  expect(screen.getAllByText('Connected')).toHaveLength(1);
-  expect(screen.getByRole('link', { name: 'Build an add-on' })).toHaveAttribute('href', '/settings#add-ons');
+  expect(screen.getByRole('link', { name: 'Build an add-on' })).toHaveAttribute('href', '/add-ons/build');
+  expect(shown()).toEqual(['Déjà Bu', 'Menu Match']);
+  press('Connected');
+  expect(shown()).toEqual(['Menu Match']);
+});
+
+test('both add-on pages have the way to the other, and a visitor who has none is offered no filter for it', async () => {
+  show('/add-ons', all(DEJA_BU, card()));
+  await screen.findByText('Menu Match');
+  expect(screen.getByRole('link', { name: 'Browse' })).toHaveAttribute('aria-current', 'page');
+  expect(screen.getByRole('link', { name: 'Build your own' })).toHaveAttribute('href', '/add-ons/build');
+  expect(screen.queryByRole('button', { name: 'Connected' })).toBeNull();
 });
 
 test('while add-ons are closed there is no such page, and a fault can be tried again', async () => {

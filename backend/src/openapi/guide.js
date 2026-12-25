@@ -36,7 +36,7 @@ An add-on is an app or a service of your own that other members connect to their
 
 ### Register it
 
-${early ? 'Add-ons are in early access: to register one, turn on *Settings → Early access* first. The members who connect it do not need to.\n\n' : ''}In the app, open *Settings → AI & connections → Build an add-on*. Three answers in the form decide what you write:
+${early ? 'Add-ons are in early access: to register one, turn on *Settings → Early access* first. The members who connect it do not need to.\n\n' : ''}In the app, open *Add-ons → Build your own*. Three answers in the form decide what you write:
 
 - **Where it runs.** An add-on on a server gets a client id and a secret. A phone or desktop app gets only a client id. You cannot change this later. A web page without a server cannot connect: the browser stops its calls to Cellarion.
 - **Return addresses:** where a member comes back after connecting. The address in your request must be the same as a registered one, character by character. Use \`https://\`, or \`http://localhost:8080/callback\` on your own computer. A phone app uses an \`https://\` address that it has claimed (an Android App Link, an iOS Universal Link), because \`myapp://\` is refused.
@@ -88,7 +88,7 @@ These steps are OAuth 2 with an authorization code and PKCE, so an OAuth library
 
 The answer has \`access_token\`, \`refresh_token\`, \`expires_in\` (3600 seconds) and \`scope\`. Send the access token with every call: \`Authorization: Bearer cel_…\`.
 
-**A member can allow less than you asked for:** \`scope\` says what you got. A call without its right answers \`403\` with \`code: addon_right_missing\`. To ask again, send the member to the same page with **all** the rights you need, because the new keys get only what that request names and the member ticks. The page offers only the rights you have ticked in *Settings*, and leaves any other out without an error.
+**A member can allow less than you asked for:** \`scope\` says what you got. A call without its right answers \`403\` with \`code: addon_right_missing\`. To ask again, send the member to the same page with **all** the rights you need, because the new keys get only what that request names and the member ticks. The page offers only the rights you have ticked in *Add-ons → Build your own*, and leaves any other out without an error.
 
 ### Keep the connection
 
@@ -102,8 +102,8 @@ The answer has \`access_token\`, \`refresh_token\`, \`expires_in\` (3600 seconds
 | You get | It means | What to do |
 |---|---|---|
 | \`400 invalid_grant\` on a refresh | These keys have ended. The member removed the add-on or changed their password, for example | Forget the keys. If you have no others for this member, delete what you hold about them |
-| \`401 invalid_client\` | The client id or the secret is wrong, or add-ons are closed on this server. It is not about one member | Delete nothing. Check the add-on in *Settings* |
-| A page of Cellarion that says the link is not complete | The client id or the return address is not known, or \`state\` is too long | Compare them with *Settings* |
+| \`401 invalid_client\` | The client id or the secret is wrong, or add-ons are closed on this server. It is not about one member | Delete nothing. Check it in *Add-ons → Build your own* |
+| A page of Cellarion that says the link is not complete | The client id or the return address is not known, or \`state\` is too long | Compare them with *Add-ons → Build your own* |
 
 ### Sign in with Cellarion
 
@@ -199,14 +199,14 @@ A member who looked up a wine that is not in the registry can ask for it with on
 - The *Rate limits* above count for each member your add-on calls for, not for its address. All its members together can make ${ADDON_LIMITS.requestsPerWindow} requests in 15 minutes; past that a call answers \`429\` with \`code: addon_busy\` and \`Retry-After\`.
 - Your add-on can have ${ADDON_LIMITS.membersUnchecked} members until Cellarion has checked it (see *Be seen by everybody*). A member counts for ${ADDON_LIMITS.memberIdleDays} days after their keys were last issued or refreshed, also when the connection has ended. So refreshing for someone who has stopped using your add-on keeps their place taken.
 - One member can have ${ADDON_LIMITS.keysPerConnection} connections to it, such as a phone and a tablet. One more ends the oldest.
-- Cellarion can stop an add-on that breaks the rules or is not safe. Its calls then answer \`403\` with \`code: addon_stopped\`, and you read the reason in *Settings → AI & connections*. Keep the keys: when the add-on is started again, they work again.
+- Cellarion can stop an add-on that breaks the rules or is not safe. Its calls then answer \`403\` with \`code: addon_stopped\`, and you read the reason in *Add-ons → Build your own*. Keep the keys: when the add-on is started again, they work again.
 - An add-on may cost money. Say what it costs when you register it. Payment is between you and your members.
 
 ### Be seen by everybody
 
 Cellarion has a page where everybody can look through the add-ons. Yours is there once we have checked it.
 
-1. In *Settings → AI & connections → Build an add-on*, make its page: a logo, a text, up to four pictures, where it runs, and the address where a member gets it.
+1. In *Add-ons → Build your own*, make its page: a logo, a text, up to four pictures, where it runs, and the address where a member gets it.
 2. Ask for the check. We try the add-on and read the page, and you get the answer as a notification.
 3. When it is checked, the page is public, members see "Works with Cellarion" on it and when they connect it, and there is no limit of members any more.
 

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { render, screen, within, fireEvent, waitFor, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
-// Settings → Build an add-on. Registering, editing, a new secret and removing
+// Add-ons → Build your own. Registering, editing, a new secret and removing
 // each ask for the password in a dialog that stays open with the reason when the
 // server refuses. The secret is shown once.
 
@@ -129,8 +129,8 @@ describe('the list', () => {
 
     const server = await row('Label printer');
     expect(server).toHaveTextContent('Prints a label for each new bottle.');
-    expect(server).toHaveTextContent('What it may do: See your user name, language, currency and rating scale · See the names of your cellars, also shared ones you may change, and add bottles to the one you choose');
-    expect(server).toHaveTextContent(`Client id: ${CLIENT_ID}`);
+    expect(server).toHaveTextContent('What it may doSee your user name, language, currency and rating scale · See the names of your cellars, also shared ones you may change, and add bottles to the one you choose');
+    expect(server).toHaveTextContent(`Client id${CLIENT_ID}`);
     expect(within(server).getAllByRole('button').map((b) => b.textContent)).toEqual(['Copy', 'Edit', 'New secret', 'Remove']);
 
     const device = await row('Phone app');
