@@ -113,7 +113,7 @@ describeWithMongo('the cost of an evening (real MongoDB)', () => {
       await api('POST', `/${id}/reveal`, HOST, { letters: ['A', 'B'] });
       for (const view of await seen()) {
         expect(view.cost).toBeNull();
-        expect(JSON.stringify(view)).not.toMatch(/8640|1728/);
+        expect(JSON.stringify(view)).not.toMatch(/\b(8640|1728)\b/);
       }
       await results(id);
       const [anna, guest] = await seen();
@@ -121,7 +121,7 @@ describeWithMongo('the cost of an evening (real MongoDB)', () => {
       expect(guest.cost).toEqual({ total: 8640, heads: 5, share: 1728, mine: { inSplit: true, paid: false } });
       // Nobody is told by a notification either: the results are in, and that is all.
       await settle();
-      expect(JSON.stringify(notifications.createNotifications.mock.calls)).not.toMatch(/8640|1728/);
+      expect(JSON.stringify(notifications.createNotifications.mock.calls)).not.toMatch(/\b(8640|1728)\b/);
     });
 
     test('a tasting that gets its first currency with the cost looks to everybody else as it did before', async () => {

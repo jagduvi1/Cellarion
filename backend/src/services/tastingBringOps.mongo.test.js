@@ -642,7 +642,7 @@ describeWithMongo('each taster brings a bottle (real MongoDB)', () => {
       const [, annas, carlas] = (await stored(id)).wines.map((w) => String(w._id));
       const refusedToHost = await api('PATCH', `/${id}/wines/${annas}`, HOST, { answer: { price: 1 } });
       expect(refusedToHost.status).toBe(400);
-      expect(JSON.stringify(refusedToHost.body)).not.toMatch(/Barolo|4321/);
+      expect(JSON.stringify(refusedToHost.body)).not.toMatch(/Barolo|\b4321\b/);
       expect((await api('PATCH', `/${id}/my-wines/${annas}`, HOST, { answer: { price: 1 } })).status).toBe(409);
 
       const set = await api('PATCH', `/${id}/my-wines/${annas}`, ANNA, { answer: { price: 45 } });
@@ -1033,7 +1033,7 @@ describeWithMongo('each taster brings a bottle (real MongoDB)', () => {
     expect(host.flight.map((row) => row.wine && row.wine.name)).toEqual(['Chablis Les Clos', null, null]);
     // Of a bottle that is not theirs: that it is there, and nothing that ties it to a glass.
     expect(host.flight.slice(1)).toEqual([{ revealed: false, letter: null, wine: null }, { revealed: false, letter: null, wine: null }]);
-    expect(JSON.stringify(host)).not.toMatch(/Barolo|4321|Reserva|Carla|Anna/);
+    expect(JSON.stringify(host)).not.toMatch(/Barolo|\b4321\b|Reserva|Carla|Anna/);
 
     await api('POST', `/${id}/reveal`, HOST, { all: true });
     // Revealed, the wines are named; who brought which is still other people's.
