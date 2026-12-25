@@ -31,6 +31,7 @@ const Bottle = require('../models/Bottle');
 const WineDefinition = require('../models/WineDefinition');
 const imagesRouter = require('./images');
 const { logAudit } = require('../services/audit');
+const { labelPhotoAddress } = require('../utils/labelPhotoAddress');
 
 const oid = (c) => c.repeat(24);
 const IMG = oid('6');
@@ -79,10 +80,13 @@ const image = (over = {}) => ({
  * asked to identify.
  */
 test('a somm may read the LABEL SCAN of a wine that is still pending — and it leaves an audit row (audit M03-4)', async () => {
-  BottleImage.findById.mockResolvedValue(image({ kind: 'label-scan', wineDefinition: W1 }));
+  BottleImage.findById.mockResolvedValue(image({ kind: 'label-scan', wineDefinition: W1, originalUrl: '/api/uploads/scans/a.jpg' }));
   scanWine({ _id: W1, pendingIdentity: true });
 
-  expect((await get(tokenFor(CURATOR, ['somm']))).status).toBe(200);
+  const res = await get(tokenFor(CURATOR, ['somm']));
+  expect(res.status).toBe(200);
+  // At an address that opens it: the plain one opens nothing.
+  expect((await res.json()).image.originalUrl).toBe(labelPhotoAddress('/api/uploads/scans/a.jpg'));
   expect(logAudit).toHaveBeenCalledWith(
     expect.anything(),
     'image.curation_read',

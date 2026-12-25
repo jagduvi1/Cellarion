@@ -15,6 +15,7 @@ const { processImage } = require('../services/imageProcessor');
 const { sanitizeImageBuffer } = require('../services/imageSanitizer');
 const { ingestBottleImage } = require('../services/imageOps');
 const { mayCurationReadScan, logCurationImageRead } = require('../services/labelScanAccess');
+const { labelPhotoAddress } = require('../utils/labelPhotoAddress');
 const { isValidId } = require('../utils/validation');
 const { stripHtml } = require('../utils/sanitize');
 const { photoVintage, vintageOfficialOrder } = require('../utils/imageVintage');
@@ -380,8 +381,9 @@ router.get('/:id', requireAuth, async (req, res) => {
     // only somm/admin, and only for an image tied to a wine that is still
     // pending (or the label scan itself, which exists for no other purpose and
     // is never public). It does NOT open ordinary users' bottle galleries to
-    // curators. The bytes themselves are served by the unauthenticated
-    // random-UUID static mount (app.js), so this is the one gate that matters.
+    // curators. The bytes are served without a sign-in, a label scan's only to
+    // the address this answer holds (utils/labelPhotoAddress), so this is the
+    // one gate that matters.
     let curationRead = false;
     let curationWineId = null;
     if (!authorized && (req.user.roles?.includes('somm') || req.user.roles?.includes('admin'))) {
@@ -460,7 +462,7 @@ router.get('/:id', requireAuth, async (req, res) => {
         kind: image.kind || 'bottle',
         status: image.status,
         visibility: image.visibility,
-        originalUrl: image.originalUrl,
+        originalUrl: labelPhotoAddress(image.originalUrl),
         processedUrl: image.processedUrl,
         bottle: image.bottle,
         wineDefinition: image.wineDefinition,

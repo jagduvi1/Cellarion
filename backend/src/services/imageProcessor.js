@@ -348,42 +348,46 @@ async function cleanupOrphanedImages() {
       console.log(`[cleanup] Removed ${thumbsRemoved} orphaned thumbnails`);
     }
 
-    // Remove orphaned files from disk (originals with no DB record)
-    const ORIGINALS_DIR = path.join(UPLOADS_ROOT, 'originals');
-    if (!fs.existsSync(ORIGINALS_DIR)) return;
-
-    // originalUrl is null for every processed image (discardOriginal) and for
-    // rejected ones, so the query skips nulls: path.basename(null) throws, and
-    // would silently disable the orphan sweep once any image was moderated.
-    // A file whose unlink failed in discardOriginal lands here too: nothing
-    // references it any more, so it is an orphan.
-    const files = await fs.promises.readdir(ORIGINALS_DIR);
-    const dbImages = await BottleImage.find({ originalUrl: { $ne: null } }, 'originalUrl').lean();
-    const knownFiles = new Set(dbImages.map(img => path.basename(img.originalUrl)));
-
-    let removed = 0;
-    for (const file of files) {
-      if (knownFiles.has(file)) continue;
-
-      // Only remove files older than 1 hour to avoid racing with in-progress
-      // uploads. Async fs — the sync walk held the event loop for the whole
-      // directory scan, freezing the API every hour as uploads accumulate.
-      const filePath = path.join(ORIGINALS_DIR, file);
-      try {
-        const stat = await fs.promises.stat(filePath);
-        if (Date.now() - stat.mtimeMs > 60 * 60 * 1000) {
-          await fs.promises.unlink(filePath);
-          removed++;
-        }
-      } catch {
-        // File vanished mid-sweep (e.g. processed and cleaned) — fine
-      }
-    }
-    if (removed > 0) {
-      console.log(`[cleanup] Removed ${removed} orphaned original files`);
-    }
+    // Remove orphaned files from disk (originals and label scans with no DB record)
+    for (const folder of ['originals', 'scans']) await removeOrphanedOriginals(path.join(UPLOADS_ROOT, folder));
   } catch (error) {
     console.error('[cleanup] Image cleanup failed:', error.message);
+  }
+}
+
+/** Remove the files of a folder that no row has as its original. */
+async function removeOrphanedOriginals(folder) {
+  if (!fs.existsSync(folder)) return;
+
+  // originalUrl is null for every processed image (discardOriginal) and for
+  // rejected ones, so the query skips nulls: path.basename(null) throws, and
+  // would silently disable the orphan sweep once any image was moderated.
+  // A file whose unlink failed in discardOriginal lands here too: nothing
+  // references it any more, so it is an orphan.
+  const files = await fs.promises.readdir(folder);
+  const dbImages = await BottleImage.find({ originalUrl: { $ne: null } }, 'originalUrl').lean();
+  const knownFiles = new Set(dbImages.map(img => path.basename(img.originalUrl)));
+
+  let removed = 0;
+  for (const file of files) {
+    if (knownFiles.has(file)) continue;
+
+    // Only remove files older than 1 hour to avoid racing with in-progress
+    // uploads. Async fs — the sync walk held the event loop for the whole
+    // directory scan, freezing the API every hour as uploads accumulate.
+    const filePath = path.join(folder, file);
+    try {
+      const stat = await fs.promises.stat(filePath);
+      if (Date.now() - stat.mtimeMs > 60 * 60 * 1000) {
+        await fs.promises.unlink(filePath);
+        removed++;
+      }
+    } catch {
+      // File vanished mid-sweep (e.g. processed and cleaned) — fine
+    }
+  }
+  if (removed > 0) {
+    console.log(`[cleanup] Removed ${removed} orphaned files from ${path.basename(folder)}`);
   }
 }
 

@@ -565,7 +565,9 @@ describe('attachImages sanitization (SECURITY_AUDIT L-13)', () => {
 
     await attachImages(freshBottle(), [{ processed: 'images/processed/old.png' }], 'u1', () => png, result, new Map(), 0);
 
-    expect(BottleImage.findOne.mock.calls[1][0]).toEqual({ uploadedBy: 'u1', contentHash: storedHash });
+    // Never a label scan: its file goes when its purpose does.
+    for (const [asked] of BottleImage.findOne.mock.calls) expect(asked).toMatchObject({ uploadedBy: 'u1', kind: { $ne: 'label-scan' } });
+    expect(BottleImage.findOne.mock.calls[1][0].contentHash).toBe(storedHash);
     expect(writeSpy).not.toHaveBeenCalled();
     expect(result.imagesDeduped).toBe(1);
     expect(BottleImage.create).toHaveBeenCalledWith(expect.objectContaining({ processedUrl: existing.processedUrl, contentHash: storedHash }));

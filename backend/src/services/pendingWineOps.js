@@ -49,6 +49,7 @@ const { IDENTITY_BLOCKING_CROSS_FIELD_CHECK_IDS, resolveCrossFieldCheck } = requ
 // lazy), so it adds no module tree to the curation queue.
 const { stampPromotedScanRetention } = require('./labelScanAccess');
 const { isValidId } = require('../utils/validation');
+const { labelPhotoAddress } = require('../utils/labelPhotoAddress');
 const { logAudit } = require('./audit');
 const { DRAFT_EXCLUDED } = require('./wineVisibility');
 const { toldInQueue, settleTips } = require('./wineTips');
@@ -327,15 +328,15 @@ async function queryPendingWines({ limit = 20, offset = 0, createdVia = null, in
   const scans = scanIds.length
     ? await BottleImage.find({ _id: { $in: scanIds } }).select('originalUrl processedUrl').lean()
     : [];
-  // id → on-disk URL, for the WEB queue's thumbnails. The bytes are served by
-  // the unauthenticated random-UUID static mount (app.js), so an <img> can
-  // render them directly — this map exists because an id alone cannot. The MCP
+  // id → address, for the WEB queue's thumbnails. The bytes are served without a
+  // sign-in, a label scan's to the address made here (utils/labelPhotoAddress), so
+  // an <img> can render them directly — this map exists because an id alone cannot. The MCP
   // projection drops it: a model gets pixels from get_pending_wine_images, and
   // a URL it cannot fetch would be noise in the payload.
   const imageUrls = {};
   for (const img of [...scans, ...bottleImages]) {
     const url = img.originalUrl || img.processedUrl;
-    if (url) imageUrls[String(img._id)] = url;
+    if (url) imageUrls[String(img._id)] = labelPhotoAddress(url);
   }
 
   const rows = wines.map((w) => {

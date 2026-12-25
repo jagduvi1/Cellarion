@@ -407,7 +407,8 @@ const writeLimiter = rateLimit({
 });
 app.use('/api/', writeLimiter);
 
-// Serve uploaded images — no auth required (filenames are random UUIDs).
+// Serve uploaded images — no auth required (filenames are random UUIDs), but a
+// label photo asks for an address made for its viewer (utils/labelPhotoAddress).
 // Long cache for a file that EXISTS (setHeaders runs only on a hit); a miss
 // stays no-store, so a 404 can never be cached by a CDN — see uploadsStatic.
 // Card-size WebP thumbnails of processed photos, rendered on first request
