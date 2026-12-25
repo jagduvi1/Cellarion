@@ -1075,12 +1075,12 @@ describe.each(featureFlags.STATES)('an AI connection is answered the same with a
 
   test('/authorize sends the browser to the same address, character by character', async () => {
     expect(await authorize({ scope: 'read write offline_access', state: 'a b&c=d', resource: RESOURCE })).toEqual([302,
-      `${PAGE}&scope=read+write+offline_access&state=a+b%26c%3Dd&resource=https%3A%2F%2Fcellarion.app%2Fapi%2Fmcp&client_name=Claude`]);
+      `${PAGE}&scope=read+write+offline_access&state=a+b%26c%3Dd&resource=https%3A%2F%2Fcellarion.app%2Fapi%2Fmcp`]);
   });
 
   test('/authorize puts no bound on the length of the address', async () => {
     const state = 's'.repeat(6000);
-    expect(await authorize({ state })).toEqual([302, `${PAGE}&scope=&state=${state}&client_name=Claude`]);
+    expect(await authorize({ state })).toEqual([302, `${PAGE}&scope=&state=${state}`]);
   });
 
   test.each([

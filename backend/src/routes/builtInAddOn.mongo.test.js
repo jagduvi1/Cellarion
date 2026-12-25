@@ -277,9 +277,12 @@ describeWithMongo('the add-on every server has (real app, real MongoDB)', () => 
   });
 
   test('an AI client that calls itself like it has no name on the approve page; one with the name of a server in its own keeps it', async () => {
+    const member = await newMember('namereader');
     const pageFor = async (name) => {
       const client = (await call('POST', '/api/mcp/oauth/register', { json: { client_name: name, redirect_uris: ['https://scan-cellarion.example/connected'] } })).body;
-      return new URL((await authorize({ returnTo: client.redirect_uris[0] }, client.client_id)).location).searchParams.get('client_name');
+      const page = new URL((await authorize({ returnTo: client.redirect_uris[0] }, client.client_id)).location);
+      expect(page.searchParams.has('client_name')).toBe(false);
+      return (await call('GET', `/api/mcp/oauth/consent?client_id=${client.client_id}`, { key: member.session })).body.name;
     };
     for (const name of ['Déjà Bu', 'DEJA BU', 'Déjà Bu App', 'The Déjà\u200b Bu']) expect([name, await pageFor(name)]).toEqual([name, null]);
     for (const name of ['Claude', 'Claude Code (cellarion)']) expect(await pageFor(name)).toBe(name);

@@ -134,9 +134,9 @@ when the key is used, because the address follows `FRONTEND_URL`.
 ## Connecting an add-on
 
 **The page.** `/authorize` sends the browser to `/add-ons/connect` with the same
-parameters the AI page gets, except `client_name`: the page asks the server who
-is asking (`GET /api/add-ons/consent`), so an address somebody else wrote cannot
-put a name on it. It shows what the builder says about the add-on, that Cellarion
+parameters the AI page gets. Neither address holds a name: the page asks the server
+who is asking (`GET /api/add-ons/consent`, for an assistant `GET
+/api/mcp/oauth/consent`). It shows what the builder says about the add-on, that Cellarion
 has not checked it (or, for our own app, that it is ours), and a tick box for each
 right. `/approve` takes the ticked
 rights and the `version` of what the page showed. If the add-on was edited
@@ -206,6 +206,7 @@ connection as a login, and an add-on to copy. It is written in
 | `GET /.well-known/oauth-protected-resource/api/mcp` | RFC 9728 PRM (**at origin root**) |
 | `POST /api/mcp/oauth/register` | Dynamic Client Registration |
 | `GET  /api/mcp/oauth/authorize` | validates request → 302 to the consent page of that kind of client |
+| `GET  /api/mcp/oauth/consent` | the name of the AI client that asks, for the consent page (JWT-only) |
 | `POST /api/mcp/oauth/approve` | the logged-in user's consent → mints a code (JWT-only) |
 | `POST /api/mcp/oauth/token` | code exchange + refresh rotation |
 | `POST /api/mcp/oauth/revoke` | RFC 7009 revocation |
