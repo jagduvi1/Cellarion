@@ -841,7 +841,8 @@
       "title": "Bygg ett tillägg",
       "operatorLabel": "Vem som driver det",
       "websiteLabel": "Webbplats",
-      "privacyLabel": "Integritetspolicy"
+      "privacyLabel": "Integritetspolicy",
+      "moved": "Du bygger dina egna tillägg, med deras nycklar och deras sida, på samma ställe som alla tillägg."
     },
     "lightControllers": {
       "title": "Ljusstyrenheter",
@@ -7044,6 +7045,10 @@
       "smart_home": "Smarta hem",
       "computer": "Dator"
     },
+    "tabs": {
+      "browse": "Bläddra",
+      "build": "Bygg ditt eget"
+    },
     "list": {
       "title": "Tillägg",
       "seoTitle": "Tillägg för din vinkällare | Cellarion",
@@ -7078,7 +7083,7 @@
     },
     "build": {
       "open": "Dess sida och kontrollen",
-      "members": "Medlemmar: {{taken}} av {{max}}, tills Cellarion har kontrollerat det",
+      "members": "{{taken}} av {{max}}, tills Cellarion har kontrollerat det",
       "markGoes": "Cellarion har kontrollerat tillägget som det är nu. Om du ändrar namn, webbplats, integritetspolicy, returadress eller vem som driver det, eller lägger till en rättighet, räknas det inte som kontrollerat förrän du har bett om en ny kontroll.",
       "step1": "Registrerat",
       "step2": "Provat av {{taken}} av {{max}} medlemmar",
@@ -7101,7 +7106,6 @@
       "removePicture": "Ta bort",
       "sentence": "I en mening, och vad det kostar",
       "sentenceHint": "Det här är orden du registrerade.",
-      "toSettings": "Ändra dem i Inställningar",
       "about": "Mer om det",
       "aboutHint": "Vad har en medlem för nytta av det, och hur fungerar det? Minst {{min}} tecken. En tom rad börjar ett nytt stycke.",
       "platforms": "Var medlemmar använder det",
@@ -7113,7 +7117,9 @@
       "askText": "Vi provar tillägget och läser din sida, och du får svaret som en avisering. När det är kontrollerat ser alla sidan, och tillägget kan ha hur många medlemmar som helst.",
       "ask": "Be om kontrollen",
       "waiting": "Du har bett om kontrollen, och vi tittar på det.",
-      "takeBack": "Dra tillbaka frågan"
+      "takeBack": "Dra tillbaka frågan",
+      "membersLabel": "Medlemmar",
+      "toList": "Ändra dem med Redigera i din lista"
     }
   },
   "volumeUnits": {

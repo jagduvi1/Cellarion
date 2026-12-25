@@ -930,7 +930,8 @@
       "newSecretBtn": "Nouveau secret",
       "secretConfirm": "Créer un nouveau secret pour « {{name}} » ? L'ancien cesse de fonctionner immédiatement : mettez le nouveau sur votre serveur sans attendre. Les membres restent connectés.",
       "removeTitle": "Retirer le module complémentaire",
-      "removeConfirm": "Retirer « {{name}} » ? Tous ceux qui l'ont connecté perdent la connexion immédiatement. Cette action est irréversible."
+      "removeConfirm": "Retirer « {{name}} » ? Tous ceux qui l'ont connecté perdent la connexion immédiatement. Cette action est irréversible.",
+      "moved": "Vous créez vos propres modules complémentaires, avec leurs clés et leur page, là où se trouvent tous les modules."
     },
     "lightControllers": {
       "title": "Contrôleurs d'éclairage",
@@ -6601,7 +6602,7 @@
       "addOns": {
         "name": "Modules complémentaires",
         "description": "Vous créez une application ou un service pour les amateurs de vin ? Enregistrez-le comme module complémentaire, pour que les membres puissent le connecter à leur compte. Il peut ajouter quelque chose à Cellarion, mais jamais supprimer ce qu'un membre possède.",
-        "where": "Dans les Paramètres, sous IA et connexions : Créer un module complémentaire."
+        "where": "Dans le menu, sous Modules complémentaires : Créer le vôtre."
       }
     }
   },
@@ -7204,6 +7205,10 @@
         "label": "Modifier des bouteilles de votre cave : les déplacer et changer ce qui y est inscrit, comme le prix, l'évaluation et les notes",
         "hint": "Chaque modification figure dans le journal d'audit de la cave. Il ne peut ni supprimer une bouteille, ni modifier vos casiers, ni donner une bouteille à quelqu'un d'autre."
       }
+    },
+    "tabs": {
+      "browse": "Parcourir",
+      "build": "Créer le vôtre"
     }
   },
   "volumeUnits": {

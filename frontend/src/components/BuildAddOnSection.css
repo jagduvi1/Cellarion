@@ -1,0 +1,114 @@
+/* The add-ons a member builds, and the dialogs for them (pages/AddOnsBuild). */
+.own-add-ons-intro {
+  max-width: 42rem;
+  color: var(--color-text-secondary);
+}
+
+.own-add-ons-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.5rem;
+  margin: 1.25rem 0;
+}
+
+.own-add-ons {
+  display: grid;
+  gap: 1rem;
+  margin: 1.25rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* An add-on's id has 54 characters and no space. */
+.own-add-on {
+  padding: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.own-add-on-head {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin-bottom: 0.75rem;
+}
+
+.own-add-on-head h2 {
+  margin: 0;
+  font: var(--text-title);
+}
+
+.own-add-on-head p {
+  margin: 0.15rem 0 0;
+}
+
+.own-add-on dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.4rem 1.25rem;
+  margin: 0 0 1rem;
+}
+
+.own-add-on dt {
+  font: var(--text-meta);
+  color: var(--color-text-muted);
+}
+
+.own-add-on dd {
+  margin: 0;
+  font: var(--text-meta);
+}
+
+.own-add-on-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.add-on-hint {
+  margin: 0.35rem 0 0.65rem;
+  font: var(--text-meta);
+  color: var(--color-text-muted);
+}
+
+.add-on-label {
+  display: block;
+  margin-bottom: 0.4rem;
+  font: var(--text-ui);
+  color: var(--color-text-secondary);
+}
+
+.form-group .add-on-option {
+  margin-bottom: 0.35rem;
+  color: var(--color-text);
+}
+
+.add-on-credential {
+  display: block;
+  padding: 0.75rem;
+  margin: 0.4rem 0 0.75rem;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-200);
+  word-break: break-all;
+  user-select: all;
+}
+
+/* The id and the secret get the focus when they take the form's place: a target, not
+   something to press, so no ring around all of it. */
+.add-on-answer:focus-visible {
+  outline: none;
+}
+
+@media (max-width: 560px) {
+  .own-add-on dl {
+    grid-template-columns: 1fr;
+    gap: 0.1rem;
+  }
+
+  .own-add-on dd {
+    margin-bottom: 0.5rem;
+  }
+}

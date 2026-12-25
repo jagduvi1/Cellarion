@@ -20,7 +20,7 @@ const { createNotifications } = require('./notifications');
 const { tForUsers } = require('./recipientLanguage');
 
 const REASON = Object.freeze({ min: 10, max: 300 });
-const BUILDER_LINK = '/settings#add-ons';
+const BUILDER_LINK = '/add-ons/build';
 const ADMIN_LINK = '/admin/add-ons';
 const SLUG_TRIES = 20;
 

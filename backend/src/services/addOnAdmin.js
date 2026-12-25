@@ -27,7 +27,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const REASON = Object.freeze({ min: 10, max: 300 });
 // A popular add-on has many members, and each insert is one write.
 const NOTIFY_AT_ONCE = 500;
-const SETTINGS_LINK = '/settings#add-ons';
+// Where each of them finds the add-on: its builder among their own, a member among the connected ones.
+const LINKS = Object.freeze({ builder: '/add-ons/build', member: '/settings#add-ons' });
 
 const refusal = (status, { error, ...rest }) => ({ error: { status, message: error, ...rest } });
 const liveKeys = (filter) => ({ ...filter, ...connectionFilter(API_AUDIENCE), revokedAt: null });
@@ -105,10 +106,11 @@ async function tell(client, addOn, type, text, reason) {
       const tOf = await tForUsers(some);
       await createNotifications(some.map((userId) => {
         const t = tOf(userId);
+        const who = userId === owner ? 'builder' : 'member';
         return {
-          userId, type, link: SETTINGS_LINK,
+          userId, type, link: LINKS[who],
           title: t(`notifications.addOns.${text}.title`),
-          message: t(`notifications.addOns.${text}.${userId === owner ? 'builder' : 'member'}`, { name: client.clientName, reason }),
+          message: t(`notifications.addOns.${text}.${who}`, { name: client.clientName, reason }),
         };
       }));
     }

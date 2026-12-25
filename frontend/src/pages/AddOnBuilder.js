@@ -14,7 +14,7 @@ import './AddOnBuilder.css';
 
 // The page of a builder's own add-on (/add-ons/build/:id): what members will read, the
 // pictures, and asking Cellarion to check it (backend services/addOnPage). What the
-// add-on is and may do stays in Settings, where a change asks for the password.
+// add-on is and may do is changed in the list (/add-ons/build), and asks for the password.
 
 const PICTURES = 4;
 const ABOUT = { min: 40, max: 2000 };
@@ -198,7 +198,7 @@ function Editor({ addOn, onChanged }) {
           <span className="add-on-build-label">{t('addOns.build.sentence', 'In one sentence, and what it costs')}</span>
           <p>{addOn.purpose} · {addOn.cost}</p>
           <p className="add-on-build-hint">
-            {t('addOns.build.sentenceHint', 'These are the words you registered.')} <Link to="/settings#add-ons">{t('addOns.build.toSettings', 'Change them in Settings')}</Link>
+            {t('addOns.build.sentenceHint', 'These are the words you registered.')} <Link to="/add-ons/build">{t('addOns.build.toList', 'Change them with Edit in your list')}</Link>
           </p>
         </div>
 
@@ -313,7 +313,7 @@ export default function AddOnBuilder() {
 
   return (
     <div className="add-ons-page">
-      <Link to="/settings#add-ons" className="add-ons-back">← {t('settings.addOns.title', 'Build an add-on')}</Link>
+      <Link to="/add-ons/build" className="add-ons-back">← {t('addOns.tabs.build', 'Build your own')}</Link>
       {error && <LoadError message={error} onRetry={load} />}
       {isGone && <p>{t('addOns.page.gone', 'This add-on is not here, or not any more.')}</p>}
       {!addOn && !isGone && !error && <p>{t('common.loading', 'Loading...')}</p>}
