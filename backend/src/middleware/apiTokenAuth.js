@@ -63,7 +63,7 @@ const utcDay = (d) => d.toISOString().slice(0, 10);
  *             (routes/lightsDevice.js), nothing else. The controller itself
  *             is managed from a signed-in session under /api/lights.
  *
- * The rights of an add-on's key (config/addOnRights; addOnScopes below decides
+ * The rights of an add-on's key (config/addOnRights; addOnStanding below decides
  * which of them still count):
  *   identity     — whom the add-on acts for.
  *   bottles_add  — the names of the cellars the member owns or may edit, and
@@ -297,7 +297,9 @@ function classifyRequest(scopes, method, path, now = Date.now()) {
 }
 
 /**
- * What an add-on's key may do at this moment, or null when its add-on is gone.
+ * What an add-on's key may do at this moment: { scopes, refusal? }, or null when its
+ * add-on is gone. `refusal` is what a call is answered when Cellarion has stopped the
+ * add-on (services/addOnAdmin): then no right counts, and the key can only end itself.
  * The key lists the rights its member approved; which of them still count is
  * read from the add-on's client row on every request. So a right the builder
  * took away, and an add-on that was removed, end at the next request, also on a
@@ -311,13 +313,14 @@ function classifyRequest(scopes, method, path, now = Date.now()) {
  * with `read` or `write`, but update queries skip its validator, and one such
  * scope would open every route it has a rule for.
  */
-async function addOnScopes(token, open) {
-  if (!open) return [];
+async function addOnStanding(token, open) {
+  if (!open) return { scopes: [] };
   const client = await OAuthClient.findOne({ clientId: token.oauthClientId, audience: API_AUDIENCE })
-    .select('scopes').lean();
+    .select('scopes stopped').lean();
   if (!client) return null;
+  if (client.stopped) return { scopes: [], refusal: errorBody('addon_stopped') };
   const onTheRow = [ADDON_BASE_SCOPE, ...(client.scopes || [])];
-  return token.scopes.filter((s) => ADDON_SCOPES.includes(s) && onTheRow.includes(s));
+  return { scopes: token.scopes.filter((s) => ADDON_SCOPES.includes(s) && onTheRow.includes(s)) };
 }
 
 /**
@@ -373,13 +376,14 @@ async function authenticateApiToken(req, res, next, rawToken) {
 
     const isAddOn = token.audience === API_AUDIENCE;
     const open = isAddOn && await isAddOnOpenFor(token.oauthClientId, token.user);
-    const scopes = isAddOn ? await addOnScopes(token, open) : token.scopes;
+    const standing = isAddOn ? await addOnStanding(token, open) : { scopes: token.scopes };
     // The key of an add-on that is gone is answered like a revoked one.
-    if (isAddOn && !scopes) return res.status(401).json({ error: 'Invalid token' });
+    if (!standing) return res.status(401).json({ error: 'Invalid token' });
     if (isAddOn) rememberKey(token);
+    const { scopes } = standing;
     const verdict = classifyRequest(scopes, req.method, path);
     if (verdict === 'denied') {
-      const refused = open && missingRight(req.method, path);
+      const refused = standing.refusal || (open && missingRight(req.method, path));
       return res.status(403).json(refused || { error: 'API token scope insufficient for this request' });
     }
     if (verdict === 'deprecated') {
