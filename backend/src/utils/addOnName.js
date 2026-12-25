@@ -16,11 +16,11 @@
 const { DEJA_BU } = require('../config/builtInAddOn');
 
 // Letters that are drawn as a plain one and that NFKC leaves as they are:
-// small capitals, the round a and g, letters with a stroke through them, and the
-// j without a dot.
+// small capitals, the round a and g, letters with a stroke through them, the j
+// without a dot, and b and d with a hook or a bar on top.
 const DRAWN_AS = new Map([
   ...[...'ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘʀꜱᴛᴜᴠᴡʏᴢ'].map((letter, i) => [letter, 'abcdefghijklmnoprstuvwyz'[i]]),
-  ...[...'ɑɡøɵđħŧⱥƀȼɇɉɍʉɏƶȷ'].map((letter, i) => [letter, 'agoodhtabcejruyzj'[i]]),
+  ...[...'ɑɡøɵđħŧⱥƀȼɇɉɍʉɏƶȷɓƃƅꞗɗɖƌ'].map((letter, i) => [letter, 'agoodhtabcejruyzjbbbbddd'[i]]),
 ]);
 // The first of 26 letters in a circle, in a box, and of the letters flags are
 // made of.
@@ -108,10 +108,11 @@ const RESERVED_KEYS = [nameKey('Cellarion'), OUR_APP];
 /**
  * Whether a name holds the one with this key, spaced out or not. Not when the
  * letters only meet across a space from inside a word: Marcel Larionov is a
- * person.
+ * person. The German sharp s reads as a b here and nowhere else: in a key it
+ * would make Weiß and Weib one name.
  */
 function readsAs(text, key) {
-  const words = folded(text).split(/\s+/).map(lettersOf);
+  const words = folded(text).replace(/ß/g, 'b').split(/\s+/).map(lettersOf);
   return words.some((word, i) => word.includes(key) || words.slice(i).join('').startsWith(key));
 }
 

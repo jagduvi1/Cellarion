@@ -225,6 +225,12 @@ describe('member content and the state the wine was to be removed in', () => {
     expect(logAudit).not.toHaveBeenCalled();
   });
 
+  test('a bottle added during the last look for other member content keeps the wine too', async () => {
+    firstMemberReference.mockResolvedValueOnce(null).mockImplementationOnce(async () => { Bottle.countDocuments.mockResolvedValue(1); return null; });
+    expect((await gcOrphanMintedWine(WINE_ID, REQ)).removed).toBe(false);
+    expect(WineDefinition.deleteOne).not.toHaveBeenCalled();
+  });
+
   test('a bottle added while the clean-up ran keeps the wine', async () => {
     Bottle.countDocuments.mockResolvedValueOnce(0).mockResolvedValueOnce(1);
     const res = await gcOrphanMintedWine(WINE_ID, REQ);

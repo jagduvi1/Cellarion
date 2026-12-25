@@ -106,8 +106,8 @@ async function gcOrphanMintedWine(wineId, req, { action = 'wine.undo_create', vi
 
     // Asked again right before the delete, as the look-ups above take a moment: a
     // bottle added meanwhile must not be left pointing at nothing, nor a member's
-    // telling.
-    if (await Bottle.countDocuments({ wineDefinition: wineId }) > 0 || await firstMemberReference(wineId)) {
+    // telling. The bottles last: the other look-up is a dozen queries.
+    if (await firstMemberReference(wineId) || await Bottle.countDocuments({ wineDefinition: wineId }) > 0) {
       return { removed: false, reason: 'a bottle or other member content was added while it was being removed' };
     }
     const deleted = await WineDefinition.deleteOne({ _id: wineId, ...(onlyIf || {}) });
