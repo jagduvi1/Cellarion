@@ -117,7 +117,7 @@ module.exports = [
     model: AddOnUsageDay, category: 'personal-data', userFields: ['user'],
     purge: (ctx) => AddOnUsageDay.deleteMany({ user: ctx.userId }),
     exportFragment: async (ctx) => ({
-      addOnUsage: markTrunc(ctx, 'addOnUsage', await AddOnUsageDay.find({ user: ctx.userId }).select('day clientId checks adds newWines').limit(EXPORT_MAX).lean())
+      addOnUsage: markTrunc(ctx, 'addOnUsage', await AddOnUsageDay.find({ user: ctx.userId }).select('day clientId checks adds newWines drinks changes').limit(EXPORT_MAX).lean())
         .map(r => ({ day: r.day, clientId: r.clientId, checks: r.checks, adds: r.adds, newWines: r.newWines })),
     }),
   },

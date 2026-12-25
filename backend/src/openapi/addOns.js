@@ -29,6 +29,8 @@ const RIGHTS = Object.freeze({
   wishlist_read: 'Read the member\'s wishlist, with their notes and shop links.',
   cellar_read: 'Read the member\'s cellars, racks and bottles, without prices, ratings or notes.',
   cellar_details: 'With `cellar_read`: also the prices, the ratings, the notes and the member\'s own data fields.',
+  bottles_drink: 'Mark a bottle that is in the cellar as drunk, with the rating and the note the member gives it.',
+  bottles_change: 'Change what stands on a bottle, and move it to another place, rack or cellar. Not delete it.',
 });
 
 const EXPERIMENTAL = '**Experimental:** add-ons are in early access, so this operation may change without the six months\' notice (see *Experimental operations*).';
@@ -185,6 +187,84 @@ function schemasOf({ ref, OBJECT_ID, RATING_SCALE, candidate }) {
         },
       },
     },
+    ChangeBottleRequest: {
+      type: 'object',
+      description: 'At least one field. `null` empties one.',
+      properties: {
+        vintage: { ...VINTAGE },
+        bottleSize: { type: 'string', examples: ['750ml', '1.5L', 'magnum'] },
+        price: { type: ['number', 'null'], minimum: 0 },
+        currency: { type: 'string', examples: ['EUR', 'SEK'] },
+        rating: { type: ['number', 'null'], description: 'On `ratingScale`. Send the two together.' },
+        ratingScale: RATING_SCALE,
+        notes: { type: ['string', 'null'], maxLength: 5000 },
+        location: { type: ['string', 'null'], maxLength: 500, description: 'A place in words, for a bottle that lies in no rack.' },
+        purchaseDate: { type: ['string', 'null'], examples: ['2026-12-01'] },
+        purchaseLocation: { type: ['string', 'null'], maxLength: 500 },
+        purchaseUrl: { type: ['string', 'null'], maxLength: SHOP_URL_MAX_LENGTH },
+      },
+    },
+    AddOnBottleIdentity: {
+      type: 'object',
+      required: ['_id', 'cellar', 'wineDefinition', 'vintage', 'bottleSize', 'status'],
+      properties: {
+        _id: OBJECT_ID,
+        cellar: OBJECT_ID,
+        wineDefinition: { ...OBJECT_ID, type: ['string', 'null'] },
+        vintage: { type: ['string', 'null'] },
+        bottleSize: { type: ['string', 'null'] },
+        status: { type: 'string', const: 'active' },
+      },
+    },
+    ChangeBottleResponse: {
+      type: 'object',
+      required: ['bottle', 'changed'],
+      properties: { bottle: ref('AddOnBottleIdentity'), changed: { type: 'array', items: { type: 'string' }, description: 'The fields that have another value now. Empty when they all had it already.' } },
+    },
+    PlaceBottleRequest: {
+      type: 'object',
+      properties: {
+        cellar: { ...OBJECT_ID, description: 'Another cellar of the same owner.' },
+        rack: { ...OBJECT_ID, type: ['string', 'null'], description: 'A rack, together with `position`. `null` takes the bottle out of its rack.' },
+        position: { type: 'integer', minimum: 1, description: 'The number of the place in the rack.' },
+      },
+    },
+    PlaceBottleResponse: {
+      type: 'object',
+      required: ['bottle', 'location'],
+      properties: {
+        bottle: ref('AddOnBottleIdentity'),
+        location: { oneOf: [{ type: 'null' }, { type: 'object', required: ['rack', 'position'], properties: { rack: OBJECT_ID, position: { type: 'integer', minimum: 1 } } }], description: 'Null when it lies in no rack.' },
+      },
+    },
+    DrinkRequest: {
+      type: 'object',
+      description: 'A field not listed here is ignored.',
+      properties: {
+        rating: { type: 'number', description: 'What the member gave it, on `ratingScale`.' },
+        ratingScale: { ...RATING_SCALE, description: 'The scale of `rating`: `5` when it is left out. The member\'s own is in `GET /api/add-ons/me`.' },
+        note: { type: 'string', maxLength: 1000 },
+        drunkAt: { type: 'string', examples: ['2026-12-24'], description: 'The day it was drunk, when that is not today. Not in the future.' },
+      },
+    },
+    DrinkResponse: {
+      type: 'object',
+      required: ['bottle'],
+      properties: {
+        bottle: {
+          type: 'object',
+          required: ['_id', 'cellar', 'wineDefinition', 'vintage', 'status', 'consumedAt'],
+          properties: {
+            _id: OBJECT_ID,
+            cellar: OBJECT_ID,
+            wineDefinition: { ...OBJECT_ID, type: ['string', 'null'] },
+            vintage: { type: ['string', 'null'] },
+            status: { type: 'string', const: 'drank' },
+            consumedAt: { type: 'string', format: 'date-time' },
+          },
+        },
+      },
+    },
     CheckedWine: {
       type: 'object',
       required: [...Object.keys(identity.properties), 'url'],
@@ -314,6 +394,8 @@ function pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine, inve
   const described = { name: 'Château Exemple', producer: 'Château Exemple', country: 'France', type: 'red' };
   const [{ wine: identity }] = candidates;
 
+  const changedBottle = { _id: ID.bottle, cellar: ID.cellar, wineDefinition: ID.wine, vintage: '2015', bottleSize: '750ml', status: 'active' };
+
   // One example of each answer, under the name the reference shows it by.
   const nothing = { wine: null, candidates: [], owned: null, rated: null, wished: null, fit: null };
   const checked = ok('What is known about the wine and this member.', ref('WineCheck'), undefined, noStore);
@@ -387,6 +469,64 @@ function pathsOf({ ref, json, ok, errors, ID, early, candidates, addedWine, inve
       },
     },
     ...reads.pathsOf({ ref, ok, errors, ID, noStore, text, right, rateLimitHeaders, inventory, wine: { ...identity, url: addedWine.url } }),
+    '/api/add-ons/bottles/{bottleId}/drink': {
+      post: {
+        operationId: 'drinkAddOnBottle',
+        tags: ['Add-ons'],
+        summary: 'Mark a bottle as drunk for the member',
+        description: text(
+          'The bottle leaves the cellar and its place in the rack, and stands in the member\'s history with the rating and the note. They can bring it back in Cellarion for two days.',
+          '**Only when the member says so,** for this one bottle: never because your add-on concludes that it was drunk. The rating and the note are what they give in your add-on. Send none that they did not write or choose.',
+          'You have the id of a bottle from `GET /api/add-ons/inventory`, with the right `cellar_read`, or from the answer when your add-on added it. The cellar must be one the member owns or may edit: any other bottle answers `404`.',
+          `One that has left already, or has not arrived yet, answers \`409\` with \`code: addon_bottle_gone\`, and its record stays as it is. So a second try after a lost answer is safe. An add-on can mark ${ADDON_LIMITS.drinksPerDay} bottles a day for one member.`,
+        ),
+        security: right('bottles_drink'),
+        parameters: [{ $ref: '#/components/parameters/BottleId' }],
+        requestBody: { required: false, content: json(ref('DrinkRequest'), { rating: 4, ratingScale: '5', note: 'With friends' }) },
+        responses: {
+          200: ok('The bottle, now out of the cellar.', ref('DrinkResponse'), { bottle: { _id: ID.bottle, cellar: ID.cellar, wineDefinition: ID.wine, vintage: '2015', status: 'drank', consumedAt: '2026-12-25T19:30:00.000Z' } }),
+          ...errors(400, 401, 403, 404, 409),
+        },
+      },
+    },
+    '/api/add-ons/bottles/{bottleId}': {
+      patch: {
+        operationId: 'changeAddOnBottle',
+        tags: ['Add-ons'],
+        summary: 'Change what stands on a bottle',
+        description: text(
+          'Send only what changes: a field you leave out stays as it is, and `null` empties one. `changed` in the answer names the fields that are another value now.',
+          'The bottle must be in a cellar the member owns or may edit: any other answers `404`, and one that has left the cellar `409` with `code: addon_bottle_gone`. When it was drunk, for whom it is reserved, its barcode and its wine are for the member to change: such a field answers `400` with `code: addon_field_refused`.',
+          `The cellar\'s log has each change, with what stood there before and the name of your add-on. An add-on can make ${ADDON_LIMITS.changesPerDay} changes a day for one member, this call and the one below together.`,
+        ),
+        security: right('bottles_change'),
+        parameters: [{ $ref: '#/components/parameters/BottleId' }],
+        requestBody: { required: true, content: json(ref('ChangeBottleRequest'), { price: 45, currency: 'EUR', notes: 'Bought two' }) },
+        responses: { 200: ok('The bottle as it is now.', ref('ChangeBottleResponse'), { bottle: changedBottle, changed: ['price', 'notes'] }), ...errors(400, 401, 403, 404, 409) },
+      },
+    },
+    '/api/add-ons/bottles/{bottleId}/place': {
+      put: {
+        operationId: 'placeAddOnBottle',
+        tags: ['Add-ons'],
+        summary: 'Move a bottle to another place, rack or cellar',
+        description: text(
+          [
+            'Send one of these:',
+            '',
+            '- **`rack` and `position`:** into that place of a rack. The rack must be in the cellar the bottle is in, or in the `cellar` you send with it.',
+            '- **`cellar`:** into another cellar. It then lies in no rack there, unless you send `rack` and `position` too.',
+            '- **`rack: null`:** out of its rack. It stays in the cellar.',
+          ].join('\n'),
+          'A place where another bottle lies answers `409` with `code: addon_slot_taken`: no bottle is ever pushed out. To swap two, take one of them out first. A cellar of another owner answers `409` with `code: addon_other_owner`, because moving a bottle there would give it away.',
+          'The ids of the racks and the numbers of the places are in `GET /api/add-ons/inventory`, with the right `cellar_read`. How many places a rack has is not told: a place it does not have answers `400`.',
+        ),
+        security: right('bottles_change'),
+        parameters: [{ $ref: '#/components/parameters/BottleId' }],
+        requestBody: { required: true, content: json(ref('PlaceBottleRequest'), { rack: ID.rack, position: 5 }) },
+        responses: { 200: ok('Where the bottle is now.', ref('PlaceBottleResponse'), { bottle: changedBottle, location: { rack: ID.rack, position: 5 } }), ...errors(400, 401, 403, 404, 409) },
+      },
+    },
     '/api/wishlist': {
       post: {
         operationId: 'addToWishlist',
@@ -517,7 +657,7 @@ function sharedTexts({ schemas, parameters, responses }) {
         ...error,
         properties: {
           ...error.properties,
-          code: saying(error.properties.code, ' An add-on also meets `addon_right_missing`, `addon_stopped`, `addon_field_refused`, `addon_daily_limit`, `wine_list_size` and `told_wines_waiting`.'),
+          code: saying(error.properties.code, ' An add-on also meets `addon_right_missing`, `addon_stopped`, `addon_field_refused`, `addon_daily_limit`, `addon_bottle_gone`, `addon_slot_taken`, `addon_other_owner`, `wine_list_size` and `told_wines_waiting`.'),
           limit: saying(error.properties.limit, ' With `addon_daily_limit`: how many calls of this kind an add-on can make for one member in a day. With `told_wines_waiting`: how many wines a member told can wait for the curators.'),
           right: { type: 'string', description: 'With `addon_right_missing`: the right the member has not allowed.' },
           field: { type: 'string', description: 'With `addon_field_refused`: the field an add-on cannot send.' },
@@ -547,7 +687,7 @@ function sharedTexts({ schemas, parameters, responses }) {
     responses: {
       Unauthorized: saying(responses.Unauthorized, ' An add-on\'s key is different, because it lasts an hour: refresh it once and send the request again. When the refresh answers `invalid_grant`, the connection is over, and only the member can connect the add-on again.'),
       Forbidden: saying(responses.Forbidden, ' For an add-on, `code: addon_right_missing` means that the member has not allowed this; `right` names what is missing. `code: addon_stopped` means that Cellarion has stopped the add-on: keep the member\'s keys, because they work again when the add-on does.'),
-      TooManyRequests: saying(responses.TooManyRequests, ` \`POST /api/wishlist\` and \`POST /api/wines/tell\` answer \`new_wine_limit\` too, and an add-on can create at most ${ADDON_LIMITS.newWinesPerDay} new wines a day for one member. \`code: addon_daily_limit\` means that the add-on has used up its calls of this kind for this member until the next UTC day. Today it can check ${ADDON_LIMITS.checksPerDay} wines, and make ${ADDON_LIMITS.addsPerDay} adds: bottles, wishes and told wines together. These numbers may change: read \`limit\`.`),
+      TooManyRequests: saying(responses.TooManyRequests, ` \`POST /api/wishlist\` and \`POST /api/wines/tell\` answer \`new_wine_limit\` too, and an add-on can create at most ${ADDON_LIMITS.newWinesPerDay} new wines a day for one member. \`code: addon_daily_limit\` means that the add-on has used up its calls of this kind for this member until the next UTC day. Today it can check ${ADDON_LIMITS.checksPerDay} wines, and make ${ADDON_LIMITS.addsPerDay} adds: bottles, wishes and told wines together. It can mark ${ADDON_LIMITS.drinksPerDay} bottles as drunk and make ${ADDON_LIMITS.changesPerDay} changes. These numbers may change: read \`limit\`.`),
     },
   };
 }
@@ -589,7 +729,7 @@ function withAddOns(doc, { ref, json, ok, errors, OBJECT_ID, RATING_SCALE, ID, s
             '), the cellar must be one the member owns or may edit (`GET /api/add-ons/cellars`): any other answers `404` with `code: cellar_not_found`.',
             ' `rating`, `ratingScale`, `drinkFrom` and `drinkTo` are for the member to decide, so each of them answers `400` with `code: addon_field_refused`.',
             ' The `bottle` in the answer holds only `_id`, `cellar`, `wineDefinition`, `vintage`, `bottleSize`, `status` and `createdAt`.',
-            ' The add-on cannot change or remove what it has added, and it stays when the add-on is removed.',
+            ' What it has added stays when the add-on is removed.',
           ].join('')),
           security: [...addBottle.security, { addOn: ['bottles_add'] }],
         },

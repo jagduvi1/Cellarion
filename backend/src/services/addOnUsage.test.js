@@ -38,7 +38,7 @@ test('a call is counted for the member and the add-on, on the UTC day, in a row 
   ]]);
 });
 
-test.each([['checks', ADDON_LIMITS.checksPerDay], ['adds', ADDON_LIMITS.addsPerDay]])('the last one of today\'s %s passes and the next does not, until the next UTC day', async (counter, limit) => {
+test.each([['checks', ADDON_LIMITS.checksPerDay], ['adds', ADDON_LIMITS.addsPerDay], ['drinks', ADDON_LIMITS.drinksPerDay], ['changes', ADDON_LIMITS.changesPerDay]])('the last one of today\'s %s passes and the next does not, until the next UTC day', async (counter, limit) => {
   answers({ [counter]: limit, newWines: 0 }, { [counter]: limit + 1, newWines: 0 });
   expect((await takeOne(REQ, counter)).refusal).toBeNull();
   jest.useFakeTimers({ now: new Date('2026-12-24T22:00:00Z') });

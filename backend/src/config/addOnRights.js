@@ -35,15 +35,23 @@
  *                  right of its own, so that a member can show their wines and keep
  *                  the rest. Alone it opens nothing.
  *   wishlist_read — read the member's wishlist, with their notes and shop links.
+ *   bottles_drink — mark one bottle that is in the cellar as drunk, with the rating and
+ *                  the note the member gives it in the add-on. The member can bring the
+ *                  bottle back for two days (services/bottleOps restoreBottle), and few
+ *                  can be marked in a day.
+ *   bottles_change — change what stands on a bottle, and move it to another place, rack or
+ *                  cellar (services/addOnChange). The cellar's log has each change with
+ *                  what was there before. Not delete a bottle, push another one out of its
+ *                  place or hand one over to somebody else.
  *
- * The cellars behind bottles_add, wine_match and taste_read are those the member owns
+ * The cellars behind bottles_add, bottles_drink, bottles_change, wine_match and taste_read are those the member owns
  * or may edit (utils/cellarAccess addOnCellars), never one they may only view. The
  * two cellar rights read every cellar the member can see (addOnReadableCellars). The
  * wishlist is only the member's own.
  *
  * Rules for all of them, and for any right added here:
- *  - each reads or adds; none edits or deletes, because an add-on adds to
- *    Cellarion and is not a second app for the same cellar;
+ *  - none deletes anything, or touches the cellars, the racks and who shares them:
+ *    a wrong change can be put right, and a cellar that is gone cannot;
  *  - a call opened by one never runs a paid AI model (a label scan, a chat); an
  *    embedding call is allowed;
  *  - its answer never holds drink-window years;
@@ -70,7 +78,7 @@
  */
 const API_AUDIENCE = 'api';
 const ADDON_BASE_SCOPE = 'identity';
-const REGISTRABLE_SCOPES = Object.freeze(['wishlist_add', 'bottles_add', 'wine_match', 'wine_tell', 'taste_read', 'wishlist_read', 'cellar_read', 'cellar_details']);
+const REGISTRABLE_SCOPES = Object.freeze(['wishlist_add', 'bottles_add', 'wine_match', 'wine_tell', 'taste_read', 'wishlist_read', 'cellar_read', 'cellar_details', 'bottles_drink', 'bottles_change']);
 const ADDON_SCOPES = Object.freeze([ADDON_BASE_SCOPE, ...REGISTRABLE_SCOPES]);
 
 // How many connections there may be (services/addOnConnections counts them), and
@@ -96,6 +104,10 @@ const ADDON_LIMITS = Object.freeze({
   winesPerList: 50,
   // Bottles, wishes and wines that are told, together, one that is answered with candidates too:
   addsPerDay: 100,
+  // Bottles marked as drunk: an evening with friends, and not a cellar:
+  drinksPerDay: 20,
+  // Changes and moves of bottles: sorting a large rack once:
+  changesPerDay: 300,
   // Registry wines created by those adds. The member's own allowance
   // (services/apiNewWines) holds as well; the smaller one counts.
   newWinesPerDay: 20,

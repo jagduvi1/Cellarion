@@ -41,7 +41,7 @@ const noStore = (req, res, next) => { res.set('Cache-Control', 'no-store'); next
 
 /**
  * What stands before a call that only an add-on can make: GET /api/add-ons/me,
- * /cellars, /inventory, /wishlist and /taste (routes/addOns), POST /api/wines/check,
+ * /cellars, /inventory, /wishlist, /taste and /bottles/:id (routes/addOns), POST /api/wines/check,
  * /check-list and /tell (routes/wines).
  */
 const addOnCall = [requireFeatureOpen('addOns', isOpenToKey), requireAuth, requireAddOnKey, noStore];

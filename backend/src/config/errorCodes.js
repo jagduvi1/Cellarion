@@ -96,6 +96,9 @@ const ERROR_CODES = {
   addon_key_required: "This call is for an add-on: send the add-on's own key.",
   addon_right_missing: 'The member has not allowed this: {{right}}',
   addon_field_refused: 'An add-on cannot send this field: {{field}}',
+  addon_other_owner: 'Moving this bottle would give it to somebody else. Only you can do that, in Cellarion.',
+  addon_slot_taken: 'Another bottle is in this place.',
+  addon_bottle_gone: 'This bottle is not in the cellar any more, or has not arrived yet.',
   addon_busy: 'This add-on is asking for too much right now. Try again in a few minutes.',
   addon_daily_limit: 'This add-on has used up its {{limit}} calls of this kind for today.',
   label_photo_invalid: 'The photo of the label must be a JPEG, PNG or WebP image.',
@@ -112,6 +115,8 @@ const ERROR_CODES = {
   lights_streams_full: 'The server cannot take another live connection right now. Try again in a minute.',
   // Cellars
   cellar_not_found: 'Cellar not found',
+  // Bottles
+  bottle_not_found: 'Bottle not found',
   // Wines
   wine_not_found: 'Wine not found',
   wine_list_size: 'Send a list of 1 to {{max}} wines.',

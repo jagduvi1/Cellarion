@@ -328,6 +328,12 @@ const bottleSchema = new mongoose.Schema({
   // share the cellar, a token and another add-on are not told. The snapshot of a
   // deleted bottle (services/bottleOps) asks for it too.
   addOn: { type: String, select: false },
+  // The add-on that marked it as drunk, so the drinking note is its words. As `addOn`:
+  // for the owner of the cellar, and not loaded unless asked for. Gone when the bottle
+  // is brought back.
+  consumedAddOn: { type: String, select: false },
+  // The add-on that last wrote a text on it (services/addOnChange). As `addOn`.
+  editedAddOn: { type: String, select: false },
   createdAt: {
     type: Date,
     default: Date.now

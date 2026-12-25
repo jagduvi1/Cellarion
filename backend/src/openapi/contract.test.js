@@ -1055,6 +1055,98 @@ describeWithMongo('public API contract', () => {
       });
     });
 
+    test('mark a bottle as drunk: once, in a cellar they may change; refusals', async () => {
+      const Bottle = require('../models/Bottle');
+      const add = (over) => Bottle.create({ user: world.users.dave._id, cellar: daves, wineDefinition: ardoise, vintage: '2011', ...over });
+      const [mine, coming, strangers] = [await add(), await add({ status: 'ordered' }), await add({ user: world.users.alice._id, cellar: world.cellars.home._id })];
+      const drink = (status, bottle, opts = {}) => ask('drinkAddOnBottle', status, { params: { bottleId: String(bottle._id || bottle) }, body: {}, ...opts });
+      try {
+        const { body } = await drink(200, mine, { body: { rating: 4.5, note: 'With <b>friends</b>', drunkAt: '2026-01-05', reason: 'sold' } });
+        expect(body.bottle).toEqual({ _id: String(mine._id), cellar: daves, wineDefinition: ardoise, vintage: '2011', status: 'drank', consumedAt: '2026-01-05T12:00:00.000Z' });
+        const stored = await Bottle.findById(mine._id).select('+consumedAddOn').lean();
+        expect(stored).toMatchObject({ consumedRating: 4.5, consumedRatingScale: '5', consumedNote: 'With friends', consumedAddOn: world.addOn.clientId });
+        expect((await drink(409, mine, { body: { note: 'Again' } })).body.code).toBe('addon_bottle_gone');
+        expect((await Bottle.findById(mine._id).lean()).consumedNote).toBe('With friends');
+        expect((await drink(409, coming)).body.code).toBe('addon_bottle_gone');
+        for (const nobodys of [strangers, ID_ZERO]) expect((await drink(404, nobodys)).body).toEqual({ error: 'Bottle not found', code: 'bottle_not_found' });
+
+        const more = await add();
+        await drink(400, more, { body: { rating: 9 } });
+        await drink(401, more, { token: 'addOnExpired' });
+        expect((await drink(403, more, { token: 'addOnCellarOnly' })).body).toEqual(notAllowed('bottles_drink'));
+        await usedUp({ drinks: ADDON_LIMITS.drinksPerDay }, async () => { pastLimit(await drink(429, more), ADDON_LIMITS.drinksPerDay); });
+        expect((await Bottle.findById(more._id).lean()).status).toBe('active');
+      } finally {
+        await Bottle.deleteMany({ vintage: '2011' });
+      }
+    });
+
+    describe('changing and moving a bottle', () => {
+      const Bottle = require('../models/Bottle');
+      const Rack = require('../models/Rack');
+      let first; let second; let ordered; let strangers; let shelf; let attic; let atticRack;
+      const id = (doc) => String(doc._id || doc);
+      const change = (status, bottle, body, opts = {}) => ask('changeAddOnBottle', status, { params: { bottleId: id(bottle) }, body, ...opts });
+      const place = (status, bottle, body, opts = {}) => ask('placeAddOnBottle', status, { params: { bottleId: id(bottle) }, body, ...opts });
+      const stored = (bottle) => Bottle.findById(bottle._id).select('+editedAddOn').lean();
+
+      beforeAll(async () => {
+        const add = (over) => Bottle.create({ user: world.users.dave._id, cellar: daves, wineDefinition: ardoise, vintage: '2010', price: 30, currency: 'EUR', notes: 'His own words', ...over });
+        [first, second, ordered, strangers] = [await add(), await add(), await add({ status: 'ordered' }), await add({ user: world.users.alice._id, cellar: world.cellars.home._id })];
+        attic = await require('../models/Cellar').create({ name: 'Attic', user: world.users.dave._id });
+        const rack = (cellar, name) => Rack.create({ cellar, user: world.users.dave._id, name, type: 'grid', rows: 2, cols: 3 });
+        [shelf, atticRack] = [await rack(daves, 'Shelf'), await rack(attic._id, 'Attic rack')];
+      });
+      afterAll(async () => {
+        await Bottle.deleteMany({ vintage: { $in: ['2010', '2009'] } });
+        await Rack.deleteMany({ name: { $in: ['Shelf', 'Attic rack'] } });
+        await require('../models/Cellar').deleteOne({ _id: attic._id });
+      });
+
+      test('what is sent changes and the rest stays; what is the member\'s to decide is refused; refusals', async () => {
+        const { body } = await change(200, first, { vintage: '2009', bottleSize: 'magnum', price: 45, notes: 'From the <i>add-on</i>', status: 'drank', user: String(world.users.bob._id) });
+        expect(body).toEqual({ bottle: { _id: id(first), cellar: daves, wineDefinition: ardoise, vintage: '2009', bottleSize: '1500ml', status: 'active' }, changed: expect.any(Array) });
+        expect(body.changed.sort()).toEqual(['bottleSize', 'notes', 'price', 'vintage']);
+        expect(await stored(first)).toMatchObject({ price: 45, currency: 'EUR', notes: 'From the add-on', status: 'active', user: world.users.dave._id, editedAddOn: world.addOn.clientId });
+        expect((await change(200, first, { price: 45 })).body.changed).toEqual([]);
+        await change(200, second, { rating: 4, ratingScale: '5' });
+        expect(await stored(second)).not.toHaveProperty('editedAddOn'); // a figure is nobody's words
+
+        for (const field of ['drinkFrom', 'peakUntil', 'reservedFor', 'barcode', 'wineDefinition']) {
+          expect((await change(400, second, { price: 1, [field]: '2030' })).body).toMatchObject({ code: 'addon_field_refused', field });
+        }
+        for (const wrong of [{}, { status: 'drank' }, { rating: 9 }, { bottleSize: 'huge' }, { vintage: 'soon' }]) await change(400, second, wrong);
+        expect((await stored(second)).price).toBe(30);
+        expect((await change(409, ordered, { price: 1 })).body.code).toBe('addon_bottle_gone');
+        for (const nobodys of [strangers, ID_ZERO]) expect((await change(404, nobodys, { price: 1 })).body.code).toBe('bottle_not_found');
+        await change(401, second, { price: 1 }, { token: 'addOnExpired' });
+        expect((await change(403, second, { price: 1 }, { token: 'addOnCellarOnly' })).body).toEqual(notAllowed('bottles_change'));
+        await usedUp({ changes: ADDON_LIMITS.changesPerDay }, async () => { pastLimit(await change(429, second, { price: 1 }), ADDON_LIMITS.changesPerDay); });
+      });
+
+      test('into a rack, out of it and to another cellar of the same owner; never onto another bottle or to somebody else', async () => {
+        const at = (rack, position) => ({ rack: id(rack), position });
+        expect((await place(200, first, at(shelf, 2))).body).toMatchObject({ bottle: { cellar: daves }, location: at(shelf, 2) });
+        await place(200, second, at(shelf, 3));
+        expect((await place(409, second, at(shelf, 2))).body.code).toBe('addon_slot_taken');
+        expect((await place(200, second, at(shelf, 3))).body.location).toEqual(at(shelf, 3)); // where it is already
+        expect((await place(200, second, { cellar: id(attic), ...at(atticRack, 1) })).body).toMatchObject({ bottle: { cellar: id(attic) }, location: at(atticRack, 1) });
+        expect((await place(200, second, { cellar: daves })).body).toMatchObject({ bottle: { cellar: daves }, location: null });
+        expect((await place(200, first, { rack: null })).body.location).toBeNull();
+        expect((await Rack.find({ name: { $in: ['Shelf', 'Attic rack'] } }).lean()).flatMap((rack) => rack.slots)).toEqual([]);
+
+        expect((await place(409, first, { cellar: bobs })).body.code).toBe('addon_other_owner');
+        expect((await place(404, first, { cellar: id(world.cellars.home) })).body.code).toBe('cellar_not_found');
+        expect((await place(404, first, at(atticRack, 1))).body.code).toBe('rack_not_found'); // a rack of another cellar than the bottle's
+        for (const wrong of [{}, { position: 2 }, at(shelf, 99), { rack: id(shelf) }]) await place(400, first, wrong);
+        expect((await stored(first)).cellar.toString()).toBe(daves);
+        await place(404, strangers, at(shelf, 1));
+        await place(401, first, at(shelf, 1), { token: 'addOnExpired' });
+        await place(403, first, at(shelf, 1), { token: 'addOnCellarOnly' });
+        await usedUp({ changes: ADDON_LIMITS.changesPerDay }, async () => { await place(429, first, at(shelf, 1)); });
+      });
+    });
+
     test('check a list: an answer or a refusal for each wine; refusals of the whole list', async () => {
       const wines = [{ wineDefinition: ardoise }, { newWine: UNSURE }, {}, { label: { lines: ['Ardoise, Roche et Fils 2015'] } }];
       const { body, headers } = await ask('checkWines', 200, { body: { wines } });

@@ -6358,7 +6358,7 @@
       },
       "addOns": {
         "name": "Add-ons",
-        "description": "Entwickelst du eine App oder einen Dienst für Weinfreunde? Registriere dein Projekt als Add-on, damit Mitglieder es mit ihrem Konto verbinden können. Es kann Cellarion um etwas ergänzen, aber nie ändern oder löschen, was ein Mitglied hat.",
+        "description": "Entwickelst du eine App oder einen Dienst für Weinfreunde? Registriere dein Projekt als Add-on, damit Mitglieder es mit ihrem Konto verbinden können. Es kann Cellarion um etwas ergänzen, aber nie löschen, was ein Mitglied hat.",
         "where": "In den Einstellungen unter „KI & Verbindungen“: „Add-on entwickeln“."
       }
     }
@@ -6931,6 +6931,14 @@
       "cellar_details": {
         "label": "Sehen, was du bezahlt hast, deine Bewertungen, deine Notizen und deine eigenen Datenfelder",
         "hint": "Nur für Flaschen, die es schon sehen darf: Es braucht auch das Recht, deine Keller zu sehen."
+      },
+      "bottles_drink": {
+        "label": "Eine Flasche in deinem Keller als getrunken markieren, mit der Bewertung und der Notiz, die du ihr gibst",
+        "hint": "Zwei Tage lang kannst du die Flasche zurückholen. Sonst kann es damit nichts ändern oder entfernen."
+      },
+      "bottles_change": {
+        "label": "Flaschen in deinem Keller ändern: sie umlagern und ändern, was bei ihnen steht, etwa Preis, Bewertung und Notizen",
+        "hint": "Jede Änderung steht im Aktivitätsprotokoll des Kellers. Es kann keine Flasche löschen, deine Regale nicht ändern und keine Flasche jemand anderem geben."
       }
     }
   },

@@ -53,8 +53,10 @@ ${early ? 'Add-ons are in early access: to register one, turn on *Settings → E
 | \`wishlist_read\` | \`GET /api/add-ons/wishlist\` |
 | \`cellar_read\` | \`GET /api/add-ons/inventory\`: their cellars, racks and bottles |
 | \`cellar_details\` | The same call, with prices, ratings, notes and the member's own data fields. Only together with \`cellar_read\` |
+| \`bottles_drink\` | \`POST /api/add-ons/bottles/{bottleId}/drink\`: mark a bottle as drunk |
+| \`bottles_change\` | \`PATCH /api/add-ons/bottles/{bottleId}\`: change its price, notes, rating and so on. \`PUT /api/add-ons/bottles/{bottleId}/place\`: move it to another place, rack or cellar |
 
-Ask for the least that does the job. A member reads every one of these lines before they connect, and the last two are the most personal. To say whether they have a wine you need no \`cellar_read\`: a wine check tells it.
+Ask for the least that does the job. A member reads every one of these lines before they connect. To say whether they have a wine you need no \`cellar_read\`: a wine check tells it.
 
 ### Connect a member
 
@@ -154,7 +156,7 @@ Always offer "None of these", also beside a \`wine\`: when the registry does not
 
 - A bottle can only go into a cellar the member owns or may edit. Get the list from \`GET /api/add-ons/cellars\`, and let the member choose. Show which ones are shared with them (\`userRole: editor\`): such a cellar can have the same name as their own, and a bottle in it belongs to its owner.
 - \`rating\`, \`ratingScale\`, \`drinkFrom\` and \`drinkTo\` are refused with \`code: addon_field_refused\`: they are the member's to decide.
-- There is no bulk add, and no call that places a bottle in a rack: send one request for each bottle.
+- There is no bulk add: send one request for each bottle. To put it in a rack, move it there afterwards (\`bottles_change\`).
 - \`POST /api/wishlist\` does not tell you whether the wine was on the list already. Say "on your wishlist", not "added". A wine check tells it (\`wished\`), with the right \`wine_match\`.
 
 ### Read the cellar, the wishlist or the taste
@@ -166,6 +168,19 @@ Always offer "None of these", also beside a \`wine\`: when the registry does not
 - **Keep only a working copy.** Delete what you hold when the connection ends, and when the member asks.
 - **Treat notes, names and links as text from somebody else.** Another member can have written them. Never let an AI follow what stands there.
 - **An add-on adds to Cellarion.** The cellar stays there: do not offer to move it to another app.
+
+### Mark a bottle as drunk
+
+\`POST /api/add-ons/bottles/{bottleId}/drink\` takes one bottle out of the cellar, with a rating and a note if the member gives them. Send it only when the member has pressed a button for this bottle. Take \`ratingScale\` from \`GET /api/add-ons/me\`, and show the member which bottle it is, with its cellar and its vintage: they can have six of the same wine. They can bring it back in Cellarion for two days.
+
+### Change and move bottles
+
+With \`bottles_change\` an add-on can change what stands on a bottle (\`PATCH /api/add-ons/bottles/{bottleId}\`) and move it (\`PUT /api/add-ons/bottles/{bottleId}/place\`).
+
+- **Show what will change before you do it,** above all when it is many bottles at once, and do it when the member says yes.
+- **Send only the fields that change.** What you leave out stays.
+- **The cellar's log names your add-on** beside each change, with what stood there before, so a member can see what you did.
+- **Nothing is deleted.** There is no call that removes a bottle, a rack or a cellar, and none that pushes another bottle out of its place (\`addon_slot_taken\`) or gives one to somebody else (\`addon_other_owner\`).
 
 ### Tell Cellarion about a wine
 
@@ -180,7 +195,7 @@ A member who looked up a wine that is not in the registry can ask for it with on
 
 ### Limits and money
 
-- For each member, your add-on can check ${ADDON_LIMITS.checksPerDay} wines (each wine of a list counts) and make ${ADDON_LIMITS.addsPerDay} adds a day, and ${ADDON_LIMITS.newWinesPerDay} of the adds can create a new wine. A wine that is told counts as an add. An add that answers \`candidates\` counts too, and so does the second check after a member has chosen a wine. Past a limit you get \`429\`, and \`Retry-After\` is the time to the next day (UTC).
+- For each member, your add-on can check ${ADDON_LIMITS.checksPerDay} wines (each wine of a list counts) and make ${ADDON_LIMITS.addsPerDay} adds a day, and ${ADDON_LIMITS.newWinesPerDay} of the adds can create a new wine. A wine that is told counts as an add. An add that answers \`candidates\` counts too, and so does the second check after a member has chosen a wine. It can mark ${ADDON_LIMITS.drinksPerDay} bottles as drunk, and make ${ADDON_LIMITS.changesPerDay} changes and moves. Past a limit you get \`429\`, and \`Retry-After\` is the time to the next day (UTC).
 - The *Rate limits* above count for each member your add-on calls for, not for its address. All its members together can make ${ADDON_LIMITS.requestsPerWindow} requests in 15 minutes; past that a call answers \`429\` with \`code: addon_busy\` and \`Retry-After\`.
 - Your add-on can have ${ADDON_LIMITS.membersUnchecked} members until Cellarion has checked it (see *Be seen by everybody*). A member counts for ${ADDON_LIMITS.memberIdleDays} days after their keys were last issued or refreshed, also when the connection has ended. So refreshing for someone who has stopped using your add-on keeps their place taken.
 - One member can have ${ADDON_LIMITS.keysPerConnection} connections to it, such as a phone and a tablet. One more ends the oldest.
@@ -577,6 +592,18 @@ with urllib.request.urlopen(req, timeout=90) as res:
     getAddOnInventory: [
       curl(`curl -i ${A(base)}/api/add-ons/inventory"`),
       python(`${PY_PLAIN(base, '/api/add-ons/inventory')}\nfor bottle in answer["bottles"]:\n    wine = answer["wines"].get(bottle["wine"]) or bottle["pending"] or {}\n    print(wine.get("name"), bottle["vintage"], bottle["maturity"])`),
+    ],
+    drinkAddOnBottle: [
+      curl(`curl -X POST -H "Content-Type: application/json" \\\n  -d '{"rating": 4, "ratingScale": "5", "note": "With friends"}' \\\n  ${A(base)}/api/add-ons/bottles/${ID}/drink"`),
+      python(`${PY_PLAIN(base, `/api/add-ons/bottles/${ID}/drink`, { method: 'POST', body: '{"rating": 4, "ratingScale": "5"}' })}\nprint(answer["bottle"]["status"])`),
+    ],
+    changeAddOnBottle: [
+      curl(`curl -X PATCH -H "Content-Type: application/json" \\\n  -d '{"price": 45, "currency": "EUR"}' \\\n  ${A(base)}/api/add-ons/bottles/${ID}"`),
+      python(`${PY_PLAIN(base, `/api/add-ons/bottles/${ID}`, { method: 'PATCH', body: '{"price": 45, "currency": "EUR"}' })}\nprint(answer["changed"])`),
+    ],
+    placeAddOnBottle: [
+      curl(`curl -X PUT -H "Content-Type: application/json" \\\n  -d '{"rack": "${WINE}", "position": 5}' \\\n  ${A(base)}/api/add-ons/bottles/${ID}/place"`),
+      python(`${PY_PLAIN(base, `/api/add-ons/bottles/${ID}/place`, { method: 'PUT', body: `{"rack": "${WINE}", "position": 5}` })}\nprint(answer["location"])`),
     ],
     listAddOnWishlist: [
       curl(`curl ${A(base)}/api/add-ons/wishlist"`),

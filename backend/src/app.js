@@ -400,6 +400,11 @@ app.use('/api/', apiLimiter);
 const isCookielessRefresh = (req) =>
   req.method === 'POST' && req.originalUrl.split('?')[0] === '/api/auth/refresh' && !req.cookies?.refreshToken;
 
+// An add-on that sorts a rack sends one request for each bottle. It has a limit of its own
+// for a day (services/addOnUsage `changes`), and each counts as a request (apiLimiter).
+const ADD_ON_CHANGE = /^\/add-ons\/bottles\/[a-f0-9]{24}(\/place)?$/i;
+const isAddOnChange = (req) => ['PATCH', 'PUT'].includes(req.method) && ADD_ON_CHANGE.test(req.path);
+
 // Stricter limiter for write operations (POST/PUT/DELETE/PATCH) — default 60 per 15 min
 const writeLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -414,6 +419,7 @@ const writeLimiter = rateLimit({
   // other read, and a check has a daily limit of its own (services/addOnUsage).
   skip: (req) => isStripeWebhook(req) || isMcp(req) || req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS'
     || (req.method === 'POST' && ['/analytics/query', '/wines/check', '/wines/check-list'].includes(req.path))
+    || isAddOnChange(req)
     || lightSetUpStep(req) !== null || isLightScene(req)
     || isCookielessRefresh(req),
   handler: (req, res) => {

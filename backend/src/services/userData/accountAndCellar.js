@@ -126,7 +126,7 @@ module.exports = [
     },
     // `addOn`: which add-on put a bottle there is for the cellar's owner to know,
     // and no ordinary read loads it (models/Bottle).
-    exportFragment: async (ctx) => ({ bottles: markTrunc(ctx, 'bottles', await Bottle.find({ user: ctx.userId }).select('+addOn').limit(EXPORT_MAX).lean()) }),
+    exportFragment: async (ctx) => ({ bottles: markTrunc(ctx, 'bottles', await Bottle.find({ user: ctx.userId }).select('+addOn +consumedAddOn +editedAddOn').limit(EXPORT_MAX).lean()) }),
   },
   {
     model: BottleImage, category: 'personal-data', userFields: ['uploadedBy', 'reviewedBy'],
