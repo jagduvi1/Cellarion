@@ -224,6 +224,11 @@ function AddOnRow({ addOn, onAction }) {
           {' '}
           <CopyButton value={addOn.clientId} labelledBy={idLabel} />
         </span>
+        {addOn.stopped && (
+          <span className="api-token-meta" role="note">
+            {t('settings.addOns.stopped', 'Cellarion has stopped this add-on. The reason: {{reason}} Put it right, and write to us on the support page.', { replace: { reason: addOn.stopped.reason } })}
+          </span>
+        )}
       </div>
       {action('edit', t('common.edit', 'Edit'), 'btn-secondary')}
       {addOn.runsOn === 'server' && action('secret', t('settings.addOns.newSecretBtn', 'New secret'), 'btn-secondary')}

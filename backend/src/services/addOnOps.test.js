@@ -395,7 +395,7 @@ describe('registering', () => {
     expect(result).toEqual({
       addOn: {
         ...FORM, id: row._id, clientId: row.clientId, runsOn: 'server', rights: ['identity', 'wishlist_add', 'wine_match'],
-        rulesVersion: CURRENT_ADDON_RULES_VERSION, rulesAcceptedAt: row.rulesAcceptedAt, createdAt: undefined, updatedAt: undefined, incomplete: false,
+        rulesVersion: CURRENT_ADDON_RULES_VERSION, rulesAcceptedAt: row.rulesAcceptedAt, createdAt: undefined, updatedAt: undefined, incomplete: false, stopped: null,
       },
       clientSecret: expect.stringMatching(/^[a-f0-9]{64}$/),
     });
@@ -412,7 +412,7 @@ describe('registering', () => {
 
   test('the add-on row is written first: only it can be refused', async () => {
     await register();
-    expect(steps).toEqual(['AddOn.countDocuments', 'AddOn.create', 'OAuthClient.create', 'AddOn.countDocuments']);
+    expect(steps).toEqual(['AddOn.countDocuments', 'AddOn.find', 'OAuthClient.find', 'AddOn.create', 'OAuthClient.create', 'AddOn.countDocuments']);
   });
 
   test('what only the server decides is not read from the body', async () => {
@@ -862,10 +862,10 @@ test('no answer and no audit row ever holds the hash of a secret or the salt, an
 });
 
 test('the hash is not even read, and a view is built from named fields, whatever its rows hold', () => {
-  expect(CLIENT_FIELDS.split(' ')).toEqual(['clientId', 'tokenEndpointAuthMethod', 'scopes', 'redirectUris']);
+  expect(CLIENT_FIELDS.split(' ')).toEqual(['clientId', 'clientName', 'tokenEndpointAuthMethod', 'scopes', 'redirectUris', 'stopped']);
   const view = addOnView({ _id: 'a1', name: 'Cellar Planner', nameKey: 'k', owner: 'u1', clientId: 'addon_1' }, { clientSecretHash: 'the hash', memberIdSalt: 'the salt', scopes: ['cellar_read'] });
   expect(Object.keys(view)).toEqual(['id', 'clientId', 'name', 'purpose', 'operator', 'website', 'privacyUrl', 'contactEmail', 'cost', 'runsOn',
-    'rights', 'redirectUris', 'rulesVersion', 'rulesAcceptedAt', 'createdAt', 'updatedAt', 'incomplete']);
+    'rights', 'redirectUris', 'rulesVersion', 'rulesAcceptedAt', 'createdAt', 'updatedAt', 'incomplete', 'stopped']);
   expect(JSON.stringify(view)).not.toMatch(/the hash|the salt/);
   // A row can hold the wide right although nobody can ask for it here.
   expect(view.rights).toEqual(['identity', 'cellar_read']);

@@ -46,6 +46,11 @@ function AddOnRow({ addOn, onRemove }) {
           {addOnFieldLabel(t, 'rights')}: {addOn.rights.map((right) => addOnRightText(t, right).label).join(' · ')}
         </span>
         <span className="api-token-meta">{facts.join(' · ')}</span>
+        {addOn.stopped && (
+          <span className="api-token-meta">
+            {t('addOns.connected.stopped', 'Cellarion has stopped this add-on. It cannot reach your account now. The reason: {{reason}}', { replace: { reason: addOn.stopped } })}
+          </span>
+        )}
       </div>
       <button type="button" className="btn btn-danger btn-small" onClick={onRemove}>
         {t('settings.lightControllers.deleteBtn', 'Remove')}

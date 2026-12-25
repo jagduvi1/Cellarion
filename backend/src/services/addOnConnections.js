@@ -87,8 +87,8 @@ async function consentView(userId, { clientId, redirectUri, scope }) {
 
 /**
  * Why this member cannot connect this add-on now: null, or the body of the
- * refusal (addon_full, addon_connections_full; both with { max }). Whoever is
- * connected already is never blocked.
+ * refusal (addon_stopped; addon_full and addon_connections_full, both with
+ * { max }). Whoever is connected already is blocked only from one that is stopped.
  *
  * A member takes one of an unchecked add-on's places for memberIdleDays after a
  * key of theirs was last issued or refreshed: both write `expiresAt`. Whether
@@ -102,6 +102,7 @@ async function consentView(userId, { clientId, redirectUri, scope }) {
 async function whyBlocked(userId, client) {
   const { membersUnchecked, memberIdleDays, connectionsPerMember } = ADDON_LIMITS;
   const { clientId } = client;
+  if (client.stopped) return errorBody('addon_stopped');
   if (await ApiToken.exists(keysOf(userId, clientId))) return null;
 
   if (!isOurs(clientId)) {
@@ -183,6 +184,8 @@ function connectedView(clientId, keys, addOn, client) {
     connectedAt: keys[0].createdAt,
     lastUsedAt: used.length ? new Date(Math.max(...used)) : null,
     gone,
+    // Why Cellarion stopped it, or null.
+    stopped: client?.stopped ? client.stopped.reason : null,
   };
 }
 
@@ -203,7 +206,7 @@ async function listConnected(userId) {
   const clientIds = [...byClient.keys()];
   const [addOns, clients] = await Promise.all([
     AddOn.find({ clientId: { $in: clientIds } }).lean(),
-    OAuthClient.find({ clientId: { $in: clientIds }, audience: API_AUDIENCE }).select('clientId audience scopes').lean(),
+    OAuthClient.find({ clientId: { $in: clientIds }, audience: API_AUDIENCE }).select('clientId audience scopes stopped').lean(),
   ]);
   const rowFor = (rows, clientId) => rows.find((row) => row.clientId === clientId);
   return {

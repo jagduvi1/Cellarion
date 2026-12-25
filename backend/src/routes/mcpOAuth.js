@@ -547,8 +547,10 @@ router.post('/token', oauthLimiter, async (req, res) => {
     const auth = await authenticateClient(req);
     viaHeader = auth.viaHeader;
     const { client } = auth;
-    // Asked here and not in authenticateClient, which /revoke shares.
-    if (!client || await isAddOnClosedTo(client, () => memberOfGrant(client, req.body))) {
+    // Asked here and not in authenticateClient, which /revoke shares. An add-on that
+    // Cellarion has stopped gets the answer of one that is closed: its app keeps its
+    // keys, and works again when the add-on does.
+    if (!client || client.stopped || await isAddOnClosedTo(client, () => memberOfGrant(client, req.body))) {
       logRefusal(client, 401, 'invalid_client');
       return invalidClient(res, viaHeader);
     }

@@ -1,5 +1,17 @@
 {
   "notifications": {
+    "addOns": {
+      "stopped": {
+        "title": "Cellarion has stopped an add-on",
+        "member": "\"{{name}}\" cannot reach your account now. The reason: {{reason}}",
+        "builder": "Your add-on \"{{name}}\" does not work now. The reason: {{reason}}"
+      },
+      "started": {
+        "title": "An add-on works again",
+        "member": "\"{{name}}\" works again with your account.",
+        "builder": "Your add-on \"{{name}}\" works again."
+      }
+    },
     "drinkWindow": {
       "peak": {
         "title": "At peak maturity",

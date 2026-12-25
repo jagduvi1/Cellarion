@@ -571,7 +571,7 @@ describeWithMongo('connecting an add-on on the real app (real MongoDB)', () => {
     const { operator, website, privacyUrl } = FACTS;
     const entry = {
       clientId: addOn.clientId, name: 'Vine Journal', operator, website, privacyUrl, rights: RIGHTS,
-      connectedAt: first.createdAt.toISOString(), lastUsedAt: null, gone: false,
+      connectedAt: first.createdAt.toISOString(), lastUsedAt: null, gone: false, stopped: null,
     };
     const list = await call('GET', '/api/add-ons/connected', { key: member.session });
     expect(answer(list)).toEqual([200, { connected: [{ ...entry, clientId: other.clientId, name: 'Cork Count', connectedAt: expect.any(String) }, entry] }]);
