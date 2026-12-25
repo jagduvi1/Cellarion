@@ -915,6 +915,9 @@ wineDefinitionSchema.index({ 'contribution.instanceHost': 1 }, { sparse: true })
 // Partial on draft:true so the ordinary registry pays nothing for them.
 wineDefinitionSchema.index({ draft: 1, draftExpiresAt: 1 }, { partialFilterExpression: { draft: true } });
 wineDefinitionSchema.index({ createdBy: 1, draft: 1 }, { partialFilterExpression: { draft: true } });
+// One member's own wines that wait for a check, the newest first: the label of
+// a wine they have just added is looked for among them (services/labelWineMatch).
+wineDefinitionSchema.index({ createdBy: 1, _id: -1 }, { partialFilterExpression: { pendingIdentity: true } });
 // Wines a program created through an API token: one member's count for today
 // (services/apiNewWines, the daily allowance) and the list an admin starts
 // from to clean up after a script that went wrong. Partial, so the rest of

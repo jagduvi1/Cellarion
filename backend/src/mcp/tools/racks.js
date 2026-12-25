@@ -3,7 +3,7 @@
 // bounded instead of dumping every slot of every rack.
 const Rack = require('../../models/Rack');
 const { registerTool } = require('../registry');
-const { getMaxPosition, slotPlacer } = require('../../utils/rackGeometry');
+const { getMaxPosition, slotPlacer, shelfOneAtOf } = require('../../utils/rackGeometry');
 const { wallRanges, PILE_SECTIONS, SECTION_NAMES } = require('../../utils/wallGeometry');
 const { ok, fail, objectId, MSG_CELLAR_NOT_FOUND, resolveCellarAccess, wallSpot } = require('../toolUtil');
 
@@ -44,6 +44,7 @@ registerTool({
     'Lists the racks of one cellar with type, dimensions, capacity, fill level, zone names and the user\'s group label ' +
     '(a room or appliance such as "Basement" or "Kitchen fridge"; null = ungrouped) — no per-slot detail. ' +
     'A rack of type "wall" is one rack built from boxes: rows × cols are its cells and boxes is how many boxes it has. ' +
+    'shelf_one_at (cabinet, open shelf): whether the app counts its shelves from the "top" or the "bottom". ' +
     'Call to get a rack overview or find a rack_id; use get_rack for the slot-by-slot map.',
   scope: 'read',
   annotations: { readOnlyHint: true, openWorldHint: false },
@@ -72,6 +73,8 @@ registerTool({
             shelf_two_deep: r.typeConfig?.shelfTwoDeep || null,
           }
           : {}),
+        // Which shelf the app calls shelf 1: open shelves and cabinets only.
+        ...(shelfOneAtOf(r) ? { shelf_one_at: shelfOneAtOf(r) } : {}),
         modules: r.isModular ? (r.modules || []).length : undefined,
         ...(isWall(r) ? { boxes: wallBoxesOf(r).length } : {}),
         capacity,
@@ -91,6 +94,8 @@ registerTool({
   description:
     'Full slot map of one rack: every occupied position with its bottle (wine, producer, vintage), plus zones and ' +
     'disabled positions. Call when the user asks where something is, what is in a rack, or before reasoning about placement. ' +
+    'On a cabinet or an open shelf, positions run from the top shelf down while shelf_one_at says whether the app calls the "top" ' +
+    'or the "bottom" shelf number 1: name shelves by the app\'s number, which get_bottle gives as placement.shelf_shown. ' +
     'For a rack of type "wall" (one rack built from boxes) it also lists the boxes with what each is and the positions it holds, ' +
     'and each slot says its box and the spot in it (wall): say "box B2, left pile, third from the bottom", not the position number. ' +
     'A box with several piles (kind x, slash, backslash) names each pile with its positions (piles); inside a pile, and in an open bin, ' +
@@ -152,6 +157,8 @@ registerTool({
           shelf_two_deep: rack.typeConfig?.shelfTwoDeep || null,
         }
         : {}),
+      // Which shelf the app calls shelf 1: open shelves and cabinets only.
+      ...(shelfOneAtOf(rack) ? { shelf_one_at: shelfOneAtOf(rack) } : {}),
       modules: rack.isModular
         ? (rack.modules || []).map((m) => ({ type: m.type, rows: m.rows, cols: m.cols }))
         : undefined,

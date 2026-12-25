@@ -28,6 +28,7 @@ const ApiToken = require('../models/ApiToken');
 const OAuthAuthCode = require('../models/OAuthAuthCode');
 const OAuthClient = require('../models/OAuthClient');
 const { ADDON_LIMITS } = require('../config/addOnRights');
+const featureFlags = require('../config/featureFlags');
 const { logAudit } = require('./audit');
 const eventBus = require('./eventBus');
 const {
@@ -49,6 +50,7 @@ const same = (a, b) => String(a ?? null) === String(b ?? null);
 const matches = (row, filter) => Object.entries(filter).every(([key, wanted]) => {
   if (wanted?.$in) return wanted.$in.some((v) => same(v, row[key]));
   if (wanted?.$gt) return row[key] > wanted.$gt;
+  if (wanted?.$ne) return !same(wanted.$ne, row[key]);
   return same(wanted, row[key]);
 });
 
@@ -93,6 +95,10 @@ function replaceModel(Model, name) {
     return { deletedCount: rows.length };
   });
 }
+
+// Which add-ons are open to whom in the other states: services/featureAccess.test.js and routes/featureWall.mongo.test.js.
+beforeAll(() => featureFlags.set({ addOns: { state: 'beta' } }));
+afterAll(() => featureFlags.set({}));
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -249,8 +255,18 @@ describe('an add-on that is not checked has places for 25 members', () => {
     expect(await whyBlocked(ME, client)).toBeNull();
   });
 
-  test('an ended key, another add-on\'s and an assistant\'s take none', async () => {
-    aKey(client.clientId, { user: OTHER, revokedAt: new Date() });
+  // An add-on that ended its keys after each use would otherwise never be full.
+  test('an ended key takes one for the same 30 days, and the member it was can come back to it', async () => {
+    const key = aKey(client.clientId, { user: OTHER, revokedAt: new Date() });
+    expect(await whyBlocked(ME, client)).toEqual(FULL);
+    expect(await whyBlocked(OTHER, client)).toBeNull();
+    key.expiresAt = daysAgo(31);
+    expect(await whyBlocked(ME, client)).toBeNull();
+    aKey(client.clientId);
+    expect(await whyBlocked(OTHER, client)).toEqual(FULL);
+  });
+
+  test('another add-on\'s key and an assistant\'s take none', async () => {
     aKey('addon_other', { user: OTHER });
     assistantsKey(client.clientId, { user: OTHER });
     expect(await whyBlocked(ME, client)).toBeNull();

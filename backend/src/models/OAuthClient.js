@@ -4,7 +4,7 @@ const { API_AUDIENCE, ADDON_SCOPES } = require('../config/addOnRights');
 
 /**
  * OAuthClient — an OAuth 2.1 client: an app a member can connect on the consent
- * screen. Two kinds of row, made in two places.
+ * screen. Two kinds of row, an assistant's and an add-on's.
  *
  * An assistant registers itself via Dynamic Client Registration (RFC 7591) at
  * POST /api/mcp/oauth/register. This is how claude.ai / ChatGPT / Claude
@@ -18,7 +18,9 @@ const { API_AUDIENCE, ADDON_SCOPES } = require('../config/addOnRights');
  * An add-on's row is written by services/addOnOps when a member registers it.
  * It holds no user reference either: models/AddOn, which names the row by its
  * `clientId`, says whose it is. The AddOn entry of the GDPR registry exports
- * and erases it with its owner's account, so this model stays in EXCLUDED.
+ * and erases it with its owner's account, so this model stays in EXCLUDED. The
+ * row of our own add-on has nobody behind it: services/builtInAddOn writes it at
+ * every start.
  *
  * Open registration is bounded (it is spec-required for one-click connect):
  * rate-limited at the route, redirect URIs are validated to https/loopback, and
@@ -33,7 +35,8 @@ const { API_AUDIENCE, ADDON_SCOPES } = require('../config/addOnRights');
  * registered by a signed-in member.
  */
 const oauthClientSchema = new mongoose.Schema({
-  // Public identifier handed back to the client. Random, unguessable.
+  // Public identifier handed back to the client. Random for every client that is
+  // registered; that of our own app is fixed (config/builtInAddOn).
   clientId: { type: String, required: true, unique: true },
   clientName: { type: String, default: null, maxlength: 200 },
   // Exact-match allowlist for the redirect after consent. Validated at
@@ -53,9 +56,19 @@ const oauthClientSchema = new mongoose.Schema({
   responseTypes: { type: [String], default: ['code'] },
   softwareId: { type: String, default: null },
   softwareVersion: { type: String, default: null },
-  // Both absent except on an add-on's row (see above).
+  // These two are absent except on an add-on's row (see above).
   audience: { type: String, enum: [API_AUDIENCE], immutable: true },
   scopes: { type: [String], enum: ADDON_SCOPES, default: undefined },
+  // Only on an add-on's row: what the id it knows each member by is made with
+  // (services/addOnMember). It never changes, also not with a new secret: every
+  // member would be a stranger to the add-on. Nobody is shown it, its owner
+  // included: with it an account's id could be tried against the add-on's ids.
+  memberIdSalt: {
+    type: String,
+    select: false,
+    immutable: true,
+    required() { return this.audience === API_AUDIENCE; },
+  },
   createdAt: { type: Date, default: Date.now },
   lastUsedAt: { type: Date, default: null },
   // Reap NEVER-USED clients only: set to now+30d at registration and UNSET the
@@ -63,7 +76,7 @@ const oauthClientSchema = new mongoose.Schema({
   // client persists forever and is never orphaned while a live token references
   // it. TTL-at-date (expireAfterSeconds 0); a document with expiresAt
   // null/absent is never expired. An add-on's row never gets a date: it lives
-  // until its owner removes the add-on, connected to or not.
+  // until its owner removes the add-on, connected to or not, and our own always.
   expiresAt: { type: Date, default: null },
 });
 
@@ -79,6 +92,10 @@ oauthClientSchema.statics.generateAddOnClientId = function () {
 };
 /** Random client secret (confidential clients). Returned once, hashed at rest. */
 oauthClientSchema.statics.generateClientSecret = function () {
+  return crypto.randomBytes(32).toString('hex');
+};
+/** Random salt for the ids an add-on knows its members by (`memberIdSalt`). */
+oauthClientSchema.statics.generateMemberIdSalt = function () {
   return crypto.randomBytes(32).toString('hex');
 };
 oauthClientSchema.statics.hashSecret = function (raw) {

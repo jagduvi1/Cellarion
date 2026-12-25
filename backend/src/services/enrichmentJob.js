@@ -14,10 +14,10 @@
  * incremental (default) – only enrich wines that have no aiProfile yet
  * full                  – re-enrich every wine, overwriting existing profiles
  *
- * After a profile is written, the wine's active (wine, vintage) pairs are
- * re-embedded immediately (embedSinglePair) so the new taste data reaches the vectors
- * without a separate manual embedding job. The textHash check inside
- * embedSinglePair means this only does real work when the text actually changed.
+ * After a profile is written, the wine's vintages are re-embedded immediately
+ * (services/embeddingJob reembedActiveVintages) so the new taste data reaches
+ * the vectors without a separate manual embedding job. Its textHash check means
+ * this only does real work when the text actually changed.
  */
 
 const mongoose = require('mongoose');
@@ -26,12 +26,11 @@ const { stripMarkdown } = require('../utils/stripMarkdown');
 const { tryDebitAi, isRefundableFailure } = require('./aiBudget');
 const { suggestProfile } = require('./labelScan');
 const aiProvider = require('./aiProvider');
-const { embedSinglePair } = require('./embeddingJob');
+const { reembedActiveVintages } = require('./embeddingJob');
 const { isValidId } = require('../utils/validation');
 const { PROFILE_ENUMS, LIST_FIELDS, DESCRIPTION_MAX } = require('./wineProfileOps');
 const { aiTextLanguageOf } = require('../utils/profileLanguage');
 const WineDefinition = require('../models/WineDefinition');
-const Bottle = require('../models/Bottle');
 
 // The model occasionally emits a placeholder STRING where the prompt asks for
 // JSON null — e.g. the literal string "null" in tannin, which passes every
@@ -506,8 +505,8 @@ async function runJob(cfg) {
 
 /**
  * Enrich one wine: ask Claude for a vintage-neutral tasting profile, store it on
- * the WineDefinition, then re-embed the wine's active vintages so the new taste
- * data reaches the vectors immediately.
+ * the WineDefinition, then re-embed the wine's vintages so the new taste data
+ * reaches the vectors immediately.
  *
  * @param {object} wine   – populated WineDefinition (country/region/grapes names)
  * @param {string} model  – embedding/enrichment model label to stamp on the profile
@@ -853,17 +852,10 @@ async function enrichWine(wine, model, { publishSuspect = false, curatorContext 
     // Re-embed on HOLD too: a force re-enrich that ends in a hold has just
     // nulled a previously PUBLISHED profile, and without this the old
     // description keeps living in the stored vectors — cellar chat would keep
-    // retrieving the wine by the very claims the hold silenced. embedSinglePair
-    // rebuilds from the now-profile-less text (textHash makes it a no-op for
-    // never-published rows). Best-effort, like the publish path.
-    try {
-      const vintages = await Bottle.distinct('vintage', { wineDefinition: wine._id, status: 'active' });
-      for (const v of vintages) {
-        await embedSinglePair(wine._id, v).catch(() => {});
-      }
-    } catch (embedErr) {
-      console.warn(`[enrichmentJob] re-embed after hold failed (${wine._id}):`, embedErr.message);
-    }
+    // retrieving the wine by the very claims the hold silenced. It rebuilds
+    // from the now-profile-less text (textHash makes it a no-op for
+    // never-published rows) and never throws.
+    await reembedActiveVintages(wine._id);
     return { result: 'held', reason: a.holdReason };
   }
 
@@ -925,17 +917,10 @@ async function enrichWine(wine, model, { publishSuspect = false, curatorContext 
     }
   );
 
-  // Re-embed this wine's active vintages so the new profile reaches the vectors
-  // immediately. embedSinglePair is a no-op when the text/hash is unchanged and
-  // self-skips during a batch embedding job. Best-effort — never fail enrichment.
-  try {
-    const vintages = await Bottle.distinct('vintage', { wineDefinition: wine._id, status: 'active' });
-    for (const v of vintages) {
-      await embedSinglePair(wine._id, v).catch(() => {});
-    }
-  } catch (embedErr) {
-    console.warn(`[enrichmentJob] re-embed after enrich failed (${wine._id}):`, embedErr.message);
-  }
+  // Re-embed so the new profile reaches the vectors immediately. A no-op when
+  // the text is unchanged, and it never throws: embedding lag must not fail the
+  // enrichment.
+  await reembedActiveVintages(wine._id);
 
   return { result: 'enriched', reason: null };
 }

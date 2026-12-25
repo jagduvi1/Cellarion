@@ -40,6 +40,7 @@ jest.mock('../../models/PriceTrackingSkip', () => mockModel('find', 'updateOne',
 jest.mock('../../models/CommunityWinePrice', () => mockModel('deleteMany'));
 jest.mock('../../models/JournalEntry', () => mockModel('updateMany', 'countDocuments'));
 jest.mock('../../models/Tasting', () => mockModel('updateMany', 'countDocuments'));
+jest.mock('../../models/WineTip', () => mockModel('find', 'updateOne', 'deleteOne', 'deleteMany'));
 jest.mock('../../models/Recommendation', () => mockModel('updateMany', 'countDocuments'));
 jest.mock('../../models/RestockAlert', () => mockModel('updateMany', 'deleteMany'));
 jest.mock('../../models/WineRequest', () => mockModel('updateMany'));
@@ -51,9 +52,11 @@ jest.mock('../../services/wineCorrectionNotify', () => ({ closePendingForWine: j
 jest.mock('../../services/ownerInquiryOps', () => ({ repointInquiriesForWineMerge: jest.fn(), closeInquiriesForWineDelete: jest.fn() }));
 // "Move your bottle to this wine" suggestions follow the wine they name.
 jest.mock('../../services/moveTarget', () => ({ moveTargetsFollowMerge: jest.fn(), moveTargetsForgetWine: jest.fn() }));
+// Who told a wine hears of the merge: its own suite is routes/wineTell.mongo.test.js.
+jest.mock('../../services/wineTips', () => ({ settleTips: jest.fn() }));
 jest.mock('../../services/vectorStore', () => ({}));
 jest.mock('../../services/imageProcessor', () => ({ unlinkImageFiles: jest.fn() }));
-jest.mock('../../services/embeddingJob', () => ({ embedSinglePair: jest.fn(), reembedActiveVintages: jest.fn() }));
+jest.mock('../../services/embeddingJob', () => ({ reembedActiveVintages: jest.fn() }));
 jest.mock('../../services/search', () => ({ indexWine: jest.fn(), removeWine: jest.fn() }));
 jest.mock('../../services/audit', () => ({ logAudit: jest.fn() }));
 jest.mock('../../services/indexNow', () => ({ submitUrls: jest.fn() }));
@@ -86,6 +89,7 @@ const MODELS = {
   CommunityWinePrice: require('../../models/CommunityWinePrice'),
   JournalEntry: require('../../models/JournalEntry'),
   Tasting: require('../../models/Tasting'),
+  WineTip: require('../../models/WineTip'),
   Recommendation: require('../../models/Recommendation'),
   RestockAlert: require('../../models/RestockAlert'),
   WineRequest: require('../../models/WineRequest'),
@@ -96,17 +100,18 @@ const {
   WineDefinition, Bottle, DeletedBottle, BottleImage, WineVintageProfile, WineVintagePrice, WineReport,
   Review, Discussion, DiscussionReply, WineEmbedding, WineNotDuplicate, WineList, WishlistItem,
   PriceTrackingRequest, PriceTrackingSkip, CommunityWinePrice, JournalEntry, Recommendation, RestockAlert, WineRequest,
-  PersonalDataEntry, RegistryDataValue, Tasting,
+  PersonalDataEntry, RegistryDataValue, Tasting, WineTip,
 } = MODELS;
 const { bumpDataVersion } = require('../../services/dataVersion');
 const { closePendingForWine } = require('../../services/wineCorrectionNotify');
 const { repointInquiriesForWineMerge, closeInquiriesForWineDelete } = require('../../services/ownerInquiryOps');
 const { moveTargetsFollowMerge, moveTargetsForgetWine } = require('../../services/moveTarget');
 const { unlinkImageFiles } = require('../../services/imageProcessor');
-const { embedSinglePair } = require('../../services/embeddingJob');
+const { settleTips } = require('../../services/wineTips');
+const { reembedActiveVintages } = require('../../services/embeddingJob');
 const searchService = require('../../services/search');
 const { logAudit } = require('../../services/audit');
-const SERVICES = { bumpDataVersion, closePendingForWine, repointInquiriesForWineMerge, closeInquiriesForWineDelete, moveTargetsFollowMerge, moveTargetsForgetWine, unlinkImageFiles, embedSinglePair, removeWine: searchService.removeWine, indexWine: searchService.indexWine, logAudit };
+const SERVICES = { bumpDataVersion, closePendingForWine, repointInquiriesForWineMerge, closeInquiriesForWineDelete, moveTargetsFollowMerge, moveTargetsForgetWine, unlinkImageFiles, settleTips, reembedActiveVintages, removeWine: searchService.removeWine, indexWine: searchService.indexWine, logAudit };
 
 const adminWinesRouter = require('./wines');
 const { performWineMerge, reassignWineRefs } = require('../../services/wineMergeOps');
@@ -255,9 +260,9 @@ describe('reassignWineRefs', () => {
     expect(Tasting.updateMany).toHaveBeenCalledWith(
       { 'wines.wineDefinition': S }, { $set: { 'wines.$[e].wineDefinition': K } }, { arrayFilters: [{ 'e.wineDefinition': S }], timestamps: false });
     expect(WineList.updateMany).toHaveBeenCalledWith(
-      { 'autoGroupEntries.wine': S }, { $set: { 'autoGroupEntries.$[e].wine': K } }, { arrayFilters: [{ 'e.wine': S }] });
+      { 'autoGroupEntries.wine': S }, { $set: { 'autoGroupEntries.$[e].wine': K }, $inc: { __v: 1 } }, { arrayFilters: [{ 'e.wine': S }] });
     expect(WineList.updateMany).toHaveBeenCalledWith(
-      { 'sections.entries.wine': S }, { $set: { 'sections.$[].entries.$[e].wine': K } }, { arrayFilters: [{ 'e.wine': S }] });
+      { 'sections.entries.wine': S }, { $set: { 'sections.$[].entries.$[e].wine': K }, $inc: { __v: 1 } }, { arrayFilters: [{ 'e.wine': S }] });
 
     // The keeper joins similarWineIds before the source leaves, so it is never duplicated.
     const similar = RestockAlert.updateMany.mock.calls.filter(([filter]) => 'similarWineIds' in filter);
@@ -358,7 +363,7 @@ describe('performWineMerge', () => {
   const setUpPair = (sourceExtra = {}, targetExtra = {}) => {
     docs[S] = wine(S, { producer: 'Ch. Source', aiProfile: { description: 'Dark fruit.', confidence: 0.8 }, ...sourceExtra });
     docs[K] = wine(K, { image: 'keeper.webp', ...targetExtra });
-    stub(Bottle.distinct, async (field) => (field === 'user' ? ['u1'] : ['2019', '2020']));
+    stub(Bottle.distinct, async () => ['u1']);
     stub(Bottle.updateMany, async () => ({ modifiedCount: 3 }));
   };
 
@@ -393,9 +398,13 @@ describe('performWineMerge', () => {
     expect(moveTargetsFollowMerge).toHaveBeenCalledWith(S, K);
     expect(calls.indexOf('moveTargetsFollowMerge')).toBeGreaterThan(calls.indexOf('repointInquiriesForWineMerge'));
 
-    // Then every active vintage of the keeper is re-embedded.
-    expect(Bottle.distinct).toHaveBeenCalledWith('vintage', { wineDefinition: K, status: 'active' });
-    expect(embedSinglePair.mock.calls).toEqual([[K, '2019'], [K, '2020']]);
+    // Whoever told the source, in its words, hears of the keeper.
+    expect(settleTips.mock.calls).toEqual([[K, { toldAs: [docs[S]], req: REQ }]]);
+    expect(calls.indexOf('settleTips')).toBeGreaterThan(deleted);
+
+    // Then the keeper's vectors follow what it took over.
+    expect(reembedActiveVintages.mock.calls).toEqual([[K]]);
+    expect(calls.at(-1)).toBe('reembedActiveVintages');
   });
 
   test("the keeper adopts the source's primary image when it has none", async () => {
@@ -533,6 +542,11 @@ describe('POST /api/admin/wines/merge', () => {
       'logAudit', `deleteOne:${S}`, 'removeWine', 'logAudit', `deleteOne:${S2}`, 'removeWine',
     ]);
     expect(searchService.indexWine).toHaveBeenCalledWith(K);
+    // Whoever told one of them hears of the keeper, once they are gone.
+    expect(settleTips.mock.calls).toEqual([[K, { toldAs: [docs[S], docs[S2]], req: expect.objectContaining({ user: expect.objectContaining({ id: ADMIN_ID }) }) }]]);
+    expect(calls.indexOf('settleTips')).toBeGreaterThan(calls.indexOf(`deleteOne:${S2}`));
+    // The keeper may have taken over a tasting profile: its vectors follow, once.
+    expect(plain(reembedActiveVintages.mock.calls)).toEqual([[K]]);
   });
 
   test('imageFromWineId makes that photo the only primary and the keeper image', async () => {
@@ -798,6 +812,8 @@ describe('members\' personal entries and the registry values follow a merge; a d
     expect(await send('DELETE', `/${S}`)).toEqual({ status: 200, body: { message: 'Wine deleted successfully' } });
 
     expect(RegistryDataValue.deleteMany).toHaveBeenCalledWith({ wineDefinition: S });
+    // And who told Cellarion about it.
+    expect(WineTip.deleteMany).toHaveBeenCalledWith({ wineDefinition: S });
     expect(calls.indexOf('RegistryDataValue.deleteMany')).toBeLessThan(calls.indexOf(`deleteOne:${S}`));
   });
 });

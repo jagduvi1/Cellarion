@@ -27,7 +27,7 @@ const { deleteLogoFilesFor } = require('../wineListLogos');
 const { deleteBackupsOfUser } = require('../wineListBackups');
 const { unlinkImageFiles } = require('../imageProcessor');
 const { EXPORT_MAX, markTrunc } = require('./shared');
-const { personalDataViewerOwners } = require('../personalData');
+const { personalDataViewerOwners, dropHeadingOrders } = require('../personalData');
 const { bumpDataVersion } = require('../dataVersion');
 
 module.exports = [
@@ -123,7 +123,9 @@ module.exports = [
         { $pull: { slots: { bottle: { $in: bottleIds } } }, $inc: { __v: 1 } }
       );
     },
-    exportFragment: async (ctx) => ({ bottles: markTrunc(ctx, 'bottles', await Bottle.find({ user: ctx.userId }).limit(EXPORT_MAX).lean()) }),
+    // `addOn`: which add-on put a bottle there is for the cellar's owner to know,
+    // and no ordinary read loads it (models/Bottle).
+    exportFragment: async (ctx) => ({ bottles: markTrunc(ctx, 'bottles', await Bottle.find({ user: ctx.userId }).select('+addOn').limit(EXPORT_MAX).lean()) }),
   },
   {
     model: BottleImage, category: 'personal-data', userFields: ['uploadedBy', 'reviewedBy'],
@@ -279,17 +281,27 @@ module.exports = [
   },
   {
     model: WineList, category: 'personal-data', userFields: ['user'],
+    // A list belongs to its cellar and goes with it, whoever made it. One that
+    // names this member on somebody else's cellar (saved while the cellar was
+    // handed over) is not theirs to take along: it gets that cellar's owner.
+    //
     // Uploaded restaurant logos are user content too — unlink them from disk
     // before the docs (and with them the only references) are deleted. The
-    // copies the entry migration kept of this member's lists go as well.
+    // copies the entry migration kept of these lists go as well.
     purge: async (ctx) => {
-      await deleteLogoFilesFor(WineList, { user: ctx.userId });
-      await deleteBackupsOfUser(ctx.userId);
-      return WineList.deleteMany({ user: ctx.userId });
+      const elsewhere = await WineList.distinct('cellar', { user: ctx.userId, cellar: { $nin: ctx.cellarIds } });
+      const others = elsewhere.length ? await Cellar.find({ _id: { $in: elsewhere } }).select('user').lean() : [];
+      for (const cellar of others) {
+        await WineList.updateMany({ cellar: cellar._id, user: ctx.userId }, { $set: { user: cellar.user } });
+      }
+      const theirs = { $or: [{ cellar: { $in: ctx.cellarIds } }, { user: ctx.userId }] };
+      await deleteLogoFilesFor(WineList, theirs);
+      await deleteBackupsOfUser(ctx.userId, ctx.cellarIds);
+      return WineList.deleteMany(theirs);
     },
     exportFragment: async (ctx) => ({
-      wineLists: markTrunc(ctx, 'wineLists', await WineList.find({ user: ctx.userId }).select('name cellar structureMode branding layout createdAt updatedAt').limit(EXPORT_MAX).lean())
-        .map(wl => ({ name: wl.name, structureMode: wl.structureMode, branding: wl.branding, layout: wl.layout, createdAt: wl.createdAt })),
+      wineLists: markTrunc(ctx, 'wineLists', await WineList.find({ cellar: { $in: ctx.cellarIds } }).select('name cellar structureMode autoGrouping branding layout createdAt updatedAt').limit(EXPORT_MAX).lean())
+        .map(wl => ({ name: wl.name, structureMode: wl.structureMode, autoGrouping: wl.autoGrouping, branding: wl.branding, layout: wl.layout, createdAt: wl.createdAt })),
     }),
   },
   {
@@ -313,7 +325,13 @@ module.exports = [
   },
   {
     model: PersonalDataKey, category: 'personal-data', userFields: ['user'],
-    purge: (ctx) => PersonalDataKey.deleteMany({ user: ctx.userId }),
+    // A wine list of a cellar somebody shared with this member can hold their
+    // words as well (dropHeadingOrders). Those first: a purge that fails and runs
+    // again finds them by the fields.
+    purge: async (ctx) => {
+      await dropHeadingOrders(await PersonalDataKey.distinct('_id', { user: ctx.userId }));
+      return PersonalDataKey.deleteMany({ user: ctx.userId });
+    },
     exportFragment: async (ctx) => ({ personalDataKeys: markTrunc(ctx, 'personalDataKeys', await PersonalDataKey.find({ user: ctx.userId }).limit(EXPORT_MAX).lean()) }),
   },
   {

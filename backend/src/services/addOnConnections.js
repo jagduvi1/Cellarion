@@ -17,18 +17,21 @@ const ApiToken = require('../models/ApiToken');
 const OAuthAuthCode = require('../models/OAuthAuthCode');
 const OAuthClient = require('../models/OAuthClient');
 const { ADDON_BASE_SCOPE, ADDON_LIMITS, ADDON_SCOPES, API_AUDIENCE } = require('../config/addOnRights');
+const { builtInAddOn } = require('../config/builtInAddOn');
 const { errorBody } = require('../config/errorCodes');
 const { logAudit } = require('./audit');
 const eventBus = require('./eventBus');
+const { isAddOnOpenFor } = require('./featureAccess');
 const { clientTerms, connectionFilter, isAddOnId, redirectUriRegistered } = require('./mcpOAuth');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const refusal = (status, { error, ...rest }) => ({ error: { status, message: error, ...rest } });
 
-// Live add-on keys. connectionFilter names the audience, which the partial index
-// on ApiToken needs before it can be used.
-const liveKeys = (filter) => ({ ...filter, ...connectionFilter(API_AUDIENCE), revokedAt: null });
+// Add-on keys, live and ended. connectionFilter names the audience, which the
+// partial indexes on ApiToken need before they can be used.
+const allKeys = (filter) => ({ ...filter, ...connectionFilter(API_AUDIENCE) });
+const liveKeys = (filter) => ({ ...allKeys(filter), revokedAt: null });
 const keysOf = (userId, clientId) => liveKeys({ user: userId, oauthClientId: clientId });
 
 // Every right an add-on's client row still has, and those of them that are on
@@ -39,13 +42,21 @@ const rightsOn = (keys, client) => rightsOf(client).filter((right) => keys.some(
 /** Whether a return address is on the member's own device: an app there and not a website receives the answer. */
 const isThisDevice = ({ hostname }) => /^(localhost|127(\.\d+){3}|\[::1\])$/.test(hostname);
 
+/** What an add-on says about itself, from the row its builder registered or, for our own, from the code. Null when there is none. */
+const factsOf = async (clientId) => builtInAddOn(clientId) || AddOn.findOne({ clientId }).lean();
+/** Another one whenever those facts, or what the add-on may do, have changed. */
+const versionOf = (facts) => facts.version || facts.updatedAt.toISOString();
+/** Whether an add-on is our own app: the only one that Cellarion answers for (`checked`). */
+const isOurs = (clientId) => builtInAddOn(clientId) !== null;
+
 // ── The approve screen ──────────────────────────────────────────────────────
 
 /**
  * What the approve screen shows a member about the add-on that sent them there.
  * REST: GET /api/add-ons/consent. Returns { addOn, version, rights, held,
  * returnTo, blocked } or a refusal. The page sends `version` to /approve, which
- * holds it against the add-on's row (consentRecord). Never in the answer: the
+ * holds it against the add-on's row (consentRecord). `addOn.builtIn` is there
+ * for our own app only: the page then says whose it is. Never in the answer: the
  * contact address, the owner, the other return addresses, how many members the
  * add-on has.
  */
@@ -53,17 +64,20 @@ async function consentView(userId, { clientId, redirectUri, scope }) {
   if (!clientId || !redirectUri) return refusal(400, errorBody('addon_link_invalid'));
   const [client, addOn] = await Promise.all([
     OAuthClient.findOne({ clientId, audience: API_AUDIENCE }).lean(),
-    AddOn.findOne({ clientId }).lean(),
+    factsOf(clientId),
   ]);
-  if (!client || !addOn) return refusal(404, errorBody('addon_not_found'));
+  // The router lets the super admin in while add-ons are theirs alone: any other
+  // add-on than our own is closed to them as well.
+  if (!client || !addOn || !(await isAddOnOpenFor(clientId, userId))) return refusal(404, errorBody('addon_not_found'));
   if (!redirectUriRegistered(client, redirectUri)) return refusal(400, errorBody('addon_link_invalid'));
 
   const keys = await ApiToken.find(keysOf(userId, clientId)).select('scopes').lean();
   const { name, purpose, operator, website, privacyUrl, cost } = addOn;
+  const builtIn = isOurs(clientId);
   const address = new URL(redirectUri);
   return {
-    addOn: { name, purpose, operator, website, privacyUrl, cost, checked: false },
-    version: addOn.updatedAt.toISOString(),
+    addOn: { name, purpose, operator, website, privacyUrl, cost, checked: builtIn, ...(builtIn ? { builtIn } : {}) },
+    version: versionOf(addOn),
     rights: clientTerms(client).offered(scope),
     held: rightsOn(keys, client),
     returnTo: { host: address.host, thisDevice: isThisDevice(address) },
@@ -76,18 +90,25 @@ async function consentView(userId, { clientId, redirectUri, scope }) {
  * refusal (addon_full, addon_connections_full; both with { max }). Whoever is
  * connected already is never blocked.
  *
- * A member takes one of an unchecked add-on's places while a key of theirs was
- * issued or refreshed lately: both write `expiresAt`. So a place frees itself
- * when the app is no longer used, and the key goes on working all the same.
+ * A member takes one of an unchecked add-on's places for memberIdleDays after a
+ * key of theirs was last issued or refreshed: both write `expiresAt`. Whether
+ * the key is still alive does not matter, or an add-on that ends its keys after
+ * each use would never be full. So a place frees itself when the app is no
+ * longer used, and a key that is there goes on working all the same. Until then
+ * the place is that member's own, and they can come back to it. An ended key is
+ * there to be counted: its row goes only with its member's account. Our own app
+ * is not limited in this way.
  */
 async function whyBlocked(userId, client) {
   const { membersUnchecked, memberIdleDays, connectionsPerMember } = ADDON_LIMITS;
   const { clientId } = client;
   if (await ApiToken.exists(keysOf(userId, clientId))) return null;
 
-  const idleSince = new Date(Date.now() - memberIdleDays * DAY_MS);
-  const members = await ApiToken.distinct('user', liveKeys({ oauthClientId: clientId, expiresAt: { $gt: idleSince } }));
-  if (members.length >= membersUnchecked) return errorBody('addon_full', { max: membersUnchecked });
+  if (!isOurs(clientId)) {
+    const idleSince = new Date(Date.now() - memberIdleDays * DAY_MS);
+    const others = await ApiToken.distinct('user', allKeys({ oauthClientId: clientId, expiresAt: { $gt: idleSince }, user: { $ne: userId } }));
+    if (others.length >= membersUnchecked) return errorBody('addon_full', { max: membersUnchecked });
+  }
   // Add-ons and not keys: one that connects again and again must not use up
   // the places of the others.
   const mine = await ApiToken.distinct('oauthClientId', liveKeys({ user: userId }));
@@ -101,11 +122,11 @@ async function whyBlocked(userId, client) {
  * is not what the member read: { error: 'changed' }. Without a row, 'unknown'.
  */
 async function consentRecord(client, rights, version) {
-  const addOn = await AddOn.findOne({ clientId: client.clientId }).lean();
+  const addOn = await factsOf(client.clientId);
   if (!addOn) return { error: 'unknown' };
-  if (version !== addOn.updatedAt.toISOString()) return { error: 'changed' };
+  if (version !== versionOf(addOn)) return { error: 'changed' };
   const { name, operator, website, privacyUrl, cost } = addOn;
-  return { consent: { at: new Date(), rights, name, operator, website, privacyUrl, cost, checked: false } };
+  return { consent: { at: new Date(), rights, name, operator, website, privacyUrl, cost, checked: isOurs(client.clientId) } };
 }
 
 /**
@@ -144,7 +165,7 @@ async function endKeys(filter, keys) {
 
 // ── In Settings ─────────────────────────────────────────────────────────────
 
-/** One connected add-on, from the member's live keys for it (oldest first) and its two rows. */
+/** One connected add-on, from the member's live keys for it (oldest first), what it says about itself and its client row. */
 function connectedView(clientId, keys, addOn, client) {
   const newest = keys.at(-1);
   const gone = !addOn || !client;
@@ -188,7 +209,7 @@ async function listConnected(userId) {
   return {
     // The entries stand in the order of their first keys; the page wants the latest on top.
     connected: [...byClient].reverse()
-      .map(([clientId, held]) => connectedView(clientId, held, rowFor(addOns, clientId), rowFor(clients, clientId))),
+      .map(([clientId, held]) => connectedView(clientId, held, builtInAddOn(clientId) || rowFor(addOns, clientId), rowFor(clients, clientId))),
   };
 }
 

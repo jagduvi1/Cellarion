@@ -195,7 +195,7 @@ describe('BulkReserveModal', () => {
 
 describe('BulkAddToListModal', () => {
   test('offers the cellar\'s lists, adds in one request, and names the list in the outcome', async () => {
-    getWineLists.mockResolvedValue({ json: async () => [{ _id: 'l1', name: 'Dinner menu', structureMode: 'auto' }] });
+    getWineLists.mockResolvedValue(okResult([{ _id: 'l1', name: 'Dinner menu', structureMode: 'auto' }]));
     addBottlesToWineList.mockResolvedValue(okResult({ added: 1, skipped: [{ id: 'b2', reason: 'already_on_list' }], list: { _id: 'l1', name: 'Dinner menu' } }));
     render(<BulkAddToListModal bottleIds={['b1', 'b2']} cellarId="c1" onClose={() => {}} onDone={() => {}} />);
 
@@ -208,6 +208,37 @@ describe('BulkAddToListModal', () => {
     expect(await screen.findByText('bulk.doneInfo:{"count":1}')).toBeTruthy();
     expect(screen.getByText('bulk.listSkippedInfo:{"count":1}')).toBeTruthy();
     expect(screen.getByText('Dinner menu')).toBeTruthy();
+  });
+
+  const LISTS = [{ _id: 'l1', name: 'Dinner menu', structureMode: 'auto' }];
+  const addToFirst = async () => {
+    render(<BulkAddToListModal bottleIds={['b1', 'b2']} cellarId="c1" onClose={() => {}} onDone={() => {}} />);
+    fireEvent.change(await screen.findByRole('combobox'), { target: { value: 'l1' } });
+    fireEvent.click(screen.getByText('bulk.listSubmit'));
+  };
+
+  test('does not say "already on the list" of a wine that cannot be put on it', async () => {
+    getWineLists.mockResolvedValue(okResult(LISTS));
+    addBottlesToWineList.mockResolvedValue(okResult({
+      added: 0, skipped: [{ id: 'b1', reason: 'already_on_list' }, { id: 'b2', reason: 'no_wine' }], list: LISTS[0],
+    }));
+    await addToFirst();
+    expect(await screen.findByText('bulk.listSkippedMixed:{"count":2}')).toBeTruthy();
+    expect(screen.queryByText(/bulk\.listSkippedInfo/)).toBeNull();
+  });
+
+  test('says why when the member may no longer change the list', async () => {
+    getWineLists.mockResolvedValue(okResult(LISTS));
+    addBottlesToWineList.mockResolvedValue({ ok: false, status: 403, json: async () => ({ error: 'Only the owner and the editors of a cellar can change its wine lists.', code: 'wine_list_read_only' }) });
+    await addToFirst();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Only the owner and the editors of a cellar can change its wine lists.');
+  });
+
+  test('lists that cannot be read are said to be so, not shown as none', async () => {
+    getWineLists.mockResolvedValue({ ok: false, status: 404, json: async () => ({ error: 'Cellar not found' }) });
+    render(<BulkAddToListModal bottleIds={['b1']} cellarId="c1" onClose={() => {}} onDone={() => {}} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('bulk.listLoadError');
+    expect(screen.queryByText('bulk.listNone')).toBeNull();
   });
 });
 

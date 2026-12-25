@@ -2218,7 +2218,7 @@
     "backToList": "Tilbake til listen",
     "title": "Egne vindata",
     "add": "+ Legg til",
-    "intro": "Notater om flaskene dine, for eksempel lagringshistorikk, hvor du kjøpte dem og korkens tilstand. Alle som deler denne kjelleren, kan se dem, men de publiseres aldri. Fakta om selve vinen, som alkoholprosent, hører hjemme i vinoppføringen, der alle som eier vinen, ser dem.",
+    "intro": "Notater om flaskene dine, for eksempel lagringshistorikk, hvor du kjøpte dem og korkens tilstand. Alle som deler denne kjelleren, kan se dem. De publiseres bare hvis noen som kan redigere en kjeller du har tilgang til, tar med feltet på en vinliste der og publiserer den. Fakta om selve vinen, som alkoholprosent, hører hjemme i vinoppføringen, der alle som eier vinen, ser dem.",
     "empty": "Ingenting registrert ennå.",
     "bottleSection": "Denne flasken",
     "wineSection": "Denne vinen (alle flaskene av den)",
@@ -4765,7 +4765,7 @@
     "roleFailed": "Kunne ikke endre rollen.",
     "removeFailed": "Kunne ikke fjerne personen.",
     "viewerHint": "bla gjennom flasker og reoler.",
-    "editorHint": "også legge til og fjerne flasker.",
+    "editorHint": "også legge til og fjerne flasker, og endre og publisere vinlistene.",
     "sharedWith": "Delt med",
     "empty": "Ikke delt med noen ennå.",
     "remove": "Fjern",
@@ -5268,7 +5268,7 @@
       "wineLists": {
         "title": "Vinlister",
         "summary": "Gjør flaskene i en kjeller om til en vinmeny: en PDF du kan skrive ut, med en tilhørende nettside.",
-        "d1": "Åpne en kjeller og trykk på ⋮ → «Vinlister», eller på «Vinlister» i fanen «Oversikt». Bare den som eier kjelleren, kan lage dem.",
+        "d1": "Åpne en kjeller og trykk på ⋮ → «Vinlister», eller på «Vinlister» i fanen «Oversikt». Den som eier kjelleren, og de som har tilgangen «Rediger», kan lage, endre og publisere dem.",
         "d2": "Trykk på «Ny vinliste» og gi den et navn. Velg så om du vil begynne med alle vinene i kjelleren, med kjøpsprisene som utgangspunkt, eller om du vil velge vinene selv.",
         "d3": "Fanene når du redigerer: «Viner» (hvilke viner, seksjoner og priser), «Forhåndsvisning», «Profil» (navn, slagord, logo), «Oppsett» (stil, skrift, sidestørrelse og visning), «Nøkkeltall» (beholdning, omsetning og margin) og «Del».",
         "d4": "«Forhåndsvis PDF» viser menyen slik den blir skrevet ut. Endringene lagres fortløpende.",
@@ -5403,7 +5403,7 @@
       "notesAndReviews": {
         "title": "Vurderinger, notater, vindagbok og omtaler",
         "summary": "Fire steder å skrive om en vin, og hvem som ser hva.",
-        "d1": "Vurdering og notater på en flaske: notatene dine om akkurat den flasken. De følger flasken, og alle du deler kjelleren med, ser dem også.",
+        "d1": "Vurdering og notater på en flaske: notatene dine om akkurat den flasken. De følger flasken, og alle du deler kjelleren med, ser dem også. Hvis en vinliste som viser notatene, blir publisert, kan alle som åpner listen, også lese dem.",
         "d2": "Når du drikker en flaske, flyttes vurderingen og notatet du gir den, til historikken i kjelleren. Der kan du se tilbake på hvordan den var.",
         "d3": "Et innlegg i vindagboken handler om øyeblikket: anledningen, maten, menneskene og hvordan vinen smakte. Bare du kan se innleggene i vindagboken. Gjør du et innlegg offentlig, får bare medlemmene du har merket i det, beskjed om at de er nevnt.",
         "d4": "En omtale handler om vinen og er for andre medlemmer. Den vises for alle på vinsiden, med mindre du gjør den privat. Når du har drukket en flaske, kan du trykke på «Del som omtale» for å starte en omtale med vurderingen og notatet du allerede har skrevet."

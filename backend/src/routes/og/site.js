@@ -3,7 +3,8 @@
 // None reads the database. Mounted by routes/og.js.
 
 const express = require('express');
-const helpContent = require('../../data/helpContent');
+const { sectionsFor } = require('../../data/helpContent');
+const featureFlags = require('../../config/featureFlags');
 const { CRAWLER_LANGUAGES, FRONT_PAGE_LANGUAGES } = require('../../config/languages');
 const { SITE_URL, esc, serializeJsonLd, ogLimiter } = require('./shared');
 
@@ -200,13 +201,14 @@ router.get('/home/:lang', ogLimiter, (req, res) => {
 // GET /og/help — Server-rendered help & guide page for crawlers. Built from
 // backend/src/data/helpContent.js, the server's copy of the Help page's text
 // (kept section for section with the page; see that file). Nginx routes the
-// "/help" SPA route for crawler user-agents here.
+// "/help" SPA route for crawler user-agents here. A section about a feature
+// behind a flag is printed once that is out for everyone.
 router.get('/help', ogLimiter, (req, res) => {
   try {
     const pageUrl = `${SITE_URL}/help`;
     const title = 'Help & Guide';
     const metaDescription = 'How to use Cellarion: managing cellars and bottles, label scanning, sharing, racks, drink-window recommendations, import/export, and more.';
-    const sections = helpContent.sections || [];
+    const sections = sectionsFor((key) => featureFlags.get(key)?.state === 'everyone');
 
     const jsonLd = {
       '@context': 'https://schema.org',
@@ -281,11 +283,12 @@ router.get('/help', ogLimiter, (req, res) => {
 router.get('/developers', ogLimiter, (req, res) => {
   try {
     const { developersPageHtml } = require('../../openapi/crawlerPage');
+    const featureFlags = require('../../config/featureFlags');
     const { siteBaseUrl } = require('../../utils/siteUrl');
     const { version } = require('../../../package.json');
     res.set('Content-Type', 'text/html; charset=utf-8');
     res.set('Cache-Control', 'public, max-age=3600');
-    res.send(developersPageHtml({ siteUrl: siteBaseUrl(), version }));
+    res.send(developersPageHtml({ siteUrl: siteBaseUrl(), version, addOns: featureFlags.publicState('addOns') }));
   } catch (err) {
     console.error('[og] developers page error:', err.message);
     res.status(500).send('Error generating page');

@@ -244,7 +244,7 @@
       "addon_limit": "An account can have {{max}} add-ons. Remove one to add another.",
       "addon_rules_required": "Accept the add-on rules first.",
       "addon_name_invalid": "Give the add-on a name of {{min}} to {{max}} characters.",
-      "addon_name_reserved": "The name of the add-on, and of who runs it, cannot contain \"Cellarion\".",
+      "addon_name_reserved": "The name of the add-on, and of who runs it, cannot contain \"Cellarion\" or \"Déjà Bu\".",
       "addon_name_characters": "The name of the add-on, or of who runs it, has an emoji or a hidden character, or mixes two alphabets. Use the letters of one alphabet.",
       "addon_name_taken": "Another add-on already has this name, or one that looks the same.",
       "addon_field_invalid": "A field is empty, too short, too long, or has a hidden character (some emoji have one): {{field}}",
@@ -255,7 +255,11 @@
       "addon_link_invalid": "This link is not complete, or the add-on is not there any more. Go back to the add-on and connect again.",
       "addon_full": "You cannot connect this add-on now. It can have {{max}} members until Cellarion has checked it, and it has that many.",
       "addon_connections_full": "You have connected {{max}} add-ons, which is the most an account can have. Remove one in Settings first.",
-      "addon_changed": "This add-on changed while the page was open, so your answer was not saved. Read it again, and then choose again."
+      "addon_changed": "This add-on changed while the page was open, so your answer was not saved. Read it again, and then choose again.",
+      "wine_list_not_found": "This wine list is not here any more, or you no longer have access to it.",
+      "wine_list_read_only": "You can look at this cellar's wine lists, but only its owner and editors can change them.",
+      "wine_list_changed": "This wine list was changed somewhere else in the meantime. Open it again, then make your change once more.",
+      "wine_list_private_wine": "One of the wines is still a private draft of another member, so only they can put it on a wine list."
     }
   },
   "auth": {
@@ -683,6 +687,7 @@
     "addOns": {
       "title": "Build an add-on",
       "hint": "Do you build an app or a service that does something extra with Cellarion? Register it here as an add-on. Members see what it may do and choose for themselves whether to connect it.",
+      "guideLink": "Read how to build an add-on",
       "empty": "You have no add-ons yet.",
       "registerBtn": "Register add-on",
       "registering": "Registering…",
@@ -1945,6 +1950,9 @@
     "cabinetShelfTwoDeepShort": "two deep",
     "cabinetShelfTwoDeepHelp": "Two deep: the bottles of that shelf lie neck to neck, two rows per level. Untick it for a shelf that holds one row per level.",
     "cabinetShelfN": "Shelf {{n}}",
+    "shelfOneAtLabel": "Shelf 1 is",
+    "shelfOneAtTop": "the top shelf",
+    "shelfOneAtBottom": "the bottom shelf",
     "cabinetAlternateEveryShelfHelp": "The first level holds a full row in front of one bottle fewer behind it; the level above nests in its grooves, one fewer in front of a full row, and so on — the honeycomb of a Liebherr GrandCru shelf. Sets every shelf at once; untick single shelves above. This changes how many bottles the cabinet holds.",
     "cabinetEditRack": "Rename, group or change this cabinet",
     "cabinetEditTitle": "Cabinet: name, group and shelves",
@@ -2411,6 +2419,8 @@
     "listDoneTitle": "Added to the list",
     "listSkippedInfo_one": "{{count}} bottle was skipped — its wine is already on the list.",
     "listSkippedInfo_other": "{{count}} bottles were skipped — their wine is already on the list.",
+    "listSkippedMixed_one": "{{count}} bottle was skipped — its wine is already on the list, or cannot be put on one yet.",
+    "listSkippedMixed_other": "{{count}} bottles were skipped — their wine is already on the list, or cannot be put on one yet.",
     "listLoadError": "Couldn't load your wine lists.",
     "windowAction": "Drink window",
     "windowTitle_one": "Drink window for {{count}} bottle",
@@ -2955,6 +2965,9 @@
         "emptyFiltered": "Nothing waiting in this view. {{n}} wine(s) are recorded as having no producer on the label — tick the box above to see them, or clear the source filter.",
         "unavailableBadge": "recorded: no producer on the label",
         "uncheckedBadge": "waiting for a check",
+        "toldBy_one": "{{count}} member told Cellarion about it",
+        "toldBy_other": "{{count}} members told Cellarion about it",
+        "toldIntro": "A wine that members told Cellarion about is one they looked up and did not find. With 0 bottles the row has no owner to ask: go by the label photo and the web. The same wine can stand on a second row that has a bottle. Correct it and publish it in one step, or merge it, and all who told it in the same words hear that Cellarion has it.",
         "uncheckedIntro": "A wine marked \"waiting for a check\" came from a member's own data, an import, a program using the API or an AI assistant, as it was written there. Correct what is wrong and save to publish it; a wine that is right as it stands can be published at once.",
         "publishBtn": "Publish as it is",
         "publishTitle": "The name, producer and place are right: make this wine visible to everyone.",
@@ -3518,7 +3531,7 @@
   "personalData": {
     "title": "Your wine data",
     "add": "+ Add",
-    "intro": "Notes about your own bottles — provenance, where you bought it, cork condition. Visible to everyone who shares this cellar, never published. Facts about the wine itself, like ABV, belong in the wine record, where every owner sees them.",
+    "intro": "Notes about your own bottles — provenance, where you bought it, cork condition. Visible to everyone who shares this cellar. Never published, unless somebody who can edit a cellar you have access to puts the field on a wine list there and publishes it. Facts about the wine itself, like ABV, belong in the wine record, where every owner sees them.",
     "empty": "Nothing recorded yet.",
     "bottleSection": "This bottle",
     "wineSection": "This wine (all bottles of it)",
@@ -4445,7 +4458,7 @@
       "notesAndReviews": {
         "title": "Ratings, notes, journal and reviews",
         "summary": "Four places to write about a wine, and who sees each.",
-        "d1": "Rating and notes on a bottle: your own notes about that bottle. They stay with it, and anyone you share the cellar with sees them too.",
+        "d1": "Rating and notes on a bottle: your own notes about that bottle. They stay with it, and anyone you share the cellar with sees them too. If a wine list that shows the notes is published, everyone who opens it can read them as well.",
         "d2": "When you drink a bottle, the rating and note you give it then go with it to the cellar's History, so you can look back on how it was.",
         "d3": "A journal entry is the moment: the occasion, the food, the people, and how the wine showed. Only you can see your journal entries; marking one public only tells the members you tagged in it that they were mentioned.",
         "d4": "A review is about the wine, for other members: it shows on the wine's page for everyone, unless you mark it private. After drinking a bottle, \"Share as review\" starts one from the rating and note you already wrote."
@@ -4526,9 +4539,9 @@
       "sharing": {
         "title": "Sharing",
         "summary": "Share cellars with friends or send a link to a specific bottle.",
-        "d1": "Share a cellar: open the cellar and tap ⋮ → Share. Invite someone by email as Viewer (can browse bottles and racks) or Editor (can also add and remove bottles). Only the cellar owner can share.",
+        "d1": "Share a cellar: open the cellar and tap ⋮ → Share. Invite someone by email as Viewer (can look at the bottles, racks and wine lists) or Editor (can also add and remove bottles, and change the wine lists and publish them). Only the cellar owner can share.",
         "d2": "Share a bottle: on any bottle detail page, click the share icon to send a direct link to someone.",
-        "d3": "\"Make owner\" hands the whole cellar, with its bottles and racks, to someone you share it with. You stay on as an editor, but you cannot take it back."
+        "d3": "\"Make owner\" hands the whole cellar, with its bottles, racks and wine lists, to someone you share it with. You stay on as an editor, but you cannot take it back."
       },
       "racks": {
         "title": "Racks",
@@ -4537,7 +4550,8 @@
         "d2": "Choose a rack type: grid, X-rack, honeycomb, A-frame, stack, modular cube, open shelf or wine cabinet.",
         "d3": "Customize each rack with a name, size, and layout that matches your real storage.",
         "d4": "Place bottles into rack slots by clicking an empty slot and selecting a bottle. An unplaced bottle's own page also offers \"Place in a rack\", which opens the rack page ready to place it.",
-        "d5": "Visual grid shows which slots are filled and which are empty."
+        "d5": "Visual grid shows which slots are filled and which are empty.",
+        "d6": "On an open shelf or a wine cabinet, \"Shelf 1 is\" sets whether the shelves are counted from the top or from the bottom."
       },
       "roomView": {
         "title": "3D Room View",
@@ -4562,12 +4576,13 @@
       "wineLists": {
         "title": "Wine lists",
         "summary": "Turn a cellar's bottles into a wine menu: a printable PDF and a web page.",
-        "d1": "Open a cellar and tap ⋮ → Wine Lists, or Wine Lists on the Overview tab. Only the cellar's owner can make them.",
+        "d1": "Open a cellar and tap ⋮ → Wine Lists, or Wine Lists on the Overview tab. Everyone the cellar is shared with can look at its wine lists; the owner and the editors can make, change and publish them.",
         "d2": "Tap \"New Wine List\" and name it. Start with every wine in the cellar, priced from what you paid, or pick the wines yourself.",
         "d3": "The editor's tabs: Wines (which wines, their sections and prices), Preview, Branding (name, tagline, logo), Layout (style, font, page size and display options), Dashboard (stock, revenue and margin) and Share.",
         "d4": "\"Preview PDF\" shows the printable menu. Changes are saved as you go.",
         "d5": "Publish it under Share to get a public link; the PDF then carries a QR code that opens the web menu. \"Unpublish\" takes it down again.",
-        "d6": "From the bottle list, Select → List adds the ticked bottles to a wine list."
+        "d6": "From the bottle list, Select → List adds the ticked bottles to a wine list.",
+        "d7": "What you and the others in the cellar noted under \"Your wine data\" can be on the list too: as headings and for the sort order (Wines tab), and on each wine (Layout tab). Everyone who opens the list sees the fields that are chosen. \"Show the notes on the bottles under each wine\" (Layout tab) puts those there too, whoever wrote them."
       },
       "wishlist": {
         "title": "Wishlist",
@@ -4590,6 +4605,18 @@
         "d1": "Click \"+ New Entry\" to create a tasting note.",
         "d2": "Each entry records the wine, your impressions, and the occasion.",
         "d3": "Filter and search past entries."
+      },
+      "tastings": {
+        "title": "Tastings",
+        "summary": "Taste wines together, open or blind, and see what everyone thought.",
+        "d1": "Start one under Tastings: give it a name, add the wines and choose what the tasters know. Open shows which wine is in each glass, semi-blind only which wines are poured, and blind only letters. In a double-blind tasting you taste blind too, and a helper holds the key.",
+        "d2": "Invite members, or let people join by a link or a QR code. Someone without an account joins as a guest with just a name, and you can type in what people without a phone wrote on paper.",
+        "d3": "Everyone scores or ranks the wines from their own phone. Without a signal, what you enter waits on your phone and is sent later. The others see it when the host reveals the wine.",
+        "d4": "Before you start you can add more: a guessing game, a tasting grid, flavours, a limit of seats with a waiting list, or that each taster brings a bottle.",
+        "d5": "If a bottle is corked, mark it as faulty under Host. It is then left out of the results.",
+        "d6": "When every wine is revealed you see the results, and your share if the host noted what the evening cost. You pay each other directly; no money moves through Cellarion.",
+        "d7": "Nothing is changed in your cellar or journal by itself. After the tasting you are asked whether to save your notes and whether your bottles are drunk.",
+        "d8": "People who meet often can be a group. Its next tasting starts with the settings of the last one, and every member is invited. After a tasting has closed, its host can also publish a page about it."
       },
       "recommendations": {
         "title": "Recommendations",
@@ -5071,12 +5098,14 @@
     "hideRevoked": "Hide revoked keys",
     "readersTitle": "Top readers",
     "readersIntro": "Every kind of reader over the window, worst day first. Anonymous addresses over {{anon}} distinct wines in a day are refused for the rest of that day; members, tokens and keys over {{member}} are reported, never refused.",
+    "readersIntroAddOns": "Add-ons over {{addOn}} are reported too, never refused.",
     "noReaders": "No registry reads recorded in the window.",
     "reader": "Reader",
     "kind": "Kind",
     "kindIp": "address",
     "kindUser": "member",
     "kindToken": "token",
+    "kindAddOn": "add-on",
     "kindKey": "bridge key",
     "worstDay": "Worst day",
     "reads": "Reads",
@@ -5325,6 +5354,7 @@
     "namePlaceholder": "e.g. Spring Menu 2026",
     "nameLabel": "Wine list name",
     "emptyState": "No wine lists yet. Create one to generate a PDF menu for your restaurant.",
+    "emptyStateViewer": "No wine lists in this cellar yet.",
     "published": "Published",
     "draft": "Draft",
     "edit": "Edit",
@@ -5357,6 +5387,16 @@
     "noSubGroup": "— no further level —",
     "groupByAppellation": "Appellation",
     "collapseSingle": "Skip a heading that would hold only one group (one dessert wine reads “Dessert”, not Dessert › France › Sauternes)",
+    "ownFields": "Own fields",
+    "ownFieldsPublic": "The fields you choose here are shown to everyone who opens the list.",
+    "headingOrder": "Order of the headings: {{field}}",
+    "headingWines_one": "{{count}} wine",
+    "headingWines_other": "{{count}} wines",
+    "orderAZ": "A–Z",
+    "orderChoices": "Order of its choices",
+    "orderYesFirst": "Yes first",
+    "orderReset": "{{order}}: undo the order made here for {{field}}",
+    "headingMoved": "{{heading}}: number {{place}} of {{total}}",
     "selectAll": "Select all",
     "deselectAll": "Deselect all",
     "adjustPrices": "Adjust all prices by",
@@ -5391,7 +5431,15 @@
     "hidePrices": "Hide prices on the shared page and the PDF (the figures stay on the entries)",
     "markLastBottle": "Mark wines with only one bottle left as “Last bottle”",
     "showStock": "Show how many bottles there are of each wine",
+    "showNotes": "Show the notes on the bottles under each wine",
+    "showNotesHint": "Everyone who opens the list then reads the notes on the cellar's bottles, whoever wrote them, also notes written later. On a published list they show at once.",
     "newPageEachSection": "PDF: start each section (wine type) on a new page",
+    "wineFields": "Own fields on each wine",
+    "wineField": "Field {{number}}",
+    "wineFieldNone": "— none —",
+    "wineFieldPlace": "Place",
+    "wineFieldBefore": "Before the name",
+    "wineFieldBelow": "Under the wine",
     "dashboard": "Dashboard",
     "winesOnList": "Wines on list",
     "bottlesInStock": "Bottles in stock",
@@ -5432,12 +5480,18 @@
     "savedState": "Saved",
     "autosaveFailed": "Autosave failed — check your connection",
     "saveRefused": "Not saved: {{reason}}",
+    "notSavedOnLeaving": "Your last changes to \"{{name}}\" were not saved. {{reason}}",
+    "changedElsewhere": "This list was changed somewhere else after you opened it, so your latest changes are not saved. They stay here only until you load the newer list or leave this page.",
+    "loadNewer": "Load the newer list",
+    "othersDraft_one": "\"{{wines}}\" is still a private draft of another member, so only they can put it on a wine list. Take it off this list, and the rest is saved.",
+    "othersDraft_other": "These wines are still private drafts of other members, so only they can put them on a wine list: {{wines}}. Take them off this list, and the rest is saved.",
     "duplicate": "Duplicate",
     "duplicating": "Duplicating...",
     "saveFailed": "Failed to save",
     "uploadFailed": "Upload failed",
     "publishFailed": "Failed to publish",
     "pdfFailed": "Failed to generate PDF preview",
+    "tabBlocked": "Your browser did not let Cellarion open a new tab. Allow pop-ups for this site, then try again.",
     "networkError": "Network error"
   },
   "unsubscribed": {
@@ -6785,8 +6839,8 @@
     "addFailed": "Could not add this person.",
     "roleFailed": "Could not change the role.",
     "removeFailed": "Could not remove this person.",
-    "viewerHint": "can browse bottles and racks.",
-    "editorHint": "can also add and remove bottles.",
+    "viewerHint": "can look at the bottles, racks and wine lists.",
+    "editorHint": "can also add and remove bottles, and change the wine lists and publish them.",
     "sharedWith": "Shared with",
     "empty": "Not shared with anyone yet.",
     "remove": "Remove",
@@ -6796,7 +6850,7 @@
     "transferConfirm": "Confirm — give away this cellar",
     "transferring": "Transferring…",
     "transferFailed": "Failed to transfer ownership",
-    "transferHint": "You can also hand a cellar over entirely: \"Make owner\" transfers it, along with its bottles and racks, to that person. You stay on as an editor — but you cannot take it back.",
+    "transferHint": "You can also hand a cellar over entirely: \"Make owner\" transfers it, along with its bottles, racks and wine lists, to that person. You stay on as an editor — but you cannot take it back.",
     "transferWarning": "You cannot undo this yourself — afterwards only the new owner can transfer it back. Export a copy first if you want your own record of this cellar.",
     "transferExportLink": "Export this cellar",
     "transferCancel": "Cancel"
@@ -7909,20 +7963,25 @@
       },
       "wishlist_add": {
         "label": "Add wines to your wishlist",
-        "hint": "It cannot see, change or remove what is already on the list."
+        "hint": "This does not let it see, change or remove what is already on the list."
       },
       "bottles_add": {
-        "label": "See the names of your cellars, and add bottles to the one you choose",
+        "label": "See the names of your cellars, also shared ones you may change, and add bottles to the one you choose",
         "hint": "This does not let it see, move, change or remove the bottles you have."
       },
       "wine_match": {
-        "label": "Ask about one wine at a time: whether you own it or have rated it, and how well it fits your taste",
-        "hint": "This does not give it a list of your wines."
+        "label": "Ask about one wine at a time: how many bottles of it you have, how it is rated, how well it fits your taste, and whether it is on your wishlist",
+        "hint": "This does not give it a list of your wines. Shared cellars you may change count too, so a rating can be somebody else’s."
+      },
+      "wine_tell": {
+        "label": "Tell Cellarion about a wine it does not know, with a photo of the label if you add one",
+        "hint": "Cellarion checks the wine and can add it for everybody. It uses the photo only for the check. Nothing is added to your cellars or your wishlist."
       }
     },
     "consent": {
       "title": "Connect an add-on",
       "notChecked": "Cellarion has not checked this add-on. Connect it only if you know who runs it and trust them.",
+      "builtIn": "This is Cellarion's own app. The people behind cellarion.app make it and run it. Allow it only if you just pressed Connect in the app.",
       "builderSays": "What its builder says",
       "tick": "Tick what you want to allow.",
       "selectAll": "Select all",

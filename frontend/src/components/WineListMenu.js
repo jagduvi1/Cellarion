@@ -17,6 +17,11 @@ const HEADINGS = ['h2', 'h3', 'h4'];
 /**
  * Restaurant-facing wine list rendering — shared by the public /menu/:token
  * page and the editor's live preview tab.
+ *
+ * A wine's `fieldsBefore` and `fieldsBelow` are the own data fields the
+ * list shows, already printed in the list's language, and last below the note
+ * on its bottles when the list shows notes: put there by the server for the
+ * public page, by utils/wineListSections for the preview.
  */
 function WineListMenu({ branding = {}, layout = {}, language = 'en', sections = [], logoSrc = null }) {
   const scheme = COLOR_SCHEMES[layout.colorScheme] || COLOR_SCHEMES.classic;
@@ -79,8 +84,9 @@ function WineListMenu({ branding = {}, layout = {}, language = 'en', sections = 
                   const priceText = renderPrice(wine);
                   return (
                     <li key={wine.key || j} className="wlm-wine">
-                      <div className="wlm-wine-row">
+                      <div className={`wlm-wine-row${wine.fieldsBefore ? ' wlm-wine-row-fields' : ''}`}>
                         <span className="wlm-wine-name">
+                          {wine.fieldsBefore && <><span className="wlm-wine-before">{wine.fieldsBefore.join(DOT)}</span>{' '}</>}
                           {wine.name}, {wine.vintage || 'NV'}{sizeSuffix}
                           {wine.lastBottle && <span className="wlm-last-bottle">{lastBottleLabel}</span>}
                         </span>
@@ -88,6 +94,7 @@ function WineListMenu({ branding = {}, layout = {}, language = 'en', sections = 
                         {priceText && <span className="wlm-wine-price">{priceText}</span>}
                       </div>
                       {details && <div className="wlm-wine-details">{details}</div>}
+                      {(wine.fieldsBelow || []).map((text, k) => <div key={k} className="wlm-wine-details">{text}</div>)}
                     </li>
                   );
                 })}

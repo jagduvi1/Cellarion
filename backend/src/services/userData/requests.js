@@ -1,6 +1,6 @@
 // User-data registry entries: what a member asked of the people who run the
-// registry. Wine requests, wine reports, correction proposals, questions to
-// bottle owners and support tickets.
+// registry. Wine requests, wines they told Cellarion about, wine reports,
+// correction proposals, questions to bottle owners and support tickets.
 // One part of the REGISTRY of services/userDataRegistry.js, which documents the
 // entry shape and runs the entries in order.
 
@@ -9,6 +9,8 @@ const WineCorrectionProposal = require('../../models/WineCorrectionProposal');
 const WineOwnerInquiry = require('../../models/WineOwnerInquiry');
 const WineReport = require('../../models/WineReport');
 const WineRequest = require('../../models/WineRequest');
+const WineTip = require('../../models/WineTip');
+const { canSeeWine } = require('../wineVisibility');
 const { EXPORT_MAX, markTrunc } = require('./shared');
 
 // An exported inquiry names its wine and the wines a curator suggested the
@@ -31,6 +33,23 @@ module.exports = [
       WineRequest.updateMany({ resolvedBy: ctx.userId }, { $unset: { resolvedBy: '' } }),
     ],
     exportFragment: async (ctx) => ({ wineRequests: markTrunc(ctx, 'wineRequests', await WineRequest.find({ user: ctx.userId }).limit(EXPORT_MAX).lean()) }),
+  },
+  {
+    // What the wine is said to be is in `uncheckedWines` too: the row is the
+    // member's own until a curator has checked it (models/WineDefinition), and it
+    // goes with the account when nothing else holds it. The photo is in `images`.
+    model: WineTip, category: 'personal-data', userFields: ['user'],
+    purge: (ctx) => WineTip.deleteMany({ user: ctx.userId }),
+    exportFragment: async (ctx) => ({
+      toldWines: markTrunc(ctx, 'toldWines', await WineTip.find({ user: ctx.userId })
+        .populate('wineDefinition', 'name producer pendingIdentity draft createdBy').limit(EXPORT_MAX).lean())
+        .map(({ wineDefinition, toldAt }) => {
+          // An admin can have merged the row into another member's that still
+          // waits: how that one is described is not this member's to read.
+          const wine = canSeeWine(wineDefinition, { userId: ctx.userId }) ? wineDefinition : null;
+          return { name: wine?.name || null, producer: wine?.producer || null, toldAt };
+        }),
+    }),
   },
   {
     model: WineReport, category: 'shared-content', userFields: ['user', 'resolvedBy'],

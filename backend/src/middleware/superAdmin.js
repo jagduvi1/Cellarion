@@ -1,6 +1,8 @@
 const User = require('../models/User');
 const { logAudit } = require('../services/audit');
 const { getClientIp } = require('../utils/clientIp');
+const { superAdminEmail } = require('../utils/staffAccount');
+const { superAdminKeys } = require('../config/featureFlags');
 
 /**
  * Middleware that restricts access to the configured Super Admin.
@@ -54,9 +56,8 @@ const requireSuperAdmin = async (req, res, next) => {
 };
 
 /**
- * Non-throwing helper used by /api/auth/me to stamp the user object with
- * { isSuperAdmin: true } when all super-admin conditions are met from the
- * request context. Keeps the /me handler clean.
+ * Whether all super-admin conditions are met from the request context. Never
+ * throws. For superAdminStamp below and routes/admin/settings.
  *
  * @param {import('express').Request} req
  * @param {string} userEmail - The email already fetched from DB by the /me handler
@@ -74,9 +75,29 @@ const checkIsSuperAdmin = (req, userEmail) => {
   return true;
 };
 
+/**
+ * What the signed-in user's own JSON says about the super admin (routes/auth:
+ * login, verify-email and /me): { isSuperAdmin }, which decides whether the app
+ * shows the panel, and for the super admin's account also `superAdminFeatures`,
+ * the features that only it has (config/featureFlags). Nothing public names
+ * those, so this is how that account's app learns of them. They depend on the
+ * account and not on SUPER_ADMIN_IPS, as the server's own answers do
+ * (services/featureAccess says why). Nobody else's JSON has the field.
+ *
+ * @param {import('express').Request} req
+ * @param {string} userEmail - from the database
+ */
+const superAdminStamp = (req, userEmail) => {
+  const address = superAdminEmail();
+  return {
+    isSuperAdmin: checkIsSuperAdmin(req, userEmail),
+    ...(address && userEmail === address ? { superAdminFeatures: superAdminKeys() } : {}),
+  };
+};
+
 // Log a warning at startup if SUPER_ADMIN_IPS is empty (any IP allowed)
 if (process.env.SUPER_ADMIN_EMAIL && !(process.env.SUPER_ADMIN_IPS || '').trim()) {
   console.warn('[security] SUPER_ADMIN_IPS is empty — super admin access is allowed from any IP address. Set SUPER_ADMIN_IPS in production.');
 }
 
-module.exports = { requireSuperAdmin, checkIsSuperAdmin };
+module.exports = { requireSuperAdmin, checkIsSuperAdmin, superAdminStamp };

@@ -97,9 +97,12 @@ authorization server — RFC 9728).
   A high per-IP pre-auth guard (default 5000 / 15 min) bounds
   unauthenticated flooding and credential probing.
 - **Budgets**: per-request call cap (20; 10 anonymous), per-user mutation
-  budget (shared with the REST write limiter), the AI daily budget for the
-  few tools that spend AI (semantic search embeds), and the public
-  endpoint's dedicated per-IP limiter (60 / 15 min).
+  budget (shared with the REST write limiter), the AI daily budget for
+  semantic search (it embeds the question), and the public endpoint's
+  dedicated per-IP limiter (60 / 15 min). `wine_fit` may embed the label of
+  a wine that has no stored vector: at most 100 new labels a day per user.
+  That counts neither toward the user's AI daily budget nor toward the
+  site-wide AI cap.
 
 ## Self-hosting notes
 

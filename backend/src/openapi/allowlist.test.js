@@ -8,9 +8,11 @@ const { buildOpenApiDocument } = require('./document');
 const { createValidator } = require('./validator');
 const { isRequestAllowed, classifyRequest, SCOPE_ALLOWLIST } = require('../middleware/apiTokenAuth');
 const { DEPRECATED_RULES } = require('../config/apiDeprecations');
+const { ADDON_SCOPES } = require('../config/addOnRights');
 const { TOKEN_SCOPES } = require('../models/ApiToken');
 
-const v = createValidator(buildOpenApiDocument({ version: 'test' }));
+// With the add-ons in it: their rules stand in the allowlist whatever the state of the feature.
+const v = createValidator(buildOpenApiDocument({ version: 'test', addOns: 'beta' }));
 const SAMPLE_ID = '66f0a1b2c3d4e5f6a7b8c906';
 const concrete = (path) => path.replace(/\{(bottleId|rackId)\}/g, SAMPLE_ID).replace(/\{position\}/g, '5').replace(/\{(\w+)\}/g, 'x');
 
@@ -26,6 +28,15 @@ test.each(tokenOps.map((o) => [o.operationId, o]))('%s is reachable exactly with
     const expected = needs.length === 0 || needs.includes(scope); // [] = any token
     expect([scope, isRequestAllowed([scope], o.method, path)]).toEqual([scope, expected]);
   }
+});
+
+// The loop above takes the needs of an operation together, so it would accept
+// a right that stands under the wrong scheme.
+test('a personal token is asked for its own scopes, and an add-on\'s key for its rights', () => {
+  const needs = (scheme) => tokenOps.flatMap((o) => o.op.security.flatMap((s) => s[scheme] || []));
+  expect(needs('apiToken').filter((s) => ADDON_SCOPES.includes(s))).toEqual([]);
+  expect(needs('addOn').filter((s) => !ADDON_SCOPES.includes(s))).toEqual([]);
+  expect(needs('addOn')).toHaveLength(6);
 });
 
 test('every allowlist rule is a documented operation', () => {

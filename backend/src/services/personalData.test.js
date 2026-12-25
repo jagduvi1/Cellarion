@@ -25,11 +25,14 @@ jest.mock('../models/Bottle', () => ({ distinct: jest.fn(async () => []) }));
 jest.mock('../models/User', () => ({ findById: jest.fn() }));
 jest.mock('../models/SavedDashboard', () => ({ find: jest.fn() }));
 jest.mock('../models/SavedView', () => ({ find: jest.fn() }));
+jest.mock('../models/WineList', () => ({ find: jest.fn(), updateMany: jest.fn() }));
 
 const PersonalDataKey = require('../models/PersonalDataKey');
 const PersonalDataEntry = require('../models/PersonalDataEntry');
 const SavedDashboard = require('../models/SavedDashboard');
 const SavedView = require('../models/SavedView');
+const WineList = require('../models/WineList');
+const Cellar = require('../models/Cellar');
 const User = require('../models/User');
 const svc = require('./personalData');
 
@@ -82,6 +85,7 @@ beforeEach(() => {
   PersonalDataKey.countDocuments.mockResolvedValue(0);
   SavedDashboard.find.mockReturnValue(chain([]));
   SavedView.find.mockReturnValue(chain([]));
+  WineList.find.mockReturnValue(chain([]));
 });
 
 describe('listForBottle', () => {
@@ -578,6 +582,21 @@ describe('audit 2026-09-14 findings on the key vocabulary', () => {
     const res = await svc.deleteKey(ME, KEY_ID);
     expect(res).toMatchObject({ ok: false, code: 'in_use' });
     expect(res.message).toMatch(/Critic scores/);
+    expect(PersonalDataKey.deleteOne).not.toHaveBeenCalled();
+  });
+
+  test('a key a wine list refers to is refused, naming up to three of the lists', async () => {
+    PersonalDataKey.findOne.mockResolvedValue(keyDoc());
+    PersonalDataEntry.countDocuments.mockResolvedValue(0);
+    WineList.find.mockReturnValue(chain(['Spring', 'Summer', 'Autumn', 'Winter'].map((name) => ({ name }))));
+    Cellar.distinct.mockResolvedValueOnce([oid('9')]);
+    const res = await svc.deleteKey(ME, KEY_ID);
+    expect(res).toEqual({ ok: false, code: 'in_use', message: '"Falstaff" is used by wine lists (Spring, Summer, Autumn, …) — remove it there first' });
+    // The lists of every cellar the caller can edit are asked about, whoever put
+    // the field on them; a deleted cellar's are not.
+    expect(WineList.find).toHaveBeenCalledWith(expect.objectContaining({ cellar: { $in: [oid('9')] } }));
+    expect(WineList.find.mock.calls[0][0]).not.toHaveProperty('user');
+    expect(Cellar.distinct).toHaveBeenLastCalledWith('_id', { $or: [{ user: ME }, { members: { $elemMatch: { user: ME, role: 'editor' } } }], deletedAt: null });
     expect(PersonalDataKey.deleteOne).not.toHaveBeenCalled();
   });
 

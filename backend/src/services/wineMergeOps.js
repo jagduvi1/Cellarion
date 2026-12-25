@@ -3,7 +3,7 @@
 //   - POST /api/admin/wines/:id/merge and the correction-proposal approve
 //     (routes/admin/wineProposals.js) run performWineMerge;
 //   - the golden-record POST /api/admin/wines/merge composes the parts itself
-//     (reassignWineRefs per source, inheritAiProfile, reembedKeeper);
+//     (reassignWineRefs per source, inheritAiProfile);
 //   - attaching a private draft to an existing wine (services/wineDraftOps)
 //     re-points the draft's references with reassignWineRefs;
 //   - the admin wine delete and the not-wine quarantine drop the vectors
@@ -39,6 +39,7 @@ const WineRequest = require('../models/WineRequest');
 const PersonalDataEntry = require('../models/PersonalDataEntry');
 const RegistryDataValue = require('../models/RegistryDataValue');
 const Tasting = require('../models/Tasting');
+const WineTip = require('../models/WineTip');
 const { bumpDataVersion } = require('./dataVersion');
 const { releaseDeferred } = require('./maturityOps');
 // Pending correction proposals close with their wine THROUGH this service, so
@@ -46,10 +47,11 @@ const { releaseDeferred } = require('./maturityOps');
 const { closePendingForWine } = require('./wineCorrectionNotify');
 const { repointInquiriesForWineMerge } = require('./ownerInquiryOps');
 const { moveTargetsFollowMerge } = require('./moveTarget');
-const { embedSinglePair } = require('./embeddingJob');
+const { reembedActiveVintages } = require('./embeddingJob');
 const searchService = require('./search');
 const { logAudit } = require('./audit');
 const { moveBarcodes, learnWineBarcodesSoon } = require('./barcodeRegistry');
+const { settleTips } = require('./wineTips');
 
 // The single-pair merge body, so the correction-proposal approve
 // (routes/admin/wineProposals.js) runs EXACTLY the machinery
@@ -170,9 +172,13 @@ async function performWineMerge(sourceId, targetId, req) {
   // A "move your bottle to this wine" suggestion follows the wine it names.
   await moveTargetsFollowMerge(sourceId, targetId);
 
-  // Re-embed the keeper's vintages (it just absorbed the source's bottles and
-  // possibly its profile) so semantic search reflects the merged wine.
-  reembedKeeper(targetId);
+  // Whoever told the source, or a wine described as it was, hears that the
+  // keeper is that wine. Not waited for either; it never throws.
+  settleTips(targetId, { toldAs: [source], req });
+
+  // Not waited for: the keeper's vectors follow the bottles, and perhaps the
+  // profile, it took over.
+  reembedActiveVintages(targetId);
 
   return { bottlesMoved, imageAction, source, target };
 }
@@ -244,37 +250,24 @@ async function inheritAiProfile(keeper, sources) {
   await WineDefinition.updateOne({ _id: keeper._id }, { $set: { ...set, updatedAt: new Date() } });
 }
 
-// Re-embed every active vintage the keeper now owns so the vector store reflects
-// the merged-in bottles (and any inherited profile). Mirrors the bottle-add hook:
-// embedSinglePair is a no-op when the text is unchanged and self-skips while a
-// batch embedding job is running. Fire-and-forget; never throws.
-async function reembedKeeper(keeperId) {
-  try {
-    const vintages = await Bottle.distinct('vintage', { wineDefinition: keeperId, status: 'active' });
-    for (const v of vintages) {
-      await embedSinglePair(keeperId, v).catch(() => {});
-    }
-  } catch (err) {
-    console.warn('[merge] re-embed keeper failed (%s):', keeperId, err.message);
-  }
-}
-
 // Wine list entries reference WineDefinition directly (wine+vintage+size key),
 // so a merge must re-point them or the wine silently vanishes from published
 // menus and PDFs. Idempotent like the other reassigns. A list that already had
-// an entry for the keeper may end up with two entries for the same wine — the
-// owner sees both in the editor and can remove one; vanishing silently is the
-// failure mode we must avoid.
+// an entry for the keeper may end up with two entries for the same wine —
+// whoever edits the list sees both and can remove one; vanishing silently is the
+// failure mode we must avoid. The version goes up with it, as with every other
+// change of the wines on a list: an editor that has the list open must load it
+// again, not save the wine that is gone back onto it.
 function reassignWineListEntries(sourceId, keeperId) {
   return Promise.all([
     WineList.updateMany(
       { 'autoGroupEntries.wine': sourceId },
-      { $set: { 'autoGroupEntries.$[e].wine': keeperId } },
+      { $set: { 'autoGroupEntries.$[e].wine': keeperId }, $inc: { __v: 1 } },
       { arrayFilters: [{ 'e.wine': sourceId }] }
     ),
     WineList.updateMany(
       { 'sections.entries.wine': sourceId },
-      { $set: { 'sections.$[].entries.$[e].wine': keeperId } },
+      { $set: { 'sections.$[].entries.$[e].wine': keeperId }, $inc: { __v: 1 } },
       { arrayFilters: [{ 'e.wine': sourceId }] }
     ),
   ]);
@@ -337,8 +330,11 @@ async function reassignKeyedRefs(Model, sourceId, keeperId, keyFields, onCollisi
 
   for (const sd of sourceDocs) {
     const k = keyOf(sd);
-    if (!keeperKeys.has(k)) {
-      await Model.updateOne({ _id: sd._id }, { $set: { wineDefinition: keeperId } });
+    // The unique index has the last word: another merge into the same keeper can
+    // have put the key there since the keeper's rows were read.
+    const moved = !keeperKeys.has(k) && await Model.updateOne({ _id: sd._id }, { $set: { wineDefinition: keeperId } })
+      .then(() => true, (err) => { if (err?.code === 11000) return false; throw err; });
+    if (moved) {
       keeperKeys.add(k); // a later source doc with the same key now collides
     } else {
       if (onCollision) await onCollision(sd, keeperId);
@@ -417,6 +413,8 @@ async function reassignWineRefs(sourceId, keeperId) {
     reassignKeyedRefs(PriceTrackingRequest, sourceId, keeperId, ['vintage'], mergePriceTrackingRequesters),
     // Price-tracking skips (unique wineDefinition+vintage): keeper's skip wins.
     reassignKeyedRefs(PriceTrackingSkip, sourceId, keeperId, ['vintage']),
+    // Who told Cellarion about the wine (unique user+wine): one telling each.
+    reassignKeyedRefs(WineTip, sourceId, keeperId, ['user']),
     // Community prices are a DERIVED aggregate (communityPriceJob recomputes them
     // from bottles). Re-pointing a stale median would be wrong — just drop the
     // source's; the job rebuilds the keeper's from the now-merged bottle set.
@@ -475,6 +473,5 @@ module.exports = {
   performWineMerge,
   purgeSourceVectors,
   inheritAiProfile,
-  reembedKeeper,
   reassignWineRefs,
 };

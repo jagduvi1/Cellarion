@@ -196,7 +196,7 @@ describeWithMongo('add-ons on the real app (real MongoDB)', () => {
     return { ...ai, ...keyIn(await exchange(ai, codeIn(await approve(member, ai, { asked: ['read', 'write'], redirectUri: AI_REDIRECT })))) };
   };
 
-  /** A request that needs `right`. No right has a route in SCOPE_ALLOWLIST, so GET /api/cellars is lent to it meanwhile. */
+  /** A request that needs `right`: GET /api/cellars is lent to it meanwhile, so one route that changes nothing serves for all of them. */
   const use = async (key, right) => {
     const ownRules = SCOPE_ALLOWLIST[right];
     SCOPE_ALLOWLIST[right] = [{ method: 'GET', pattern: /^\/api\/cellars$/ }];
@@ -488,7 +488,8 @@ describeWithMongo('add-ons on the real app (real MongoDB)', () => {
       const ask = async (who) => [
         await authorize(who), await answerConsent(member, who), await answerConsent(member, who, { approved: false }),
         await exchange(who, code), await refresh(who, waiting.refreshToken),
-      ].map(answer);
+        // The id itself is in the address the browser is sent to, whoever's it is.
+      ].map(answer).map(([status, told]) => [status, typeof told === 'string' ? told.replace(who.clientId, 'ID') : told]);
       const told = await ask(addOn);
       expect(told.map(([status]) => status)).toEqual([302, 400, 400, 401, 401]);
       expect(told).toEqual(await ask(nobody));

@@ -158,12 +158,12 @@ function ShareCellarModal({ cellarId, cellarName, onClose }) {
             </button>
           </div>
           <p className="share-role-hint">
-            <strong>{t('roles.viewer', 'Viewer')}</strong> — {t('shareCellar.viewerHint', 'can browse bottles and racks.')}{' '}
-            <strong>{t('roles.editor', 'Editor')}</strong> — {t('shareCellar.editorHint', 'can also add and remove bottles.')}
+            <strong>{t('roles.viewer', 'Viewer')}</strong> — {t('shareCellar.viewerHint', 'can look at the bottles, racks and wine lists.')}{' '}
+            <strong>{t('roles.editor', 'Editor')}</strong> — {t('shareCellar.editorHint', 'can also add and remove bottles, and change the wine lists and publish them.')}
           </p>
           <p className="share-role-hint">
             {t('shareCellar.transferHint',
-              'You can also hand a cellar over entirely: "Make owner" transfers it, along with its bottles and racks, to that person. You stay on as an editor — but you cannot take it back.')}
+              'You can also hand a cellar over entirely: "Make owner" transfers it, along with its bottles, racks and wine lists, to that person. You stay on as an editor — but you cannot take it back.')}
           </p>
         </form>
 

@@ -19,14 +19,24 @@ const mongoose = require('mongoose');
 const RegistryReadDay = require('../models/RegistryReadDay');
 const rateLimitsConfig = require('../config/rateLimits');
 const { rateLimitKey } = require('../utils/clientIp');
+const { utcDayKey: dayKey } = require('../utils/utcDay');
+const { builtInAddOn } = require('../config/builtInAddOn');
 const { logAudit } = require('./audit');
 
-const dayKey = (d = new Date()) => d.toISOString().slice(0, 10);
-
-/** Who is reading: a signed-in user, else the /64-masked address. */
+/**
+ * Who is reading: a signed-in user, else the /64-masked address. A read by an
+ * add-on is its member's, and recordRead counts it for the add-on too
+ * (`addOn`): one that copies the registry through many members looks like as
+ * many ordinary members, and like one reader only under its own name. Our own
+ * app is counted as its members alone: as a reader it would be one row with every
+ * wine they all looked at, over the line each day. So a program that asks in its
+ * name (its id is public, and it has no secret) shows only as the members who
+ * allowed it.
+ */
 function readerFor(req) {
   const userId = req?.user?.id || req?.user?._id;
-  if (userId) return { key: `user:${userId}`, kind: 'user' };
+  const addOn = req?.apiToken?.addOn;
+  if (userId) return { key: `user:${userId}`, kind: 'user', ...(addOn && !builtInAddOn(addOn.clientId) ? { addOn: { key: `addon:${addOn.clientId}`, kind: 'addon' } } : {}) };
   return { key: `ip:${rateLimitKey(req)}`, kind: 'ip' };
 }
 
@@ -43,12 +53,20 @@ function limits() {
   return {
     anonymousDailyDistinct: cfg.anonymousDailyDistinct ?? 300,
     memberAlertDistinct: cfg.memberAlertDistinct ?? 1000,
+    addOnAlertDistinct: cfg.addOnAlertDistinct ?? 300,
   };
+}
+
+/** Past how many different wines in a day a reader of this kind is reported (services/registryReadReportJob, routes/admin/bridge). */
+function alertLevel(kind) {
+  const { anonymousDailyDistinct, memberAlertDistinct, addOnAlertDistinct } = limits();
+  if (kind === 'ip') return anonymousDailyDistinct;
+  return kind === 'addon' ? addOnAlertDistinct : memberAlertDistinct;
 }
 
 /**
  * @returns {Promise<{distinct:number, count:number, blockedAt:Date|null}|null>}
- *   null when the counter could not be written (fail open).
+ *   the reader's own row, null when it could not be written (fail open).
  */
 async function recordRead(reader, wineId) {
   if (!reader || !wineId) return null;
@@ -59,6 +77,12 @@ async function recordRead(reader, wineId) {
   // No database, no counter (fail open, and fast): a disconnected model would
   // otherwise buffer the write until Mongoose's timeout and stall the read.
   if (mongoose.connection.readyState !== 1) return null;
+  const [counted] = await Promise.all([countFor(reader, ids), reader.addOn && countFor(reader.addOn, ids)]);
+  return counted;
+}
+
+// One reader's row of today. Never throws (see recordRead).
+async function countFor(reader, ids) {
   const day = dayKey();
   const expiresAt = new Date(Date.now() + RegistryReadDay.RETENTION_DAYS * 86400e3);
   try {
@@ -122,4 +146,4 @@ async function gateMcpRead(ctx, wineId) {
 /** The refusal body, shared by the routes that gate. */
 const CAP_MESSAGE = 'Daily reading limit for anonymous access reached. Sign in to keep reading, or come back tomorrow.';
 
-module.exports = { recordRead, gateAnonymousRead, gateMcpRead, readerFor, readerForMcp, limits, dayKey, CAP_MESSAGE };
+module.exports = { recordRead, gateAnonymousRead, gateMcpRead, readerFor, readerForMcp, limits, alertLevel, dayKey, CAP_MESSAGE };

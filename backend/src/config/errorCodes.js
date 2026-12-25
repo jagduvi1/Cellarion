@@ -62,7 +62,7 @@ const ERROR_CODES = {
   addon_limit: 'An account can have {{max}} add-ons. Remove one to add another.',
   addon_rules_required: 'Accept the add-on rules first.',
   addon_name_invalid: 'Give the add-on a name of {{min}} to {{max}} characters.',
-  addon_name_reserved: 'The name of the add-on, and of who runs it, cannot contain "Cellarion".',
+  addon_name_reserved: 'The name of the add-on, and of who runs it, cannot contain "Cellarion" or "Déjà Bu".',
   addon_name_characters: 'The name of the add-on, or of who runs it, has an emoji or a hidden character, or mixes two alphabets. Use the letters of one alphabet.',
   addon_name_taken: 'Another add-on already has this name, or one that looks the same.',
   addon_field_invalid: 'A field is empty, too short, too long, or has a hidden character (some emoji have one): {{field}}',
@@ -79,6 +79,12 @@ const ERROR_CODES = {
   addon_connections_full: 'You have connected {{max}} add-ons, which is the most an account can have. Remove one in Settings first.',
   addon_changed: 'This add-on changed while the page was open, so your answer was not saved. Read it again, and then choose again.',
   addon_not_connected: 'This add-on is not connected to your account.',
+  // Add-ons: the calls an add-on makes with its own key (middleware/apiTokenAuth.js, middleware/addOnKey.js, services/apiBottleAdd.js, services/addOnUsage.js)
+  addon_key_required: "This call is for an add-on: send the add-on's own key.",
+  addon_right_missing: 'The member has not allowed this: {{right}}',
+  addon_field_refused: 'An add-on cannot send this field: {{field}}',
+  addon_daily_limit: 'This add-on has used up its {{limit}} calls of this kind for today.',
+  label_photo_invalid: 'The photo of the label must be a JPEG, PNG or WebP image.',
   // Cellar lights: light controllers
   lights_controller_name_invalid: 'A light controller needs a name of at most {{max}} characters.',
   lights_controller_limit: 'You can have at most {{max}} light controllers. Remove one first.',
@@ -91,6 +97,13 @@ const ERROR_CODES = {
   lights_streams_full: 'The server cannot take another live connection right now. Try again in a minute.',
   // Cellars
   cellar_not_found: 'Cellar not found',
+  // Wines
+  wine_not_found: 'Wine not found',
+  // Wine lists (/api/wine-lists; middleware/wineListAccess.js)
+  wine_list_not_found: 'Wine list not found',
+  wine_list_read_only: 'Only the owner and the editors of a cellar can change its wine lists.',
+  wine_list_changed: 'This wine list has changed since it was loaded, so nothing was saved. Load it again, then make the change once more.',
+  wine_list_private_wine: "A wine that is still another member's private draft cannot be put on a wine list.",
   // Importing a reviewed file (POST /api/bottles/import/confirm, sent again with the same import key)
   import_already_started: 'This import was already sent and may still be running. Check the cellar before you import the file again.',
   import_already_done: 'This import was already added to the cellar.',

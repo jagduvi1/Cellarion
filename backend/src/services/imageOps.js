@@ -252,6 +252,8 @@ async function attachOfficialWineImage({ buffer, wineDefinitionId, credit = null
  * Best-effort by contract: a failure returns null and the caller carries on —
  * losing the scan copy must never fail the user's scan.
  *
+ * @param {ObjectId} [wineDefinition] the wine it is the label of, when that is
+ *   known already (services/apiWineTell); a scan is given its wine at the commit
  * @param {'front'|'back'} [side='front'] which face of the bottle this frame
  *   shows. Only the back-label rescue scan passes 'back'; everything else is a
  *   front label and the default keeps every existing caller correct. Stored so
@@ -259,7 +261,7 @@ async function attachOfficialWineImage({ buffer, wineDefinitionId, credit = null
  *   same retention, same sweeps either way.
  * @returns {Promise<object|null>} the BottleImage doc, or null
  */
-async function persistLabelScan({ buffer, userId, side = 'front' }) {
+async function persistLabelScan({ buffer, userId, side = 'front', wineDefinition = null }) {
   try {
     if (!Buffer.isBuffer(buffer) || buffer.length === 0) return null;
     const format = detectImageFormat(buffer);
@@ -270,7 +272,7 @@ async function persistLabelScan({ buffer, userId, side = 'front' }) {
     try { contentHash = hashImageBytes(buffer); } catch { /* non-fatal */ }
     const image = new BottleImage({
       bottle: null,
-      wineDefinition: null,     // set at commit, by services/wineCommit
+      wineDefinition,           // a scan's: set at commit, by services/wineCommit
       uploadedBy: userId,
       originalUrl: `/api/uploads/originals/${filename}`,
       status: 'uploaded',

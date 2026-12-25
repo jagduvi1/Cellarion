@@ -7,15 +7,199 @@
  *
  * Everything takes the server's own base URL: a self-hosted server's
  * document shows its own address in every example.
+ *
+ * Add-ons are in the guide only while that feature is open (addOnTexts): a
+ * chapter, a row in the first table, two of the terms and, in early access, a
+ * sentence under Experimental operations.
  */
 
+const fs = require('fs');
+const path = require('path');
+const { ADDON_LIMITS } = require('../config/addOnRights');
 const { DEPRECATED_SINCE, SUNSET } = require('../config/apiDeprecations');
 const { BULK_ADD_MAX } = require('../services/apiNewWines');
 
+// The add-on the guide shows is the file itself, which
+// openapi/example-add-on.mongo.test.js runs against the real app.
+const EXAMPLE_ADD_ON = fs.readFileSync(path.join(__dirname, 'example-add-on.mjs'), 'utf8').trim();
+const EXAMPLE_SERVER = 'https://cellarion.app';
+
 const H = (base) => `-H "Authorization: Bearer $CELLARION_TOKEN" "${base}`;
+const A = (base) => `-H "Authorization: Bearer $ACCESS_TOKEN" "${base}`;
 const longDate = (d) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
-function guideMarkdown(base) {
+/** The chapter for whoever builds an add-on. `early`: the feature is in early access. */
+const addOnChapter = (base, early) => `
+## Build an add-on
+
+An add-on is an app or a service of your own that other members connect to their Cellarion account. For example, a phone app that reads a label in a shop, and shows whether the member has the wine, whether it is on their wishlist, and how close it is to the wines they choose. An add-on can ask about one wine at a time, add to the wishlist or to a cellar, and tell Cellarion about a wine it does not know. It cannot read a cellar, and it cannot change or remove anything.
+
+### Register it
+
+${early ? 'Add-ons are in early access: to register one, turn on *Settings → Early access* first. The members who connect it do not need to.\n\n' : ''}In the app, open *Settings → AI & connections → Build an add-on*. Three answers in the form decide what you write:
+
+- **Where it runs.** An add-on on a server gets a client id and a secret. A phone or desktop app gets only a client id. You cannot change this later. A web page without a server cannot connect: the browser stops its calls to Cellarion.
+- **Return addresses:** where a member comes back after connecting. The address in your request must be the same as a registered one, character by character. Use \`https://\`, or \`http://localhost:8080/callback\` on your own computer. A phone app uses an \`https://\` address that it has claimed (an Android App Link, an iOS Universal Link), because \`myapp://\` is refused.
+- **What it may do.** Each right opens these calls. Every add-on has \`identity\`.
+
+| Right | Opens |
+|---|---|
+| \`identity\` | \`GET /api/add-ons/me\`: who the member is, and which rights you have now |
+| \`wine_match\` | \`POST /api/wines/check\`: how many bottles of one wine they have, how it is rated, whether it is on their wishlist, and how close it is to their wines |
+| \`wishlist_add\` | \`POST /api/wishlist\` |
+| \`bottles_add\` | \`GET /api/add-ons/cellars\`, then \`POST /api/bottles\` |
+| \`wine_tell\` | \`POST /api/wines/tell\`: a wine Cellarion does not know goes to its curators |
+
+### Connect a member
+
+These steps are OAuth 2 with an authorization code and PKCE, so an OAuth library can do them for you.
+
+1. Make two random texts, \`state\` and \`code_verifier\` (43 to 128 letters and digits). Keep them with this member's browser session.
+2. Send the browser to this address. A phone app opens it in a browser tab (a Custom Tab on Android), never in a web view of its own.
+
+   \`\`\`
+   ${base}/api/mcp/oauth/authorize
+     ?response_type=code&client_id=addon_…
+     &redirect_uri=https%3A%2F%2Fexample.com%2Fcallback
+     &scope=identity%20wine_match&state=…
+     &code_challenge=…&code_challenge_method=S256
+   \`\`\`
+
+   \`code_challenge\` is the SHA-256 of \`code_verifier\` in base64url, without \`=\`. Keep \`state\` short.
+3. The member comes back to your return address with \`state\`, and with \`code\` or \`error\` (\`access_denied\` after *Cancel*). Stop if \`state\` is not the one you kept.
+4. Trade the code for two keys. It works once, within five minutes.
+
+   \`\`\`bash
+   curl -u "$CLIENT_ID:$CLIENT_SECRET" \\
+     -d grant_type=authorization_code \\
+     -d "code=…" -d "code_verifier=…" \\
+     "${base}/api/mcp/oauth/token"
+   \`\`\`
+
+   Without a secret, send \`-d "client_id=addon_…"\` in place of \`-u\`.
+
+The answer has \`access_token\`, \`refresh_token\`, \`expires_in\` (3600 seconds) and \`scope\`. Send the access token with every call: \`Authorization: Bearer cel_…\`.
+
+**A member can allow less than you asked for:** \`scope\` says what you got. A call without its right answers \`403\` with \`code: addon_right_missing\`. To ask again, send the member to the same page with **all** the rights you need, because the new keys get only what that request names and the member ticks. The page offers only the rights you have ticked in *Settings*, and leaves any other out without an error.
+
+### Keep the connection
+
+- **A call answers \`401\`:** refresh once, and send the call again. To refresh, post \`grant_type=refresh_token\` and the \`refresh_token\` to the same address as the code, with the same id and secret. You get two new keys and the old ones stop, so save the new ones before you use them.
+- **Refresh one at a time.** Of two refreshes at the same moment, one can answer \`invalid_grant\` although the connection lives on: use the keys the other one got.
+- **No answer to a refresh?** Send the same refresh token once more, within a minute. Later than that, a used refresh token ends the connection.
+- **\`401\` with a new key too?** Stop, and try again the next day. The member may have asked to delete their account, and has a week to change their mind.
+- **Cellarion does not tell you when a member removes your add-on** (in *Settings → AI & connections → Connected add-ons*). You see it at the next refresh, so refresh now and then for as long as you keep data about a member.
+- **To disconnect,** post the refresh token as \`token\` to \`/api/mcp/oauth/revoke\`, with the same id and secret.
+
+| You get | It means | What to do |
+|---|---|---|
+| \`400 invalid_grant\` on a refresh | These keys have ended. The member removed the add-on or changed their password, for example | Forget the keys. If you have no others for this member, delete what you hold about them |
+| \`401 invalid_client\` | The client id or the secret is wrong, or add-ons are closed on this server. It is not about one member | Delete nothing. Check the add-on in *Settings* |
+| A page of Cellarion that says the link is not complete | The client id or the return address is not known, or \`state\` is too long | Compare them with *Settings* |
+
+### Sign in with Cellarion
+
+An app can use the connection as its login. Register it with no right but \`identity\`, send \`scope=identity\`, and read \`GET /api/add-ons/me\`.
+
+- **Keep your own settings and data under its \`id\`,** never under the user name. The \`id\` stays the same for this member, and is another one in every other add-on.
+- **The member presses *Allow* at each sign-in.** How long they stay signed in with you is yours to decide.
+- **There is no email address.** Ask the member for it if you need one.
+- **When your app sends the access token to a server of yours,** that server asks \`/api/add-ons/me\` itself and trusts only that answer.
+- **A sign-in library needs PKCE switched on, and three addresses:** \`${base}/api/mcp/oauth/authorize\`, \`${base}/api/mcp/oauth/token\` and, as its user info address, \`${base}/api/add-ons/me\`. This is OAuth 2 and not OpenID Connect, so there is no \`id_token\`.
+- **When a member deletes their Cellarion account,** they cannot sign in any more.
+
+### Check a wine and add it
+
+A check creates nothing. How you ask depends on what your app knows about the wine.
+
+**It knows the name:** describe the wine in \`newWine\` as its label does, with the name, the producer, the country in English and the type (\`red\`, \`white\` and so on). The answer is one of three things:
+
+- **A \`wine\`:** Cellarion's wine registry has it. Use its \`_id\` when you add it, and link to its \`url\` when there is one.
+- **\`candidates\`:** several wines come close. Let the member choose, and check again with that \`_id\` as \`wineDefinition\`, or with \`newWine.confirmCreate: true\` when it is none of them.
+- **Neither:** the registry does not have the wine. You can add it with the same \`newWine\`.
+
+**It reads labels:** send what the text recognition on the phone gave you, line by line and in any order, with the barcode if there is one. You do not have to find out which line is the name.
+
+\`\`\`json
+{"label": {"lines": ["GRAND VIN", "CHÂTEAU EXEMPLE", "2016", "PAUILLAC"], "barcode": "3012345678902"}}
+\`\`\`
+
+Reading the photo is your own work, because Cellarion's label scan is not open to add-ons. Send the lines as they were read, because a name is told from a sentence by its capitals. Start with the front alone. Lines of two photos of it can go together, which helps when some letters are hard to read, and a barcode from the back can go with them. Send the text of the back only when that answer names no \`wine\`, and the front with it: with the story and the importer of a back label, the answer is hardly ever sure. Again there are three answers:
+
+- **A \`wine\`:** the label names it. Show which wine it is, and put the \`candidates\` beside it behind a "Not this wine?".
+- **\`candidates\` and no \`wine\`:** the normal case for a real label. Show the first one large and the others below it, and check again with the \`_id\` the member taps as \`wineDefinition\`.
+- **Neither:** nothing comes close. Show the lines, let the member tap the name and the producer, ask for the country, and send that as \`newWine\`.
+
+Always offer "None of these", also beside a \`wine\`: when the registry does not have the bottle, something else nearly always comes close. \`read.vintage\` is a guess at the vintage, the one year on the label that does not stand beside a word such as *since* or *bottled*, so let the member confirm it. The text is used for the search and not kept, and your privacy policy should say that your app sends it to Cellarion.
+
+\`fit.percentile: 85\` means that the wine is closer to the wines this member chooses than 85 of 100 wines are. It is not a rating and does not predict one, so do not show it as stars or points. When it is null, \`fit.missing\` says why: a wine the registry does not have needs a type (\`type_needed\`). \`owned\` and \`rated\` have a line for each vintage. Show them that way, because a rating of the 2015 says little about the 2020. All three count the cellars the member owns or may edit, so a rating can be from the person they share a cellar with.
+
+\`wished.onWishlist\` is for "This one is on your wishlist". \`wished.vintages\` has the years they wish for, and is empty when no single year is known. Show the years when there are any. When the year of the bottle is not among them, do not call it the wrong one: another wish can be for any year, and the answer does not show that. A check tells of the wishlist for the one wine you ask about. No call shows you the wishlist itself.
+
+\`POST /api/bottles\` and \`POST /api/wishlist\` work as in *Adding bottles*, with \`candidates\` and an \`Idempotency-Key\`. For an add-on, these things are different:
+
+- A bottle can only go into a cellar the member owns or may edit. Get the list from \`GET /api/add-ons/cellars\`, and let the member choose. Show which ones are shared with them (\`userRole: editor\`): such a cellar can have the same name as their own, and a bottle in it belongs to its owner.
+- \`rating\`, \`ratingScale\`, \`drinkFrom\` and \`drinkTo\` are refused with \`code: addon_field_refused\`: they are the member's to decide.
+- There is no bulk add, and no call that places a bottle in a rack: send one request for each bottle.
+- \`POST /api/wishlist\` does not tell you whether the wine was on the list already. Say "on your wishlist", not "added". A wine check tells it (\`wished\`), with the right \`wine_match\`.
+
+### Tell Cellarion about a wine
+
+A member who looked up a wine that is not in the registry can ask for it with one tap: \`POST /api/wines/tell\` with the same \`newWine\`, an \`Idempotency-Key\` and, if you can, a \`photo\` of the front label (a JPEG of 1280 pixels, in base64). The curators check the wine and add it, and the member gets a notification.
+
+- **Never send it on your own.** Looking a wine up keeps nothing, so nothing may be sent until the member taps a button that says so. Show the photo that goes with it.
+- **\`201\`** means that it is told, also when the member told it before. Say "Cellarion will look at it", not "added": the wine can still turn out to be another one.
+- **\`200\`** means that nothing was told: the answer has the \`wine\`, or \`candidates\` to choose from as in a wine check. Send \`newWine.confirmCreate: true\` when it is none of them. A \`wine\` without a \`url\` can be another one of the member's that waits under the same name, such as the red when they told the white.
+- **\`413\`** means that the photo is too large: at most about 600 kB before base64.
+- Your privacy policy should say that your app sends the photo to Cellarion.
+
+### Limits and money
+
+- For each member, your add-on can make ${ADDON_LIMITS.checksPerDay} wine checks and ${ADDON_LIMITS.addsPerDay} adds a day, and ${ADDON_LIMITS.newWinesPerDay} of the adds can create a new wine. A wine that is told counts as an add. An add that answers \`candidates\` counts too, and so does the second check after a member has chosen a wine. Past a limit you get \`429\`, and \`Retry-After\` is the time to the next day (UTC).
+- The *Rate limits* above count for each address, so all members of an add-on on a server share them.
+- Your add-on can have ${ADDON_LIMITS.membersUnchecked} members until Cellarion has checked it, and you cannot ask for a check yet. A member counts for ${ADDON_LIMITS.memberIdleDays} days after their keys were last issued or refreshed, also when the connection has ended. So refreshing for someone who has stopped using your add-on keeps their place taken.
+- One member can have ${ADDON_LIMITS.keysPerConnection} connections to it, such as a phone and a tablet. One more ends the oldest.
+- An add-on may cost money. Say what it costs when you register it. Payment is between you and your members.
+
+### An example
+
+A whole add-on for a server, in one file. Register it with the right \`wine_match\` and the return address \`http://localhost:8080/callback\`.
+
+\`\`\`js
+${EXAMPLE_ADD_ON.replaceAll(EXAMPLE_SERVER, base)}
+\`\`\`
+`;
+
+/**
+ * What the guide says about add-ons, by the place it stands in. `addOns` is
+ * the state of that feature's flag (config/featureFlags): while it is 'off',
+ * only the terms that hold without them.
+ */
+function addOnTexts(base, addOns) {
+  const early = addOns === 'beta';
+  if (addOns === 'off') {
+    return {
+      row: '',
+      chapter: '',
+      experimental: 'No operation carries the label today.',
+      money: '**Keep it free.** Don\'t charge for a product or service built on the Cellarion API, or for access to Cellarion data. Have a commercial idea? Talk to us first.',
+      others: '**If other people use your service,** keep it free and open source and say clearly that it isn\'t run by Cellarion. Never ask anyone for their Cellarion password, only for a token, which you keep safe and its owner can remove. You are responsible for the data your service receives.',
+    };
+  }
+  return {
+    row: '\n| An app or a service for other members | An **add-on**: a member connects it and chooses what it may do (see *Build an add-on*) |',
+    chapter: addOnChapter(base, early),
+    experimental: early
+      ? 'Today these are the operations under *Add-ons*, and what `POST /api/bottles` does with the key of an add-on.'
+      : 'No operation carries the label today.',
+    money: '**Keep it free, or make it an add-on.** Don\'t charge for something that works with personal tokens, or for access to Cellarion data. An add-on may cost money, under the add-on rules you accept when you register it. Have another commercial idea? Talk to us first.',
+    others: '**If other people use your service,** make it an add-on, so that nobody has to give you a token. If you do ask for tokens, keep your service free and open source and keep the tokens safe: their owners can remove them. Say clearly that your service isn\'t run by Cellarion, and never ask anyone for their Cellarion password. You are responsible for the data your service receives.',
+  };
+}
+
+/** The guide for one server. `addOns`: the state of that feature's flag, as openapi/document.js takes it. */
+function guideMarkdown(base, { addOns = 'off' } = {}) {
+  const { row, chapter, experimental, money, others } = addOnTexts(base, addOns);
   return `
 The stable REST API for **your own Cellarion data**: your cellars and the ones shared with you, bottles, racks, personal fields, statistics and notifications. You reach it with a personal API token. This page describes the version of the server it is served from; the raw OpenAPI 3.1 document is at [/api/openapi.json](/api/openapi.json).
 
@@ -27,7 +211,7 @@ The stable REST API for **your own Cellarion data**: your cellars and the ones s
 | Something that should react when the cellar changes | The **event stream**, \`GET /api/events/stream\`, then refetch |
 | An AI assistant (Claude, ChatGPT and others) | **MCP**: see [Connect an AI assistant](/connect-ai) |
 | A temperature or humidity sensor | **Climate ingest**, \`POST /api/climate/ingest\` |
-| A light controller: LED strips behind the bottles | **Cellar lights**, \`GET /api/lights/stream\` (see *Building a light client*) |
+| A light controller: LED strips behind the bottles | **Cellar lights**, \`GET /api/lights/stream\` (see *Building a light client*) |${row}
 
 The API gives you your own data. It does not expose Cellarion's AI features (label scanning, enrichment, the cellar chat); those stay in the app, and nothing in this reference spends AI credits.
 
@@ -131,7 +315,7 @@ Cellar lights puts LED strips behind the bottles. A light controller, a small bo
 6. **Report what you are** with \`POST /api/lights/status\` when you start, when your settings change and a few times a day.
 
 A client that cannot hold a stream reads \`GET /api/lights/frame\` instead. The whole protocol, with its limits, is in [docs/cellar-lights.md](https://github.com/jagduvi1/Cellarion/blob/main/docs/cellar-lights.md).
-
+${chapter}
 ## Revoking a token
 
 When a user removes your integration, revoke its token with the token itself: \`DELETE /api/tokens/self\`. Users can also revoke any token under *Settings → API tokens*. A device token (a climate device's or a light controller's) ends when its device is removed in the app.
@@ -148,7 +332,7 @@ What is in this reference is **stable**:
 
 ### Experimental operations
 
-An operation whose description starts with **Experimental** is the one exception to these promises. It belongs to a feature still in early access and may change, or go away, without the six months' notice while the feature is there. When the feature leaves early access the label goes, and from then on the promises above apply to it. No operation carries the label today.
+An operation whose description starts with **Experimental** is the one exception to these promises. It belongs to a feature still in early access and may change, or go away, without the six months' notice while the feature is there. When the feature leaves early access the label goes, and from then on the promises above apply to it. ${experimental}
 
 **Self-hosted servers** update on their owner's schedule, so they can be older than cellarion.app. Read a server's version from \`GET /api/health\`, or treat a \`404\` or \`403\` on a documented endpoint as "not supported on this server" and carry on without it.
 
@@ -169,8 +353,8 @@ Until now a \`read\` token could also reach other \`GET\` routes under \`/api/ce
 Build whatever helps you and others enjoy a cellar. A few ground rules keep it fair:
 
 - **Personal and open-source use is welcome.** Use the API for yourself, or share what you build for free as open source, like the Home Assistant integration.
-- **Keep it free.** Don't charge for a product or service built on the Cellarion API, or for access to Cellarion data. Have a commercial idea? Talk to us first.
-- **If other people use your service,** keep it free and open source and say clearly that it isn't run by Cellarion. Never ask anyone for their Cellarion password, only for a token, which you keep safe and its owner can remove. You are responsible for the data your service receives.
+- ${money}
+- ${others}
 - **Play nice.** Stay within the rate limits, don't copy the shared wine registry in bulk (see the [Registry Data Terms](/terms)), and don't present your project as an official Cellarion product.
 
 We may revoke a token or block access that breaks these terms or puts users or the service at risk. These terms cover cellarion.app: the owner of a self-hosted server sets their own, and the Cellarion software stays open source under the AGPL-3.0.
@@ -184,12 +368,13 @@ async with aiohttp.ClientSession() as session:
     client = CellarionClient(session, "${base}", token="cel_…")
 ${body.split('\n').map((l) => `    ${l}`).join('\n')}`;
 
-const PY_PLAIN = (base, path, { method = 'GET', body } = {}) => `import json, urllib.request
+// `once`: a write that is sent with a new Idempotency-Key.
+const PY_PLAIN = (base, path, { method = 'GET', body, once } = {}) => `import json, urllib.request${once ? ', uuid' : ''}
 
 req = urllib.request.Request(
     "${base}${path}",
     method="${method}",
-    headers={"Authorization": "Bearer cel_…"${body ? ', "Content-Type": "application/json"' : ''}},${body ? `\n    data=json.dumps(${body}).encode(),` : ''}
+    headers={"Authorization": "Bearer cel_…"${body ? ', "Content-Type": "application/json"' : ''}${once ? ', "Idempotency-Key": str(uuid.uuid4())' : ''}},${body ? `\n    data=json.dumps(${body}).encode(),` : ''}
 )
 with urllib.request.urlopen(req) as res:
     answer = json.load(res)`;
@@ -343,6 +528,49 @@ with urllib.request.urlopen(req, timeout=90) as res:
     reportLightStatus: [
       curl(`curl -X POST -H "Content-Type: application/json" \\\n  -d '{"protocol": 1, "firmware": "1.0.0", "outputs": [{"leds": 300, "kind": "rgb"}], "budgetMa": 500}' \\\n  -H "Authorization: Bearer $CELLARION_DEVICE_TOKEN" "${base}/api/lights/status"`),
       python(PY_PLAIN(base, '/api/lights/status', { method: 'POST', body: '{"protocol": 1, "firmware": "1.0.0", "outputs": [{"leds": 300, "kind": "rgb"}], "budgetMa": 500}' })),
+    ],
+    // An add-on's own calls, with the access token a member gave it.
+    whoAmIAddOn: [
+      curl(`curl ${A(base)}/api/add-ons/me"`),
+      python(`${PY_PLAIN(base, '/api/add-ons/me')}\nprint(answer["username"], answer["rights"])`),
+    ],
+    listAddOnCellars: [
+      curl(`curl ${A(base)}/api/add-ons/cellars"`),
+      python(`${PY_PLAIN(base, '/api/add-ons/cellars')}\nfor cellar in answer["cellars"]:\n    print(cellar["_id"], cellar["name"], cellar["userRole"])`),
+    ],
+    addToWishlist: [
+      curl(`curl -X POST -H "Content-Type: application/json" \\\n  -H "Idempotency-Key: $(uuidgen)" \\\n  -d '{"wineDefinition": "${WINE}", "vintage": "2016", "notes": "Tasted in the shop"}' \\\n  ${A(base)}/api/wishlist"`),
+      python(`${PY_PLAIN(base, '/api/wishlist', { method: 'POST', body: `{"wineDefinition": "${WINE}", "vintage": "2016"}`, once: true })}\nif "candidates" in answer:\n    pass  # after a newWine: nothing added, let the member choose`),
+    ],
+    checkWine: [
+      curl(`curl -X POST -H "Content-Type: application/json" \\\n  -d '{"newWine": {"name": "Château Exemple", "producer": "Château Exemple", "country": "France", "type": "red"}}' \\\n  ${A(base)}/api/wines/check"`),
+      python(`${PY_PLAIN(base, '/api/wines/check', { method: 'POST', body: '{"newWine": {"name": "Château Exemple", "producer": "Château Exemple", "country": "France", "type": "red"}}' })}\nowned, fit = answer["owned"] or {}, answer["fit"] or {}\nif answer["wine"]:\n    print("Bottles:", owned.get("bottles"))\nelif answer["candidates"]:\n    pass  # several come close: let the member choose\nelse:\n    print("Not in Cellarion yet")\nif fit.get("percentile") is not None:\n    print("Closer to your wines than", fit["percentile"], "of 100 wines")`),
+    ],
+    tellAboutWine: [
+      curl(`curl -X POST -H "Content-Type: application/json" \\\n  -H "Idempotency-Key: $(uuidgen)" \\\n  -d '{"newWine": {"name": "Château Exemple", "producer": "Château Exemple", "country": "France", "type": "red"}}' \\\n  ${A(base)}/api/wines/tell"`),
+      python(`import base64, json, urllib.request, uuid
+
+wine = {"name": "Château Exemple", "producer": "Château Exemple", "country": "France", "type": "red"}
+with open("label.jpg", "rb") as file:  # at most 600 kB
+    photo = base64.b64encode(file.read()).decode()
+req = urllib.request.Request(
+    "${base}/api/wines/tell",
+    method="POST",
+    headers={
+        "Authorization": "Bearer cel_…",
+        "Content-Type": "application/json",
+        "Idempotency-Key": str(uuid.uuid4()),  # keep it for a retry of this same wine
+    },
+    data=json.dumps({"newWine": wine, "photo": photo}).encode(),
+)
+with urllib.request.urlopen(req) as res:
+    answer = json.load(res)
+if "candidates" in answer:
+    pass  # nothing told: let the member choose, or send newWine.confirmCreate
+elif "told" in answer:
+    print("Cellarion will look at it")
+else:
+    print("In the registry already:", answer["wine"]["name"])`),
     ],
     revokeOwnToken: [
       curl(`curl -X DELETE ${H(base)}/api/tokens/self"`),

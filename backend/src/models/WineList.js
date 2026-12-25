@@ -1,4 +1,14 @@
 const mongoose = require('mongoose');
+const { isFieldRef } = require('../utils/wineListFields');
+
+// The members' own data fields appear here as `personal.<key id>`
+// (utils/wineListFields). Only the form is checked: a reference to a key that
+// is gone, or whose owner has no access to the cellar, is left out when the
+// list is rendered.
+const FIELD_REF_MESSAGE = 'Not a reference to a data field';
+const distinctFields = (max) => (v) => !v || (v.length <= max && new Set(v.map((x) => x.field)).size === v.length);
+const LEVELS = ['type', 'country', 'region', 'appellation'];
+const SORTS = ['country-region-name', 'name', 'producer', 'price-asc', 'price-desc', 'vintage'];
 
 // An entry is a wine on the menu, not a physical bottle: it is keyed by
 // wine + vintage + bottle size so duplicates of the same wine in the cellar
@@ -64,6 +74,24 @@ const sectionSchema = new mongoose.Schema({
   }
 }, { _id: false });
 
+// An order of its own for the headings one own field gives. Values are
+// kept as text (a yes/no as "true" and "false"); a value the list does not
+// have is skipped, one that is not named here comes after those that are.
+const headingOrderSchema = new mongoose.Schema({
+  field: { type: String, required: true, validate: { validator: isFieldRef, message: FIELD_REF_MESSAGE } },
+  values: {
+    type: [{ type: String, maxlength: [500, 'Heading too long'] }],
+    default: [],
+    validate: { validator: (v) => !v || v.length <= 200, message: 'At most 200 headings in an order' },
+  },
+}, { _id: false });
+
+// An own field shown on every wine that has a value for it.
+const wineFieldSchema = new mongoose.Schema({
+  field: { type: String, required: true, validate: { validator: isFieldRef, message: FIELD_REF_MESSAGE } },
+  place: { type: String, enum: ['before', 'below'], default: 'below' },
+}, { _id: false });
+
 const wineListSchema = new mongoose.Schema({
   cellar: {
     type: mongoose.Schema.Types.ObjectId,
@@ -71,6 +99,9 @@ const wineListSchema = new mongoose.Schema({
     required: [true, 'Cellar is required'],
     index: true
   },
+  // The cellar's owner, as on a bottle and a rack, whoever made the list; it
+  // moves with the cellar (services/cellarTransfer). Who may open or change the
+  // list is asked of the cellar (services/wineListAccess), never of this.
   user: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
@@ -128,9 +159,12 @@ const wineListSchema = new mongoose.Schema({
     // Nested headings, outermost first — the classic menu order is
     // ['type', 'country', 'region']. Empty means "just groupBy". At most
     // three levels (a menu reads naturally at three), each field at most
-    // once.
+    // once. A level may also be an own field.
     levels: {
-      type: [{ type: String, enum: ['type', 'country', 'region', 'appellation'] }],
+      type: [{
+        type: String,
+        validate: { validator: (v) => v == null || LEVELS.includes(v) || isFieldRef(v), message: 'Unknown grouping level' },
+      }],
       default: [],
       validate: {
         validator: (v) => !v || (v.length <= 3 && new Set(v).size === v.length),
@@ -150,11 +184,17 @@ const wineListSchema = new mongoose.Schema({
         message: 'At most 20 types in the order',
       },
     },
+    // How the wines under one heading are sorted; may be an own field too.
     withinGroup: {
       type: String,
-      enum: ['country-region-name', 'name', 'producer', 'price-asc', 'price-desc', 'vintage'],
+      validate: { validator: (v) => v == null || SORTS.includes(v) || isFieldRef(v), message: 'Unknown sort order' },
       default: 'country-region-name'
-    }
+    },
+    headingOrder: {
+      type: [headingOrderSchema],
+      default: [],
+      validate: { validator: distinctFields(3), message: 'At most three heading orders, one per field' },
+    },
   },
 
   // Auto mode: flat list of selected bottles with overrides
@@ -232,11 +272,22 @@ const wineListSchema = new mongoose.Schema({
     markLastBottle: { type: Boolean, default: false },
     // Show how many bottles of each wine the cellar holds, read live like the
     // last-bottle mark. Off by default: the shared menu needs no login, so a
-    // count reaches guests only when the owner chooses to show it.
+    // count reaches guests only when somebody chooses to show it.
     showStock: { type: Boolean, default: false },
+    // Print the notes on the cellar's bottles, one under each wine. Off by
+    // default: a published list needs no login, so a text written for the
+    // cellar reaches guests only when somebody chooses it.
+    showNotes: { type: Boolean, default: false },
     // PDF: every top-level section (a wine type, in auto mode) starts on a
     // fresh page.
     newPageEachSection: { type: Boolean, default: false },
+    // Own fields printed on each wine, before its name or on a line under it.
+    // What is chosen here is public with the list.
+    wineFields: {
+      type: [wineFieldSchema],
+      default: [],
+      validate: { validator: distinctFields(3), message: 'At most three distinct fields on a wine' },
+    },
     // The symbol is printed beside every price of the public menu and PDF.
     currency: {
       type: String,
@@ -268,17 +319,23 @@ const wineListSchema = new mongoose.Schema({
   }
 }, { optimisticConcurrency: true });
 
+// `__v` is the version of what a save writes: the wines, their prices, headings
+// and looks. Every writer of those moves it, so that an editor which states the
+// version it read (PUT /api/wine-lists/:id, expectVersion) cannot write over
+// somebody else's change. Publishing, the link and the logo have routes of their
+// own, are never part of a save, and leave it alone.
+
 // Indexes — user-only queries are served by the compound index prefix
 wineListSchema.index({ user: 1, cellar: 1 });
 
 // Total-entry cap. A real restaurant menu is well under this; the cap exists
-// because the PUBLIC, unauthenticated PDF endpoint renders every entry
-// synchronously and buffers the whole document in the backend heap — without a
-// cap one account could publish a multi-thousand-entry list and DoS the whole
-// service via a few anonymous PDF requests. Enforced HERE (pre-save) so every
-// write path is covered: REST create/update/duplicate AND the MCP add_to_list
-// tool + its undo. Thrown as a ValidationError so the REST routes (→400) and
-// the MCP tool (→invalid_input) both surface it cleanly.
+// because the PUBLIC, unauthenticated PDF endpoint renders every entry in the
+// backend process, one document at a time, and buffers the whole document in
+// its heap — without a cap one account could publish a multi-thousand-entry
+// list and DoS the service via a few anonymous PDF requests. Enforced HERE
+// (pre-save) so every write path is covered: REST create/update/duplicate AND
+// the MCP add_to_list tool + its undo. Thrown as a ValidationError so the REST
+// routes (→400) and the MCP tool (→invalid_input) both surface it cleanly.
 const MAX_ENTRIES_PER_LIST = 500;
 
 /** Total entries across BOTH containers (autoGroupEntries + every section). */
@@ -301,11 +358,19 @@ function entryCapError(doc) {
 
 wineListSchema.pre('save', function(next) {
   this.updatedAt = Date.now();
+  // The order of a field's headings goes with its level. A client that only
+  // changes the levels leaves it behind, where the editor does not show it and
+  // it would keep the field from being deleted (services/personalData).
+  const orders = this.autoGrouping?.headingOrder;
+  const kept = orders?.filter((o) => this.autoGrouping.levels?.includes(o.field));
+  if (orders && kept.length < orders.length) this.autoGrouping.headingOrder = kept;
   // groupBy, the single-level field, always mirrors the first nested level, so
   // a reader of groupBy alone (and a client that only sends groupBy) agrees.
+  // It has no word for an own field: 'type' stands in.
   const levels = this.autoGrouping?.levels;
   if (Array.isArray(levels) && levels.length) {
-    this.autoGrouping.groupBy = levels[0] === 'appellation' ? 'region' : levels[0];
+    if (isFieldRef(levels[0])) this.autoGrouping.groupBy = 'type';
+    else this.autoGrouping.groupBy = levels[0] === 'appellation' ? 'region' : levels[0];
   }
   next(entryCapError(this)); // null when within the cap
 });

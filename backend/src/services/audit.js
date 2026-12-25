@@ -108,8 +108,13 @@ const logger = pino({
  * @param {string} action - Dot-separated action name, e.g. 'bottle.add'
  * @param {object} resource - { type, id, cellarId } — what was acted on
  * @param {object} detail   - Action-specific payload (wineName, email, etc.)
+ *
+ * What an add-on did is logged as its member's act, for that is whose key it
+ * holds. So `detail.addOn` ({ clientId, name }) is written here and not by the
+ * callers: no write of an add-on can then be missing it.
  */
 function logAudit(req, action, resource = {}, detail = {}) {
+  const addOn = req?.apiToken?.addOn;
   const entry = {
     actor: {
       userId:    req?.user?.id    || null,
@@ -122,7 +127,7 @@ function logAudit(req, action, resource = {}, detail = {}) {
     },
     action,
     resource,
-    detail,
+    detail: addOn ? { ...detail, addOn } : detail,
     userAgent: req?.headers?.['user-agent']
   };
 

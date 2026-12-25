@@ -12,6 +12,10 @@ import { API_URL } from '../api/apiConstants';
  * access in Settings flips the screens at once — the preference save replaces
  * the user in AuthContext, and every useFeature re-reads it.
  *
+ * A feature that only the super admin has is not in that list, which anybody can
+ * read: the server names it in the user of that one account
+ * (`superAdminFeatures`, backend middleware/superAdmin).
+ *
  * The list is fetched when the app starts, shared by every component, and
  * remembered in localStorage so a reload (or an offline start) shows the same
  * screens before the answer arrives. An open tab re-asks every few minutes
@@ -111,7 +115,7 @@ export function isFeatureOn(list, key, earlyAccess) {
 export function useFeature(key) {
   const list = useFeatureFlags();
   const { user } = useAuth();
-  return isFeatureOn(list, key, user?.preferences?.earlyAccess === true);
+  return isFeatureOn(list, key, user?.preferences?.earlyAccess === true) || user?.superAdminFeatures?.includes(key) === true;
 }
 
 /** Test seam: replace the list, mark the flags known, and notify subscribers. */

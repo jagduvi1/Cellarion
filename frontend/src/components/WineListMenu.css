@@ -85,6 +85,21 @@
   color: var(--wlm-text);
 }
 
+/* Own data fields, in front of the name (a bin number). */
+.wlm-wine-before {
+  color: var(--wlm-accent);
+  margin-right: 0.25rem;
+}
+
+/* What a member typed: a word wider than the page breaks instead of pushing
+   it sideways. */
+.wlm-section-title,
+.wlm-sub-title,
+.wlm-wine-before,
+.wlm-wine-details {
+  overflow-wrap: anywhere;
+}
+
 .wlm-wine-dots {
   flex: 1;
   border-bottom: 1px dotted var(--wlm-line);
@@ -123,6 +138,12 @@
 
   .wlm-wine-row {
     flex-wrap: wrap;
+  }
+
+  /* A bin number leaves many a name no room on one line. It wraps beside its
+     price: only a price that does not fit beside the longest word goes under. */
+  .wlm-wine-row-fields .wlm-wine-name {
+    flex: 1;
   }
 
   .wlm-wine-dots {

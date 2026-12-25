@@ -189,7 +189,7 @@ describe('list_pending_wines', () => {
     // Whoever added the wine named it, and the place and grapes with it: the
     // result says which fields are theirs.
     expect(body.written_by_others).toEqual([
-      'name', 'producer', 'appellation', 'region', 'country', 'grapes', 'front_back_disagreements', 'deferred.reason',
+      'name', 'producer', 'appellation', 'classification', 'region', 'country', 'grapes', 'front_back_disagreements', 'deferred.reason',
     ]);
     // Neither the creator nor the raw URLs cross the MCP surface: a model gets
     // pixels from get_pending_wine_images, and a URL it cannot fetch is noise.
@@ -201,6 +201,23 @@ describe('list_pending_wines', () => {
   test('created_via rides through as the burst filter', async () => {
     await tool('list_pending_wines').handler({ created_via: 'import', limit: 5, offset: 0 }, SOMM_CTX);
     expect(queryPendingWines).toHaveBeenCalledWith(expect.objectContaining({ createdVia: 'import' }));
+  });
+
+  test('the wines left out while their bottles can be restored are counted, in the summary only when there are any', async () => {
+    queryPendingWines.mockResolvedValue({ rows: [ROW], total: 1, pendingTotal: 7, notHeldTotal: 12 });
+    const some = parse(await tool('list_pending_wines').handler({ limit: 20, offset: 0 }, SOMM_CTX));
+    expect(some.not_held_total).toBe(12);
+    expect(some.summary).toMatch(/; 12 more left out while their bottles sit in a deleted cellar or in Recently deleted$/);
+
+    queryPendingWines.mockResolvedValue({ rows: [ROW], total: 1, pendingTotal: 7, notHeldTotal: 0 });
+    const none = parse(await tool('list_pending_wines').handler({ limit: 20, offset: 0 }, SOMM_CTX));
+    expect(none.not_held_total).toBe(0);
+    expect(none.summary).not.toMatch(/left out/);
+  });
+
+  test('the description says such wines are not listed and need no action, and names the figure that counts them', () => {
+    expect(tool('list_pending_wines').description)
+      .toMatch(/deleted cellar or in Recently deleted is not listed and needs no action \(not_held_total counts them\)/);
   });
 });
 
@@ -1043,6 +1060,33 @@ describe('defer_pending_wine — a waiting wine the curator cannot settle yet', 
 
     await tool('list_pending_wines').handler({ kind: 'needs_check', limit: 20, offset: 0 }, SOMM_CTX);
     expect(queryPendingWines).toHaveBeenLastCalledWith(expect.not.objectContaining({ deferred: expect.anything() }));
+  });
+
+  test('a row says its classification and colour, which can be all that tells two of one name apart', async () => {
+    queryPendingWines.mockResolvedValue({ rows: [{ ...ROW, classification: 'Riserva', colour: 'rosé' }], total: 1, pendingTotal: 1 });
+    const body = parse(await tool('list_pending_wines').handler({ limit: 20, offset: 0 }, SOMM_CTX));
+    expect(body.data[0]).toMatchObject({ classification: 'Riserva', colour: 'rosé' });
+  });
+
+  test('how many members told a wine is on its row, and left out where none did', async () => {
+    queryPendingWines.mockResolvedValue({ rows: [{ ...ROW, toldBy: 3, bottleCount: 0 }, { ...ROW, toldBy: 0 }], total: 2, pendingTotal: 2, uncheckedTotal: 2 });
+    const body = parse(await tool('list_pending_wines').handler({ kind: 'needs_check', limit: 20, offset: 0 }, SOMM_CTX));
+    expect(body.data.map((row) => ('told_by' in row ? row.told_by : 'left out'))).toEqual([3, 'left out']);
+  });
+
+  // Everywhere the queue is explained it says that the bottles are in a cellar and that owners can be asked.
+  test('a curator reads that a wine that was only told has no owner to ask', () => {
+    const { INSTRUCTIONS } = require('./instructions');
+    const { description } = tool('list_pending_wines');
+    expect(description).toMatch(/already in their owners' cellars and work normally \(but see told_by\)/);
+    // Another member's row of the same wine can have the bottle.
+    expect(description).toMatch(/bottle_count is of this row alone: with 0, ask_bottle_owner reaches nobody through it/);
+    // What settles for the others, and what does not.
+    expect(description).toMatch(/Publishing or merging the row answers all who told the wine in those words/);
+    expect(description).toMatch(/send a correction and identity_checked in ONE fix_pending_wine call/);
+    expect(description).toMatch(/not a wine, or an admin deleting it, covers this one row and no other/);
+    expect(INSTRUCTIONS).toMatch(/Their bottles are in the owner's cellar already, but for a row with told_by and bottle_count 0: .+the row has no owner to ask/);
+    expect(tool('defer_pending_wine').description).toMatch(/to ask its owners about \(ask_bottle_owner\), when it has any/);
   });
 
   test('the tools that leave a wine waiting point to it', () => {

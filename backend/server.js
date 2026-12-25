@@ -96,6 +96,13 @@ connectDB().then(async () => {
     console.error('[boot] Could not record the last-active tracking start:', err.message);
   }
 
+  // Our own add-on is known to every server (config/builtInAddOn).
+  try {
+    await require('./src/services/builtInAddOn').ensureBuiltInAddOn();
+  } catch (err) {
+    console.error('[boot] The built-in add-on could not be written (will retry next boot):', err.message);
+  }
+
   // Migration: drop old non-partial cellar name index so Mongoose can create the
   // updated partial one (user_1_name_1 with partialFilterExpression: {deletedAt: null}).
   // Only drop when the existing index actually lacks the partial filter — the new

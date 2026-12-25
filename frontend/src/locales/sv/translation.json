@@ -3354,7 +3354,7 @@
   "personalData": {
     "title": "Dina vinuppgifter",
     "add": "+ Lägg till",
-    "intro": "Anteckningar om dina egna flaskor – proveniens, var du köpte dem, korkens skick. Synligt för alla som delar den här källaren, publiceras aldrig. Fakta om själva vinet, som alkoholhalt, hör hemma i vinposten, där alla ägare ser dem.",
+    "intro": "Anteckningar om dina egna flaskor – proveniens, var du köpte dem, korkens skick. Synligt för alla som delar den här källaren. Publiceras bara om någon som får redigera en källare du har tillgång till tar med fältet på en vinlista där och publicerar den. Fakta om själva vinet, som alkoholhalt, hör hemma i vinposten, där alla ägare ser dem.",
     "empty": "Inget registrerat ännu.",
     "bottleSection": "Den här flaskan",
     "wineSection": "Det här vinet (alla dess flaskor)",
@@ -4386,7 +4386,7 @@
       "wineLists": {
         "title": "Vinlistor",
         "summary": "Gör om en källares flaskor till en vinmeny: en utskrivbar PDF och en webbsida.",
-        "d1": "Öppna en källare och tryck på ⋮ → Vinlistor, eller på Vinlistor i fliken Översikt. Bara källarens ägare kan skapa dem.",
+        "d1": "Öppna en källare och tryck på ⋮ → Vinlistor, eller på Vinlistor i fliken Översikt. Källarens ägare och redigerare kan skapa, ändra och publicera dem.",
         "d2": "Tryck på ”Ny vinlista” och ge den ett namn. Börja med alla viner i källaren, prissatta utifrån vad du betalade, eller välj vinerna själv.",
         "d3": "Redigerarens flikar: Viner (vilka viner, deras avsnitt och priser), Förhandsgranska, Varumärke (namn, slogan, logotyp), Layout (stil, typsnitt, sidstorlek och visningsalternativ), Översikt (lager, intäkter och marginal) och Dela.",
         "d4": "”Förhandsgranska PDF” visar den utskrivbara menyn. Ändringarna sparas medan du arbetar.",
@@ -4519,7 +4519,7 @@
         "d4": "NFC-taggar: fäst NFC-taggar på ställ — skanna med din telefon för att öppna stället direkt."
       },
       "notesAndReviews": {
-        "d1": "Betyg och anteckningar på en flaska: dina egna anteckningar om just den flaskan. De följer med den, och alla du delar källaren med ser dem också.",
+        "d1": "Betyg och anteckningar på en flaska: dina egna anteckningar om just den flaskan. De följer med den, och alla du delar källaren med ser dem också. Publiceras en vinlista som visar anteckningarna kan alla som öppnar listan också läsa dem.",
         "d2": "När du dricker en flaska följer betyget och anteckningen du ger den då med till källarens Historik, så att du kan se tillbaka på hur den var.",
         "d3": "En post i vinjournalen är stunden: tillfället, maten, sällskapet och hur vinet visade sig. Bara du kan se dina journalposter; att markera en som offentlig talar bara om för medlemmarna du taggat att de nämndes.",
         "d4": "Ett omdöme handlar om vinet, för andra medlemmar: det visas på vinets sida för alla, om du inte markerar det som privat. När du har druckit en flaska startar ”Dela som omdöme” ett utifrån betyget och anteckningen du redan skrivit.",
@@ -6582,7 +6582,7 @@
     "addFailed": "Det gick inte att lägga till den här personen.",
     "added": "Medlemmen har lagts till.",
     "adding": "Lägger till…",
-    "editorHint": "kan också lägga till och ta bort flaskor.",
+    "editorHint": "kan också lägga till och ta bort flaskor samt ändra och publicera vinlistorna.",
     "empty": "Inte delad med någon än.",
     "invited": "Inbjudan skickad till {{email}}. Vinkällaren delas när personen går med i Cellarion.",
     "remove": "Ta bort",

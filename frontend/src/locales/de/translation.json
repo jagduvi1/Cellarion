@@ -3093,7 +3093,7 @@
   "personalData": {
     "title": "Deine Weindaten",
     "add": "+ Hinzufügen",
-    "intro": "Notizen zu deinen eigenen Flaschen – Herkunft, wo du sie gekauft hast, Zustand des Korkens. Sichtbar für alle, die diesen Keller teilen, nie veröffentlicht. Fakten zum Wein selbst, etwa der Alkoholgehalt, gehören in den Weineintrag, wo jeder Besitzer sie sieht.",
+    "intro": "Notizen zu deinen eigenen Flaschen – Herkunft, wo du sie gekauft hast, Zustand des Korkens. Sichtbar für alle, die diesen Keller teilen. Veröffentlicht werden sie nur, wenn jemand, der einen Keller bearbeiten darf, auf den du Zugriff hast, das Feld dort in eine Weinliste aufnimmt und sie veröffentlicht. Fakten zum Wein selbst, etwa der Alkoholgehalt, gehören in den Weineintrag, wo jeder Besitzer sie sieht.",
     "empty": "Noch nichts erfasst.",
     "bottleSection": "Diese Flasche",
     "wineSection": "Dieser Wein (alle Flaschen davon)",
@@ -4125,7 +4125,7 @@
       "wineLists": {
         "title": "Weinlisten",
         "summary": "Mach aus den Flaschen eines Kellers eine Weinkarte: ein druckbares PDF und eine Webseite.",
-        "d1": "Öffne einen Keller und tippe auf ⋮ → „Weinlisten“ oder im Tab „Übersicht“ auf „Weinlisten“. Nur der Besitzer des Kellers kann sie erstellen.",
+        "d1": "Öffne einen Keller und tippe auf ⋮ → „Weinlisten“ oder im Tab „Übersicht“ auf „Weinlisten“. Der Besitzer des Kellers und die Bearbeiter können sie erstellen, ändern und veröffentlichen.",
         "d2": "Tippe auf „Neue Weinliste“ und gib ihr einen Namen. Starte mit jedem Wein im Keller, mit Preisen nach deinem Einkaufspreis, oder wähle die Weine selbst aus.",
         "d3": "Die Tabs des Editors: Weine (welche Weine, ihre Abschnitte und Preise), Vorschau, Branding (Name, Slogan, Logo), Layout (Stil, Schrift, Seitengröße und Anzeigeoptionen), Dashboard (Bestand, Umsatz und Marge) und Teilen.",
         "d4": "„PDF-Vorschau“ zeigt die druckbare Karte. Änderungen werden laufend gespeichert.",
@@ -4258,7 +4258,7 @@
         "d4": "NFC-Tags: NFC-Tags an Regale anbringen – scanne sie mit deinem Handy, um das Regal direkt zu öffnen."
       },
       "notesAndReviews": {
-        "d1": "Wertung und Notizen an einer Flasche: deine eigenen Notizen zu genau dieser Flasche. Sie bleiben bei ihr, und alle, mit denen du den Keller teilst, sehen sie auch.",
+        "d1": "Wertung und Notizen an einer Flasche: deine eigenen Notizen zu genau dieser Flasche. Sie bleiben bei ihr, und alle, mit denen du den Keller teilst, sehen sie auch. Wird eine Weinliste veröffentlicht, die die Notizen zeigt, können auch alle, die die Liste öffnen, diese Notizen lesen.",
         "d2": "Wenn du eine Flasche trinkst, gehen die Wertung und die Notiz, die du ihr dann gibst, mit ihr in den Verlauf des Kellers, damit du nachsehen kannst, wie sie war.",
         "d3": "Ein Eintrag im Weinjournal ist der Moment: der Anlass, das Essen, die Leute und wie sich der Wein gezeigt hat. Nur du siehst deine Journaleinträge; einen als öffentlich zu markieren, teilt nur den darin markierten Mitgliedern mit, dass sie erwähnt wurden.",
         "d4": "Eine Bewertung handelt vom Wein, für andere Mitglieder: Sie erscheint für alle auf der Seite des Weins, außer du markierst sie als privat. Nachdem du eine Flasche getrunken hast, beginnt „Als Bewertung teilen“ eine aus der Wertung und Notiz, die du schon geschrieben hast.",
@@ -6168,7 +6168,7 @@
     "addFailed": "Diese Person konnte nicht hinzugefügt werden.",
     "added": "Mitglied hinzugefügt.",
     "adding": "Wird hinzugefügt…",
-    "editorHint": "kann auch Flaschen hinzufügen und entfernen.",
+    "editorHint": "kann auch Flaschen hinzufügen und entfernen sowie die Weinlisten ändern und veröffentlichen.",
     "empty": "Noch mit niemandem geteilt.",
     "invited": "Einladung an {{email}} gesendet. Der Keller wird geteilt, sobald die Person Cellarion beitritt.",
     "remove": "Entfernen",
@@ -6902,15 +6902,19 @@
       },
       "wishlist_add": {
         "label": "Weine auf deine Wunschliste setzen",
-        "hint": "Was schon auf der Liste steht, kann es weder sehen noch ändern noch entfernen."
+        "hint": "Was schon auf der Liste steht, kann es damit nicht sehen, ändern oder entfernen."
       },
       "bottles_add": {
-        "label": "Die Namen deiner Keller sehen und Flaschen zu dem Keller hinzufügen, den du auswählst",
+        "label": "Die Namen deiner Keller sehen, auch der geteilten, die du ändern darfst, und Flaschen zu dem Keller hinzufügen, den du auswählst",
         "hint": "Deine vorhandenen Flaschen kann es damit nicht sehen, verschieben, ändern oder entfernen."
       },
       "wine_match": {
-        "label": "Zu jeweils einem Wein abfragen, ob du ihn besitzt oder bewertet hast und wie gut er zu deinem Geschmack passt",
-        "hint": "Eine Liste deiner Weine bekommt es damit nicht."
+        "label": "Zu jeweils einem Wein abfragen, wie viele Flaschen du davon hast, wie er bewertet ist, wie gut er zu deinem Geschmack passt und ob er auf deiner Wunschliste steht",
+        "hint": "Eine Liste deiner Weine bekommt es damit nicht. Geteilte Keller, die du ändern darfst, zählen mit, eine Bewertung kann also von jemand anderem sein."
+      },
+      "wine_tell": {
+        "label": "Cellarion auf einen Wein hinweisen, den es noch nicht kennt, mit einem Foto des Etiketts, wenn du eines hinzufügst",
+        "hint": "Cellarion prüft den Wein und kann ihn für alle aufnehmen. Das Foto dient nur dieser Prüfung. Deinen Kellern und deiner Wunschliste wird nichts hinzugefügt."
       }
     }
   },

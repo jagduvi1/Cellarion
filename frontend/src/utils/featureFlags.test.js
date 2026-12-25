@@ -50,6 +50,19 @@ test('useFeature follows the user\'s switch: turning early access on shows the b
   expect(result.current).toBe(false);
 });
 
+test('a feature only the super admin has is on for the user the server names it to, whatever the public list says', () => {
+  __setFeatureFlagsForTest([{ key: 'other', state: 'beta' }]);
+  const on = (key, user) => {
+    auth = { user };
+    return renderHook(() => useFeature(key)).result.current;
+  };
+  const him = { superAdminFeatures: ['walled'], preferences: { earlyAccess: false } };
+  expect([on('walled', him), on('other', him), on('missing', him)]).toEqual([true, false, false]);
+  for (const user of [null, {}, { isSuperAdmin: true }, { superAdminFeatures: [] }, { preferences: { earlyAccess: true } }]) {
+    expect([user, on('walled', user)]).toEqual([user, false]);
+  }
+});
+
 test('a fresh list from the server reaches every subscriber and is remembered for the next visit', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ features: [{ key: 'vintagePage', state: 'everyone' }] }) })));
   const { result } = renderHook(() => useFeatureFlags());

@@ -1,7 +1,8 @@
 /**
  * The public API contract: an OpenAPI 3.1 document for everything a personal
- * API token may rely on. GET /api/openapi.json serves it (routes/openapi.js)
- * and cellarion.app/developers renders it.
+ * API token, or the key of an add-on (openapi/addOns.js), may rely on. GET
+ * /api/openapi.json serves it (routes/openapi.js) and cellarion.app/developers
+ * renders it.
  *
  * Public means stable. A path, parameter or field in this document keeps its
  * name, type and meaning; new optional ones may appear, and clients ignore
@@ -13,7 +14,8 @@
  * The one exception is an operation whose description starts with
  * "**Experimental:**": it belongs to a feature in early access and may change
  * until the feature leaves it. The guide says so to clients under
- * "Experimental operations". No operation carries the label today.
+ * "Experimental operations". The add-on operations carry it while add-ons are
+ * in early access.
  *
  * Three tests keep this honest:
  *  - openapi/contract.test.js calls every operation on the real app against
@@ -32,6 +34,7 @@ const { SIZE_NAMES } = require('../config/bottleSizes');
 const { SUPPORTED_CURRENCIES } = require('../config/currencies');
 const { lightsSection } = require('./lights');
 const { bulkAddSection, BULK_ADD_MAX } = require('./bulkAdd');
+const { withAddOns } = require('./addOns');
 
 const OBJECT_ID = { type: 'string', pattern: '^[a-f0-9]{24}$', examples: ['66f0c0ffee0123456789abcd'] };
 const nullable = (schema) => ({ ...schema, type: [schema.type, 'null'] });
@@ -102,6 +105,7 @@ const ID = {
   cellar2: '66f0a1b2c3d4e5f6a7b8c90d',
   rack: '66f0a1b2c3d4e5f6a7b8c904',
   wine: '66f0a1b2c3d4e5f6a7b8c905',
+  wine2: '66f0a1b2c3d4e5f6a7b8c90f',
   bottle: '66f0a1b2c3d4e5f6a7b8c906',
   bottle2: '66f0a1b2c3d4e5f6a7b8c907',
   country: '66f0a1b2c3d4e5f6a7b8c908',
@@ -163,12 +167,12 @@ const omit = (object, ...keys) => Object.fromEntries(Object.entries(object).filt
 // bottle: the fields its request left out are absent.
 const exampleAdded = {
   bottle: { ...omit(withoutImageUrls(exampleBottle), 'rating', 'location', 'notes'), wineDefinition: ID.wine, vintage: '2016', price: 395, ratingScale: '5', purchaseDate: '2026-11-20T00:00:00.000Z', addedToCellarAt: '2026-11-20T18:00:00.000Z', createdAt: '2026-11-20T18:00:00.000Z', updatedAt: '2026-11-20T18:00:00.000Z' },
-  wine: { _id: ID.wine, name: 'Château Exemple', producer: 'Château Exemple', created: false, waitsForCheck: false },
+  wine: { _id: ID.wine, name: 'Château Exemple', producer: 'Château Exemple', created: false, waitsForCheck: false, url: 'https://cellarion.app/wines/chateau-exemple' },
 };
 
 const exampleRack = {
   _id: ID.rack, cellar: ID.cellar, name: 'Wine fridge', group: null, type: 'cabinet', rows: 2, cols: 3,
-  typeConfig: { shelfRows: [1, 1] }, isModular: false, slots: [{ position: 5, bottle: ID.bottle }],
+  typeConfig: { shelfRows: [1, 1] }, shelfOneAt: 'top', isModular: false, slots: [{ position: 5, bottle: ID.bottle }],
   createdAt: '2025-01-02T10:00:00.000Z', updatedAt: '2025-01-02T10:00:00.000Z',
 };
 
@@ -180,7 +184,7 @@ const schemas = {
     required: ['error'],
     properties: {
       error: { type: 'string' },
-      code: { type: 'string', description: 'Present on some errors, e.g. `state_changed` on a consume with `ifActive`, `slot_changed` when a rack slot holds something other than you expected, or `new_wine_limit` when today\'s allowance of new wines is used up.' },
+      code: { type: 'string', description: 'Present on some errors, e.g. `state_changed` on a consume with `ifActive`, `slot_changed` when a rack slot holds something other than you expected, `cellar_not_found` or `wine_not_found` on an add, or `new_wine_limit` when today\'s allowance of new wines is used up.' },
       limit: { type: 'integer', minimum: 0, description: 'With `new_wine_limit`: the daily allowance of new wines, `0` when this server creates no wines through the API.' },
     },
   },
@@ -559,6 +563,7 @@ const schemas = {
       rows: { type: 'integer', minimum: 1, description: 'Cabinets: the number of shelves. Walls: how many cells high the wall is.' },
       cols: { type: 'integer', minimum: 1, description: 'Walls: how many cells wide the wall is.' },
       typeConfig: { type: 'object', description: 'Type-specific geometry (shelf rows, two-deep, a wall\'s `boxes`, …). Read `GET /api/inventory` for shelf/row/col instead of computing them.' },
+      shelfOneAt: { type: 'string', enum: ['top', 'bottom'], description: 'Shelves and cabinets: which shelf the app shows as shelf 1, where absent means the bottom one; the `shelf` in `GET /api/inventory` counts from the top either way.' },
       isModular: { type: 'boolean' },
       slots: {
         type: 'array',
@@ -745,13 +750,14 @@ const schemas = {
   },
   AddedWine: {
     type: 'object',
-    required: ['_id', 'name', 'producer', 'created', 'waitsForCheck'],
+    required: ['_id', 'name', 'producer', 'created', 'waitsForCheck', 'url'],
     properties: {
       _id: OBJECT_ID,
       name: { type: 'string' },
       producer: { type: ['string', 'null'] },
       created: { type: 'boolean', description: 'True when this call created the wine; false when the registry had it.' },
       waitsForCheck: { type: 'boolean', description: 'True while the wine waits for a curator: only you see it until then.' },
+      url: { type: ['string', 'null'], format: 'uri', description: 'The wine\'s public page. Null when it has none, such as while the wine waits for a curator.' },
     },
   },
   AddBottleResponse: {
@@ -785,9 +791,10 @@ const schemas = {
                 type: WINE_TYPE,
                 country: { oneOf: [{ type: 'null' }, ref('NamedRef')] },
                 region: { oneOf: [{ type: 'null' }, ref('NamedRef')] },
+                image: { type: ['string', 'null'], description: 'The wine\'s registry photo as a thumbnail path on this server (see Images), or null.' },
               },
             },
-            score: { type: 'number', minimum: 0, maximum: 1, description: 'How close it is to what you described; 1 is the same identity.' },
+            score: { type: 'number', minimum: 0, maximum: 1, description: 'How close it is to what you sent, up to 1. Let the member choose also when it is 1.' },
           },
         },
       },
@@ -1077,7 +1084,7 @@ const paths = {
       responses: {
         201: ok('The bottle, with its wine as an id, and what became of the wine.', ref('AddBottleResponse'), exampleAdded),
         200: ok('Nothing was added: the registry has wines close to the one described.', ref('WineCandidates'), {
-          candidates: [{ wine: { _id: ID.wine, name: 'Château Exemple', producer: 'Château Exemple', appellation: 'Pauillac', type: 'red', country: { _id: ID.country, name: 'France' }, region: { _id: ID.region, name: 'Pauillac' } }, score: 0.82 }],
+          candidates: [{ wine: { _id: ID.wine, name: 'Château Exemple', producer: 'Château Exemple', appellation: 'Pauillac', type: 'red', country: { _id: ID.country, name: 'France' }, region: { _id: ID.region, name: 'Pauillac' }, image: THUMB }, score: 0.82 }],
         }),
         ...errors(400, 401, 403, 404, 409, 422, 429),
       },
@@ -1307,7 +1314,7 @@ const paths = {
       operationId: 'getThumbnail',
       tags: ['Images'],
       summary: 'A bottle or wine thumbnail',
-      description: 'The `image` paths in `GET /api/inventory` point here. No token needed: the file names are random. Fetch only paths of exactly this shape.',
+      description: 'The `image` paths in `GET /api/inventory`, and those of the wines among `candidates`, point here. No token needed: the file names are random. Fetch only paths of exactly this shape.',
       security: [],
       parameters: [
         { name: 'folder', in: 'path', required: true, schema: { type: 'string', enum: ['processed', 'originals'] } },
@@ -1376,7 +1383,7 @@ const components = {
       name: 'Idempotency-Key',
       in: 'header',
       schema: { type: 'string', pattern: '^[A-Za-z0-9_-]{16,100}$' },
-      description: 'A key of your own, new for each request: each bottle added alone, each call of a bulk add (a UUID will do). The same request sent again with the same key adds nothing and gets the first answer back, with `Idempotent-Replayed: true`; sent while the first is still running, it answers `409`. The same key with a different request, such as another bottle, answers `422`. A key is remembered for 8 days. Not remembered: an answer of `429` or `5xx`, a `200` with `candidates`, and a bulk add that added no bottle, so the request completed with your choice may carry the same key.',
+      description: 'A key of your own, new for each request: each bottle added alone, each call of a bulk add (a UUID will do). The same request sent again with the same key adds nothing and gets the first answer back, with `Idempotent-Replayed: true`; sent while the first is still running, it answers `409`. The same key with a different request, such as another bottle, answers `422`. A key is remembered for 8 days. Not remembered: an answer of `429` or `5xx`, a `200` with `candidates`, the `409` of an add that met another request creating the same wine, and a bulk add that added no bottle, so the request completed with your choice may carry the same key.',
     },
   },
   headers: {
@@ -1394,8 +1401,8 @@ const components = {
       description: 'The token lacks the scope this operation needs, or the caller lacks the role in that cellar. A path that is not exactly a documented one, such as a malformed id, answers 403 too. On a self-hosted server it can also mean the server is older than this operation.',
       content: json(ref('Error'), { error: 'API token scope insufficient for this request' }),
     },
-    NotFound: { description: 'No such resource visible to the caller, or a server older than this operation.', content: json(ref('Error'), { error: 'Bottle not found' }) },
-    Conflict: { description: 'The state moved on, e.g. the bottle already left the cellar (`code: state_changed`), is still on order, or a rack slot holds something other than you expected (`code: slot_changed`). Also a request whose `Idempotency-Key` is still being answered: wait `Retry-After` seconds.', content: json(ref('Error'), { error: 'This bottle has already left the cellar', code: 'state_changed' }) },
+    NotFound: { description: 'No such resource visible to the caller, or a server older than this operation. On an add, `code` says what was not found: `cellar_not_found` or `wine_not_found`. A bulk add answers the second for one bottle in its `results`.', content: json(ref('Error'), { error: 'Bottle not found' }) },
+    Conflict: { description: 'The state moved on, e.g. the bottle already left the cellar (`code: state_changed`), is still on order, or a rack slot holds something other than you expected (`code: slot_changed`). Also a request whose `Idempotency-Key` is still being answered: wait `Retry-After` seconds. And an add that met another request creating the same wine: send it again, with the same key.', content: json(ref('Error'), { error: 'This bottle has already left the cellar', code: 'state_changed' }) },
     KeyReused: { description: 'The `Idempotency-Key` was already used for a different request: another operation, or this one with a different body. Use a new key for each request, and for a request you changed.', content: json(ref('Error'), { error: 'Idempotency-Key was already used for a different request' }) },
     TooManyRequests: {
       description: 'Rate limited. Wait `Retry-After` seconds. On `POST /api/bottles`, `code: new_wine_limit` means today\'s allowance of new wines is used up: `Retry-After` is the time to the next UTC day (absent when `limit` is `0`: waiting will not help), and bottles of wines the registry has can still be added. A bulk add answers it for each bottle in its `results`, with `retryAfter`.',
@@ -1425,17 +1432,18 @@ const TAGS = [
 /**
  * The document for one server. `version` is the server's own version;
  * `serverUrl` its public address (FRONTEND_URL), so a self-hosted server's
- * document points at itself.
+ * document points at itself. `addOns` is the state of that feature's flag:
+ * while it is 'off' the document does not mention add-ons.
  */
-function buildOpenApiDocument({ version, serverUrl = 'https://cellarion.app' } = {}) {
-  return {
+function buildOpenApiDocument({ version, serverUrl = 'https://cellarion.app', addOns = 'off' } = {}) {
+  const doc = {
     openapi: '3.1.0',
     jsonSchemaDialect: 'https://json-schema.org/draft/2020-12/schema',
     info: {
       title: 'Cellarion API',
       version: version || '0.0.0',
       summary: 'Read your cellar, add bottles, take them out, move them, post sensor readings.',
-      description: guideMarkdown(serverUrl),
+      description: guideMarkdown(serverUrl, { addOns }),
       termsOfService: `${serverUrl}/developers#section/Terms-of-use`,
       license: { name: 'AGPL-3.0', identifier: 'AGPL-3.0-only' },
       contact: { name: 'Cellarion', url: 'https://github.com/jagduvi1/Cellarion' },
@@ -1446,6 +1454,8 @@ function buildOpenApiDocument({ version, serverUrl = 'https://cellarion.app' } =
     paths: withSamples(serverUrl),
     components,
   };
+  if (addOns === 'off') return doc;
+  return withAddOns(doc, { ref, json, ok, errors, OBJECT_ID, RATING_SCALE, ID, serverUrl, withSamples, early: addOns === 'beta' });
 }
 
 /**
@@ -1453,10 +1463,10 @@ function buildOpenApiDocument({ version, serverUrl = 'https://cellarion.app' } =
  * 429 on every one: every route passes the global per-address limiter
  * (app.js apiLimiter), whatever its own limits.
  */
-function withSamples(base) {
+function withSamples(base, operations = paths) {
   const samples = codeSamples(base);
   const out = {};
-  for (const [path, item] of Object.entries(paths)) {
+  for (const [path, item] of Object.entries(operations)) {
     out[path] = {};
     for (const [method, op] of Object.entries(item)) {
       out[path][method] = {

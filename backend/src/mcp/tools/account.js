@@ -207,30 +207,31 @@ registerTool({
   },
 });
 
-// The early-access features the user can send beta feedback on — named in
-// the tool description so the assistant can pick the key from what the user
-// says ("the new vintage page").
-const BETA_FEATURES_NOTE = featureFlags.FEATURES.length
-  ? ` category beta is feedback on a feature the user tries in early access (Settings → Early access); pass feature: ${featureFlags.FEATURES.map((f) => `${f.key} = ${f.title}`).join('; ')}.`
-  : '';
+// The early-access features the user can send beta feedback on, named so the
+// assistant can pick the key from what the user says ("the new vintage page"):
+// each only while its flag is on, or the tool would tell of what is not out.
+const BETA_FEATURE_TEXTS = Object.fromEntries(featureFlags.FEATURES.map((f) => [f.key, `Early-access feature for category beta: ${f.key} = ${f.title}.`]));
 
 registerTool({
   name: 'create_support_ticket',
   title: 'Contact Cellarion support',
   description:
     'Files a support ticket to the Cellarion admins (a bug report, a question, a feature request). category is one ' +
-    `of ${SUPPORT_CATEGORIES.join(' / ')}; subject ≤200 chars, message ≤5000.${BETA_FEATURES_NOTE} Use only for issues WITH the app itself — ` +
+    `of ${SUPPORT_CATEGORIES.join(' / ')}; subject ≤200 chars, message ≤5000. category beta is feedback on a feature the user tries in early access ` +
+    '(Settings → Early access): pass its key as feature. Use only for issues WITH the app itself — ' +
     'not for cellar actions you can do with other tools. Confirm the wording with the user first; this reaches a ' +
     'human and cannot be unsent. Track replies with list_my_tickets (or in the web app under Settings → Support). ' +
     RETRY_NOTE('list_my_tickets'),
+  featureText: BETA_FEATURE_TEXTS,
   scope: 'write',
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   inputSchema: {
     category: z.enum(SUPPORT_CATEGORIES),
     subject: z.string().min(1).max(200),
     message: z.string().min(1).max(5000),
-    feature: (featureFlags.FEATURE_KEYS.length ? z.enum(featureFlags.FEATURE_KEYS) : z.string().max(64)).optional()
-      .describe('Only with category beta: the early-access feature the feedback is about'),
+    // Text, not the list of the keys: that would name what is not out. The service refuses an unknown one.
+    feature: z.string().max(64).optional()
+      .describe('Only with category beta: the key of the early-access feature the feedback is about'),
     idempotency_key: IDEMPOTENCY_KEY,
   },
   handler: async (args, ctx) => {

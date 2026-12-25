@@ -10,6 +10,8 @@ const { rateLimitKey } = require('../utils/clientIp');
 const { logAudit } = require('../services/audit');
 const { whyBlocked, consentRecord, takeBack, makeRoom } = require('../services/addOnConnections');
 const { errorBody } = require('../config/errorCodes');
+const { readsAsOurApp } = require('../utils/addOnName');
+const { isOpen } = require('../config/featureFlags');
 const rateLimitsConfig = require('../config/rateLimits');
 
 // Dedicated strict limiter for unauthenticated Dynamic Client Registration:
@@ -73,7 +75,7 @@ const oauthLimiter = rateLimit({
 });
 const eventBus = require('../services/eventBus');
 const {
-  CLIENT_AUTH_METHODS, ADDON_CONSENT_PATH, issuer, isAddOnId, clientTerms, isSwitchedOffAddOn, scopesLeft, connectionFilter, verifyPkce,
+  CLIENT_AUTH_METHODS, ADDON_CONSENT_PATH, issuer, isAddOnId, clientTerms, isAddOnClosedTo, memberOfGrant, scopesLeft, connectionFilter, verifyPkce,
   isAllowedRedirectUri, redirectUriRegistered, parseClientBasicAuth, rotateCredentials, tokenResponse,
 } = require('../services/mcpOAuth');
 
@@ -170,6 +172,26 @@ function redirectError(res, redirectUri, error, description, state) {
 function addOnErrorPage(res, reason) {
   return res.redirect(302, `${issuer()}${ADDON_CONSENT_PATH}?error=${reason}`);
 }
+// What that page reads from its address (frontend pages/ConnectAddOn.js).
+const ADDON_PAGE_PARAMETERS = ['client_id', 'redirect_uri', 'code_challenge', 'code_challenge_method', 'scope', 'state', 'resource'];
+/**
+ * Where a request with the id of an add-on goes while add-ons are not open to
+ * everybody: to our own page, as it came. /authorize knows no member, and the
+ * feature may be the super admin's alone, who is often not signed in yet in the
+ * browser an app opens. The page signs its reader in and asks GET
+ * /api/add-ons/consent, which knows them: everybody else is told there that the
+ * link leads to no add-on. Nothing is looked up here, so neither this answer nor
+ * the time it takes says whether the feature is off or only theirs, or whether
+ * there is an add-on with that id.
+ */
+function sendUnread(res, query) {
+  const page = new URL(`${issuer()}${ADDON_CONSENT_PATH}`);
+  for (const name of ADDON_PAGE_PARAMETERS) {
+    if (typeof query[name] === 'string') page.searchParams.set(name, query[name]);
+  }
+  const address = page.toString();
+  return address.length > MAX_ADDON_PAGE_ADDRESS ? addOnErrorPage(res, 'request_too_long') : res.redirect(302, address);
+}
 
 // ── POST /register — Dynamic Client Registration (RFC 7591) ──────────────────
 router.post('/register', registerLimiter, async (req, res) => {
@@ -207,11 +229,15 @@ router.post('/register', registerLimiter, async (req, res) => {
       clientSecretHash = OAuthClient.hashSecret(rawSecret);
     }
 
+    // Our own app is an add-on and never an AI client: one that calls itself that
+    // is told to the member without a name. Any other name is the client's word,
+    // also one with "Cellarion" in it: assistants add the name of the server.
+    const name = typeof body.client_name === 'string' ? body.client_name.slice(0, 200) : null;
     // A fixed list of fields, never a spread of the body: this request is
     // anonymous, and `audience` and `scopes` would make the row an add-on's.
     const client = await OAuthClient.create({
       clientId,
-      clientName: typeof body.client_name === 'string' ? body.client_name.slice(0, 200) : null,
+      clientName: name && !readsAsOurApp(name) ? name : null,
       redirectUris,
       tokenEndpointAuthMethod: authMethod,
       clientSecretHash,
@@ -253,8 +279,9 @@ router.get('/authorize', oauthLimiter, async (req, res) => {
     // redirect / code-leak guard) — these fail with a plain 400, or on our own
     // page for an add-on.
     if (!client_id || typeof client_id !== 'string') return oauthError(res, 400, 'invalid_request', 'client_id is required');
+    if (isAddOnId(client_id) && !isOpen('addOns')) return sendUnread(res, req.query);
     const client = await OAuthClient.findOne({ clientId: client_id });
-    if (!client || isSwitchedOffAddOn(client)) {
+    if (!client || await isAddOnClosedTo(client, null)) {
       if (isAddOnId(client_id)) return addOnErrorPage(res, 'invalid_client');
       return oauthError(res, 400, 'invalid_client', 'unknown client_id');
     }
@@ -364,7 +391,7 @@ router.post('/approve', oauthLimiter, requireAuth, requireNonDemo, async (req, r
     // An add-on can go, and its return addresses can change, while its page is
     // open: that page needs a reason it can show, for a No as well.
     const refuse = (error) => res.status(400).json(isAddOnId(client_id) ? errorBody('addon_link_invalid') : { error });
-    if (!client || isSwitchedOffAddOn(client)) return refuse('unknown client');
+    if (!client || await isAddOnClosedTo(client, req.user.id)) return refuse('unknown client');
     if (typeof redirect_uri !== 'string') return res.status(400).json({ error: 'redirect_uri does not match a registered URI' });
     if (!redirect_uri || !redirectUriRegistered(client, redirect_uri)) {
       return refuse('redirect_uri does not match a registered URI');
@@ -510,7 +537,7 @@ router.post('/token', oauthLimiter, async (req, res) => {
     viaHeader = auth.viaHeader;
     const { client } = auth;
     // Asked here and not in authenticateClient, which /revoke shares.
-    if (!client || isSwitchedOffAddOn(client)) {
+    if (!client || await isAddOnClosedTo(client, () => memberOfGrant(client, req.body))) {
       logRefusal(client, 401, 'invalid_client');
       return invalidClient(res, viaHeader);
     }

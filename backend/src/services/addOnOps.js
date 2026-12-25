@@ -1,7 +1,9 @@
 /**
  * Add-ons a member builds — the ONE implementation behind the builder's routes
  * of REST /api/add-ons (routes/addOns.js); there is no MCP twin. The add-ons a
- * member connects are services/addOnConnections. An add-on is two rows: AddOn says
+ * member connects are services/addOnConnections. Our own app is no member's: it
+ * has no AddOn row, and nothing here reaches it (config/builtInAddOn). An add-on
+ * is two rows: AddOn says
  * whose it is and what it tells members, and its OAuthClient row holds what the
  * consent flow and every request are judged by (rights, return addresses, the
  * hash of the secret).
@@ -20,6 +22,7 @@ const ApiToken = require('../models/ApiToken');
 const OAuthClient = require('../models/OAuthClient');
 const User = require('../models/User');
 const { API_AUDIENCE, ADDON_BASE_SCOPE, ADDON_SCOPES, REGISTRABLE_SCOPES } = require('../config/addOnRights');
+const { DEJA_BU } = require('../config/builtInAddOn');
 const { CURRENT_ADDON_RULES_VERSION } = require('../config/legal');
 const { errorBody } = require('../config/errorCodes');
 const { nameKey, nameProblem, hasHiddenCharacters } = require('../utils/addOnName');
@@ -59,8 +62,8 @@ const trimmed = (raw) => (typeof raw === 'string' ? raw.trim() : '');
 const fits = (text, { min, max }) => text.length >= min && text.length <= max;
 
 // The name, and who runs the add-on: both under the rules of utils/addOnName,
-// so that "Cellarion AB" cannot stand as the operator either. Two add-ons may
-// share an operator, not a name.
+// so that neither "Cellarion AB" nor our own app can stand as the operator. Two
+// add-ons may share an operator, not a name.
 function readNameLike(raw, limits, tooShort) {
   const text = trimmed(raw);
   const problem = fits(text, limits) ? nameProblem(text) : 'short';
@@ -77,10 +80,12 @@ function readText(field, raw) {
   return fits(text, LIMITS[field]) && !hasHiddenCharacters(text) ? { value: text } : fieldInvalid(field);
 }
 
-// An address on this server's own host would let an add-on show Cellarion's name
-// as its own website, or as the place a member is sent back to. With the port:
-// on one computer at home the add-on may be the next service.
-const isOwnHost = ({ host }) => host.replace(/^www\./, '').replace(/\.+(?=:|$)/, '') === new URL(issuer()).host.replace(/^www\./, '');
+// An address on this server's own host, or on that of our own app, would let an
+// add-on show Cellarion's name as its own website, or as the place a member is
+// sent back to. With the port: on one computer at home the add-on may be the next
+// service.
+const bareHost = ({ host }) => host.replace(/^www\./, '').replace(/\.+(?=:|$)/, '');
+const isOurHost = (url) => [issuer(), DEJA_BU.website].some((ours) => bareHost(url) === bareHost(new URL(ours)));
 
 // Stored as the parser writes it: a look-alike host becomes punycode, and a
 // character that turns the text around is escaped.
@@ -88,7 +93,7 @@ function readHttpsAddress(field, raw) {
   const refused = () => coded(400, errorBody('addon_https_required'));
   let url;
   try { url = new URL(trimmed(raw)); } catch { return refused(); }
-  if (url.protocol !== 'https:' || url.username || url.password || isOwnHost(url)) return refused();
+  if (url.protocol !== 'https:' || url.username || url.password || isOurHost(url)) return refused();
   return url.href.length <= URL_MAX ? { value: url.href } : fieldInvalid(field);
 }
 
@@ -115,7 +120,7 @@ function isReturnAddress(uri) {
   if (typeof uri !== 'string' || uri.length > REDIRECT_URI_MAX) return false;
   if (!/^[\x21-\x7e]+$/.test(uri) || uri.includes('#') || !isAllowedRedirectUri(uri)) return false;
   const url = new URL(uri);
-  return !url.username && !url.password && !isOwnHost(url);
+  return !url.username && !url.password && !isOurHost(url);
 }
 
 function readRedirectUris(raw) {
@@ -136,11 +141,17 @@ const READERS = Object.freeze({
 });
 const FIELDS = Object.freeze(Object.keys(READERS));
 
-/** The named fields of a body as { values }, or the first refusal. Nothing else in the body is looked at. */
-function readFields(body, names) {
+/**
+ * The named fields of a body as { values }, or the first refusal. Nothing else in
+ * the body is looked at. What the add-on `has` already is not judged again: the
+ * form sends every field along with each change, and a rule that has become
+ * stricter since must not keep the rest from being saved.
+ */
+function readFields(body, names, has = {}) {
   const values = {};
   for (const name of names) {
-    const read = READERS[name](body[name]);
+    const isKept = has[name] !== undefined && JSON.stringify(body[name]) === JSON.stringify(has[name]);
+    const read = isKept ? { value: has[name] } : READERS[name](body[name]);
     if (read.error) return read;
     values[name] = read.value;
   }
@@ -203,12 +214,14 @@ async function refuseUnconfirmed(req, userId, password) {
   return null;
 }
 
+const nameTaken = () => coded(409, errorBody('addon_name_taken'));
+
 // The unique index on nameKey decides who has a name; clientId is unique too.
 async function claimName(write) {
   try {
     return { addOn: await write() };
   } catch (error) {
-    if (error.code === 11000 && error.keyPattern?.nameKey) return coded(409, errorBody('addon_name_taken'));
+    if (error.code === 11000 && error.keyPattern?.nameKey) return nameTaken();
     throw error;
   }
 }
@@ -292,6 +305,7 @@ async function registerAddOn({ req }, userId, body = {}) {
       scopes: rights,
       tokenEndpointAuthMethod: AUTH_METHODS[body.runsOn],
       clientSecretHash: made ? made.hash : null,
+      memberIdSalt: OAuthClient.generateMemberIdSalt(),
     });
     // Requests sent at once all counted before any was saved (the password
     // check is slow), so count again now that this one is. Two that race
@@ -326,11 +340,11 @@ async function registerAddOn({ req }, userId, body = {}) {
 async function updateAddOn({ req }, userId, id, body = {}) {
   const addOn = await findOwn(userId, id);
   if (!addOn) return notFound();
-  const read = readFields(body, FIELDS.filter((field) => body[field] !== undefined));
+  const client = await findClient(addOn);
+  const read = readFields(body, FIELDS.filter((field) => body[field] !== undefined), { ...addOn, redirectUris: client?.redirectUris });
   if (read.error) return read;
   const refused = await refuseUnconfirmed(req, userId, body.password);
   if (refused) return refused;
-  const client = await findClient(addOn);
   if (!client) return incomplete();
 
   const { rights, redirectUris, ...own } = read.values;

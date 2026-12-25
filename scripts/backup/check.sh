@@ -21,6 +21,8 @@ source "$ENV_FILE"
 export RESTIC_REPOSITORY RESTIC_PASSWORD
 HEALTHCHECK_CHECK_URL="${HEALTHCHECK_CHECK_URL:-}"
 
+# The lock of a run that was cut off would refuse the check; one in use stays.
+restic unlock || true
 echo "[check] $(date -Is) verifying repository (metadata + 5% of data)…"
 if restic check --read-data-subset=5%; then
   echo "[check] repository OK"

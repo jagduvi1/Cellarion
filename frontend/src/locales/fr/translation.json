@@ -3194,7 +3194,7 @@
   "personalData": {
     "title": "Vos données sur le vin",
     "add": "+ Ajouter",
-    "intro": "Des notes sur vos propres bouteilles — provenance, lieu d'achat, état du bouchon. Visibles par toutes les personnes qui partagent cette cave, jamais publiées. Les faits sur le vin lui-même, comme le degré d'alcool, ont leur place dans la fiche du vin, où tous les propriétaires les voient.",
+    "intro": "Des notes sur vos propres bouteilles — provenance, lieu d'achat, état du bouchon. Visibles par toutes les personnes qui partagent cette cave. Elles ne sont publiées que si une personne autorisée à modifier une cave à laquelle vous avez accès y ajoute le champ à une liste de vins et la publie. Les faits sur le vin lui-même, comme le degré d'alcool, ont leur place dans la fiche du vin, où tous les propriétaires les voient.",
     "empty": "Rien d'enregistré pour l'instant.",
     "bottleSection": "Cette bouteille",
     "wineSection": "Ce vin (toutes ses bouteilles)",
@@ -4259,7 +4259,7 @@
       "wineLists": {
         "title": "Listes de vins",
         "summary": "Transformez les bouteilles d'une cave en carte des vins : un PDF imprimable et une page web.",
-        "d1": "Ouvrez une cave et appuyez sur ⋮ → Listes de vins, ou sur Listes de vins dans l'onglet Aperçu. Seul le propriétaire de la cave peut en créer.",
+        "d1": "Ouvrez une cave et appuyez sur ⋮ → Listes de vins, ou sur Listes de vins dans l'onglet Aperçu. Le propriétaire de la cave et les éditeurs peuvent en créer, les modifier et les publier.",
         "d2": "Appuyez sur « Nouvelle liste de vins » et donnez-lui un nom. Commencez avec tous les vins de la cave, au prix que vous avez payé, ou choisissez vous-même les vins.",
         "d3": "Les onglets de l'éditeur : Vins (quels vins, leurs sections et leurs prix), Aperçu, Identité (nom, slogan, logo), Mise en page (style, police, format de page et options d'affichage), Tableau de bord (stock, chiffre d'affaires et marge) et Partage.",
         "d4": "« Aperçu du PDF » affiche la carte imprimable. Les modifications sont enregistrées au fur et à mesure.",
@@ -4392,7 +4392,7 @@
         "d4": "Tags NFC : collez des tags NFC sur vos casiers — scannez-les avec votre téléphone pour ouvrir directement le casier."
       },
       "notesAndReviews": {
-        "d1": "La note et les remarques sur une bouteille : vos propres remarques sur cette bouteille. Elles restent avec elle, et toute personne avec qui vous partagez la cave les voit aussi.",
+        "d1": "La note et les remarques sur une bouteille : vos propres remarques sur cette bouteille. Elles restent avec elle, et toute personne avec qui vous partagez la cave les voit aussi. Si une liste de vins qui affiche ces remarques est publiée, toute personne qui ouvre la liste peut les lire également.",
         "d2": "Quand vous buvez une bouteille, la note et la remarque que vous lui donnez alors la suivent dans l'Historique de la cave, pour que vous puissiez revoir ce qu'elle était.",
         "d3": "Une entrée de journal, c'est le moment : l'occasion, le repas, les personnes et la façon dont le vin s'est montré. Vous seul voyez vos entrées de journal ; en marquer une comme publique indique seulement aux membres que vous y avez mentionnés qu'ils ont été cités.",
         "d4": "Un avis porte sur le vin, pour les autres membres : il s'affiche sur la page du vin pour tout le monde, sauf si vous le marquez comme privé. Après avoir bu une bouteille, « Partager comme avis » en commence un à partir de la note et de la remarque que vous avez déjà écrites.",
@@ -6399,7 +6399,7 @@
     "addFailed": "Impossible d'ajouter cette personne.",
     "added": "Membre ajouté.",
     "adding": "Ajout…",
-    "editorHint": "peut aussi ajouter et retirer des bouteilles.",
+    "editorHint": "peut aussi ajouter et retirer des bouteilles, et modifier et publier les listes de vins.",
     "empty": "Pas encore partagée.",
     "invited": "Invitation envoyée à {{email}}. La cave sera partagée lorsque cette personne rejoindra Cellarion.",
     "remove": "Retirer",
@@ -7166,15 +7166,19 @@
       },
       "wishlist_add": {
         "label": "Ajouter des vins à votre liste d'envies",
-        "hint": "Le module ne peut ni voir, ni modifier, ni retirer ce qui est déjà dans la liste."
+        "hint": "Cela ne lui permet ni de voir, ni de modifier, ni de retirer ce qui est déjà dans la liste."
       },
       "bottles_add": {
-        "label": "Voir les noms de vos caves et ajouter des bouteilles à celle que vous choisissez",
+        "label": "Voir les noms de vos caves, y compris les caves partagées que vous pouvez modifier, et ajouter des bouteilles à celle que vous choisissez",
         "hint": "Cela ne lui permet ni de voir, ni de déplacer, ni de modifier, ni de retirer les bouteilles que vous avez."
       },
       "wine_match": {
-        "label": "Demander, pour un vin à la fois, si vous le possédez ou l'avez noté, et à quel point il correspond à vos goûts",
-        "hint": "Cela ne lui donne pas la liste de vos vins."
+        "label": "Demander, pour un vin à la fois, combien de bouteilles vous en avez, comment il est noté, à quel point il correspond à vos goûts et s'il est dans votre liste d'envies",
+        "hint": "Cela ne lui donne pas la liste de vos vins. Les caves partagées que vous pouvez modifier comptent aussi : une note peut donc venir de quelqu'un d'autre."
+      },
+      "wine_tell": {
+        "label": "Faire connaître à Cellarion un vin qui n'y figure pas encore, avec une photo de l'étiquette si vous en ajoutez une",
+        "hint": "Cellarion vérifie le vin et peut l'ajouter pour tout le monde. La photo ne sert qu'à cette vérification. Rien n'est ajouté à vos caves ni à votre liste d'envies."
       }
     }
   },

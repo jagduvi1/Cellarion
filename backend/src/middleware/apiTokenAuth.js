@@ -4,9 +4,10 @@ const User = require('../models/User');
 const { logAudit } = require('../services/audit');
 const { DEPRECATED_RULES, SUNSET } = require('../config/apiDeprecations');
 const { API_AUDIENCE, ADDON_BASE_SCOPE, ADDON_SCOPES } = require('../config/addOnRights');
-const { isOpen } = require('../config/featureFlags');
+const { errorBody } = require('../config/errorCodes');
 const { setDeprecationHeaders, recordDeprecatedUse } = require('../services/apiDeprecation');
 const { markTokenDeprecatedUse } = require('../services/apiDeprecationNotices');
+const { isAddOnOpenFor } = require('../services/featureAccess');
 const { touchLastActive } = require('../services/lastActive');
 
 const { TOKEN_PREFIX } = ApiToken;
@@ -61,9 +62,18 @@ const utcDay = (d) => d.toISOString().slice(0, 10);
  *             (routes/lightsDevice.js), nothing else. The controller itself
  *             is managed from a signed-in session under /api/lights.
  *
- * The rights of an add-on's key are listed in config/addOnRights, and
- * addOnScopes below decides which of them still count. None has a rule here, so
- * such a key reaches only SELF_REVOKE.
+ * The rights of an add-on's key (config/addOnRights; addOnScopes below decides
+ * which of them still count):
+ *   identity     — whom the add-on acts for.
+ *   bottles_add  — the names of the cellars the member owns or may edit, and
+ *                  adding a bottle to one of them: POST /api/bottles, which
+ *                  bounds such a key further (services/apiBottleAdd
+ *                  addAddOnBottle). Never the bulk add.
+ *   wishlist_add — adding to the wishlist, never reading it.
+ *   wine_match   — asking about one wine.
+ *   wine_tell    — telling Cellarion about a wine it does not know.
+ * Every rule of theirs is exact-anchored and opens no AI money but the one
+ * embedding a wine check may make (services/wineFit).
  */
 const SCOPE_ALLOWLIST = {
   read: [
@@ -145,6 +155,22 @@ const SCOPE_ALLOWLIST = {
     { method: 'GET', pattern: /^\/api\/lights\/stream$/ },
     { method: 'GET', pattern: /^\/api\/lights\/frame$/ },
     { method: 'POST', pattern: /^\/api\/lights\/status$/ },
+  ],
+  identity: [
+    { method: 'GET', pattern: /^\/api\/add-ons\/me$/ },
+  ],
+  bottles_add: [
+    { method: 'GET', pattern: /^\/api\/add-ons\/cellars$/ },
+    { method: 'POST', pattern: /^\/api\/bottles$/ },
+  ],
+  wishlist_add: [
+    { method: 'POST', pattern: /^\/api\/wishlist$/ },
+  ],
+  wine_match: [
+    { method: 'POST', pattern: /^\/api\/wines\/check$/ },
+  ],
+  wine_tell: [
+    { method: 'POST', pattern: /^\/api\/wines\/tell$/ },
   ],
 };
 
@@ -276,15 +302,16 @@ function classifyRequest(scopes, method, path, now = Date.now()) {
  * took away, and an add-on that was removed, end at the next request, also on a
  * key created while the edit or the removal was running.
  *
- * While add-ons are switched off the list is empty and nothing is read: the key
- * can still end itself (SELF_REVOKE).
+ * Where the add-on is not `open` to its member (services/featureAccess
+ * isAddOnOpenFor) the list is empty and nothing is read: the key can still end
+ * itself (SELF_REVOKE).
  *
  * Only names in ADDON_SCOPES count. The model refuses a row that mixes them
  * with `read` or `write`, but update queries skip its validator, and one such
  * scope would open every route it has a rule for.
  */
-async function addOnScopes(token) {
-  if (!isOpen('addOns')) return [];
+async function addOnScopes(token, open) {
+  if (!open) return [];
   const client = await OAuthClient.findOne({ clientId: token.oauthClientId, audience: API_AUDIENCE })
     .select('scopes').lean();
   if (!client) return null;
@@ -293,9 +320,25 @@ async function addOnScopes(token) {
 }
 
 /**
+ * What an add-on's key is told on a route its rights do not open: the right it
+ * would take, when there is one. The builder can then ask for it, or leave the
+ * button out. Null on a route no right opens: there the key gets the words every
+ * other token gets, and so it does everywhere while add-ons are closed to it.
+ */
+function missingRight(method, path) {
+  const right = ADDON_SCOPES.find((scope) => classifyRequest([scope], method, path) === 'allowed');
+  return right ? errorBody('addon_right_missing', { right }) : null;
+}
+
+/**
  * Authenticate a `cel_...` bearer credential. Called by requireAuth when the
  * credential carries the API-token prefix; sends the error response itself on
  * failure, calls next() with req.user + req.apiToken attached on success.
+ *
+ * req.apiToken is { id, scopes }. With an add-on's key it also has
+ * `addOn: { clientId, name }`, and `req.apiToken?.addOn` is the one way to ask
+ * whether an add-on is calling. The name is the one its member read when they
+ * allowed it.
  */
 async function authenticateApiToken(req, res, next, rawToken) {
   try {
@@ -328,12 +371,14 @@ async function authenticateApiToken(req, res, next, rawToken) {
     if (refusal) return res.status(403).json({ error: refusal });
 
     const isAddOn = token.audience === API_AUDIENCE;
-    const scopes = isAddOn ? await addOnScopes(token) : token.scopes;
+    const open = isAddOn && await isAddOnOpenFor(token.oauthClientId, token.user);
+    const scopes = isAddOn ? await addOnScopes(token, open) : token.scopes;
     // The key of an add-on that is gone is answered like a revoked one.
     if (isAddOn && !scopes) return res.status(401).json({ error: 'Invalid token' });
     const verdict = classifyRequest(scopes, req.method, path);
     if (verdict === 'denied') {
-      return res.status(403).json({ error: 'API token scope insufficient for this request' });
+      const refused = open && missingRight(req.method, path);
+      return res.status(403).json(refused || { error: 'API token scope insufficient for this request' });
     }
     if (verdict === 'deprecated') {
       setDeprecationHeaders(res);
@@ -357,7 +402,11 @@ async function authenticateApiToken(req, res, next, rawToken) {
       plan: planExpired ? 'free' : (user.plan || 'free'),
       planExpiresAt: user.planExpiresAt || null,
     };
-    req.apiToken = { id: token._id.toString(), scopes };
+    req.apiToken = {
+      id: token._id.toString(),
+      scopes,
+      ...(isAddOn ? { addOn: { clientId: token.oauthClientId, name: token.consent?.name || token.name } } : {}),
+    };
 
     // Throttled usage bookkeeping — fire-and-forget, never blocks the request.
     // The daily audit is checked on its own, not only when the hour is up: a

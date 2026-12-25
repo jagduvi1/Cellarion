@@ -89,6 +89,16 @@ const WRITES = [
 ];
 const CLIMATE = ['POST /api/climate/ingest'];
 const LIGHTS = ['GET /api/lights/stream', 'GET /api/lights/frame', 'POST /api/lights/status'];
+// What each right of an add-on opens. POST /api/bottles is among WRITES too: a
+// member's own script reaches it with another scope.
+const ADDON_CALLS = {
+  identity: ['GET /api/add-ons/me'],
+  bottles_add: ['GET /api/add-ons/cellars', 'POST /api/bottles'],
+  wishlist_add: ['POST /api/wishlist'],
+  wine_match: ['POST /api/wines/check'],
+  wine_tell: ['POST /api/wines/tell'],
+  cellar_read: [],
+};
 const SELF_REVOKE = ['DELETE /api/tokens/self'];
 // Signed-in sessions only. The first four lie under a prefix the deprecated
 // reads cover, so nothing but TOKEN_EXCLUSIONS keeps a read token out.
@@ -103,7 +113,13 @@ const NOBODY = [
   'GET /api/users/me/export',
   'DELETE /api/users/me',
   'GET /api/wishlist',
-  'POST /api/wishlist',
+  `PUT /api/wishlist/${OID}`,
+  `DELETE /api/wishlist/${OID}`,
+  'GET /api/add-ons',
+  'POST /api/add-ons',
+  'GET /api/add-ons/connected',
+  'GET /api/add-ons/consent',
+  'POST /api/wines/find-or-create',
   'GET /api/auth/me',
   'POST /api/chat',
   'POST /api/mcp/oauth/approve',
@@ -113,7 +129,7 @@ const NOBODY = [
 // The routes of the table at or under the MCP endpoint.
 const UNDER_MCP = [...MCP, 'POST /api/mcp/oauth/approve', 'GET /api/mcp/activity'];
 
-const TABLE = [
+const TABLE = [...new Set([
   ...MCP,
   ...DOCUMENTED_READS,
   ...DEPRECATED_READS,
@@ -121,9 +137,10 @@ const TABLE = [
   ...WRITES,
   ...CLIMATE,
   ...LIGHTS,
+  ...Object.values(ADDON_CALLS).flat(),
   ...SELF_REVOKE,
   ...NOBODY,
-];
+])];
 
 // ---------------------------------------------------------------------------
 // The kinds of key: the stored row, what it reaches, the words of its refusal
@@ -152,13 +169,18 @@ const aiConnection = (fields) => ({
 // The key of an add-on with every add-on right, and `others` beside them.
 const addOnKey = (...others) => oauthKey({
   audience: 'api', resource: 'https://cellarion.app/api', scopes: [...others, ...ADDON_SCOPES],
+  name: 'Cellar Planner', consent: { name: 'Cellar Planner' },
 });
 const ADD_ON = {
   key: addOnKey(),
-  reaches: SELF_REVOKE,
+  reaches: [...Object.values(ADDON_CALLS).flat(), ...SELF_REVOKE],
   refusal: SCOPE_REFUSAL,
   mcpRefusal: NOT_FOR_MCP_REFUSAL,
+  // What the request says beside the token's id and scopes. No other kind says anything.
+  addOn: { clientId: 'client-1', name: 'Cellar Planner' },
 };
+/** req.apiToken as the routes behind the middleware see it: these fields and no other. */
+const onRequest = ({ addOn }, scopes) => ({ id: 't1', scopes, ...(addOn ? { addOn } : {}) });
 
 const KINDS = [
   ['a personal read token', {
@@ -217,19 +239,6 @@ function theClientRow(row) {
   });
 }
 
-/** Run `work` while `right` opens `route`, as a rule in SCOPE_ALLOWLIST would. */
-async function withRule(right, route, work) {
-  const [method, path] = route.split(' ');
-  const ownRules = SCOPE_ALLOWLIST[right];
-  SCOPE_ALLOWLIST[right] = [{ method, pattern: new RegExp(`^${path}$`) }];
-  try {
-    await work();
-  } finally {
-    if (ownRules) SCOPE_ALLOWLIST[right] = ownRules;
-    else delete SCOPE_ALLOWLIST[right];
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Asking
 // ---------------------------------------------------------------------------
@@ -238,8 +247,8 @@ const RAW = 'cel_' + 'f'.repeat(64);
 /**
  * One request with `key` (the stored row) as its credential. `route` is
  * 'METHOD /path', `roles` are the roles of the account that owns the key.
- * Returns the verdict ('allowed', 'deprecated', or 'STATUS words') and the
- * request as the handler behind the middleware would see it.
+ * Returns the verdict ('allowed', 'deprecated', or 'STATUS words'), the body of
+ * a refusal, and the request as the handler behind the middleware would see it.
  */
 async function ask(key, route, { roles = ['user'] } = {}) {
   ApiToken.findOne.mockResolvedValue({ _id: { toString: () => 't1' }, user: 'u1', lastUsedAt: null, ...key });
@@ -271,7 +280,7 @@ async function ask(key, route, { roles = ['user'] } = {}) {
   let verdict;
   if (passed) verdict = headers.Deprecation ? 'deprecated' : 'allowed';
   else verdict = `${res.status.mock.calls[0][0]} ${res.json.mock.calls[0][0].error}`;
-  return { verdict, req };
+  return { verdict, req, body: passed ? null : res.json.mock.calls[0][0] };
 }
 
 /** The verdict on every route of the table, as { route: verdict }. */
@@ -325,7 +334,7 @@ describe('what each kind of key reaches', () => {
     // The routes behind it (the MCP registry above all) judge by these scopes.
     for (const route of kind.reaches) {
       const { req } = await ask(kind.key, route);
-      expect([route, req.apiToken]).toEqual([route, { id: 't1', scopes: kind.key.scopes }]);
+      expect([route, req.apiToken]).toStrictEqual([route, onRequest(kind, kind.key.scopes)]);
     }
   });
 });
@@ -340,7 +349,49 @@ describe('what the key of an add-on reaches', () => {
     expect(await verdictsOf(key)).toEqual(expectedVerdicts(ADD_ON));
 
     const { req } = await ask(key, 'DELETE /api/tokens/self');
-    expect(req.apiToken).toEqual({ id: 't1', scopes: ADDON_SCOPES });
+    expect(req.apiToken).toStrictEqual(onRequest(ADD_ON, ADDON_SCOPES));
+  });
+
+  // One right at a time, so that none opens more than its own calls.
+  test.each(Object.entries(ADDON_CALLS))('the right %s opens exactly its own calls', async (right, calls) => {
+    const { mcpRefusal } = ADD_ON;
+    const verdicts = await verdictsOf(oauthKey({ audience: 'api', scopes: [right] }));
+    const ofOthers = Object.entries(ADDON_CALLS).flatMap(([other, routes]) => routes.map((route) => [route, other])).filter(([route]) => !calls.includes(route));
+    expect(verdicts).toEqual({
+      ...expectedVerdicts({ reaches: [...calls, ...SELF_REVOKE], refusal: SCOPE_REFUSAL, mcpRefusal }),
+      ...Object.fromEntries(ofOthers.map(([route, other]) => [route, `403 The member has not allowed this: ${other}`])),
+    });
+  });
+
+  describe('a call whose right it does not hold', () => {
+    const bare = { error: SCOPE_REFUSAL };
+    const none = oauthKey({ audience: 'api', scopes: [] });
+
+    test('it is told which right that is', async () => {
+      expect((await ask(none, 'POST /api/wishlist')).body)
+        .toEqual({ error: 'The member has not allowed this: wishlist_add', code: 'addon_right_missing', right: 'wishlist_add' });
+      expect((await ask(none, 'GET /api/add-ons/cellars/')).body.right).toBe('bottles_add');
+    });
+
+    test('not where no right of an add-on would help, and not while add-ons are switched off', async () => {
+      for (const route of ['GET /api/wishlist', 'POST /api/bottles/bulk-add', 'GET /api/cellars']) {
+        expect([route, (await ask(none, route)).body]).toEqual([route, bare]);
+      }
+      setAddOns('off');
+      expect((await ask(addOnKey(), 'POST /api/wishlist')).body).toEqual(bare);
+    });
+
+    test('and no other kind of key hears of the rights of add-ons', async () => {
+      expect((await ask(ownToken('read'), 'POST /api/bottles')).body).toEqual(bare);
+      expect((await ask(ownToken('write'), 'GET /api/add-ons/me')).body).toEqual(bare);
+    });
+  });
+
+  // The builder can rename the add-on; its member allowed it under the old name.
+  test('the name on the request is the one its member read, and the one on the token when there is no receipt', async () => {
+    const nameOf = async (fields) => (await ask({ ...addOnKey(), ...fields }, 'GET /api/add-ons/me')).req.apiToken.addOn.name;
+    expect(await nameOf({ name: 'Shop App', consent: { name: 'Cellar Planner' } })).toBe('Cellar Planner');
+    expect(await nameOf({ name: 'Shop App', consent: undefined })).toBe('Shop App');
   });
 
   test('an add-on key is refused on all of /api/mcp, even with a rule for it', async () => {
@@ -396,27 +447,24 @@ describe('what the key of an add-on reaches', () => {
 // ---------------------------------------------------------------------------
 describe("an add-on's key is judged by the row of its add-on", () => {
   const ROUTE = 'POST /api/wishlist';
+  const RIGHT_REFUSAL = 'The member has not allowed this: wishlist_add';
   const scopesOf = async (key) => (await ask(key, 'DELETE /api/tokens/self')).req.apiToken.scopes;
 
   test('a right that is no longer on the row closes its route, though the key still holds it', async () => {
-    await withRule('wishlist_add', ROUTE, async () => {
-      theClientRow({ ...ADD_ON_ROW, scopes: ['wishlist_add', 'cellar_read'] });
-      const open = await ask(addOnKey(), ROUTE);
-      expect(open.verdict).toBe('allowed');
-      expect(open.req.apiToken.scopes).toEqual(['identity', 'wishlist_add', 'cellar_read']);
+    theClientRow({ ...ADD_ON_ROW, scopes: ['wishlist_add', 'cellar_read'] });
+    const open = await ask(addOnKey(), ROUTE);
+    expect(open.verdict).toBe('allowed');
+    expect(open.req.apiToken.scopes).toEqual(['identity', 'wishlist_add', 'cellar_read']);
 
-      theClientRow({ ...ADD_ON_ROW, scopes: ['cellar_read'] });
-      expect((await ask(addOnKey(), ROUTE)).verdict).toBe(`403 ${SCOPE_REFUSAL}`);
-      expect(await scopesOf(addOnKey())).toEqual(['identity', 'cellar_read']);
-    });
+    theClientRow({ ...ADD_ON_ROW, scopes: ['cellar_read'] });
+    expect((await ask(addOnKey(), ROUTE)).verdict).toBe(`403 ${RIGHT_REFUSAL}`);
+    expect(await scopesOf(addOnKey())).toEqual(['identity', 'cellar_read']);
   });
 
   test('a right on the row opens nothing for a key whose member did not approve it', async () => {
-    await withRule('wishlist_add', ROUTE, async () => {
-      const key = oauthKey({ audience: 'api', scopes: ['identity', 'cellar_read'] });
-      expect((await ask(key, ROUTE)).verdict).toBe(`403 ${SCOPE_REFUSAL}`);
-      expect(await scopesOf(key)).toEqual(['identity', 'cellar_read']);
-    });
+    const key = oauthKey({ audience: 'api', scopes: ['identity', 'cellar_read'] });
+    expect((await ask(key, ROUTE)).verdict).toBe(`403 ${RIGHT_REFUSAL}`);
+    expect(await scopesOf(key)).toEqual(['identity', 'cellar_read']);
   });
 
   test.each([['an empty list', []], ['no list at all', undefined]])('identity stays when the row has %s', async (_label, scopes) => {
@@ -442,21 +490,17 @@ describe("an add-on's key is judged by the row of its add-on", () => {
 describe('the switch for add-ons', () => {
   test('off: an add-on key can only end itself, and no client row is read', async () => {
     setAddOns('off');
-    await withRule('identity', 'POST /api/wishlist', async () => {
-      expect(await verdictsOf(addOnKey())).toEqual(expectedVerdicts(ADD_ON));
-    });
+    expect(await verdictsOf(addOnKey())).toEqual(expectedVerdicts({ ...ADD_ON, reaches: SELF_REVOKE }));
     const { req } = await ask(addOnKey(), 'DELETE /api/tokens/self');
-    expect(req.apiToken).toEqual({ id: 't1', scopes: [] });
+    expect(req.apiToken).toStrictEqual(onRequest(ADD_ON, []));
     expect(OAuthClient.findOne).not.toHaveBeenCalled();
   });
 
   test('beta and everyone: the same key reaches what its rights open', async () => {
-    await withRule('identity', 'POST /api/wishlist', async () => {
-      for (const state of ['beta', 'everyone']) {
-        setAddOns(state);
-        expect([state, (await ask(addOnKey(), 'POST /api/wishlist')).verdict]).toEqual([state, 'allowed']);
-      }
-    });
+    for (const state of ['beta', 'everyone']) {
+      setAddOns(state);
+      expect([state, (await ask(addOnKey(), 'POST /api/wishlist')).verdict]).toEqual([state, 'allowed']);
+    }
   });
 
   // The table above holds with the switch on. No other kind of key may notice
@@ -466,7 +510,7 @@ describe('the switch for add-ons', () => {
       setAddOns(state);
       expect(await verdictsOf(kind.key)).toEqual(expectedVerdicts(kind));
       const { req } = await ask(kind.key, kind.reaches[0]);
-      expect(req.apiToken).toEqual({ id: 't1', scopes: kind.key.scopes });
+      expect(req.apiToken).toStrictEqual(onRequest(kind, kind.key.scopes));
     }
     expect(OAuthClient.findOne).not.toHaveBeenCalled();
   });

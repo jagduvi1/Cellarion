@@ -39,12 +39,44 @@ Dynamic Client Registration can never set `audience` or `scopes`: `/register`
 stores a fixed list of fields. An add-on's row is made when a signed-in member
 registers the add-on (`POST /api/add-ons`, `services/addOnOps.js`), which also
 writes the `AddOn` row that says who built it and what it is. The client row
-holds the add-on's name, its rights, its return addresses and, for one that runs
-on a server, the hash of its secret. It has no `expiresAt`, so it is never
-reaped as unused, and no reference to the member who built it.
+holds the add-on's name, its rights, its return addresses, the salt of the ids it
+knows its members by (`GET /api/add-ons/me`) and, for one that runs on a server,
+the hash of its secret. It has no `expiresAt`, so it is never reaped as unused,
+and no reference to the member who built it.
 
-None of the add-on rights opens a route: a key that holds them all can only end
-itself (`DELETE /api/tokens/self`).
+**The add-on every server has.** Our own app for a phone, *Déjà Bu*, is not
+registered by anybody: `config/builtInAddOn.js` holds what it says about itself,
+and `services/builtInAddOn.js` writes its client row at every start, with the same
+id on every server (`addon_deja_bu`) and no secret. It has no `AddOn` row and so no
+owner: it is in nobody's list, and no member can change or remove it or register
+another add-on under its name. A member connects and removes it like any other,
+and the same switch closes it. Its return address is `…/connected` on
+cellarion.app and `…/connected/own` on every other server (`FRONTEND_URL` decides):
+the comment on `returnAddress` says why no server may accept both.
+
+No other add-on can give the app's own host as its website, its privacy policy or a
+return address, and an AI client that calls itself Déjà Bu is shown without a name.
+An add-on somebody had registered as Déjà Bu before keeps what it has. The app's id
+is public and it has no secret, so any program can ask in its name: the approve page
+says to allow it only after pressing Connect in the app.
+
+The calls each right opens are its rules in `middleware/apiTokenAuth.js`. Beside
+those a key can only end itself (`DELETE /api/tokens/self`). On a route that
+another right would open, it is told which one: `403 addon_right_missing`.
+
+The cellars an add-on adds to, and the ones a wine check counts, are those the
+member owns or may edit (`editableCellars` in `utils/cellarAccess.js`): what a
+personal token and a connected assistant reach too. A cellar the member may only
+view is answered like one that does not exist. The add-on is told that a cellar is
+shared (`userRole`), not whose it is. A wine check also tells whether the one wine
+is on the member's own wishlist, and for which years; no right shows the list.
+
+A wine that is told (`wine_tell`, `services/apiWineTell.js`) becomes a row of that
+member's own, which waits for a curator; on a server that does not check its
+members' wines it is public at once. While it waits, nothing an add-on is answered
+shows that another member told the same wine. Only the curators' queue puts such
+rows together, and it shows how many people told a wine, never who
+(`services/wineTips.js`).
 
 **Rights are judged live.** An add-on's key lists the rights its member
 approved, but `middleware/apiTokenAuth.js` reads the add-on's client row on
@@ -62,11 +94,36 @@ in this paragraph applies to an AI connection.
 (SuperAdmin → Feature flags). While it is off:
 
 - `/api/add-ons` answers `404`, except `/api/add-ons/connected`: a member can
-  always see what they connected, and remove it;
-- `/authorize`, `/approve` and `/token` answer an add-on as they answer an add-on
-  they do not know;
+  always see what they connected, and remove it. `/api/wines/check` answers `404`
+  too;
+- `/authorize` sends the browser of anybody who asks for an add-on, known or not,
+  on to `/add-ons/connect` with the request as it came. The page asks its reader to
+  sign in, asks the server, and says that the link leads to no add-on;
+- `/approve` and `/token` answer an add-on as they answer an add-on they do not
+  know;
 - an add-on's key counts as one without rights, so it can only end itself;
-- `/revoke` works as always.
+- `/revoke` works as always;
+- the API document and the guide on `/developers` do not mention add-ons.
+
+In the state *Only me* (`superadmin`) all of this stays true for everybody but
+the account with the address `SUPER_ADMIN_EMAIL`, so our own app can be tried on a
+live server. No answer to a member or a stranger says that it is so: every one is
+that of the state off, headers included. For that one account the pages, the
+approval and its own keys work, from any address: `SUPER_ADMIN_IPS` guards the
+SuperAdmin panel only, and the phone an add-on runs on has another one. That is why
+`/authorize`, which knows nobody, does not judge the request in either state. The
+API document and `/developers` are the same for every reader, so they do not
+mention add-ons to that account either (`services/featureAccess.js`).
+
+- Déjà Bu is the only add-on that works then. One that a member registered while
+  add-ons were open stays closed for that account too, or its builder would be
+  handed a key of it.
+- It reaches the cellars that account owns, and none that is shared with it: what
+  an add-on adds stands in the owner's log and data export.
+- Another account with the admin role is told by the records an administrator can
+  always read: the audit log has the change of the flag and what the super admin
+  does with the feature, and the MCP usage page lists the tools of one that has
+  any. They are kept whole on purpose.
 
 AI connections, personal tokens and device tokens are the same in every state of
 the flag.
@@ -80,15 +137,18 @@ when the key is used, because the address follows `FRONTEND_URL`.
 parameters the AI page gets, except `client_name`: the page asks the server who
 is asking (`GET /api/add-ons/consent`), so an address somebody else wrote cannot
 put a name on it. It shows what the builder says about the add-on, that Cellarion
-has not checked it, and a tick box for each right. `/approve` takes the ticked
+has not checked it (or, for our own app, that it is ours), and a tick box for each
+right. `/approve` takes the ticked
 rights and the `version` of what the page showed. If the add-on was edited
 meanwhile it answers `409 addon_changed`, and the page shows the add-on again.
 Cancel works whatever else is refused, as long as the add-on and its return
 address are still there. When one of them is gone, both answers get `400
-addon_link_invalid`: there is no place to send the member.
+addon_link_invalid`: there is no place to send the member. A member who creates an
+account on the way, and has to confirm their email address first, does not come
+back to the request: they press Connect in the add-on again.
 
 **The error page.** When the client id is an add-on's (`addon_…`) and `/authorize`
-does not know it, or its return address is not one of the registered ones, the
+does not know it while add-ons are open to members, or its return address is not one of the registered ones, the
 browser goes to `/add-ons/connect?error=invalid_client` or `?error=redirect_uri`:
 Cellarion's own page, never the address in the request. So does a request that
 would make the address of the page longer than 2500 characters
@@ -99,15 +159,22 @@ the add-on as a standard OAuth error. An unknown AI client gets the JSON answer.
 
 | Limit | Number | At the limit |
 |---|---|---|
-| Members of an add-on that Cellarion has not checked | 25 | `/approve` answers `409 addon_full`, `/token` `invalid_grant` |
+| Members of an add-on that Cellarion has not checked: every one but our own | 25 | `/approve` answers `409 addon_full`, `/token` `invalid_grant` |
 | Add-ons one member can have connected | 20 | `/approve` answers `409 addon_connections_full`, `/token` `invalid_grant` |
 | Keys one member can hold for one add-on (phone, tablet, reinstall) | 5 | the oldest ends |
+| Wine checks of one add-on for one member in a day (UTC) | 200 | `429 addon_daily_limit` |
+| Bottles and wishes one add-on adds and wines it tells for one member in a day, together | 100 | `429 addon_daily_limit` |
+| Registry wines created by those | 20, or the member's own allowance when that is less | `429 new_wine_limit` |
 
-A member counts among the 25 while a key of theirs was issued or refreshed in the
-last 30 days, so the place of someone who stopped using the add-on becomes free,
-and their key still works. Whoever is connected already is never refused. The
-limits are looked at before a key is stored, so connections made at the same
-moment can go a little past one.
+A member counts among the 25 for 30 days after their keys were last issued or
+refreshed, also when the connection has ended, whoever ended it. So an add-on
+cannot make room by ending its keys, and a member who comes back within that time
+still has their place. After it the place of someone who stopped using the add-on
+is free, and a key they still have works. Whoever is connected already is never
+refused. The first three limits are looked at before a key is stored, so
+connections made at the same moment can go a little past one. The daily ones are
+counted by the add-on and not by its key (`services/addOnUsage.js`): connecting
+again gives no new allowance.
 
 **Taking a right back.** A right that is asked for and not ticked is taken off
 every key the member has for the add-on, on all their devices. A right that is
@@ -125,26 +192,11 @@ and it is in the member's data export.
 connected, one entry for each, whatever the number of keys. `DELETE
 /api/add-ons/connected/:clientId` ends all its keys and the codes it has not used.
 
-**For builders:**
-
-- An approval gives the rights named in that request. When you need one more
-  right, ask for the full list again: the new key has only what was asked for and
-  ticked.
-- Refresh one request at a time. Of two sent at once, one can be answered
-  `invalid_grant` while the key lives on.
-- When the answer to a refresh is lost, send the same refresh token once more
-  within a minute. Used later, a token that was already replaced ends the key,
-  and the member has to connect again.
-- Apart from that, `invalid_grant` on a refresh means that this key has ended, for
-  example because the member removed the add-on or changed their password, or
-  because it was the oldest of more than five. If it was the only key you have for
-  the member, the connection is over: stop, and delete what you hold about them.
-- `invalid_client` is about the add-on and not about one member.
-- A phone app uses an `https` return address it has claimed (an Android App Link,
-  an iOS Universal Link). A `localhost` address is for a program on a computer:
-  any program on the same device can listen there.
-- A member who creates an account and has to confirm their e-mail address does
-  not come back to your request: they press Connect again.
+**For builders** everything is in one place, the chapter *Build an add-on* on
+[/developers](https://cellarion.app/developers#section/Build-an-add-on): how to
+connect a member, how to refresh, what each refusal means, how to use the
+connection as a login, and an add-on to copy. It is written in
+`backend/src/openapi/guide.js` and shown while the feature is open.
 
 ## Endpoints
 
@@ -240,8 +292,9 @@ rule block it.
 3. **Codes are single-use** (atomic `consumedAt` claim) and 5-minute-lived, and
    bound to one client + redirect_uri + user + scopes + resource.
 4. **Refresh tokens rotate** on every use (OAuth 2.1 §4.3.1) — the old access
-   *and* refresh token die immediately. A replayed refresh token is
-   `invalid_grant`.
+   token dies immediately. The old refresh token works once more within a minute,
+   for a client whose answer was lost. Replayed after that it is `invalid_grant`,
+   and the connection ends.
 5. **Consent is a logged-in user's decision** — `/approve` is JWT-only,
    re-validates the whole request server-side, and demo accounts are blocked.
 6. **Everything is revocable + bounded** — instant revoke (per token, or the

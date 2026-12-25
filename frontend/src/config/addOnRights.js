@@ -13,7 +13,7 @@
  * its bare name.
  */
 export const BASE_RIGHT = 'identity';
-export const ADD_ON_RIGHTS = [BASE_RIGHT, 'wishlist_add', 'bottles_add', 'wine_match'];
+export const ADD_ON_RIGHTS = [BASE_RIGHT, 'wishlist_add', 'bottles_add', 'wine_match', 'wine_tell'];
 
 export function addOnRightText(t, right) {
   switch (right) {
@@ -25,17 +25,22 @@ export function addOnRightText(t, right) {
     case 'wishlist_add':
       return {
         label: t('addOns.rights.wishlist_add.label', 'Add wines to your wishlist'),
-        hint: t('addOns.rights.wishlist_add.hint', 'It cannot see, change or remove what is already on the list.'),
+        hint: t('addOns.rights.wishlist_add.hint', 'This does not let it see, change or remove what is already on the list.'),
       };
     case 'bottles_add':
       return {
-        label: t('addOns.rights.bottles_add.label', 'See the names of your cellars, and add bottles to the one you choose'),
+        label: t('addOns.rights.bottles_add.label', 'See the names of your cellars, also shared ones you may change, and add bottles to the one you choose'),
         hint: t('addOns.rights.bottles_add.hint', 'This does not let it see, move, change or remove the bottles you have.'),
       };
     case 'wine_match':
       return {
-        label: t('addOns.rights.wine_match.label', 'Ask about one wine at a time: whether you own it or have rated it, and how well it fits your taste'),
-        hint: t('addOns.rights.wine_match.hint', 'This does not give it a list of your wines.'),
+        label: t('addOns.rights.wine_match.label', 'Ask about one wine at a time: how many bottles of it you have, how it is rated, how well it fits your taste, and whether it is on your wishlist'),
+        hint: t('addOns.rights.wine_match.hint', 'This does not give it a list of your wines. Shared cellars you may change count too, so a rating can be somebody else’s.'),
+      };
+    case 'wine_tell':
+      return {
+        label: t('addOns.rights.wine_tell.label', 'Tell Cellarion about a wine it does not know, with a photo of the label if you add one'),
+        hint: t('addOns.rights.wine_tell.hint', 'Cellarion checks the wine and can add it for everybody. It uses the photo only for the check. Nothing is added to your cellars or your wishlist.'),
       };
     default:
       return { label: right, hint: '' };

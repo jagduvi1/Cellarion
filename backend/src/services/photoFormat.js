@@ -38,11 +38,12 @@ function requirePhotoFormat(input) {
 /**
  * Encode the image Cellarion keeps: auto-rotated, fit inside KEPT_MAX_EDGE
  * (never enlarged), WebP with lossless alpha. Colour-managed to sRGB and
- * stripped of metadata by sharp's defaults. Throws on an undecodable input.
+ * stripped of metadata by sharp's defaults. Throws on an undecodable input, and
+ * on one of more than `maxPixels`.
  */
-async function encodeKeptPhoto(input) {
+async function encodeKeptPhoto(input, { maxPixels = MAX_PIXELS } = {}) {
   requirePhotoFormat(input);
-  return sharp(input, { limitInputPixels: MAX_PIXELS })
+  return sharp(input, { limitInputPixels: maxPixels })
     .rotate()
     .resize({ width: KEPT_MAX_EDGE, height: KEPT_MAX_EDGE, fit: 'inside', withoutEnlargement: true })
     .webp({ quality: KEPT_QUALITY })

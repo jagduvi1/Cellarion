@@ -17,6 +17,10 @@
  * null on purpose: the Help page offers their page only to members who see
  * it in the menu, which a route here would override. Their text holds
  * whichever state their flag is in (it changes without a deploy).
+ *
+ * `feature` names the flag of a section about something that is not out yet
+ * (config/featureFlags): both consumers ask sectionsFor, which leaves it out
+ * while the flag is not on for their readers.
  */
 
 const { PLANS } = require('../config/plans');
@@ -69,7 +73,7 @@ const sections = [
     tourId: null,
     summary: 'Four places to write about a wine, and who sees each.',
     details: [
-      'Rating and notes on a bottle: your own notes about that bottle. They stay with it, and anyone you share the cellar with sees them too.',
+      'Rating and notes on a bottle: your own notes about that bottle. They stay with it, and anyone you share the cellar with sees them too. If a wine list that shows the notes is published, everyone who opens it can read them as well.',
       'When you drink a bottle, the rating and note you give it then go with it to the cellar\'s History, so you can look back on how it was.',
       'A journal entry is the moment: the occasion, the food, the people, and how the wine showed. Only you can see your journal entries; marking one public only tells the members you tagged in it that they were mentioned.',
       'A review is about the wine, for other members: it shows on the wine\'s page for everyone, unless you mark it private. After drinking a bottle, "Share as review" starts one from the rating and note you already wrote.',
@@ -189,9 +193,9 @@ const sections = [
     route: null,
     summary: 'Share cellars with friends or send a link to a specific bottle.',
     details: [
-      'Share a cellar: open the cellar and tap ⋮ → Share. Invite someone by email as Viewer (can browse bottles and racks) or Editor (can also add and remove bottles). Only the cellar owner can share.',
+      'Share a cellar: open the cellar and tap ⋮ → Share. Invite someone by email as Viewer (can look at the bottles, racks and wine lists) or Editor (can also add and remove bottles, and change the wine lists and publish them). Only the cellar owner can share.',
       'Share a bottle: on any bottle page, tap the share icon to send a direct link to someone.',
-      '"Make owner" hands the whole cellar, with its bottles and racks, to someone you share it with. You stay on as an editor, but you cannot take it back.',
+      '"Make owner" hands the whole cellar, with its bottles, racks and wine lists, to someone you share it with. You stay on as an editor, but you cannot take it back.',
     ],
     tourId: 'share-cellar',
   },
@@ -206,6 +210,7 @@ const sections = [
       'Give each rack a name, size and layout that matches your real storage.',
       'Place bottles into rack slots by tapping an empty slot and choosing a bottle.',
       'The rack shows which slots are filled and which are empty.',
+      'On an open shelf or a wine cabinet, "Shelf 1 is" sets whether the shelves are counted from the top or from the bottom.',
     ],
     tourId: 'manage-racks',
   },
@@ -245,12 +250,13 @@ const sections = [
     route: null,
     summary: 'Turn a cellar\'s bottles into a wine menu: a printable PDF and a web page.',
     details: [
-      'Open a cellar and tap ⋮ → Wine Lists, or Wine Lists on the Overview tab. Only the cellar\'s owner can make them.',
+      'Open a cellar and tap ⋮ → Wine Lists, or Wine Lists on the Overview tab. Everyone the cellar is shared with can look at its wine lists; the owner and the editors can make, change and publish them.',
       'Tap "New Wine List" and name it. Start with every wine in the cellar, priced from what you paid, or pick the wines yourself.',
       'The editor\'s tabs: Wines (which wines, their sections and prices), Preview, Branding (name, tagline, logo), Layout (style, font, page size and display options), Dashboard (stock, revenue and margin) and Share.',
       '"Preview PDF" shows the printable menu. Changes are saved as you go.',
       'Publish it under Share to get a public link; the PDF then carries a QR code that opens the web menu. "Unpublish" takes it down again.',
       'From the bottle list, Select → List adds the ticked bottles to a wine list.',
+      'What you and the others in the cellar noted under "Your wine data" can be on the list too: as headings and for the sort order (Wines tab), and on each wine (Layout tab). Everyone who opens the list sees the fields that are chosen. "Show the notes on the bottles under each wine" (Layout tab) puts those there too, whoever wrote them.',
     ],
     tourId: null,
   },
@@ -290,6 +296,24 @@ const sections = [
       'Filter and search past entries.',
     ],
     tourId: 'write-journal',
+  },
+  {
+    id: 'tastings',
+    title: 'Tastings',
+    route: '/tastings',
+    feature: 'tastings',
+    summary: 'Taste wines together, open or blind, and see what everyone thought.',
+    details: [
+      'Start one under Tastings: give it a name, add the wines and choose what the tasters know. Open shows which wine is in each glass, semi-blind only which wines are poured, and blind only letters. In a double-blind tasting you taste blind too, and a helper holds the key.',
+      'Invite members, or let people join by a link or a QR code. Someone without an account joins as a guest with just a name, and you can type in what people without a phone wrote on paper.',
+      'Everyone scores or ranks the wines from their own phone. Without a signal, what you enter waits on your phone and is sent later. The others see it when the host reveals the wine.',
+      'Before you start you can add more: a guessing game, a tasting grid, flavours, a limit of seats with a waiting list, or that each taster brings a bottle.',
+      'If a bottle is corked, mark it as faulty under Host. It is then left out of the results.',
+      'When every wine is revealed you see the results, and your share if the host noted what the evening cost. You pay each other directly; no money moves through Cellarion.',
+      'Nothing is changed in your cellar or journal by itself. After the tasting you are asked whether to save your notes and whether your bottles are drunk.',
+      'People who meet often can be a group. Its next tasting starts with the settings of the last one, and every member is invited. After a tasting has closed, its host can also publish a page about it.',
+    ],
+    tourId: null,
   },
   {
     id: 'recommendations',
@@ -456,4 +480,7 @@ const sections = [
   },
 ];
 
-module.exports = { sections };
+/** The sections to print now. `isOn(key)` says whether the feature behind a flag may be told about. */
+const sectionsFor = (isOn) => sections.filter((section) => !section.feature || isOn(section.feature));
+
+module.exports = { sections, sectionsFor };

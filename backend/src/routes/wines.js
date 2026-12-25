@@ -40,6 +40,11 @@ const { lookupBarcode } = require('../services/barcodeLookup');
 const { findOwnHiddenWineIds } = require('../services/ownHiddenWines');
 const { getReleaseCurve } = require('../services/communityPrice');
 const aiBurstLimiter = require('../middleware/aiBurstLimiter');
+const { addOnCall } = require('../middleware/addOnKey');
+const { idempotency } = require('../middleware/idempotency');
+const { takeOne } = require('../services/addOnUsage');
+const { tellApiWine } = require('../services/apiWineTell');
+const { sendApiAnswer } = require('../utils/apiAnswer');
 const asyncHandler = require('../utils/asyncHandler');
 const { tryDebitAi, isRefundableFailure, isRefundableScanError } = require('../services/aiBudget');
 
@@ -809,6 +814,29 @@ router.post('/scan-label-back', requireAuth, aiBurstLimiter, asyncHandler(async 
     res.status(500).json({ error: 'Back-label scan failed' });
   }
 }));
+
+// POST /api/wines/check { wineDefinition | newWine | label } — one question
+// about one wine: how many bottles of it the member has, how it is rated,
+// whether it is on their wishlist, and how well it fits their taste
+// (services/wineCheck, which the MCP twin asks too, though never with a label).
+// Only for an add-on's key with the right `wine_match`. A read that uses POST
+// for its body: nothing is created, and app.js does not count it as a write.
+// Counted before it is answered, whatever the answer is (services/addOnUsage).
+router.post('/check', addOnCall, asyncHandler(async (req, res) => {
+  const { refusal } = await takeOne(req, 'checks');
+  if (refusal) return sendApiAnswer(req, res, refusal);
+  // Required here because only this call needs what it brings with it: the
+  // member's bottles and the wine vectors.
+  const { checkWine } = require('../services/wineCheck');
+  const result = await checkWine({ req, userId: req.user.id, via: 'api' }, req.body);
+  if (!result.ok) return res.status(result.status).json(result.body);
+  return res.json(result.data);
+}));
+
+// POST /api/wines/tell { newWine, photo? } — the member asks for a wine the registry
+// does not have; it goes to the curators (services/apiWineTell). Only for an
+// add-on's key with the right `wine_tell`, sent with an Idempotency-Key.
+router.post('/tell', addOnCall, idempotency, asyncHandler(async (req, res) => sendApiAnswer(req, res, await tellApiWine(req, req.body))));
 
 // POST /api/wines/:id/not-wine — a member moves a drink that is not wine
 // (cider, beer, spirits, a soft drink) to the Other category: out of the

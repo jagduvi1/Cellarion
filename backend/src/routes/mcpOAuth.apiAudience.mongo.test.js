@@ -151,7 +151,7 @@ describeWithMongo('add-on keys and AI connections on the real app (real MongoDB)
       ...FACTS, owner: new mongoose.Types.ObjectId(), name: clientName, nameKey: clientId, clientId,
       purpose: 'Plans what to drink next', contactEmail: 'builder@planner.example', rulesVersion: '1', rulesAcceptedAt: new Date(),
     });
-    await OAuthClient.create({ clientId, clientName, redirectUris: [ADDON_REDIRECT], audience: 'api', scopes });
+    await OAuthClient.create({ clientId, clientName, redirectUris: [ADDON_REDIRECT], audience: 'api', scopes, memberIdSalt: OAuthClient.generateMemberIdSalt() });
     return clientId;
   };
 
@@ -580,7 +580,7 @@ describeWithMongo('add-on keys and AI connections on the real app (real MongoDB)
       expect((await useKey(body.access_token)).status).toBe(200);
       await OAuthClient.collection.updateOne({ clientId }, { $set: { scopes: [] } });
       const closed = await useKey(body.access_token);
-      expect([closed.status, closed.body]).toEqual([403, NO_RIGHT_TO_THIS]);
+      expect([closed.status, closed.body.code, closed.body.right]).toEqual([403, 'addon_right_missing', 'wishlist_add']);
       expect((await storedKey(body.access_token)).scopes).toEqual(['identity', 'wishlist_add']);
 
       const refreshed = await refresh(clientId, body.refresh_token);

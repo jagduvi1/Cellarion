@@ -1,8 +1,9 @@
 /**
  * What may stand in the name of an add-on, and when two names count as the
  * same one. Members read the name when they decide whom to trust, so a name
- * may not look like Cellarion's, like another add-on's, or like something it
- * is not. Read by services/addOnOps, for the name and for who runs the add-on.
+ * may not look like Cellarion's or our own app's, like another add-on's, or like
+ * something it is not. Read by services/addOnOps, for the name and for who runs
+ * the add-on, and by routes/mcpOAuth for the name of an AI client.
  *
  * This catches what looks alike in ordinary fonts. It is not a table of every
  * character that resembles another.
@@ -12,12 +13,14 @@
  * use here: it keeps ASCII only, so every name in another alphabet would get
  * the same empty key.
  */
+const { DEJA_BU } = require('../config/builtInAddOn');
 
 // Letters that are drawn as a plain one and that NFKC leaves as they are:
-// small capitals, the round a and g, and letters with a stroke through them.
+// small capitals, the round a and g, letters with a stroke through them, and the
+// j without a dot.
 const DRAWN_AS = new Map([
   ...[...'ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘʀꜱᴛᴜᴠᴡʏᴢ'].map((letter, i) => [letter, 'abcdefghijklmnoprstuvwyz'[i]]),
-  ...[...'ɑɡøɵđħŧⱥƀȼɇɉɍʉɏƶ'].map((letter, i) => [letter, 'agoodhtabcejruyz'[i]]),
+  ...[...'ɑɡøɵđħŧⱥƀȼɇɉɍʉɏƶȷ'].map((letter, i) => [letter, 'agoodhtabcejruyzj'[i]]),
 ]);
 // The first of 26 letters in a circle, in a box, and of the letters flags are
 // made of.
@@ -99,16 +102,21 @@ const lettersOf = (text) => text.split(NOT_IN_A_WORD).join('');
  */
 const nameKey = (text) => lettersOf(folded(text));
 
-const RESERVED_KEY = nameKey('Cellarion');
+const OUR_APP = nameKey(DEJA_BU.name);
+const RESERVED_KEYS = [nameKey('Cellarion'), OUR_APP];
 
 /**
- * Whether a name reads as Cellarion, spaced out or not. Not when the letters
- * only meet across a space from inside a word: Marcel Larionov is a person.
+ * Whether a name holds the one with this key, spaced out or not. Not when the
+ * letters only meet across a space from inside a word: Marcel Larionov is a
+ * person.
  */
-function readsAsReserved(text) {
+function readsAs(text, key) {
   const words = folded(text).split(/\s+/).map(lettersOf);
-  return words.some((word, i) => word.includes(RESERVED_KEY) || words.slice(i).join('').startsWith(RESERVED_KEY));
+  return words.some((word, i) => word.includes(key) || words.slice(i).join('').startsWith(key));
 }
+
+/** Whether a name reads as that of our own app. */
+const readsAsOurApp = (text) => readsAs(text, OUR_APP);
 
 /** Whether a text holds a character nobody sees, or a line break. */
 const hasHiddenCharacters = (text) => HIDDEN.test(text);
@@ -124,16 +132,16 @@ function mixesAlphabets(text) {
 /**
  * What is wrong with a name, or null: 'characters' (hidden ones, an emoji or a
  * check mark, or alphabets mixed that look alike or stand in one word),
- * 'reserved' (reads as Cellarion) or 'short' (fewer than two letters or digits:
- * "!!" and a flag name nobody).
+ * 'reserved' (reads as Cellarion or as our own app) or 'short' (fewer than two
+ * letters or digits: "!!" and a flag name nobody).
  */
 function nameProblem(text) {
   if (hasHiddenCharacters(text) || mixesAlphabets(text)) return 'characters';
   // Before the emoji: some letters in a box are emoji, and they can spell it.
-  if (readsAsReserved(text)) return 'reserved';
+  if (RESERVED_KEYS.some((key) => readsAs(text, key))) return 'reserved';
   if (PICTOGRAPH.test(text)) return 'characters';
   const letters = lettersOf(plain(text.replace(/\p{Regional_Indicator}/gu, '')));
   return [...letters].length < MIN_LETTERS ? 'short' : null;
 }
 
-module.exports = { nameKey, nameProblem, hasHiddenCharacters };
+module.exports = { nameKey, nameProblem, readsAsOurApp, hasHiddenCharacters };

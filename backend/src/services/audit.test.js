@@ -70,6 +70,19 @@ describe('logAudit stdout redaction (L-16)', () => {
     expect(entry.userAgent).toBe('TestAgent/1.0');
   });
 
+  // Its rows stand in the member's log under the member's name.
+  it('writes on every row of an add-on which one it was, to the DB copy only', () => {
+    const addOn = { clientId: 'addon_1', name: 'Cellar Planner' };
+    const detail = { wineName: 'Cuvée A', via: 'api' };
+    logAudit({ ...req, apiToken: { id: 'a'.repeat(24), scopes: ['bottles_add'], addOn } }, 'bottle.add', { type: 'bottle', id: 'b1' }, detail);
+    logAudit({ ...req, apiToken: { id: 'a'.repeat(24), scopes: ['write'] } }, 'bottle.add', { type: 'bottle', id: 'b2' }, detail);
+
+    const rows = AuditLog.create.mock.calls.map(([entry]) => entry.detail);
+    expect(rows).toStrictEqual([{ ...detail, addOn }, detail]);
+    expect(detail).not.toHaveProperty('addOn');
+    expect(JSON.stringify(infoSpy.mock.calls)).not.toContain('Cellar Planner');
+  });
+
   it('handles missing resource fields and system (null req) actors', () => {
     logAudit(null, 'stripe.webhook', {}, { secret: 'nope' });
 

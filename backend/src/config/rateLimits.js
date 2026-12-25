@@ -79,8 +79,11 @@ const defaults = {
   // on the public wine endpoint and the anonymous MCP; members are never
   // refused, only listed in the daily readers report when they pass the alert
   // level. Sized far above real use (a few public reads per address per day)
-  // and far below any useful copy of the registry.
-  registryRead: { anonymousDailyDistinct: 300, memberAlertDistinct: 1000 },
+  // and far below any useful copy of the registry. An add-on has a lower level,
+  // over all its members: a label is answered with up to five wines, so the
+  // checks it has for one member in a day (ADDON_LIMITS) come to exactly the
+  // members' level and would never pass it. Fifty scanned labels stay under it.
+  registryRead: { anonymousDailyDistinct: 300, memberAlertDistinct: 1000, addOnAlertDistinct: 300 },
   // Registry Bridge: what one self-hosted install may do with the shared
   // registry per key per UTC day, and its per-minute burst. Generous for a
   // household, tight for a copier: a full copy at 300 fetches a day takes
@@ -215,6 +218,7 @@ async function load() {
         registryRead: {
           anonymousDailyDistinct: doc.value.registryRead?.anonymousDailyDistinct ?? defaults.registryRead.anonymousDailyDistinct,
           memberAlertDistinct:    doc.value.registryRead?.memberAlertDistinct    ?? defaults.registryRead.memberAlertDistinct,
+          addOnAlertDistinct:     doc.value.registryRead?.addOnAlertDistinct     ?? defaults.registryRead.addOnAlertDistinct,
         },
         bridge: {
           enabled:        doc.value.bridge?.enabled        ?? defaults.bridge.enabled,

@@ -1,13 +1,22 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
+import { listCellars } from '../api/cellars';
 import { getWineLists, createWineList, deleteWineList, duplicateWineList } from '../api/wineLists';
 import { getCurrencySymbol } from '../config/currencies';
 import Modal from '../components/Modal';
 import './WineLists.css';
 import { formatDate } from '../utils/appLocale';
+import { apiJson } from '../utils/apiJson';
+import { canEditCellar } from '../utils/cellarRole';
+import { friendlyError, messageForResponse, responseError } from '../utils/friendlyError';
+import { openWineListPdf } from '../utils/openWineListPdf';
 
+/**
+ * The wine lists of a cellar, for everyone it is shared with: its owner and
+ * editors make, change and delete them here, a viewer looks at them.
+ */
 function WineLists() {
   const { t } = useTranslation();
   const { id: cellarId } = useParams();
@@ -15,8 +24,9 @@ function WineLists() {
   const navigate = useNavigate();
 
   const [lists, setLists] = useState([]);
+  const [canEdit, setCanEdit] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState(null); // why the lists could not be read
 
   // Create form
   const [showCreate, setShowCreate] = useState(false);
@@ -30,23 +40,20 @@ function WineLists() {
   // Duplicate
   const [duplicatingId, setDuplicatingId] = useState(null);
 
-  const fetchLists = useCallback(async () => {
-    try {
-      const res = await getWineLists(apiFetch, cellarId);
-      const data = await res.json();
-      if (res.ok) {
-        setLists(data);
-      } else {
-        setError(data.error || t('wineLists.saveFailed'));
-      }
-    } catch {
-      setError(t('wineLists.networkError'));
-    } finally {
-      setLoading(false);
-    }
-  }, [apiFetch, cellarId, t]);
-
-  useEffect(() => { fetchLists(); }, [fetchLists]);
+  useEffect(() => {
+    let current = true;
+    setLoading(true);
+    setError(null);
+    Promise.all([apiJson(getWineLists(apiFetch, cellarId)), apiJson(listCellars(apiFetch))])
+      .then(([found, { cellars }]) => {
+        if (!current) return;
+        setLists(found);
+        setCanEdit(canEditCellar(cellars.find(c => String(c._id) === cellarId)));
+      })
+      .catch((err) => { if (current) setError(err); })
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
+  }, [apiFetch, cellarId]);
 
   const handleCreate = async (e) => {
     e.preventDefault();
@@ -60,11 +67,11 @@ function WineLists() {
         name: newName.trim(),
         ...(currency ? { currency, currencySymbol: getCurrencySymbol(currency) } : {}),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (res.ok) {
         navigate(`/cellars/${cellarId}/wine-lists/${data._id}/edit`);
       } else {
-        alert(data.error || t('wineLists.saveFailed'));
+        alert(messageForResponse(res, data, t('wineLists.saveFailed'), t));
       }
     } catch {
       alert(t('wineLists.networkError'));
@@ -82,8 +89,7 @@ function WineLists() {
         setLists(prev => prev.filter(l => l._id !== deleteTarget._id));
         setDeleteTarget(null);
       } else {
-        const data = await res.json();
-        alert(data.error || t('wineLists.saveFailed'));
+        alert(await responseError(res, t));
       }
     } catch {
       alert(t('wineLists.networkError'));
@@ -96,11 +102,11 @@ function WineLists() {
     setDuplicatingId(list._id);
     try {
       const res = await duplicateWineList(apiFetch, list._id);
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       if (res.ok) {
         navigate(`/cellars/${cellarId}/wine-lists/${data._id}/edit`);
       } else {
-        alert(data.error || t('wineLists.saveFailed'));
+        alert(messageForResponse(res, data, t('wineLists.saveFailed'), t));
       }
     } catch {
       alert(t('wineLists.networkError'));
@@ -110,7 +116,13 @@ function WineLists() {
   };
 
   if (loading) return <div className="loading">Loading...</div>;
-  if (error) return <div className="alert alert-error">{error}</div>;
+  if (error) {
+    return (
+      <div className="alert alert-error" role="alert">
+        {error.status === 404 ? t('errors.codes.cellar_not_found') : friendlyError(error, t)}
+      </div>
+    );
+  }
 
   return (
     <div className="wine-lists-page">
@@ -119,9 +131,11 @@ function WineLists() {
           <Link to={`/cellars/${cellarId}`} className="back-link">&larr; {t('wineLists.backToCellar')}</Link>
           <h1>{t('wineLists.title')}</h1>
         </div>
-        <button className="btn btn-primary" onClick={() => setShowCreate(true)}>
-          + {t('wineLists.newWineList')}
-        </button>
+        {canEdit && (
+          <button className="btn btn-primary" onClick={() => setShowCreate(true)}>
+            + {t('wineLists.newWineList')}
+          </button>
+        )}
       </div>
 
       {showCreate && (
@@ -154,7 +168,7 @@ function WineLists() {
 
       {lists.length === 0 && !showCreate ? (
         <div className="empty-state">
-          <p>{t('wineLists.emptyState')}</p>
+          <p>{canEdit ? t('wineLists.emptyState') : t('wineLists.emptyStateViewer')}</p>
         </div>
       ) : (
         <div className="wine-lists-grid">
@@ -171,21 +185,34 @@ function WineLists() {
                   </span>
                 </div>
               </div>
-              <div className="wine-list-card-actions">
-                <Link to={`/cellars/${cellarId}/wine-lists/${list._id}/edit`} className="btn btn-small btn-primary">
-                  {t('wineLists.edit')}
-                </Link>
-                <button
-                  className="btn btn-small btn-secondary"
-                  onClick={() => handleDuplicate(list)}
-                  disabled={duplicatingId === list._id}
-                >
-                  {duplicatingId === list._id ? t('wineLists.duplicating') : t('wineLists.duplicate')}
-                </button>
-                <button className="btn btn-small btn-danger" onClick={() => setDeleteTarget(list)}>
-                  {t('wineLists.delete')}
-                </button>
-              </div>
+              {canEdit ? (
+                <div className="wine-list-card-actions">
+                  <Link to={`/cellars/${cellarId}/wine-lists/${list._id}/edit`} className="btn btn-small btn-primary">
+                    {t('wineLists.edit')}
+                  </Link>
+                  <button
+                    className="btn btn-small btn-secondary"
+                    onClick={() => handleDuplicate(list)}
+                    disabled={duplicatingId === list._id}
+                  >
+                    {duplicatingId === list._id ? t('wineLists.duplicating') : t('wineLists.duplicate')}
+                  </button>
+                  <button className="btn btn-small btn-danger" onClick={() => setDeleteTarget(list)}>
+                    {t('wineLists.delete')}
+                  </button>
+                </div>
+              ) : (
+                <div className="wine-list-card-actions">
+                  <button className="btn btn-small btn-secondary" onClick={() => openWineListPdf(apiFetch, list._id, t)}>
+                    {t('wineLists.previewPdf')}
+                  </button>
+                  {list.isPublished && (
+                    <a href={`/menu/${list.shareToken}`} target="_blank" rel="noopener noreferrer" className="btn btn-small btn-secondary">
+                      {t('wineLists.menuUrlLabel')}
+                    </a>
+                  )}
+                </div>
+              )}
             </div>
           ))}
         </div>

@@ -227,9 +227,12 @@ registerTool({
   title: 'List tasting-journal entries',
   description:
     'The user\'s tasting journal: dated entries with occasion, mood, dishes and the wines poured. Newest first. ' +
-    'A wine saved from a tasting with a grid has grid, the user\'s own assessment: appearance and nose in their words, the levels as steps from 1 to 5. ' +
-    'An entry saved from a tasting has the title its host gave it, and wine names other tasters may have typed. ' +
     'Call for "when did I last taste…", dinner recaps, or context before recommending a repeat pairing.',
+  featureText: {
+    tastings:
+      'A wine saved from a tasting with a grid has grid, the user\'s own assessment: appearance and nose in their words, the levels as steps from 1 to 5. ' +
+      'An entry saved from a tasting has the title its host gave it, and wine names other tasters may have typed.',
+  },
   scope: 'read',
   annotations: { readOnlyHint: true, openWorldHint: false },
   inputSchema: {

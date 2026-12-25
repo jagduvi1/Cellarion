@@ -874,7 +874,7 @@ router.post('/confirm', asyncHandler(async (req, res) => {
     // Create the racks the file names that this cellar does not have yet.
     // Before the bottles, so the placement step below finds every rack
     // (services/importRacks).
-    const createdRacks = await createImportRacks({ req, cellar, cellarId, items, rackConfigs });
+    const createdRacks = await createImportRacks({ req, cellar, cellarId, items, rackConfigs, positionAnchor });
     // From here rows are written: a failure keeps the claim, so a resend cannot add them twice.
     claim.wrote = true;
 

@@ -32,6 +32,8 @@ jest.mock('./findOrCreateWine', () => ({ findOrCreateRegion: jest.fn().mockResol
 // Identity by default — the gate tests are about producer/name, not spelling;
 // the curated-registry test below overrides it.
 jest.mock('./appellationResolve', () => ({ resolveCanonicalAppellation: jest.fn(async (v) => v) }));
+// What members told has a suite of its own on a real MongoDB (routes/wineTell.mongo.test.js); here nobody told anything.
+jest.mock('./wineTips', () => ({ toldInQueue: jest.fn(async (notHeld) => ({ toldBy: new Map(), notHeld, twins: [] })), settleTips: jest.fn() }));
 jest.mock('./wineProfileOps', () => ({
   resolveGrapeIdsStrict: jest.fn(),
   GRAPES_MAX: 20,

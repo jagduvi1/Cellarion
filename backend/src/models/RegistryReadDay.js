@@ -8,8 +8,9 @@ const mongoose = require('mongoose');
  * DISTINCT wines per reader per day — a person browsing reads tens, a scraper
  * reads thousands. Rate limiters count requests in a 15-minute window and
  * cannot tell the two apart; this can. A reader is an anonymous address
- * (`ip:` + the /64-masked rateLimitKey), a signed-in user (`user:` + id) or a
- * token / bridge key. Anonymous readers over the daily distinct cap are
+ * (`ip:` + the /64-masked rateLimitKey), a signed-in user (`user:` + id), a
+ * bridge key (`key:` + id) or a member's add-on (`addon:` + its client id); the last two
+ * beside the row of the member they read for. Anonymous readers over the daily distinct cap are
  * refused for the rest of the day (services/registryReadTracker.js); members
  * are never refused, only reported (services/registryReadReportJob.js) —
  * adding bottles must never get harder.
@@ -23,7 +24,7 @@ const RETENTION_DAYS = 14;
 const registryReadDaySchema = new mongoose.Schema({
   readerKey: { type: String, required: true },
   day:       { type: String, required: true },   // YYYY-MM-DD, UTC
-  kind:      { type: String, required: true, enum: ['ip', 'user', 'token', 'key'] },
+  kind:      { type: String, required: true, enum: ['ip', 'user', 'token', 'key', 'addon'] },
   // Distinct wines read. $addToSet keeps it a set; the registry itself bounds
   // its size (at worst one id per registry wine, i.e. a full copy).
   wines:     { type: [mongoose.Schema.Types.ObjectId], default: [] },

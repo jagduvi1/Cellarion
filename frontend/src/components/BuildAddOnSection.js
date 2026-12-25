@@ -17,6 +17,12 @@ import AddOnForm, { EMPTY_ADD_ON, formOfAddOn, toAddOnBody } from './AddOnForm';
 // (AddOnDialog).
 
 /**
+ * The guide's chapter for builders (backend openapi/guide.js). Redoc makes the
+ * part after the # from the chapter's heading, so the two change together.
+ */
+const ADD_ON_GUIDE = '/developers#section/Build-an-add-on';
+
+/**
  * The card, only while the feature is on for this member. The gate sits outside
  * the card because a closed settings group still mounts what is in it: a card
  * that is not shown must not ask the server for anything.
@@ -278,6 +284,12 @@ function AddOnsCard() {
       <h2 className="settings-section-title">{t('settings.addOns.title', 'Build an add-on')}</h2>
       <p className="settings-hint">
         {t('settings.addOns.hint', 'Do you build an app or a service that does something extra with Cellarion? Register it here as an add-on. Members see what it may do and choose for themselves whether to connect it.')}
+      </p>
+      <p className="settings-hint">
+        {/* A new tab: a builder reads it with the form beside it, and leaving this page would empty the form. */}
+        <a href={ADD_ON_GUIDE} target="_blank" rel="noopener noreferrer">
+          {t('settings.addOns.guideLink', 'Read how to build an add-on')}
+        </a>
       </p>
 
       {listError && <LoadError message={listError} onRetry={load} />}

@@ -42,6 +42,7 @@ describe('withoutVintageYears', () => {
 
 describe('searchTyped and search against the client', () => {
   let index;
+  let multiSearch;
 
   const boot = async () => {
     let service;
@@ -51,6 +52,7 @@ describe('searchTyped and search against the client', () => {
   };
 
   beforeEach(() => {
+    multiSearch = jest.fn();
     index = {
       updateSettings: jest.fn().mockResolvedValue({ taskUid: 1 }),
       search: jest.fn().mockResolvedValue({ hits: [{ id: 'a' }], estimatedTotalHits: 1 }),
@@ -58,6 +60,7 @@ describe('searchTyped and search against the client', () => {
     Meilisearch.mockImplementation(() => ({
       health: jest.fn().mockResolvedValue({ status: 'available' }),
       index: jest.fn(() => index),
+      multiSearch,
     }));
     jest.spyOn(console, 'log').mockImplementation(() => {});
   });
@@ -90,5 +93,26 @@ describe('searchTyped and search against the client', () => {
     const service = await boot();
     await service.search('Barolo', { matchingStrategy: 'loose' });
     expect(index.search.mock.calls[0][1].matchingStrategy).toBeUndefined();
+  });
+
+  test('the lines of a label go out as one request, and their wines come back in turn from every line', async () => {
+    const hits = (...ids) => ({ hits: ids.map((id) => ({ id, name: `Wine ${id}` })) });
+    multiSearch.mockResolvedValue({ results: [hits('a', 'b', 'c', 'd'), hits(), hits('b', 'e')] });
+    const service = await boot();
+    const found = await service.searchLines(['elvio cogno', 'zzz', 'barolo'], { limit: 4, max: 4 });
+    expect(found.map((wine) => wine.id)).toEqual(['a', 'b', 'e', 'c']); // each once, and 'd' is past the cap
+    expect(multiSearch).toHaveBeenCalledTimes(1);
+    const [{ queries }] = multiSearch.mock.calls[0];
+    expect(queries.map((query) => query.q)).toEqual(['elvio cogno', 'zzz', 'barolo']);
+    // The type is the wine's colour, which the ranking holds against the label's.
+    for (const query of queries) expect(query).toMatchObject({ indexUid: 'wines', limit: 4, matchingStrategy: 'frequency', attributesToRetrieve: expect.arrayContaining(['name', 'producer', 'type']) });
+  });
+
+  test('the lines of a label are refused while there is nothing to search', async () => {
+    Meilisearch.mockImplementation(() => ({ health: jest.fn().mockRejectedValue(new Error('away')), multiSearch }));
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const service = await boot();
+    await expect(service.searchLines(['barolo'])).rejects.toThrow('not available');
+    expect(multiSearch).not.toHaveBeenCalled();
   });
 });

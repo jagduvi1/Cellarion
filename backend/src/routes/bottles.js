@@ -41,7 +41,9 @@ const {
 // wishlist route; findOrCreateWine itself is lazy-required inside the service.
 const { resolveOrMintWine } = require('../services/wineCommit');
 // A token's add, alone here or many at once (routes/bottlesBulk.js bulk-add).
-const { apiBottleInput, addApiBottle } = require('../services/apiBottleAdd');
+const { apiBottleInput, addApiBottle, addAddOnBottle } = require('../services/apiBottleAdd');
+const { sendApiAnswer } = require('../utils/apiAnswer');
+const { errorBody } = require('../config/errorCodes');
 const { applyOtherCategoryAfterAdd } = require('../services/nonWineOps');
 const { MOVE_MIN_ROLE, findMoveDestination, moveBottleToCellar } = require('../services/rackOps');
 const { getDataVersion } = require('../services/dataVersion');
@@ -194,8 +196,12 @@ router.get('/', async (req, res) => {
 // of new wines applies, no AI or embedding call is made, and the answer has
 // its own documented shape. services/apiBottleAdd adds it, as it adds each
 // bottle of the bulk add; the rules live in services/apiNewWines.
+// With an add-on's key it is the same operation within narrower bounds, and the
+// service checks the cellar too (addAddOnBottle).
 router.post('/', requireNonDemo, async (req, res) => {
   try {
+    if (req.apiToken?.addOn) return await sendApiAnswer(req, res, await addAddOnBottle(req, req.body));
+
     const { cellar, wineDefinition, price } = req.body;
     const viaApi = !!req.apiToken;
     const apiInput = viaApi ? apiBottleInput(req.body) : null;
@@ -224,20 +230,14 @@ router.post('/', requireNonDemo, async (req, res) => {
     }
     const cellarDoc = await Cellar.findById(cellar);
     if (!cellarDoc || cellarDoc.deletedAt) {
-      return res.status(404).json({ error: 'Cellar not found' });
+      return res.status(404).json(viaApi ? errorBody('cellar_not_found') : { error: 'Cellar not found' });
     }
     const role = getCellarRole(cellarDoc, req.user.id);
     if (!role || role === 'viewer') {
       return res.status(403).json({ error: 'Not authorized to add bottles to this cellar' });
     }
 
-    if (viaApi) {
-      const out = await addApiBottle(cellarDoc, apiInput, req);
-      // Nothing was written: the same request may come back with its key.
-      if (out.freesKey) await releaseKey(req);
-      if (out.retryAfterS) res.set('Retry-After', String(out.retryAfterS));
-      return res.status(out.status).json(out.body);
-    }
+    if (viaApi) return await sendApiAnswer(req, res, await addApiBottle(cellarDoc, apiInput, req));
 
     let wineDoc;
     if (wineDefinition) {

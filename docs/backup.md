@@ -174,7 +174,8 @@ new machine they are created again by hand (see "Moving everything to a new VM")
 ## Recommended extras
 
 - **Weekly integrity check** (catches silent bit-rot): handled by `check.sh` + the `cellarion-backup-check.timer` installed above — it runs `restic check` weekly and alerts via `HEALTHCHECK_CHECK_URL`.
-- **Off-provider 2nd copy** (true 3-2-1): set `B2_*` in `backup.env` (e.g. a Backblaze B2 bucket); `backup.sh` will `restic copy` each snapshot there so a Hetzner-account problem can't wipe everything.
+- **Off-provider 2nd copy** (true 3-2-1): set `B2_*` in `backup.env` (e.g. a Backblaze B2 bucket); `backup.sh` will `restic copy` each snapshot there so a Hetzner-account problem can't wipe everything. Each call to it has a time limit (`B2_TIMEOUT`, 30 minutes) and is tried twice; when it still fails, the run is reported as failed and says that the snapshot in the main repository is complete.
+- **A run that was cut off** leaves a restic lock behind. The next `backup.sh` and `check.sh` remove it by themselves (`restic unlock`, which leaves a lock in use alone).
 - **Hetzner Cloud Backups** (the +20% VM-image feature) as a bonus "whole-machine undo" — convenient, but treat it as secondary: it's a crash-consistent disk image (riskier for a live DB) stored at the same provider, so it does **not** replace these logical backups.
 
 ## Seeing backups in the app (SuperAdmin → Backups)

@@ -378,6 +378,38 @@ function searchTyped(query, options = {}) {
   return search(withoutVintageYears(query), { ...options, matchingStrategy: 'frequency' });
 }
 
+// What a caller of searchLines gets of each wine: the text it is found by.
+const LINE_FIELDS = ['id', 'name', 'producer', 'appellation', 'type', 'regionName', 'countryName', 'grapeNames'];
+
+/**
+ * Several short queries in one request, and their wines together: the lines of
+ * a label (services/labelWineMatch, for POST /api/wines/check). Meilisearch
+ * reads ten words of a query, so a whole label in one is mostly not read. Each
+ * is searched as searchTyped does it; what is sent must hold no vintage year.
+ * The wines are taken in turn, the first of every query, then the second, so
+ * that `max` never drops a whole line.
+ * @returns {Promise<object[]>} the indexed text of each wine (LINE_FIELDS)
+ */
+async function searchLines(queries, { limit = 20, max = 120 } = {}) {
+  if (!isAvailable) {
+    throw new Error('Meilisearch is not available');
+  }
+  assertIndexReady('wines');
+  const { results } = await client.multiSearch({
+    queries: queries.map((q) => ({
+      indexUid: INDEX_NAME, q, limit, matchingStrategy: 'frequency', attributesToRetrieve: LINE_FIELDS,
+    })),
+  });
+  const wines = new Map();
+  for (let place = 0; place < limit; place++) {
+    for (const { hits } of results) {
+      const hit = hits[place];
+      if (hit && wines.size < max) wines.set(hit.id, hit);
+    }
+  }
+  return [...wines.values()];
+}
+
 // ── Discussion index helpers ─────────────────────────────────────────────────
 
 // Cap on the concatenated reply-content field. 8 KB keeps the index
@@ -637,6 +669,7 @@ module.exports = {
   removeWine,
   search,
   searchTyped,
+  searchLines,
   withoutVintageYears,
   indexDiscussion,
   removeDiscussion,

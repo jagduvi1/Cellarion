@@ -1,33 +1,43 @@
+// Wine lists: /api/wine-lists. A list belongs to its cellar: everyone the cellar
+// is shared with may look at its lists, its owner and editors may change them,
+// and to anybody else they do not exist (middleware/cellarAccess and
+// middleware/wineListAccess, on every route below).
 const express = require('express');
-const mongoose = require('mongoose');
 const crypto = require('crypto');
+const { isDeepStrictEqual } = require('util');
 const multer = require('multer');
 // The write routes are demo-blocked like their MCP twins —
 // an anonymous demo session must not publish a public, branded wine list or
 // consume disk with logos and duplicates. Reads stay open for the demo tour.
 const { requireAuth, requireNonDemo } = require('../middleware/auth');
+const { requireCellarAccess } = require('../middleware/cellarAccess');
+const { requireWineListAccess } = require('../middleware/wineListAccess');
 const liveWindowLimiter = require('../middleware/liveWindowLimiter');
 const asyncHandler = require('../utils/asyncHandler');
 const rateLimitsConfig = require('../config/rateLimits');
+const { errorBody } = require('../config/errorCodes');
 const WineList = require('../models/WineList');
 const Cellar = require('../models/Cellar');
 const { logAudit, logger } = require('../services/audit');
 const { isValidId } = require('../utils/validation');
+const { editableCellars } = require('../utils/cellarAccess');
 const { generateWineListPdf } = require('../services/wineListPdf');
 const { stripImageMetadata } = require('../services/imageSanitizer');
-const { loadWineMap, loadCellarWines, entryKey, allEntries } = require('../services/wineListData');
+const {
+  loadWineMap, loadCellarWines, entryKey, allEntries, addableWineFilter, winesNotTheirs,
+} = require('../services/wineListData');
+const { loadOwnFields, loadAllFieldValues, loadFieldDefinitions } = require('../services/wineListFieldValues');
 const { LOGO_DIR, ensureLogoDir, deleteLogoFile, copyLogoFile } = require('../services/wineListLogos');
 const WineDefinition = require('../models/WineDefinition');
 const Bottle = require('../models/Bottle');
 
 const router = express.Router();
 
-// Pending-identity wines (a label nobody could read — no producer yet) are the
-// owner's ordinary wines on their own lists: they go on and come off like any
-// other, with no gate at write time. What may RENDER is decided in one place,
-// services/wineListData.ownerWineFilter — the owner's own pending rows do,
-// a stranger's hidden row never does, so an id that is not the owner's to
-// show simply never resolves, exactly like a deleted wine.
+// Pending-identity wines (a label nobody could read — no producer yet) are
+// ordinary wines on the lists of a cellar that holds them: they go on and come
+// off like any other. A hidden row that is not the caller's to show, another
+// member's private draft above all, is the one wine that cannot be added
+// (services/wineListData: addableWineFilter, and loadWineMap for what renders).
 
 // --- Logo upload setup ---
 ensureLogoDir();
@@ -69,184 +79,188 @@ const logoFileLimiter = liveWindowLimiter({
 
 // A save that found the list changed since it was loaded, or no longer valid.
 // Answers it and returns true; false leaves the error to the caller.
-const MSG_CHANGED_MEANWHILE = 'Wine list was modified by another request. Please refresh and try again.';
 function answeredSaveRefusal(err, res) {
   if (err.name === 'VersionError') {
-    res.status(409).json({ error: MSG_CHANGED_MEANWHILE });
+    res.status(409).json(errorBody('wine_list_changed'));
     return true;
   }
-  if (err.name === 'ValidationError') {
+  if (err.name === 'ValidationError' || err.name === 'CastError') {
     res.status(400).json({ error: 'Invalid wine list data' });
     return true;
   }
   return false;
 }
 
-/** Verify user owns the cellar. Wine lists are owner-only (the cellar-detail
- *  link is gated the same way) — shared members cannot manage them. */
-async function requireCellarOwner(userId, cellarId) {
-  if (!mongoose.Types.ObjectId.isValid(cellarId)) return null;
-  const cellar = await Cellar.findOne({ _id: cellarId, user: userId, deletedAt: null });
-  return cellar;
+/** Rows of { wine, vintage, bottleSize } with the own field values of the cellar's members beside
+ *  each that has any: fieldValues = { <key id>: [{ value, count }] }. The editor prints them itself
+ *  (frontend utils/wineListFields), because its preview shows choices that are not saved yet. */
+async function withFieldValues(rows, cellar) {
+  const lineOf = (row) => ({ wine: String(row.wine._id), vintage: row.vintage, bottleSize: row.bottleSize });
+  const values = await loadAllFieldValues(cellar, rows.map(lineOf));
+  return rows.map((row) => {
+    const fieldValues = values.get(entryKey(lineOf(row)));
+    return fieldValues ? { ...row, fieldValues } : row;
+  });
 }
+
+// What PUT /:id writes. Publishing, the share link and the logo have routes of
+// their own; a save never touches them, so it cannot undo one that arrives
+// between its read and its write.
+const SAVED_FIELDS = ['name', 'structureMode', 'language', 'sections', 'autoGrouping', 'autoGroupEntries', 'layout'];
+const SAVED_BRANDING = ['restaurantName', 'tagline', 'footerText'];
+
+/** Put the parts of a save's body that were sent on the list. */
+function applySave(wineList, body) {
+  for (const field of SAVED_FIELDS) {
+    if (body[field] !== undefined) wineList[field] = body[field];
+  }
+  // One by one, never `branding` as a whole: logoUrl is server-generated by the
+  // logo route only. A client-supplied value would flow into path.join() during
+  // PDF rendering (path traversal).
+  if (body.branding !== undefined) {
+    for (const field of SAVED_BRANDING) wineList.set(`branding.${field}`, body.branding?.[field]);
+  }
+  // A client that sends groupBy without `levels` predates nested grouping:
+  // its single level wins, so stored levels must not silently override it.
+  if (body.autoGrouping && typeof body.autoGrouping === 'object' && !Array.isArray(body.autoGrouping.levels)) {
+    wineList.autoGrouping.levels = [];
+  }
+}
+
+const holdsNull = (rows) => rows === null || (Array.isArray(rows) && rows.includes(null));
+
+/** A container of a save that is null, or has a null in it: Mongoose would store it, and nothing can read such a list. */
+const hasNullContainer = ({ sections, autoGroupEntries }) => holdsNull(sections) || holdsNull(autoGroupEntries)
+  || (Array.isArray(sections) && sections.some((s) => holdsNull(s?.entries)));
+
+/** What a save writes, as plain values, to see whether one would change anything. */
+function savedPart(wineList) {
+  const list = wineList.toObject();
+  return JSON.parse(JSON.stringify([
+    ...SAVED_FIELDS.map((field) => list[field] ?? null),
+    ...SAVED_BRANDING.map((field) => list.branding?.[field] ?? null),
+  ]));
+}
+
+/** The wines on a list, in the container it uses and in the one it does not. */
+const wineIdsOf = (wineList) => new Set(
+  [...wineList.autoGroupEntries, ...wineList.sections.flatMap((s) => s.entries)].map((e) => String(e.wine)));
 
 // =====================================================================
 // Authenticated routes
 // =====================================================================
 
-// GET /api/wine-lists?cellar=:cellarId — list wine lists for a cellar
-router.get('/', requireAuth, async (req, res) => {
-  try {
-    const { cellar: cellarId } = req.query;
-    if (!cellarId || !mongoose.Types.ObjectId.isValid(cellarId)) {
-      return res.status(400).json({ error: 'Valid cellar ID is required' });
-    }
-
-    // Verify ownership
-    const cellar = await requireCellarOwner(req.user.id, cellarId);
-    if (!cellar) return res.status(403).json({ error: 'Not authorized' });
-
-    const lists = await WineList.find({ cellar: cellarId, user: req.user.id })
-      .select('name structureMode isPublished shareToken createdAt updatedAt')
-      .sort({ updatedAt: -1 })
-      .lean();
-
-    res.json(lists);
-  } catch (error) {
-    console.error('List wine lists error:', error);
-    res.status(500).json({ error: 'Failed to load wine lists' });
-  }
-});
+// GET /api/wine-lists?cellar=:cellarId — the wine lists of a cellar
+router.get('/', requireAuth, requireCellarAccess('viewer'), asyncHandler(async (req, res) => {
+  const lists = await WineList.find({ cellar: req.cellar._id })
+    .select('name structureMode isPublished shareToken createdAt updatedAt')
+    .sort({ updatedAt: -1 })
+    .lean();
+  res.json(lists);
+}));
 
 // GET /api/wine-lists/cellar-wines?cellar=:cellarId — distinct wines in the
 // cellar (active bottles grouped by wine + vintage + size, with stock and
-// average purchase price) for the editor's picker
-router.get('/cellar-wines', requireAuth, async (req, res) => {
-  try {
-    const { cellar: cellarId } = req.query;
-    if (!cellarId || !mongoose.Types.ObjectId.isValid(cellarId)) {
-      return res.status(400).json({ error: 'Valid cellar ID is required' });
-    }
-
-    const cellar = await requireCellarOwner(req.user.id, cellarId);
-    if (!cellar) return res.status(403).json({ error: 'Not authorized' });
-
-    const wines = await loadCellarWines(cellarId);
-    res.json(wines);
-  } catch (error) {
-    console.error('Cellar wines error:', error);
-    res.status(500).json({ error: 'Failed to load cellar wines' });
-  }
-});
+// average purchase price) for the editor's picker. A row that an own field of a
+// member has a value for carries it in fieldValues, and one with a note on its
+// bottles the text a list shows of it in note, as resolvedWines does.
+router.get('/cellar-wines', requireAuth, requireCellarAccess('viewer'), asyncHandler(async (req, res) => {
+  const wines = await loadCellarWines(req.cellar._id, req.user.id);
+  res.json(await withFieldValues(wines, req.cellar));
+}));
 
 // POST /api/wine-lists — create a new wine list
-router.post('/', requireAuth, requireNonDemo, async (req, res) => {
-  try {
-    const { cellar: cellarId, name } = req.body;
-    if (!cellarId || !name) return res.status(400).json({ error: 'cellar and name are required' });
+router.post('/', requireAuth, requireNonDemo, requireCellarAccess('editor'), asyncHandler(async (req, res) => {
+  const { name } = req.body;
+  if (!name) return res.status(400).json({ error: 'cellar and name are required' });
 
-    const cellar = await requireCellarOwner(req.user.id, cellarId);
-    if (!cellar) return res.status(403).json({ error: 'Not authorized' });
+  const wineList = new WineList({
+    cellar: req.cellar._id,
+    user: req.cellar.user, // the cellar owner's, like a bottle or a rack an editor adds
+    name,
+    structureMode: req.body.structureMode || 'auto',
+  });
 
-    const wineList = new WineList({
-      cellar: cellarId,
-      user: req.user.id,
-      name,
-      structureMode: req.body.structureMode || 'auto',
-    });
-
-    // Inherit the user's currency so a Swedish list doesn't start life in $
-    if (typeof req.body.currency === 'string' && req.body.currency.trim()) {
-      wineList.layout.currency = req.body.currency.trim().slice(0, 10);
-    }
-    if (typeof req.body.currencySymbol === 'string' && req.body.currencySymbol.trim()) {
-      wineList.layout.currencySymbol = req.body.currencySymbol.trim().slice(0, 5);
-    }
-
-    await wineList.save();
-    logAudit(req, 'winelist.create', { type: 'winelist', id: wineList._id, cellarId }, { name });
-
-    res.status(201).json(wineList);
-  } catch (error) {
-    if (error.name === 'ValidationError' || error.name === 'CastError') {
-      return res.status(400).json({ error: error.message });
-    }
-    console.error('Create wine list error:', error);
-    res.status(500).json({ error: 'Failed to create wine list' });
+  // Inherit the currency of whoever makes it so a Swedish list doesn't start life in $
+  if (typeof req.body.currency === 'string' && req.body.currency.trim()) {
+    wineList.layout.currency = req.body.currency.trim().slice(0, 10);
   }
-});
+  if (typeof req.body.currencySymbol === 'string' && req.body.currencySymbol.trim()) {
+    wineList.layout.currencySymbol = req.body.currencySymbol.trim().slice(0, 5);
+  }
+
+  try {
+    await wineList.save();
+  } catch (err) {
+    if (answeredSaveRefusal(err, res)) return;
+    throw err;
+  }
+  logAudit(req, 'winelist.create', { type: 'winelist', id: wineList._id, cellarId: wineList.cellar }, { name });
+  res.status(201).json(wineList);
+}));
 
 // GET /api/wine-lists/:id — get wine list details.
 // resolvedWines carries the populated wine + live stock for every entry, so
 // the editor can label entries whose wine has no active bottles left (those
-// are absent from the cellar-wines picker data).
-router.get('/:id', requireAuth, async (req, res) => {
-  try {
-    if (!isValidId(req.params.id)) return res.status(400).json({ error: 'Invalid ID' });
-    const wineList = await WineList.findOne({ _id: req.params.id, user: req.user.id });
-    if (!wineList) return res.status(404).json({ error: 'Wine list not found' });
+// are absent from the cellar-wines picker data). userRole is the caller's role
+// in the cellar; __v the version a save may state (PUT, expectVersion).
+router.get('/:id', requireAuth, requireWineListAccess('viewer'), asyncHandler(async (req, res) => {
+  const { wineList, cellar } = req;
+  const wineMap = await loadWineMap(wineList, cellar, { notes: true });
+  const rows = [...wineMap.entries()].map(([key, v]) => {
+    const [, vintage, bottleSize] = key.split('|');
+    return { key, wine: v.wine, vintage, bottleSize, stock: v.stock, avgPrice: v.avgPrice, ...(v.note ? { note: v.note } : {}) };
+  });
+  const resolvedWines = await withFieldValues(rows, cellar);
 
-    const wineMap = await loadWineMap(wineList);
-    const resolvedWines = [...wineMap.entries()].map(([key, v]) => {
-      const [, vintage, bottleSize] = key.split('|');
-      return { key, wine: v.wine, vintage, bottleSize, stock: v.stock, avgPrice: v.avgPrice };
-    });
+  res.json({ ...wineList.toObject(), resolvedWines, userRole: req.cellarRole });
+}));
 
-    res.json({ ...wineList.toObject(), resolvedWines });
-  } catch (error) {
-    console.error('Get wine list error:', error);
-    res.status(500).json({ error: 'Failed to load wine list' });
-  }
-});
+// GET /api/wine-lists/:id/own-fields — { keys: [{ _id, name, type, unit,
+// enumOptions, member? }] }: the own data fields the list's editor can offer,
+// of everyone with access to the cellar. `member` is the display name of the
+// member whose field it is, only on fields that share their name with another
+// member's.
+router.get('/:id/own-fields', requireAuth, requireWineListAccess('viewer'), asyncHandler(async (req, res) => {
+  res.json({ keys: await loadFieldDefinitions(req.wineList, req.cellar) });
+}));
 
 // PUT /api/wine-lists/:id — update wine list
-router.put('/:id', requireAuth, requireNonDemo, async (req, res) => {
-  try {
-    if (!isValidId(req.params.id)) return res.status(400).json({ error: 'Invalid ID' });
-    const wineList = await WineList.findOne({ _id: req.params.id, user: req.user.id });
-    if (!wineList) return res.status(404).json({ error: 'Wine list not found' });
-
-    // Allowed update fields
-    const fields = [
-      'name', 'structureMode', 'language',
-      'sections', 'autoGrouping', 'autoGroupEntries',
-      'branding', 'layout',
-    ];
-    // logoUrl is server-generated by the logo upload endpoint only — a
-    // client-supplied value would flow into path.join() during PDF rendering
-    // (path traversal). Always preserve the stored value.
-    const storedLogoUrl = wineList.branding?.logoUrl;
-    for (const field of fields) {
-      if (req.body[field] !== undefined) {
-        wineList[field] = req.body[field];
-      }
-    }
-    if (req.body.branding !== undefined) {
-      // Guard against `branding: null` — the restore below must never throw
-      if (!wineList.branding) wineList.branding = {};
-      wineList.branding.logoUrl = storedLogoUrl;
-    }
-    // A client that sends groupBy without `levels` predates nested grouping:
-    // its single level wins, so stored levels must not silently override it.
-    if (req.body.autoGrouping && typeof req.body.autoGrouping === 'object' && !Array.isArray(req.body.autoGrouping.levels)) {
-      wineList.autoGrouping.levels = [];
-    }
-
-    await wineList.save();
-    logAudit(req, 'winelist.update', { type: 'winelist', id: wineList._id, cellarId: wineList.cellar });
-
-    res.json(wineList);
-  } catch (error) {
-    if (error.name === 'VersionError') {
-      return res.status(409).json({ error: MSG_CHANGED_MEANWHILE });
-    }
-    if (error.name === 'ValidationError' || error.name === 'CastError') {
-      return res.status(400).json({ error: 'Invalid wine list data' });
-    }
-    console.error('Update wine list error:', error);
-    res.status(500).json({ error: 'Failed to update wine list' });
+//
+// Several people can have one list open, and the editor saves on its own.
+// `expectVersion` is the __v of the list as the client read it, or as its last
+// save answered it: a save made on an older one is refused, never written over
+// what somebody else changed. Not sent → not checked.
+router.put('/:id', requireAuth, requireNonDemo, requireWineListAccess('editor'), asyncHandler(async (req, res) => {
+  const { wineList } = req;
+  const { expectVersion } = req.body;
+  if (expectVersion !== undefined && !Number.isInteger(expectVersion)) {
+    return res.status(400).json({ error: 'expectVersion must be the __v of the wine list as you read it' });
   }
-});
+  if (hasNullContainer(req.body)) return res.status(400).json({ error: 'Invalid wine list data' });
+
+  const before = savedPart(wineList);
+  const had = wineIdsOf(wineList);
+  try {
+    applySave(wineList, req.body);
+    await wineList.validate();
+    // A save whose answer got lost is sent again. It writes nothing, so it is
+    // over nobody's change, and its answer brings the client up to date.
+    if (isDeepStrictEqual(savedPart(wineList), before)) return res.json(wineList);
+    if (expectVersion !== undefined && expectVersion !== wineList.__v) {
+      return res.status(409).json(errorBody('wine_list_changed'));
+    }
+    const notTheirs = await winesNotTheirs(req.user.id, [...wineIdsOf(wineList)].filter((id) => !had.has(id)));
+    // The ids they sent, not a name: a stranger's hidden wine stays hidden.
+    if (notTheirs.length) return res.status(400).json(errorBody('wine_list_private_wine', { wineIds: notTheirs }));
+    await wineList.save();
+  } catch (err) {
+    if (answeredSaveRefusal(err, res)) return;
+    throw err;
+  }
+  logAudit(req, 'winelist.update', { type: 'winelist', id: wineList._id, cellarId: wineList.cellar });
+  res.json(wineList);
+}));
 
 // POST /api/wine-lists/:id/add-bottles — put the wines of MANY bottles on a
 // list in one step (the cellar view's select mode).
@@ -254,134 +268,111 @@ router.put('/:id', requireAuth, requireNonDemo, async (req, res) => {
 // a wine already on the list is reported as skipped, never duplicated. Same
 // rules as the MCP add_to_list tool: writes go to the ACTIVE container only, a
 // custom-structured list needs a section (created if new) unless it has
-// exactly one. A pending-identity wine the caller holds is theirs to list like
-// any other (see the note above the PUT). Bottles must be in cellars the
-// caller OWNS (lists are owner-only). Prices are left for the editor: a menu
-// price is a decision, not a purchase price.
+// exactly one. A bottle may be in any cellar the caller can edit. Prices are
+// left for the editor: a menu price is a decision, not a purchase price.
 // Body:     { bottleIds: string[] (≤500), section?: string }
 // Response: { added, skipped: [{ id, reason }], list: { _id, name } }
-//   reason ∈ 'not_found', 'no_wine', 'already_on_list'
-router.post('/:id/add-bottles', requireAuth, async (req, res) => {
-  try {
-    if (!isValidId(req.params.id)) return res.status(400).json({ error: 'Invalid ID' });
-    const { bottleIds, section } = req.body || {};
-    if (!Array.isArray(bottleIds) || bottleIds.length === 0) {
-      return res.status(400).json({ error: 'bottleIds must be a non-empty array' });
-    }
-    if (bottleIds.length > 500) return res.status(400).json({ error: 'At most 500 bottles per request' });
-    if (!bottleIds.every((x) => typeof x === 'string' && mongoose.Types.ObjectId.isValid(x))) {
-      return res.status(400).json({ error: 'bottleIds must be valid bottle ids' });
-    }
-
-    const wineList = await WineList.findOne({ _id: req.params.id, user: req.user.id });
-    if (!wineList) return res.status(404).json({ error: 'Wine list not found' });
-
-    // Target container, resolved exactly as the MCP tool does.
-    let container;
-    if (wineList.structureMode === 'custom') {
-      const wanted = typeof section === 'string' ? section.trim().slice(0, 200) : '';
-      if (!wanted) {
-        if (wineList.sections.length !== 1) {
-          return res.status(400).json({ error: 'This list uses custom sections — choose a section' });
-        }
-        container = wineList.sections[0].entries;
-      } else {
-        let sec = wineList.sections.find((s) => s.title.toLowerCase() === wanted.toLowerCase());
-        if (!sec) {
-          wineList.sections.push({ title: wanted, sortOrder: wineList.sections.length, entries: [] });
-          sec = wineList.sections[wineList.sections.length - 1];
-        }
-        container = sec.entries;
-      }
-    } else {
-      container = wineList.autoGroupEntries;
-    }
-
-    const ids = [...new Set(bottleIds.map(String))];
-    const bottles = await Bottle.find({ _id: { $in: ids } }).select('cellar wineDefinition vintage bottleSize').lean();
-    const byId = new Map(bottles.map((b) => [String(b._id), b]));
-    const ownedCellars = new Map();
-    const ownsCellar = async (cellarId) => {
-      const key = String(cellarId);
-      if (!ownedCellars.has(key)) ownedCellars.set(key, !!(await requireCellarOwner(req.user.id, key)));
-      return ownedCellars.get(key);
-    };
-    const wineIds = [...new Set(bottles.map((b) => b.wineDefinition && String(b.wineDefinition)).filter(Boolean))];
-    const wines = wineIds.length
-      ? await WineDefinition.find({ _id: { $in: wineIds } }).select('_id').lean()
-      : [];
-    const knownWine = new Set(wines.map((w) => String(w._id)));
-
-    const keyOf = (wine, vintage, bottleSize) => entryKey({
-      wine: String(wine),
-      vintage: (vintage || 'NV').trim() || 'NV',
-      bottleSize: (bottleSize || '750ml').trim() || '750ml',
-    });
-    // What is already on the list — EVERY active container, not only the one
-    // this request writes to (a custom list's other sections count, as the
-    // MCP add_to_list check does) — plus what this request adds.
-    const present = new Set(allEntries(wineList).map((e) => keyOf(e.wine, e.vintage, e.bottleSize)));
-
-    let added = 0;
-    const skipped = [];
-    for (const id of ids) {
-      const b = byId.get(id);
-      if (!b || !(await ownsCellar(b.cellar))) { skipped.push({ id, reason: 'not_found' }); continue; }
-      const wineId = b.wineDefinition ? String(b.wineDefinition) : null;
-      if (!wineId || !knownWine.has(wineId)) { skipped.push({ id, reason: 'no_wine' }); continue; }
-      const key = keyOf(wineId, b.vintage, b.bottleSize);
-      if (present.has(key)) { skipped.push({ id, reason: 'already_on_list' }); continue; }
-      present.add(key);
-      const [, vintage, bottleSize] = key.split('|');
-      container.push({ wine: b.wineDefinition, vintage, bottleSize, sortOrder: container.length });
-      added++;
-    }
-
-    if (added > 0) {
-      try {
-        await wineList.save();
-      } catch (err) {
-        if (err.name === 'VersionError') {
-          return res.status(409).json({ error: MSG_CHANGED_MEANWHILE });
-        }
-        if (err.name === 'ValidationError') return res.status(400).json({ error: err.message });
-        throw err;
-      }
-      logAudit(req, 'winelist.entry.add',
-        { type: 'winelist', id: wineList._id, cellarId: wineList.cellar },
-        { added, requested: ids.length, via: 'bulk' });
-    }
-
-    res.json({ added, skipped, list: { _id: wineList._id, name: wineList.name } });
-  } catch (error) {
-    console.error('Add bottles to wine list error:', error);
-    res.status(500).json({ error: 'Failed to add the bottles to the wine list' });
+//   reason ∈ 'not_found', 'no_wine' (none, or another member's private draft),
+//   'already_on_list'
+router.post('/:id/add-bottles', requireAuth, requireWineListAccess('editor'), asyncHandler(async (req, res) => {
+  const { wineList } = req;
+  const { bottleIds, section } = req.body || {};
+  if (!Array.isArray(bottleIds) || bottleIds.length === 0) {
+    return res.status(400).json({ error: 'bottleIds must be a non-empty array' });
   }
-});
+  if (bottleIds.length > 500) return res.status(400).json({ error: 'At most 500 bottles per request' });
+  if (!bottleIds.every(isValidId)) {
+    return res.status(400).json({ error: 'bottleIds must be valid bottle ids' });
+  }
+
+  // Target container, resolved exactly as the MCP tool does.
+  let container;
+  if (wineList.structureMode === 'custom') {
+    const wanted = typeof section === 'string' ? section.trim().slice(0, 200) : '';
+    if (!wanted) {
+      if (wineList.sections.length !== 1) {
+        return res.status(400).json({ error: 'This list uses custom sections — choose a section' });
+      }
+      container = wineList.sections[0].entries;
+    } else {
+      let sec = wineList.sections.find((s) => s.title.toLowerCase() === wanted.toLowerCase());
+      if (!sec) {
+        wineList.sections.push({ title: wanted, sortOrder: wineList.sections.length, entries: [] });
+        sec = wineList.sections[wineList.sections.length - 1];
+      }
+      container = sec.entries;
+    }
+  } else {
+    container = wineList.autoGroupEntries;
+  }
+
+  const ids = [...new Set(bottleIds.map(String))];
+  const bottles = await Bottle.find({ _id: { $in: ids } }).select('cellar wineDefinition vintage bottleSize').lean();
+  const byId = new Map(bottles.map((b) => [String(b._id), b]));
+  const editable = new Set((await Cellar
+    .find({ _id: { $in: [...new Set(bottles.map((b) => String(b.cellar)))] }, ...editableCellars(req.user.id) })
+    .distinct('_id')).map(String));
+  const wineIds = [...new Set(bottles.map((b) => b.wineDefinition && String(b.wineDefinition)).filter(Boolean))];
+  const wines = wineIds.length
+    ? await WineDefinition.find(await addableWineFilter(req.user.id, wineIds)).select('_id').lean()
+    : [];
+  const knownWine = new Set(wines.map((w) => String(w._id)));
+
+  const keyOf = (wine, vintage, bottleSize) => entryKey({
+    wine: String(wine),
+    vintage: (vintage || 'NV').trim() || 'NV',
+    bottleSize: (bottleSize || '750ml').trim() || '750ml',
+  });
+  // What is already on the list — EVERY active container, not only the one
+  // this request writes to (a custom list's other sections count, as the
+  // MCP add_to_list check does) — plus what this request adds.
+  const present = new Set(allEntries(wineList).map((e) => keyOf(e.wine, e.vintage, e.bottleSize)));
+
+  let added = 0;
+  const skipped = [];
+  for (const id of ids) {
+    const b = byId.get(id);
+    if (!b || !editable.has(String(b.cellar))) { skipped.push({ id, reason: 'not_found' }); continue; }
+    const wineId = b.wineDefinition ? String(b.wineDefinition) : null;
+    if (!wineId || !knownWine.has(wineId)) { skipped.push({ id, reason: 'no_wine' }); continue; }
+    const key = keyOf(wineId, b.vintage, b.bottleSize);
+    if (present.has(key)) { skipped.push({ id, reason: 'already_on_list' }); continue; }
+    present.add(key);
+    const [, vintage, bottleSize] = key.split('|');
+    container.push({ wine: b.wineDefinition, vintage, bottleSize, sortOrder: container.length });
+    added++;
+  }
+
+  if (added > 0) {
+    try {
+      await wineList.save();
+    } catch (err) {
+      // The sentence says how many wines a list can have.
+      if (err.name === 'ValidationError') return res.status(400).json({ error: err.message });
+      if (answeredSaveRefusal(err, res)) return;
+      throw err;
+    }
+    logAudit(req, 'winelist.entry.add',
+      { type: 'winelist', id: wineList._id, cellarId: wineList.cellar },
+      { added, requested: ids.length, via: 'bulk' });
+  }
+
+  res.json({ added, skipped, list: { _id: wineList._id, name: wineList.name } });
+}));
 
 // DELETE /api/wine-lists/:id
-router.delete('/:id', requireAuth, async (req, res) => {
-  try {
-    if (!isValidId(req.params.id)) return res.status(400).json({ error: 'Invalid ID' });
-    const wineList = await WineList.findOneAndDelete({ _id: req.params.id, user: req.user.id });
-    if (!wineList) return res.status(404).json({ error: 'Wine list not found' });
+router.delete('/:id', requireAuth, requireWineListAccess('editor'), asyncHandler(async (req, res) => {
+  const wineList = await WineList.findOneAndDelete({ _id: req.wineList._id });
+  if (!wineList) return res.status(404).json(errorBody('wine_list_not_found'));
 
-    deleteLogoFile(wineList.branding?.logoUrl);
-    logAudit(req, 'winelist.delete', { type: 'winelist', id: wineList._id, cellarId: wineList.cellar });
-
-    res.json({ message: 'Wine list deleted' });
-  } catch (error) {
-    console.error('Delete wine list error:', error);
-    res.status(500).json({ error: 'Failed to delete wine list' });
-  }
-});
+  deleteLogoFile(wineList.branding?.logoUrl);
+  logAudit(req, 'winelist.delete', { type: 'winelist', id: wineList._id, cellarId: wineList.cellar });
+  res.json({ message: 'Wine list deleted' });
+}));
 
 // POST /api/wine-lists/:id/duplicate — copy a list (e.g. Spring → Summer menu)
-router.post('/:id/duplicate', requireAuth, requireNonDemo, logoFileLimiter, asyncHandler(async (req, res) => {
-  if (!isValidId(req.params.id)) return res.status(400).json({ error: 'Invalid ID' });
-  const source = await WineList.findOne({ _id: req.params.id, user: req.user.id }).lean();
-  if (!source) return res.status(404).json({ error: 'Wine list not found' });
-
+router.post('/:id/duplicate', requireAuth, requireNonDemo, logoFileLimiter, requireWineListAccess('editor'), asyncHandler(async (req, res) => {
+  const source = req.wineList.toObject();
   const { _id, shareToken, shareTokenCreatedAt, createdAt, updatedAt, __v, ...rest } = source;
 
   // The copy gets its own logo FILE, not just the same URL — otherwise
@@ -392,6 +383,7 @@ router.post('/:id/duplicate', requireAuth, requireNonDemo, logoFileLimiter, asyn
 
   const copy = new WineList({
     ...rest,
+    user: req.cellar.user,
     name: `${source.name} (copy)`.slice(0, 200),
     isPublished: false,
   });
@@ -408,77 +400,72 @@ router.post('/:id/duplicate', requireAuth, requireNonDemo, logoFileLimiter, asyn
   res.status(201).json(copy);
 }));
 
-// POST /api/wine-lists/:id/publish — generate token and publish
-router.post('/:id/publish', requireAuth, requireNonDemo, async (req, res) => {
-  try {
-    if (!isValidId(req.params.id)) return res.status(400).json({ error: 'Invalid ID' });
-    const wineList = await WineList.findOne({ _id: req.params.id, user: req.user.id });
-    if (!wineList) return res.status(404).json({ error: 'Wine list not found' });
+// POST /api/wine-lists/:id/publish — generate token and publish.
+// Two writes of these fields alone, not a save(): a list that is open in an
+// editor keeps its version, so its next autosave is not taken for an old one.
+router.post('/:id/publish', requireAuth, requireNonDemo, requireWineListAccess('editor'), asyncHandler(async (req, res) => {
+  const { wineList } = req;
+  const tooMany = WineList.entryCapError(wineList);
+  if (tooMany) return res.status(400).json({ error: tooMany.message });
 
-    if (!wineList.shareToken) {
-      wineList.shareToken = crypto.randomBytes(32).toString('hex');
-      wineList.shareTokenCreatedAt = new Date();
-    }
-    wineList.isPublished = true;
-    await wineList.save();
+  const now = new Date();
+  // Only a list without a link gets one: of two people who publish it at the
+  // same moment, both answer the same link, and an old one keeps working.
+  await WineList.updateOne(
+    { _id: wineList._id, shareToken: null },
+    { $set: { shareToken: crypto.randomBytes(32).toString('hex'), shareTokenCreatedAt: now } });
+  const published = await WineList.findOneAndUpdate(
+    { _id: wineList._id },
+    { $set: { isPublished: true, updatedAt: now } },
+    { returnDocument: 'after' }).select('shareToken').lean();
+  if (!published) return res.status(404).json(errorBody('wine_list_not_found'));
 
-    logAudit(req, 'winelist.publish', { type: 'winelist', id: wineList._id, cellarId: wineList.cellar });
-
-    res.json({ shareToken: wineList.shareToken, isPublished: true });
-  } catch (error) {
-    console.error('Publish wine list error:', error);
-    res.status(500).json({ error: 'Failed to publish wine list' });
-  }
-});
+  logAudit(req, 'winelist.publish', { type: 'winelist', id: wineList._id, cellarId: wineList.cellar });
+  res.json({ shareToken: published.shareToken, isPublished: true });
+}));
 
 // POST /api/wine-lists/:id/unpublish — disable public URL
-router.post('/:id/unpublish', requireAuth, async (req, res) => {
-  try {
-    if (!isValidId(req.params.id)) return res.status(400).json({ error: 'Invalid ID' });
-    const wineList = await WineList.findOne({ _id: req.params.id, user: req.user.id });
-    if (!wineList) return res.status(404).json({ error: 'Wine list not found' });
+router.post('/:id/unpublish', requireAuth, requireWineListAccess('editor'), asyncHandler(async (req, res) => {
+  const { wineList } = req;
+  // Not a save(): that validates the whole stored list and its version, and a
+  // list with a value over a later limit, or one being edited right now, must
+  // still come offline.
+  const { modifiedCount } = await WineList.updateOne(
+    { _id: wineList._id, isPublished: true },
+    { $set: { isPublished: false, updatedAt: new Date() } });
+  if (modifiedCount) logAudit(req, 'winelist.unpublish', { type: 'winelist', id: wineList._id, cellarId: wineList.cellar });
 
-    wineList.isPublished = false;
-    await wineList.save();
-
-    logAudit(req, 'winelist.unpublish', { type: 'winelist', id: wineList._id, cellarId: wineList.cellar });
-
-    res.json({ isPublished: false });
-  } catch (error) {
-    console.error('Unpublish wine list error:', error);
-    res.status(500).json({ error: 'Failed to unpublish wine list' });
-  }
-});
+  res.json({ isPublished: false });
+}));
 
 // GET /api/wine-lists/:id/preview-pdf — generate PDF preview (authenticated)
-router.get('/:id/preview-pdf', requireAuth, async (req, res) => {
-  try {
-    if (!isValidId(req.params.id)) return res.status(400).json({ error: 'Invalid ID' });
-    const wineList = await WineList.findOne({ _id: req.params.id, user: req.user.id });
-    if (!wineList) return res.status(404).json({ error: 'Wine list not found' });
+router.get('/:id/preview-pdf', requireAuth, requireWineListAccess('viewer'), asyncHandler(async (req, res) => {
+  const { wineList, cellar } = req;
+  const [wineMap, ownFields] = await Promise.all([loadWineMap(wineList, cellar), loadOwnFields(wineList, cellar)]);
 
-    const wineMap = await loadWineMap(wineList);
-
-    // Build public URL for QR code if published — points at the web menu.
-    // /menu is a frontend route; without FRONTEND_URL fall back to the
-    // self-referencing PDF URL (valid on whatever host serves the API).
-    let publicUrl = null;
-    if (wineList.isPublished && wineList.shareToken) {
-      publicUrl = process.env.FRONTEND_URL
-        ? `${process.env.FRONTEND_URL}/menu/${wineList.shareToken}`
-        : `${req.protocol}://${req.get('host')}/api/wine-lists/public/${wineList.shareToken}/pdf`;
-    }
-
-    const pdfStream = await generateWineListPdf(wineList, wineMap, { publicUrl });
-
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(wineList.name || 'wine-list')}.pdf"`);
-    pdfStream.pipe(res);
-  } catch (error) {
-    console.error('Preview PDF error:', error);
-    res.status(500).json({ error: 'Failed to generate PDF preview' });
+  // Build public URL for QR code if published — points at the web menu.
+  // /menu is a frontend route; without FRONTEND_URL fall back to the
+  // self-referencing PDF URL (valid on whatever host serves the API).
+  let publicUrl = null;
+  if (wineList.isPublished && wineList.shareToken) {
+    publicUrl = process.env.FRONTEND_URL
+      ? `${process.env.FRONTEND_URL}/menu/${wineList.shareToken}`
+      : `${req.protocol}://${req.get('host')}/api/wine-lists/public/${wineList.shareToken}/pdf`;
   }
-});
+
+  let pdfStream;
+  try {
+    pdfStream = await generateWineListPdf(wineList, wineMap, { publicUrl, ownFields, isGone: () => res.destroyed });
+  } catch (err) {
+    if (err.code !== 'busy') throw err;
+    return res.status(503).set('Retry-After', '10').json({ error: 'Many wine lists are being printed right now. Try again in a moment.' });
+  }
+  if (!pdfStream) return undefined;
+
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(wineList.name || 'wine-list')}.pdf"`);
+  pdfStream.pipe(res);
+}));
 
 // Wrap multer so its errors become 4xx instead of a masked 500 from the
 // central handler (same pattern as cellarImport.js / images.js).
@@ -492,21 +479,13 @@ function handleLogoUpload(req, res, next) {
   });
 }
 
-// The caller's own list, loaded BEFORE the upload is stored: a request for a
-// list that is not theirs is answered without a file ever reaching the disk.
-const loadOwnWineList = asyncHandler(async (req, res, next) => {
-  if (!isValidId(req.params.id)) return res.status(400).json({ error: 'Invalid ID' });
-  const wineList = await WineList.findOne({ _id: req.params.id, user: req.user.id });
-  if (!wineList) return res.status(404).json({ error: 'Wine list not found' });
-  req.wineList = wineList;
-  next();
-});
-
 // POST /api/wine-lists/:id/logo — upload restaurant logo
 //
-// A stored file that no list comes to point at is removed on every way out:
+// The access check runs BEFORE the upload is stored: a request for a list the
+// caller may not change is answered without a file ever reaching the disk. A
+// stored file that no list comes to point at is removed on every way out:
 // nothing else ever finds a logo except through a list's branding.logoUrl.
-router.post('/:id/logo', requireAuth, requireNonDemo, logoFileLimiter, loadOwnWineList, handleLogoUpload, asyncHandler(async (req, res) => {
+router.post('/:id/logo', requireAuth, requireNonDemo, logoFileLimiter, requireWineListAccess('editor'), handleLogoUpload, asyncHandler(async (req, res) => {
   const { wineList } = req;
   if (!req.file) return res.status(400).json({ error: 'No logo file provided' });
   const uploadedLogoUrl = `wine-list-logos/${req.file.filename}`;
@@ -521,95 +500,87 @@ router.post('/:id/logo', requireAuth, requireNonDemo, logoFileLimiter, loadOwnWi
     return res.status(400).json({ error: 'Logo could not be processed — the file may be corrupt or too large' });
   }
 
-  const previousLogoUrl = wineList.branding?.logoUrl;
-  wineList.branding = wineList.branding || {};
-  wineList.branding.logoUrl = uploadedLogoUrl;
+  // A write of this field alone, as for publishing: the editor saves on its own
+  // while a logo uploads, and neither may refuse the other. It answers the list
+  // as it was, so of two uploads at once each removes the file it replaced.
+  let previous;
   try {
-    await wineList.save();
+    previous = await WineList.findOneAndUpdate(
+      { _id: wineList._id },
+      { $set: { 'branding.logoUrl': uploadedLogoUrl, updatedAt: new Date() } },
+      { returnDocument: 'before' }).select('branding.logoUrl').lean();
   } catch (err) {
     deleteLogoFile(uploadedLogoUrl);
-    // The editor saves on its own while a logo uploads, so a list changed
-    // meanwhile is an ordinary outcome here.
-    if (answeredSaveRefusal(err, res)) return;
     throw err;
   }
-
-  // Remove the previous logo (after a successful save) so replaced uploads
-  // don't pile up on disk
-  if (previousLogoUrl && previousLogoUrl !== uploadedLogoUrl) {
-    deleteLogoFile(previousLogoUrl);
+  if (!previous) {
+    deleteLogoFile(uploadedLogoUrl);
+    return res.status(404).json(errorBody('wine_list_not_found'));
   }
+  deleteLogoFile(previous.branding?.logoUrl);
 
   logAudit(req, 'winelist.logo', { type: 'winelist', id: wineList._id, cellarId: wineList.cellar });
   res.json({ logoUrl: uploadedLogoUrl });
 }));
 
 // GET /api/wine-lists/:id/stats — stock count + profit margin per entry
-router.get('/:id/stats', requireAuth, async (req, res) => {
-  try {
-    if (!isValidId(req.params.id)) return res.status(400).json({ error: 'Invalid ID' });
-    const wineList = await WineList.findOne({ _id: req.params.id, user: req.user.id });
-    if (!wineList) return res.status(404).json({ error: 'Wine list not found' });
+router.get('/:id/stats', requireAuth, requireWineListAccess('viewer'), asyncHandler(async (req, res) => {
+  const { wineList } = req;
+  const wineMap = await loadWineMap(wineList, req.cellar, { notes: false });
 
-    const wineMap = await loadWineMap(wineList);
+  // Build stats per distinct wine on the list. Out-of-stock wines stay
+  // visible with stockCount 0 — that's the restock warning, not a reason
+  // to hide the row.
+  const stats = [];
+  const seen = new Set();
+  let totalRevenue = 0;
+  let totalCost = 0;
 
-    // Build stats per distinct wine on the list. Out-of-stock wines stay
-    // visible with stockCount 0 — that's the restock warning, not a reason
-    // to hide the row.
-    const stats = [];
-    const seen = new Set();
-    let totalRevenue = 0;
-    let totalCost = 0;
+  for (const entry of allEntries(wineList)) {
+    const key = entryKey(entry);
+    if (seen.has(key)) continue;
+    seen.add(key);
 
-    for (const entry of allEntries(wineList)) {
-      const key = entryKey(entry);
-      if (seen.has(key)) continue;
-      seen.add(key);
+    const info = wineMap.get(key);
+    if (!info) continue; // wine no longer in the registry
 
-      const info = wineMap.get(key);
-      if (!info) continue; // wine no longer in the registry
+    const stockCount = info.stock;
+    const avgCost = info.avgPrice;
+    const listPrice = entry.listPrice != null ? entry.listPrice : avgCost;
+    const margin = (avgCost != null && listPrice != null && avgCost > 0)
+      ? Math.round(((listPrice - avgCost) / avgCost) * 100)
+      : null;
 
-      const stockCount = info.stock;
-      const avgCost = info.avgPrice;
-      const listPrice = entry.listPrice != null ? entry.listPrice : avgCost;
-      const margin = (avgCost != null && listPrice != null && avgCost > 0)
-        ? Math.round(((listPrice - avgCost) / avgCost) * 100)
-        : null;
+    if (listPrice != null) totalRevenue += listPrice * stockCount;
+    if (avgCost != null) totalCost += avgCost * stockCount;
 
-      if (listPrice != null) totalRevenue += listPrice * stockCount;
-      if (avgCost != null) totalCost += avgCost * stockCount;
-
-      stats.push({
-        key,
-        wineName: info.wine.name || 'Unknown',
-        producer: info.wine.producer || '',
-        vintage: entry.vintage || 'NV',
-        bottleSize: entry.bottleSize || '750ml',
-        byGlass: !!entry.byGlass,
-        glassPrice: entry.byGlass && entry.glassPrice != null ? Math.round(entry.glassPrice) : null,
-        stockCount,
-        purchasePrice: avgCost != null ? Math.round(avgCost) : null,
-        listPrice: listPrice != null ? Math.round(listPrice) : null,
-        marginPercent: margin,
-      });
-    }
-
-    const totalMargin = totalCost > 0 ? Math.round(((totalRevenue - totalCost) / totalCost) * 100) : null;
-
-    res.json({
-      entries: stats,
-      summary: {
-        totalWines: stats.length,
-        totalBottlesInStock: stats.reduce((sum, s) => sum + s.stockCount, 0),
-        potentialRevenue: Math.round(totalRevenue),
-        totalCost: Math.round(totalCost),
-        overallMarginPercent: totalMargin,
-      },
+    stats.push({
+      key,
+      wineName: info.wine.name || 'Unknown',
+      producer: info.wine.producer || '',
+      vintage: entry.vintage || 'NV',
+      bottleSize: entry.bottleSize || '750ml',
+      byGlass: !!entry.byGlass,
+      glassPrice: entry.byGlass && entry.glassPrice != null ? Math.round(entry.glassPrice) : null,
+      stockCount,
+      purchasePrice: avgCost != null ? Math.round(avgCost) : null,
+      listPrice: listPrice != null ? Math.round(listPrice) : null,
+      marginPercent: margin,
     });
-  } catch (error) {
-    console.error('Wine list stats error:', error);
-    res.status(500).json({ error: 'Failed to load stats' });
   }
-});
+
+  const totalMargin = totalCost > 0 ? Math.round(((totalRevenue - totalCost) / totalCost) * 100) : null;
+
+  res.json({
+    entries: stats,
+    summary: {
+      totalWines: stats.length,
+      totalBottlesInStock: stats.reduce((sum, s) => sum + s.stockCount, 0),
+      potentialRevenue: Math.round(totalRevenue),
+      totalCost: Math.round(totalCost),
+      overallMarginPercent: totalMargin,
+    },
+  });
+}));
 
 module.exports = router;

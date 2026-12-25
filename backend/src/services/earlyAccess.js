@@ -7,6 +7,7 @@
  *   features early (User.preferences.earlyAccess).
  * - A beta feature going out to EVERYONE thanks once every user who sent
  *   feedback on it (a 'beta' support ticket naming the feature).
+ * - A feature that only the super admin has is announced to nobody.
  *
  * "Once": the flag's stored row records when each notice went out, so moving
  * a flag back and forth never repeats one. Demo accounts are left out — they
