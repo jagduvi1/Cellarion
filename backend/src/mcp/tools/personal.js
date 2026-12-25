@@ -46,8 +46,12 @@ const wishlistItemOut = (it) => ({
   status: it.status,
   notes: it.notes || null,
   shop_url: it.shopUrl || null,
+  ...(it.addOn ? { added_by_add_on: true } : {}),
   added_at: it.createdAt,
 });
+
+/** The marker for what add-ons wrote on these items. The member may have changed it since; nothing says so. */
+const wishWordsOfOthers = (items) => (items.some((item) => item.added_by_add_on) ? writtenByOthers('notes', 'shop_url') : {});
 
 registerTool({
   name: 'list_wishlist',
@@ -76,7 +80,7 @@ registerTool({
         .sort({ createdAt: -1 }).skip(offset).limit(limit).lean(),
     ]);
     const data = items.map(wishlistItemOut);
-    return ok(`${data.length} of ${total} wishlist item(s)`, data, { page: { limit, offset, total } });
+    return ok(`${data.length} of ${total} wishlist item(s)`, data, { page: { limit, offset, total }, ...wishWordsOfOthers(data) });
   },
 });
 
@@ -196,7 +200,7 @@ registerTool({
     const updated = await updateWishlistItem({ req: ctx.req, via: 'mcp' }, args.wishlist_id, patch);
     if (updated.error) return failFrom(updated.error);
     const item = wishlistItemOut(updated.item);
-    return ok(`Updated ${item.wine ? item.wine.name : 'the wishlist item'} on the wishlist`, item);
+    return ok(`Updated ${item.wine ? item.wine.name : 'the wishlist item'} on the wishlist`, item, wishWordsOfOthers([item]));
   },
 });
 
