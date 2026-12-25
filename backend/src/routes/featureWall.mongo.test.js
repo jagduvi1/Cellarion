@@ -278,6 +278,14 @@ describeWithMongo('a feature that only the super admin has (real app, real Mongo
     expect(walled).toEqual(await inState('off', queriesOf));
   });
 
+  test('the super admin reads how to build an add-on, and the document everybody reads says nothing of it', async () => {
+    const chapter = (body) => JSON.stringify(body).includes('## Build an add-on');
+    const own = await call('GET', '/api/add-ons/guide', { key: people.superAdmin.session });
+    expect([own.status, chapter(own.body)]).toEqual([200, true]);
+    const everybodys = await call('GET', '/api/openapi.json', { key: people.superAdmin.session });
+    expect([everybodys.status, chapter(everybodys.body)]).toEqual([200, false]);
+  });
+
   test('what an owner whose credential ran out is told: to renew it, and not that the feature is gone', async () => {
     const { key } = await newKey(people.superAdmin, { expiresAt: new Date(Date.now() - 1000) });
     expect(answer(await call('GET', '/api/add-ons/me', { key }))).toEqual([401, { error: 'Token expired' }]);
