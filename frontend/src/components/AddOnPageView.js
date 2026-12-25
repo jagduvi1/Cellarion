@@ -1,0 +1,120 @@
+import { useTranslation } from 'react-i18next';
+import { ShieldCheck } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import Icon from './Icon';
+import { addOnRightText, hostOf } from '../config/addOnRights';
+import { checkedLabel, getItLabel, platformLabel } from '../config/addOnPlatforms';
+import { API_URL } from '../api/apiConstants';
+import './AddOnPageView.css';
+
+/** A picture a builder sent is the server's; ours are files of the app itself. */
+const sourceOf = (path) => (path.startsWith('/api/') ? `${API_URL}${path}` : path);
+
+/** An add-on with the page its builder has written, as everybody would see it if Cellarion said yes now. */
+export const previewOf = (addOn) => ({
+  ...addOn,
+  ...addOn.page,
+  pictures: addOn.page.pictures.map((picture) => picture.url),
+  checkedAt: null,
+});
+
+/** The logo, or the first letter on a plain ground while there is none. */
+export function AddOnLogo({ addOn, large = false }) {
+  const style = `add-on-logo${large ? ' add-on-logo--large' : ''}`;
+  return addOn.logoUrl
+    ? <img className={style} src={sourceOf(addOn.logoUrl)} alt="" loading="lazy" />
+    : <span className={style} aria-hidden="true">{[...addOn.name][0]}</span>;
+}
+
+export function CheckedMark({ checkedAt }) {
+  const { t } = useTranslation();
+  return (
+    <span className="add-on-mark">
+      <Icon icon={ShieldCheck} size="sm" />
+      {checkedLabel(t, checkedAt)}
+    </span>
+  );
+}
+
+/**
+ * The page of one add-on, as everybody sees it: for a member (pages/AddOnPage), for its
+ * builder before it is asked about (pages/AddOnBuilder), and for the admin who says yes
+ * or no to exactly this (components/AddOnCheckDialog). `addOn` is what GET
+ * /api/add-ons/directory/:slug answers. The builder's words are only ever text.
+ */
+export default function AddOnPageView({ addOn, connected = false, heading: Heading = 'h1' }) {
+  const { t } = useTranslation();
+  const Section = Heading === 'h1' ? 'h2' : 'h4';
+  const facts = [
+    t('addOns.page.by', 'by {{operator}}', { operator: addOn.operator }),
+    addOn.platforms.map((platform) => platformLabel(t, platform)).join(', '),
+    addOn.cost,
+  ].filter(Boolean);
+  const outside = { target: '_blank', rel: 'noopener noreferrer' };
+
+  return (
+    <article className="add-on-page">
+      <header className="add-on-page-head">
+        <AddOnLogo addOn={addOn} large />
+        <div className="add-on-page-title">
+          <Heading>{addOn.name}</Heading>
+          <p className="add-on-page-facts">{facts.join(' · ')}</p>
+          {addOn.checkedAt && <CheckedMark checkedAt={addOn.checkedAt} />}
+        </div>
+        <div className="add-on-page-get">
+          {connected && <span className="add-on-connected">{t('addOns.list.connected', 'Connected')}</span>}
+          {addOn.getUrl && <a className="btn btn-primary" href={addOn.getUrl} {...outside}>{getItLabel(t, addOn.getUrl)}</a>}
+        </div>
+      </header>
+
+      <p className="add-on-page-purpose">{addOn.purpose}</p>
+
+      {addOn.pictures.length > 0 && (
+        <ul className="add-on-page-pictures">
+          {addOn.pictures.map((url, i) => (
+            <li key={url}>
+              <a href={sourceOf(url)} {...outside}>
+                <img src={sourceOf(url)} alt={t('addOns.page.picture', 'Picture {{number}} of {{name}}', { number: i + 1, name: addOn.name })} loading="lazy" />
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="add-on-page-columns">
+        <div>
+          <section className="card add-on-page-card">
+            <Section>{t('addOns.page.what', 'What it does')}</Section>
+            {/* Paragraphs as the builder made them, and never anything but text. */}
+            {(addOn.about || '').split(/\n{2,}/).map((paragraph, i) => <p key={i} className="add-on-page-text">{paragraph}</p>)}
+          </section>
+          <section className="card add-on-page-card">
+            <Section>{t('settings.addOns.operatorLabel', 'Who runs it')}</Section>
+            <p>
+              {addOn.operator}
+              {' · '}<a href={addOn.website} {...outside}>{hostOf(addOn.website)}</a>
+              {' · '}<a href={addOn.privacyUrl} {...outside}>{t('settings.addOns.privacyLabel', 'Privacy policy')}</a>
+            </p>
+          </section>
+        </div>
+        <div>
+          <section className="card add-on-page-card">
+            <Section>{t('addOns.page.asks', 'What it asks for')}</Section>
+            <ul>{addOn.rights.map((right) => <li key={right}>{addOnRightText(t, right).label}</li>)}</ul>
+            <p className="add-on-page-quiet">{t('addOns.page.tick', 'You tick what you allow when you connect it.')}</p>
+          </section>
+          <section className="card add-on-page-card">
+            <Section>{t('addOns.page.never', 'What it never gets')}</Section>
+            <ul>
+              <li>{t('addOns.page.neverAccount', 'Your email address or your password')}</li>
+              {!addOn.rights.includes('cellar_read') && <li>{t('addOns.page.neverList', 'A list of your wines')}</li>}
+            </ul>
+          </section>
+          <p className="add-on-page-quiet">
+            {t('addOns.page.wrong', 'Something wrong with this add-on?')} <Link to="/support">{t('addOns.page.tellUs', 'Tell us')}</Link>
+          </p>
+        </div>
+      </div>
+    </article>
+  );
+}

@@ -1,9 +1,11 @@
 import { useState, useEffect, useCallback, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { friendlyError, messageForResponse } from '../utils/friendlyError';
 import { useFeature } from '../utils/featureFlags';
 import { addOnFieldLabel, addOnRightText } from '../config/addOnRights';
+import { checkedLabel } from '../config/addOnPlatforms';
 import { listAddOns, registerAddOn, updateAddOn, replaceAddOnSecret, removeAddOn } from '../api/addOns';
 import LoadError from './LoadError';
 import Modal from './Modal';
@@ -224,12 +226,20 @@ function AddOnRow({ addOn, onAction }) {
           {' '}
           <CopyButton value={addOn.clientId} labelledBy={idLabel} />
         </span>
+        <span className="api-token-meta">
+          {addOn.members.max === null
+            ? t('addOns.build.step2Free', 'Members: {{taken}}', { taken: addOn.members.taken })
+            : t('addOns.build.members', 'Members: {{taken}} of {{max}}, until Cellarion has checked it', addOn.members)}
+          {addOn.check.isChecked && <> · {checkedLabel(t, addOn.check.checkedAt)}</>}
+          {addOn.check.state === 'waiting' && <> · {t('addOns.build.step3Waits', 'We are looking at it')}</>}
+        </span>
         {addOn.stopped && (
           <span className="api-token-meta" role="note">
             {t('settings.addOns.stopped', 'Cellarion has stopped this add-on. The reason: {{reason}} Put it right, and write to us on the support page.', { replace: { reason: addOn.stopped.reason } })}
           </span>
         )}
       </div>
+      <Link to={`/add-ons/build/${addOn.id}`} className="btn btn-secondary btn-small">{t('addOns.build.open', 'Its page, and the check')}</Link>
       {action('edit', t('common.edit', 'Edit'), 'btn-secondary')}
       {addOn.runsOn === 'server' && action('secret', t('settings.addOns.newSecretBtn', 'New secret'), 'btn-secondary')}
       {remove}
@@ -348,6 +358,11 @@ function AddOnsCard() {
           // stopped half-way on the server.
           send={(password) => updateAddOn(apiFetch, target.id, { ...toAddOnBody(edited), password })}
         >
+          {target.check.isChecked && (
+            <p className="alert alert-warning">
+              {t('addOns.build.markGoes', 'Cellarion has checked this add-on as it is. With another name, website, privacy policy, return address or person who runs it, or with one more right, it does not count as checked until you ask again.')}
+            </p>
+          )}
           <AddOnForm values={edited} onChange={setEdited} />
         </AddOnDialog>
       )}

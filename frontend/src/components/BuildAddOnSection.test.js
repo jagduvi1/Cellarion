@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { render, screen, within, fireEvent, waitFor, act } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 
 // Settings → Build an add-on. Registering, editing, a new secret and removing
 // each ask for the password in a dialog that stays open with the reason when the
@@ -35,7 +36,8 @@ const addOn = (over = {}) => ({
   contactEmail: 'anna@labels.example', cost: 'Free', runsOn: 'server', rights: ['identity', 'bottles_add'],
   redirectUris: ['https://labels.example/callback', 'http://localhost:8080/callback'],
   rulesVersion: '2026-12', rulesAcceptedAt: '2026-01-10T09:00:00.000Z',
-  createdAt: '2026-01-10T09:00:00.000Z', updatedAt: '2026-01-10T09:00:00.000Z', incomplete: false, ...over,
+  createdAt: '2026-01-10T09:00:00.000Z', updatedAt: '2026-01-10T09:00:00.000Z', incomplete: false,
+  members: { taken: 3, max: 25 }, check: { state: 'none', isChecked: false, checkedAt: null, refused: null }, slug: null, ...over,
 });
 const listOf = (...addOns) => answer(200, { addOns, max: 5, rules: { version: '2026-12' } });
 const wrongPassword = () => answer(403, { error: 'Password is incorrect', code: 'password_incorrect' });
@@ -51,7 +53,7 @@ function renderWith(routes, { user = { id: 'u1', hasPassword: true } } = {}) {
     return handler(opts);
   });
   auth = { user, apiFetch };
-  return { apiFetch, ...render(<BuildAddOnSection />) };
+  return { apiFetch, ...render(<MemoryRouter><BuildAddOnSection /></MemoryRouter>) };
 }
 const calls = (apiFetch, start) => apiFetch.mock.calls.filter(([url, opts = {}]) => `${opts.method || 'GET'} ${url}`.startsWith(start));
 const bodyOf = (apiFetch, start) => JSON.parse(calls(apiFetch, start)[0][1].body);
@@ -180,7 +182,7 @@ describe('the list', () => {
     const { rerender } = renderWith({ 'GET /api/add-ons': () => old });
     // Signing in again gives a new apiFetch, and the card reads its list again.
     auth = { ...auth, apiFetch: vi.fn(async () => listOf(addOn({ name: 'The newer list' }))) };
-    rerender(<BuildAddOnSection />);
+    rerender(<MemoryRouter><BuildAddOnSection /></MemoryRouter>);
     await row('The newer list');
 
     await act(async () => { releaseOld(listOf(addOn({ name: 'The older list' }))); await old; });

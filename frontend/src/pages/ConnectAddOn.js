@@ -8,6 +8,7 @@ import { approveOAuthConnection } from '../api/mcp';
 import { ADD_ON_RIGHTS, BASE_RIGHT, addOnFieldLabel, addOnRightText, hostOf } from '../config/addOnRights';
 import { friendlyError, httpError, messageForCode } from '../utils/friendlyError';
 import AuthLogo from '../components/AuthLogo';
+import { CheckedMark } from '../components/AddOnPageView';
 import LoadError from '../components/LoadError';
 import './Login.css';
 import './ConnectAiAuthorize.css';
@@ -284,6 +285,7 @@ function Consent({ request }) {
           {t('addOns.consent.notChecked', 'Cellarion has not checked this add-on. Connect it only if you know who runs it and trust them.')}
         </p>
       )}
+      {addOn.checkedAt && !addOn.builtIn && <CheckedMark checkedAt={addOn.checkedAt} />}
       {addOn.builtIn && (
         <p className="alert alert-info">
           {/* The last sentence, because any program can ask in the app's name: its id is public. */}

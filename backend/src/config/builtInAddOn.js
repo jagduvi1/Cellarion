@@ -29,7 +29,8 @@ const DEJA_BU = Object.freeze({
 
 // Its page in the list of add-ons (services/addOnDirectory), beside the facts above. It has
 // no builder and nobody to ask for a check, so what others get from an admin is written here.
-// The pictures are files of the app itself (frontend/public/add-ons).
+// The pictures are files of the app itself (frontend/public/add-on-pictures). They may not lie
+// in a folder called add-ons: nginx would answer /add-ons with that folder, not with the page.
 const DEJA_BU_PAGE = Object.freeze({
   slug: 'deja-bu',
   about: [
@@ -40,8 +41,8 @@ const DEJA_BU_PAGE = Object.freeze({
   platforms: Object.freeze(['android']),
   isFree: true,
   getUrl: 'https://scan.cellarion.app/',
-  logoUrl: '/add-ons/deja-bu/logo.webp',
-  pictures: Object.freeze(['yes', 'camera', 'which', 'no'].map((name) => `/add-ons/deja-bu/${name}.webp`)),
+  logoUrl: '/add-on-pictures/deja-bu/logo.webp',
+  pictures: Object.freeze(['yes', 'camera', 'which', 'no'].map((name) => `/add-on-pictures/deja-bu/${name}.webp`)),
   checkedAt: '2026-12-25T00:00:00.000Z',
 });
 
