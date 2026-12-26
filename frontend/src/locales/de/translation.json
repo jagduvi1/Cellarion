@@ -292,6 +292,7 @@
     "verificationFailed": "Bestätigung fehlgeschlagen. Der Link ist möglicherweise abgelaufen.",
     "verifying": "E-Mail-Adresse wird bestätigt...",
     "verified": "E-Mail bestätigt! Du wirst zur Anmeldeseite weitergeleitet...",
+    "alreadyVerified": "Deine E-Mail-Adresse ist bereits bestätigt. Du wirst zur Anmeldeseite weitergeleitet...",
     "verifiedSignedIn": "E-Mail bestätigt! Du bist angemeldet – wir bringen dich zu deinem Keller...",
     "verifiedNowLogin": "Deine E-Mail-Adresse ist bestätigt. Melde dich an, um mit deinem Keller zu beginnen.",
     "usernameHint": "3–30 Zeichen: Buchstaben, Ziffern, Punkte, Unterstriche oder Bindestriche.",
@@ -1244,7 +1245,6 @@
     "cardPurchased": "Gekauft {{date}}",
     "cardDrunkRating_one": "{{rating}} ({{count}} getrunken)",
     "cardDrunkRating_other": "{{rating}} ({{count}} getrunken)",
-    "addFirstBottle": "Füge deine erste Flasche hinzu",
     "loadMore": "Weitere Flaschen laden",
     "myCellarColor": "Meine Kellerfarbe",
     "colorOnlyYou": "Nur du siehst diese Farbe — für andere ändert sich nichts.",
@@ -1262,7 +1262,17 @@
     "wineLists": "Weinlisten",
     "wineListsDesc": "Restaurantkarten und PDF",
     "importBottles": "Flaschen importieren",
-    "importInstead": "Oder importiere deine Sammlung aus CellarTracker, Vivino oder einer Tabelle",
+    "empty": {
+      "title": "Füge deine Flaschen hinzu",
+      "why": "Cellarion zeigt dir dann, wann jeder Wein am besten ist.",
+      "scan": "Etikett scannen",
+      "scanText": "Mach ein Foto der Flasche, und wir tragen den Wein ein.",
+      "type": "Namen eingeben",
+      "typeText": "Finde den Wein in unserem Register.",
+      "import": "Liste importieren",
+      "importText": "Aus CellarTracker, Vivino oder einer Tabelle.",
+      "guide": "Sieh dir an, was Cellarion kann"
+    },
     "export": "Exportieren",
     "tabBottles": "Flaschen",
     "tabOverview": "Übersicht",
@@ -1434,7 +1444,7 @@
     "noLibraryMatch": "Keine Weine im Register passen zu „{{query}}“.",
     "enterByHand": "Selbst eingeben",
     "notListedEnterByHand": "Nicht dabei? Gib den Wein selbst ein →",
-    "scanReceiptInstead": "Mehrere gekauft? Scanne stattdessen den Kassenbon (Beta) →",
+    "scanReceiptInstead": "Mehrere gekauft? Scanne stattdessen den Kassenbon →",
     "createAsDraft": "Diesen Wein als privaten Entwurf behalten",
     "createAsDraftHint": "Nur du siehst ihn und kannst ihn frei bearbeiten. Veröffentliche ihn im gemeinsamen Register, wenn der Eintrag vollständig ist; ein unberührter Entwurf mit Flaschen wird nach 7 Tagen von selbst veröffentlicht.",
     "searchBtn": "Suchen",
@@ -4208,7 +4218,7 @@
         "d1": "Öffne den Keller und tippe auf ⋮ → „Flaschen importieren“.",
         "d2": "Lade eine Datei hoch: einen Cellarion-Export (JSON), Vivino, CellarTracker, Oeno by Vintec, Ploc oder eine beliebige CSV mit den Spalten Wine, Producer und Vintage.",
         "d3": "Importierte Weine werden automatisch dem Register zugeordnet, und du prüfst die Zuordnungen, bevor etwas hinzugefügt wird.",
-        "d4": "Mehrere Flaschen gekauft? „Kassenbon oder Bestellung scannen“ (in der Beta) liest Fotos oder ein PDF des Kassenbons in Zeilen ein, die du genauso prüfst.",
+        "d4": "Mehrere Flaschen gekauft? „Kassenbon oder Bestellung scannen“ liest Fotos oder ein PDF des Kassenbons in Zeilen ein, die du genauso prüfst.",
         "d5": "Um ganze Keller samt Regalen und Layout aus einem Cellarion-Export wiederherzustellen, nutze „Kellerexport importieren“ unter Einstellungen → Deine Daten."
       },
       "settings": {
@@ -5123,7 +5133,7 @@
     "receipt": {
       "title": "Kassenbon oder Bestellung scannen",
       "desc": "Mehrere Flaschen gekauft? Fotografiere den Kassenbon oder lade einen Screenshot oder ein PDF der Bestellung oder Rechnung hoch. Die Weine darauf werden zu Zeilen, die du unten prüfst, bevor etwas hinzugefügt wird. Für einen langen Kassenbon sind bis zu fünf Fotos möglich, von oben nach unten.",
-      "privacy": "Der Kassenbon wird an unseren KI-Dienst gesendet, um die Weine zu lesen. Solange das Scannen von Kassenbons in der Beta ist, bewahren wir den Kassenbon und das daraus Gelesene außerdem 5 Tage lang auf, damit wir Lesefehler beheben können. Danach wird er automatisch gelöscht. Namen, Adressen und Kartennummern auf dem Kassenbon werden nie in deine Flaschen übernommen.",
+      "privacy": "Der Kassenbon wird an unseren KI-Dienst gesendet, um die Weine zu lesen. Vorerst bewahren wir den Kassenbon und das daraus Gelesene außerdem 5 Tage lang auf, damit wir Lesefehler beheben können. Danach wird er automatisch gelöscht. Namen, Adressen und Kartennummern auf dem Kassenbon werden nie in deine Flaschen übernommen.",
       "choose": "Fotos oder PDF auswählen",
       "reading": "Kassenbon wird gelesen…",
       "defaultName": "Kassenbon",
@@ -5676,6 +5686,9 @@
     "refresh": "Seite neu laden"
   },
   "reconsent": {
+    "welcomeTitle": "Willkommen bei Cellarion",
+    "welcomeBody": "Eine Sache, bevor du anfängst:",
+    "agree": "Ich stimme zu",
     "title": "Wir haben unsere Datenschutzrichtlinie aktualisiert",
     "body": "Wir haben unsere Datenschutzrichtlinie aktualisiert. Bitte lies und bestätige die Aktualisierung, um fortzufahren.",
     "readPolicy": "Vollständige Richtlinie lesen:",

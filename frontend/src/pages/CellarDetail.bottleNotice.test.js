@@ -65,7 +65,7 @@ test('without a handed-over notice there is none', async () => {
       <Routes><Route path="/cellars/:id" element={<CellarDetail />} /></Routes>
     </MemoryRouter>,
   );
-  expect(await screen.findByText('cellarDetail.noBottles')).toBeInTheDocument();
+  expect(await screen.findByText('cellarDetail.empty.title')).toBeInTheDocument();
   expect(screen.queryByText('common.undo')).not.toBeInTheDocument();
 });
 

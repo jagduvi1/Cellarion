@@ -233,6 +233,7 @@
     "verificationFailed": "Kunne ikke bekrefte. Lenken kan ha utløpt.",
     "verifying": "Bekrefter e-postadressen din …",
     "verified": "E-postadressen er bekreftet. Sender deg til innlogging …",
+    "alreadyVerified": "E-postadressen din er allerede bekreftet. Sender deg til innlogging …",
     "verifiedNowLogin": "E-postadressen din er bekreftet. Logg inn og kom i gang med vinkjelleren din.",
     "usernameHint": "3–30 tegn: bokstaver, tall, punktum, understrek eller bindestrek.",
     "usernameRuleError": "Brukernavn må ha 3–30 tegn og kan inneholde bokstaver, tall, punktum, understrek og bindestrek, men ikke mellomrom.",
@@ -1100,7 +1101,6 @@
       "purchased": "Kjøpsdato"
     },
     "cardPurchased": "Kjøpt {{date}}",
-    "addFirstBottle": "Legg til den første flasken",
     "loadMore": "Last inn flere flasker",
     "myCellarColor": "Kjellerfargen min",
     "colorOnlyYou": "Bare du ser denne fargen. Den påvirker ikke andre.",
@@ -1118,7 +1118,17 @@
     "wineLists": "Vinlister",
     "wineListsDesc": "Vinkart og PDF",
     "importBottles": "Importer flasker",
-    "importInstead": "Eller importer samlingen din fra CellarTracker, Vivino eller et regneark",
+    "empty": {
+      "title": "Legg til flaskene dine",
+      "why": "Så viser Cellarion deg når hver vin er på sitt beste.",
+      "scan": "Skann en etikett",
+      "scanText": "Ta et bilde av flasken, så fyller vi inn vinen.",
+      "type": "Skriv inn navnet",
+      "typeText": "Finn vinen i registeret vårt.",
+      "import": "Importer en liste",
+      "importText": "Fra CellarTracker, Vivino eller et regneark.",
+      "guide": "Se hva Cellarion kan gjøre"
+    },
     "export": "Eksporter",
     "tabBottles": "Flasker",
     "tabOverview": "Oversikt",
@@ -1440,7 +1450,7 @@
     "noLibraryMatch": "Ingen viner i registeret passer med «{{query}}».",
     "enterByHand": "Skriv den inn selv",
     "notListedEnterByHand": "Står den ikke der? Skriv inn vinen selv →",
-    "scanReceiptInstead": "Kjøpt flere? Skann kvitteringen i stedet (beta) →",
+    "scanReceiptInstead": "Kjøpt flere? Skann kvitteringen i stedet →",
     "createAsDraft": "Behold vinen som et privat utkast",
     "createAsDraftHint": "Bare du kan se den, og du kan redigere den fritt. Publiser den i det felles registeret når opplysningene er komplette. Et utkast som har flasker og ikke er endret på sju dager, publiseres av seg selv.",
     "searchBtn": "Søk",
@@ -4325,6 +4335,9 @@
     "onlyInYourCellarTitle": "Ikke i det felles vinregisteret. Det er en annen drikk enn vin, og bare du ser den. Du kan likevel legge til flasker av den."
   },
   "reconsent": {
+    "welcomeTitle": "Velkommen til Cellarion",
+    "welcomeBody": "Én ting før du begynner:",
+    "agree": "Jeg godtar",
     "title": "Vi har oppdatert personvernerklæringen",
     "body": "Vi har oppdatert personvernerklæringen. Les gjennom endringene og bekreft at du har sett dem for å fortsette.",
     "readPolicy": "Les hele erklæringen:",
@@ -5357,7 +5370,7 @@
         "d1": "Åpne kjelleren og trykk på ⋮ → «Importer flasker».",
         "d2": "Last opp en fil: en eksport fra Cellarion (JSON), Vivino, CellarTracker, Oeno by Vintec, Ploc eller en hvilken som helst CSV-fil med kolonner for vin, produsent og årgang.",
         "d3": "Vinene du importerer, kobles automatisk til vinene i registeret, og du sjekker treffene før noe blir lagt til.",
-        "d4": "Har du kjøpt flere flasker? «Skann en kvittering eller bestilling» leser bilder eller en PDF av kvitteringen og gjør dem om til rader du sjekker på samme måte. Funksjonen er i beta.",
+        "d4": "Har du kjøpt flere flasker? «Skann en kvittering eller bestilling» leser bilder eller en PDF av kvitteringen og gjør dem om til rader du sjekker på samme måte.",
         "d5": "Vil du gjenskape hele kjellere, med reoler og oppsett, fra en eksport fra Cellarion, bruker du «Importer en kjellereksport» under Innstillinger → «Dataene dine»."
       },
       "settings": {
@@ -5441,7 +5454,7 @@
     "receipt": {
       "title": "Skann en kvittering eller bestilling",
       "desc": "Har du kjøpt flere flasker? Ta bilder av kvitteringen, eller last opp et skjermbilde eller en PDF av bestillingen eller fakturaen. Vinene på den blir rader du sjekker nedenfor før noe blir lagt til. En lang kvittering kan du ta med opptil fem bilder, ovenfra og ned.",
-      "privacy": "Kvitteringen sendes til KI-tjenesten vår, som leser av vinene. Så lenge kvitteringsskanning er i beta, tar vi også vare på kvitteringen og det som ble lest av den, i fem dager, slik at vi kan rette feil i avlesningen. Deretter slettes den automatisk. Navn, adresser og kortnumre på kvitteringen blir aldri kopiert til flaskene dine.",
+      "privacy": "Kvitteringen sendes til KI-tjenesten vår, som leser av vinene. Foreløpig tar vi også vare på kvitteringen og det som ble lest av den, i fem dager, slik at vi kan rette feil i avlesningen. Deretter slettes den automatisk. Navn, adresser og kortnumre på kvitteringen blir aldri kopiert til flaskene dine.",
       "choose": "Velg bilder eller PDF",
       "reading": "Leser kvitteringen …",
       "defaultName": "Kvittering",
