@@ -101,6 +101,61 @@ async function sendVerificationEmail(toEmail, username, token) {
 }
 
 /**
+ * Tell a member who asked for a new verification link that the address is
+ * verified already, and how to log in. Called by POST
+ * /api/auth/resend-verification.
+ * @param {string} toEmail  - Recipient email address
+ * @param {string} username - The username to log in with
+ * @param {object} [opts]
+ * @param {boolean} [opts.hasPassword=true] - false for an account that signs in with a provider only
+ */
+async function sendAlreadyVerifiedEmail(toEmail, username, { hasPassword = true } = {}) {
+  const link = `${siteBaseUrl()}/login`;
+  const intro = 'You asked for a new verification link, but your email address is already verified. There is nothing left to confirm.';
+  const forgot = 'If you have forgotten your password, choose "Forgot password?" on the login page.';
+  const provider = 'Log in the same way as when you signed up, for example with Google.';
+  const ignore = 'If you did not ask for this, you can safely ignore this email.';
+
+  await deliver({
+    from: FROM,
+    to: [toEmail],
+    subject: 'Your Cellarion account is already verified',
+    text: [
+      `Hello ${username},`,
+      '',
+      intro,
+      '',
+      ...(hasPassword
+        ? [`Log in with your username, ${username}, or with this email address.`, forgot]
+        : [provider]),
+      '',
+      link,
+      '',
+      ignore
+    ].join('\n'),
+    html: `
+      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;color:#2a2a2a;">
+        <p>Hello <strong>${escapeHtml(username)}</strong>,</p>
+        <p>${intro}</p>
+        ${hasPassword
+          ? `<p>Log in with your username, <strong>${escapeHtml(username)}</strong>, or with this email address. ${escapeHtml(forgot)}</p>`
+          : `<p>${provider}</p>`}
+        <p style="margin:2rem 0;">
+          <a href="${link}"
+             style="background:#7B9E88;color:#0d0d0d;padding:12px 28px;
+                    border-radius:4px;text-decoration:none;font-weight:600;
+                    display:inline-block;">
+            Log in
+          </a>
+        </p>
+        <hr style="border:none;border-top:1px solid #ddd;margin:2rem 0;" />
+        <p style="color:#9A9484;font-size:0.85em;">${ignore}</p>
+      </div>
+    `
+  });
+}
+
+/**
  * Send a password-reset link to a user.
  * @param {string} toEmail  - Recipient email address
  * @param {string} username - Username for greeting
@@ -1430,4 +1485,4 @@ async function sendInactivityNoticeEmail(toEmail, recipientName, notice) {
   });
 }
 
-module.exports = { sendVerificationEmail, sendPasswordResetEmail, sendDrinkWindowDigest, sendRecommendationEmail, sendCellarInviteEmail, sendDiscussionReplyEmail, sendAccountLockoutAlert, sendSecurityAlertEmail, sendAiCapAlertEmail, sendSmtpPassExpiryEmail, sendSupportTicketNoticeEmail, sendSecurityEventsEmail, sendSupporterThankYou, sendSupportReplyEmail, sendOwnerInquiryEmail, sendNewMemberCellarEmail, sendNewMemberEmptyEmail, sendApiDeprecationEmail, sendInactivityNoticeEmail, EMAIL_VERIFICATION_ENABLED };
+module.exports = { sendVerificationEmail, sendAlreadyVerifiedEmail, sendPasswordResetEmail, sendDrinkWindowDigest, sendRecommendationEmail, sendCellarInviteEmail, sendDiscussionReplyEmail, sendAccountLockoutAlert, sendSecurityAlertEmail, sendAiCapAlertEmail, sendSmtpPassExpiryEmail, sendSupportTicketNoticeEmail, sendSecurityEventsEmail, sendSupporterThankYou, sendSupportReplyEmail, sendOwnerInquiryEmail, sendNewMemberCellarEmail, sendNewMemberEmptyEmail, sendApiDeprecationEmail, sendInactivityNoticeEmail, EMAIL_VERIFICATION_ENABLED };

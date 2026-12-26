@@ -673,7 +673,7 @@ export const AuthProvider = ({ children }) => {
       // POST the token. The endpoint signs the member in
       // only in the browser that registered the account (its httpOnly signup
       // binding cookie rides on this request); anywhere else it only verifies
-      // and the member logs in normally afterward.
+      // and the member logs in normally afterward, with the username it names.
       const response = await fetch('/api/auth/verify-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -687,7 +687,12 @@ export const AuthProvider = ({ children }) => {
         applySession(data.token, data.user);
         return { success: true, signedIn: true };
       }
-      return { success: true, signedIn: false };
+      return {
+        success: true,
+        signedIn: false,
+        alreadyVerified: data.alreadyVerified === true,
+        username: typeof data.username === 'string' ? data.username : '',
+      };
     } catch (error) {
       return { success: false, error: authFailureMessage(error) };
     }

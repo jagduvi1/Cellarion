@@ -42,12 +42,21 @@ test('signed in by the verification: says so and goes to the cellar', async () =
 });
 
 test('verified but not signed in (another browser): goes to the login page', async () => {
-  verifyEmailMock.mockResolvedValue({ success: true, signedIn: false });
+  verifyEmailMock.mockResolvedValue({ success: true, signedIn: false, alreadyVerified: false, username: 'anna' });
   render(<VerifyEmail />);
 
   expect(await screen.findByText('auth.verified')).toBeInTheDocument();
   await act(async () => { vi.advanceTimersByTime(1600); });
-  expect(navigateMock).toHaveBeenCalledWith('/login', { replace: true, state: { verified: true } });
+  expect(navigateMock).toHaveBeenCalledWith('/login', { replace: true, state: { verified: true, username: 'anna' } });
+});
+
+test('a link that was used before says already verified and goes to the login page', async () => {
+  verifyEmailMock.mockResolvedValue({ success: true, signedIn: false, alreadyVerified: true, username: 'anna' });
+  render(<VerifyEmail />);
+
+  expect(await screen.findByText(/already verified/)).toBeInTheDocument();
+  await act(async () => { vi.advanceTimersByTime(1600); });
+  expect(navigateMock).toHaveBeenCalledWith('/login', { replace: true, state: { verified: true, username: 'anna' } });
 });
 
 test('a failed verification shows the error and does not navigate', async () => {

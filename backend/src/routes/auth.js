@@ -7,14 +7,14 @@ const User = require('../models/User');
 const { requireAuth, requireNonDemo } = require('../middleware/auth');
 const liveWindowLimiter = require('../middleware/liveWindowLimiter');
 const { superAdminStamp } = require('../middleware/superAdmin');
-const { logAudit } = require('../services/audit');
+const { logAudit, logger } = require('../services/audit');
 const eventBus = require('../services/eventBus');
 const { revokeOAuthConnectionsForUser } = require('../services/mcpOAuth');
 const { CURRENT_PRIVACY_POLICY_VERSION } = require('../config/legal');
 const { errorBody } = require('../config/errorCodes');
 const { envSwitchOn } = require('../utils/envSwitch');
 const rateLimitsConfig = require('../config/rateLimits');
-const { sendVerificationEmail, sendPasswordResetEmail, sendAccountLockoutAlert, EMAIL_VERIFICATION_ENABLED } = require('../services/mailgun');
+const { sendVerificationEmail, sendAlreadyVerifiedEmail, sendPasswordResetEmail, sendAccountLockoutAlert, EMAIL_VERIFICATION_ENABLED } = require('../services/mailgun');
 const { isAccountLocked, isAccountLockedNow, recordLoginFailure, resetLoginAttempts } = require('../utils/loginAttempts');
 const { rateLimitKey } = require('../utils/clientIp');
 const { sanitizeSignupSource } = require('../utils/signupSource');
@@ -426,6 +426,9 @@ router.post('/login', authLimiter, async (req, res) => {
 //     in that browser (services/signupBinding). An attacker cannot put that
 //     cookie in someone else's browser. Everywhere else the link only
 //     verifies, and the member signs in normally afterward.
+// A link opened again after it worked answers verified + alreadyVerified and
+// never signs in. Both answers without a session carry the username, which the
+// email with the link shows too, so the login page can fill it in.
 router.post('/verify-email', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const { token } = req.body || {};
@@ -446,13 +449,22 @@ router.post('/verify-email', async (req, res) => {
 
     // A system account (the "[deleted]" sentinel) is never verified or signed
     // in through a link, whatever token its row may hold.
-    if (!user || isReservedUsername(user.username) || !user.validateEmailVerificationToken(token)) {
+    if (!user || isReservedUsername(user.username)) {
+      return res.status(400).json(errorBody('verification_token_invalid'));
+    }
+    if (user.emailVerificationTokenUsed()) {
+      return res.json({
+        verified: true,
+        alreadyVerified: true,
+        username: user.username,
+        message: 'Email already verified. Please log in.',
+      });
+    }
+    if (!user.validateEmailVerificationToken(token)) {
       return res.status(400).json(errorBody('verification_token_invalid'));
     }
 
-    user.emailVerified = true;
-    user.emailVerificationTokenHash = null;
-    user.emailVerificationExpiresAt = null;
+    user.markEmailVerified();
     await user.save();
 
     logAudit(req, 'auth.email_verified',
@@ -470,9 +482,8 @@ router.post('/verify-email', async (req, res) => {
     const bound = hasSignupBinding(req, user._id);
     if (bound) clearSignupBinding(res);
     const signIn = bound && !user.isDemo && !user.deletionScheduledFor && !isAccountLocked(user);
-    if (!signIn) {
-      return res.json({ verified: true, message: 'Email verified successfully. Please log in.' });
-    }
+    const verifiedOnly = { verified: true, username: user.username, message: 'Email verified successfully. Please log in.' };
+    if (!signIn) return res.json(verifiedOnly);
 
     // The email IS verified at this point: a failed sign-in falls back to the
     // plain answer (log in normally) instead of reporting a failed verification.
@@ -484,7 +495,7 @@ router.post('/verify-email', async (req, res) => {
       accessToken = await issueTokens(user, res, { rememberMe: true, client: clientHint(req) });
     } catch (err) {
       console.error('Sign-in after email verification failed:', err.message);
-      return res.json({ verified: true, message: 'Email verified successfully. Please log in.' });
+      return res.json(verifiedOnly);
     }
     logAudit(req, 'auth.login.success',
       { type: 'user', id: user._id },
@@ -497,7 +508,10 @@ router.post('/verify-email', async (req, res) => {
   }
 });
 
-// POST /api/auth/resend-verification - Resend verification email
+// POST /api/auth/resend-verification - Resend verification email. An address
+// that is already verified gets an email saying so, with the username to log
+// in with: the answer here may not tell the two apart, and an app that says
+// "check your inbox" must not leave the member waiting for nothing.
 router.post('/resend-verification', resendLimiter, async (req, res) => {
   const { email } = req.body;
 
@@ -508,7 +522,7 @@ router.post('/resend-verification', resendLimiter, async (req, res) => {
   }
 
   // Always respond with the same message to prevent email enumeration
-  const genericResponse = { message: 'If that email exists and is unverified, a new link has been sent.' };
+  const genericResponse = { message: 'If that email belongs to an account, we have sent an email to it.' };
 
   try {
     const user = await User.findOne({ email: email.trim().toLowerCase() });
@@ -517,7 +531,17 @@ router.post('/resend-verification', resendLimiter, async (req, res) => {
     // land in an outgoing-mail log, where whoever reads it could sign in as it.
     if (!user || isReservedUsername(user.username) || user.emailVerified || !EMAIL_VERIFICATION_ENABLED) {
       await equalizeLookupTiming(); // match the found-branch write cost
-      return res.status(200).json(genericResponse);
+      res.status(200).json(genericResponse);
+      // Once the answer is out, so it adds nothing to the time that takes.
+      if (EMAIL_VERIFICATION_ENABLED && user?.emailVerified && !isReservedUsername(user.username) && !user.isDemo) {
+        setImmediate(() => {
+          sendAlreadyVerifiedEmail(user.email, user.username, { hasPassword: Boolean(user.password) }).catch((err) => {
+            logger.warn({ err: err.message, userId: String(user._id) }, 'already-verified email failed');
+          });
+          logAudit(req, 'auth.already_verified_notice', { type: 'user', id: user._id }, { username: user.username });
+        });
+      }
+      return;
     }
 
     const verificationToken = user.setEmailVerificationToken();
