@@ -256,7 +256,6 @@
     "verificationFailed": "Verifieringen misslyckades. Länken kan ha gått ut.",
     "verifying": "Verifierar din e-postadress...",
     "verified": "E-postadressen är verifierad! Skickar dig till inloggningssidan...",
-    "alreadyVerified": "Din e-postadress är redan verifierad. Skickar dig till inloggningssidan...",
     "verifiedSignedIn": "E-postadressen är verifierad! Du är inloggad – skickar dig till din källare...",
     "verifiedNowLogin": "Din e-postadress är verifierad. Logga in för att komma igång med din källare.",
     "usernameHint": "3–30 tecken: bokstäver, siffror, punkter, understreck eller bindestreck.",
@@ -1193,17 +1192,6 @@
     "wineLists": "Vinlistor",
     "wineListsDesc": "Restaurangmenyer & PDF",
     "importBottles": "Importera flaskor",
-    "empty": {
-      "title": "Lägg till dina flaskor",
-      "why": "Sedan visar Cellarion när varje vin är som bäst.",
-      "scan": "Skanna en etikett",
-      "scanText": "Ta ett foto av flaskan, så fyller vi i vinet.",
-      "type": "Skriv namnet",
-      "typeText": "Hitta vinet i vårt register.",
-      "import": "Importera en lista",
-      "importText": "Från CellarTracker, Vivino eller ett kalkylark.",
-      "guide": "Se vad Cellarion kan göra"
-    },
     "export": "Exportera",
     "tabBottles": "Flaskor",
     "tabOverview": "Översikt",
@@ -1374,7 +1362,7 @@
     "noLibraryMatch": "Inga viner i registret matchar ”{{query}}”.",
     "enterByHand": "Fyll i själv",
     "notListedEnterByHand": "Finns det inte med? Fyll i vinet själv →",
-    "scanReceiptInstead": "Köpt flera? Skanna kvittot i stället →",
+    "scanReceiptInstead": "Köpt flera? Skanna kvittot i stället (beta) →",
     "createAsDraft": "Behåll det här vinet som privat utkast",
     "createAsDraftHint": "Bara du kan se det och du kan redigera det fritt. Publicera det i det delade registret när posten är komplett; ett orört utkast med flaskor publiceras automatiskt efter 7 dagar.",
     "searchBtn": "Sök",
@@ -4495,7 +4483,7 @@
         "d1": "Öppna källaren och tryck på ⋮ → Importera flaskor.",
         "d2": "Ladda upp en fil: en Cellarion-export (JSON), Vivino, CellarTracker, Oeno by Vintec, Ploc eller valfri CSV-fil med kolumnerna Wine, Producer och Vintage.",
         "d3": "Importerade viner matchas automatiskt mot registret, och du kontrollerar matchningarna innan något läggs till.",
-        "d4": "Har du köpt flera flaskor? ”Skanna ett kvitto eller en beställning” läser foton eller en PDF av kvittot till rader som du kontrollerar på samma sätt.",
+        "d4": "Har du köpt flera flaskor? ”Skanna ett kvitto eller en beställning” (i beta) läser foton eller en PDF av kvittot till rader som du kontrollerar på samma sätt.",
         "d5": "Vill du återskapa hela källare, med ställ och layout, från en Cellarion-export använder du ”Importera en källarexport” i Inställningar → Dina uppgifter."
       },
       "settings": {
@@ -5564,7 +5552,7 @@
     "receipt": {
       "title": "Skanna ett kvitto eller en beställning",
       "desc": "Har du köpt flera flaskor? Fotografera kvittot, eller ladda upp en skärmbild eller PDF av beställningen eller fakturan. Vinerna på den blir rader som du kontrollerar nedan innan något läggs till. Ett långt kvitto kan tas på upp till fem foton, uppifrån och ned.",
-      "privacy": "Kvittot skickas till vår AI-tjänst för att läsa av vinerna. Tills vidare sparar vi också kvittot och det som lästes av från det i 5 dagar, så att vi kan rätta läsfel. Sedan raderas det automatiskt. Namn, adresser och kortnummer på kvittot kopieras aldrig till dina flaskor.",
+      "privacy": "Kvittot skickas till vår AI-tjänst för att läsa av vinerna. Medan kvittoskanningen är i beta sparar vi också kvittot och det som lästes av från det i 5 dagar, så att vi kan rätta läsfel. Sedan raderas det automatiskt. Namn, adresser och kortnummer på kvittot kopieras aldrig till dina flaskor.",
       "choose": "Välj foton eller PDF",
       "reading": "Läser kvittot…",
       "defaultName": "Kvitto",
@@ -6116,9 +6104,6 @@
     "refresh": "Ladda om sidan"
   },
   "reconsent": {
-    "welcomeTitle": "Välkommen till Cellarion",
-    "welcomeBody": "En sak innan du börjar:",
-    "agree": "Jag godkänner",
     "title": "Vi har uppdaterat vår integritetspolicy",
     "body": "Vi har uppdaterat vår integritetspolicy. Läs igenom och bekräfta uppdateringen för att fortsätta.",
     "readPolicy": "Läs hela policyn:",
