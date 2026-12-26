@@ -294,6 +294,7 @@
     "verificationFailed": "Échec de la vérification. Le lien a peut-être expiré.",
     "verifying": "Vérification de votre adresse e-mail...",
     "verified": "E-mail vérifié ! Redirection vers la page de connexion...",
+    "alreadyVerified": "Votre e-mail est déjà vérifié. Redirection vers la page de connexion...",
     "verifiedSignedIn": "E-mail vérifié ! Connexion effectuée — redirection vers votre cave...",
     "verifiedNowLogin": "Votre e-mail est vérifié. Connectez-vous pour démarrer votre cave.",
     "usernameHint": "3 à 30 caractères : lettres, chiffres, points, tirets bas ou traits d'union.",
@@ -1285,7 +1286,13 @@
     "wineLists": "Listes de vins",
     "wineListsDesc": "Cartes de restaurant et PDF",
     "importBottles": "Importer des bouteilles",
-    "importInstead": "Ou importez votre collection depuis CellarTracker, Vivino ou un tableur",
+    "empty": {
+      "why": "Cellarion vous montre ensuite quand chaque vin est à son apogée.",
+      "scanText": "Prenez la bouteille en photo, et nous remplissons la fiche du vin.",
+      "typeText": "Saisissez son nom et trouvez-le dans notre registre.",
+      "importText": "Depuis CellarTracker, Vivino ou un tableur.",
+      "guide": "Découvrez ce que Cellarion peut faire"
+    },
     "export": "Exporter",
     "tabBottles": "Bouteilles",
     "tabOverview": "Aperçu",
@@ -1459,7 +1466,7 @@
     "noLibraryMatch": "Aucun vin du registre ne correspond à « {{query}} ».",
     "enterByHand": "Le saisir vous-même",
     "notListedEnterByHand": "Introuvable ? Saisissez le vin vous-même →",
-    "scanReceiptInstead": "Vous en avez acheté plusieurs ? Scannez plutôt le ticket de caisse (bêta) →",
+    "scanReceiptInstead": "Vous en avez acheté plusieurs ? Scannez plutôt le ticket de caisse →",
     "createAsDraft": "Garder ce vin comme brouillon privé",
     "createAsDraftHint": "Il n'est visible que par vous et vous pouvez le modifier librement. Publiez-le dans le registre partagé quand la fiche est complète ; un brouillon non modifié qui a des bouteilles se publie tout seul au bout de 7 jours.",
     "searchBtn": "Rechercher",
@@ -4342,7 +4349,7 @@
         "d1": "Ouvrez la cave et appuyez sur ⋮ → Importer des bouteilles.",
         "d2": "Envoyez un fichier : une exportation Cellarion (JSON), Vivino, CellarTracker, Oeno by Vintec, Ploc, ou n'importe quel CSV avec les colonnes Wine, Producer et Vintage.",
         "d3": "Les vins importés sont associés automatiquement au registre, et vous vérifiez les correspondances avant que quoi que ce soit ne soit ajouté.",
-        "d4": "Vous avez acheté plusieurs bouteilles ? « Scanner un ticket de caisse ou une commande » (en bêta) transforme des photos ou un PDF du ticket en lignes que vous vérifiez de la même façon.",
+        "d4": "Vous avez acheté plusieurs bouteilles ? « Scanner un ticket de caisse ou une commande » transforme des photos ou un PDF du ticket en lignes que vous vérifiez de la même façon.",
         "d5": "Pour recréer des caves entières, avec leurs casiers et leur disposition, à partir d'une exportation Cellarion, utilisez « Importer une exportation de cave » dans Paramètres → Vos données."
       },
       "settings": {
@@ -5296,7 +5303,7 @@
     "receipt": {
       "title": "Scanner un ticket de caisse ou une commande",
       "desc": "Vous avez acheté plusieurs bouteilles ? Photographiez le ticket de caisse, ou envoyez une capture d'écran ou un PDF de la commande ou de la facture. Les vins qui y figurent deviennent des lignes que vous vérifiez ci-dessous avant tout ajout. Pour un long ticket, vous pouvez prendre jusqu'à cinq photos, de haut en bas.",
-      "privacy": "Le ticket de caisse est envoyé à notre service d'IA pour lire les vins. Tant que le scan de tickets est en bêta, nous conservons aussi le ticket et ce qui y a été lu pendant 5 jours, afin de pouvoir corriger les erreurs de lecture. Il est ensuite supprimé automatiquement. Les noms, adresses et numéros de carte figurant sur le ticket ne sont jamais copiés dans vos bouteilles.",
+      "privacy": "Le ticket de caisse est envoyé à notre service d'IA pour lire les vins. Pour l'instant, nous conservons aussi le ticket et ce qui y a été lu pendant 5 jours, afin de pouvoir corriger les erreurs de lecture. Il est ensuite supprimé automatiquement. Les noms, adresses et numéros de carte figurant sur le ticket ne sont jamais copiés dans vos bouteilles.",
       "choose": "Choisir des photos ou un PDF",
       "reading": "Lecture du ticket…",
       "defaultName": "Ticket de caisse",
@@ -5898,6 +5905,8 @@
     "refresh": "Actualiser la page"
   },
   "reconsent": {
+    "welcomeTitle": "Bienvenue sur Cellarion",
+    "agree": "J'accepte",
     "title": "Nous avons mis à jour notre politique de confidentialité",
     "body": "Nous avons mis à jour notre politique de confidentialité. Veuillez la consulter et confirmer en avoir pris connaissance pour continuer.",
     "readPolicy": "Lire la politique complète :",

@@ -32,7 +32,7 @@ beforeEach(() => {
   vi.stubGlobal('localStorage', memoryStorage());
   vi.stubGlobal('confirm', vi.fn(() => false));
   auth = {
-    user: { id: 'u1', email: 'a@example.com', roles: [], isSuperAdmin: true, requiresPolicyReconsent: true },
+    user: { id: 'u1', email: 'a@example.com', roles: [], isSuperAdmin: true, requiresPolicyReconsent: true, gdprConsent: { privacyPolicy: { accepted: true } } },
     logout: vi.fn(() => new Promise((resolve) => { signedOut = resolve; })),
     acceptPolicy: vi.fn(),
     apiFetch: vi.fn(async () => ({ ok: false, json: async () => null })),

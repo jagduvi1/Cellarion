@@ -24,6 +24,7 @@ import BottleCoreFields from '../components/addBottle/BottleCoreFields';
 import BottlePhotoSection from '../components/addBottle/BottlePhotoSection';
 import LabelCameraModal from '../components/addBottle/LabelCameraModal';
 import ScanLabelButtons from '../components/ScanLabelButtons';
+import { startAddMode, rememberAddMode } from '../utils/addBottleMode';
 import AddBottleDialogs from '../components/addBottle/AddBottleDialogs';
 import { backLabel } from '../utils/backLabel';
 import { useBackToClose, afterPopupEntryGone, isOnPopupEntry } from '../utils/useBackToClose';
@@ -34,18 +35,6 @@ import { purchaseDateInputProps } from '../utils/purchaseDate';
 import Icon from '../components/Icon';
 import TaxonomyName from '../components/TaxonomyName';
 import { Camera, ChevronDown, ChevronLeft, ChevronRight, Search, Wine } from 'lucide-react';
-
-// How this device last started adding a bottle: 'camera' (the label photo, the
-// default) or 'search' (typing the name). Per device on purpose — the same
-// person scans on the phone and types at the desk. Storage may be blocked or
-// absent; the camera card is then simply the start, as before.
-const ADD_MODE_KEY = 'cellarion.addBottleMode';
-function readAddMode() {
-  try { return localStorage.getItem(ADD_MODE_KEY); } catch { return null; }
-}
-function rememberAddMode(mode) {
-  try { localStorage.setItem(ADD_MODE_KEY, mode); } catch { /* not remembered */ }
-}
 
 function AddBottle() {
   const { t } = useTranslation();
@@ -69,9 +58,9 @@ function AddBottle() {
     if (message) setErrorTick((n) => n + 1);
   }, []);
   const [search, setSearch] = useState('');
-  // Opens the way this device last added a bottle: someone who types names
-  // should not have to step past the camera card every time.
-  const [showTextSearch, setShowTextSearchState] = useState(() => readAddMode() === 'search');
+  // Opens the way the link asked for (the empty cellar names one), else the way
+  // this device last added a bottle (utils/addBottleMode).
+  const [showTextSearch, setShowTextSearchState] = useState(() => startAddMode(window.history.state?.usr?.start) === 'search');
   const setShowTextSearch = useCallback((on) => {
     setShowTextSearchState(on);
     rememberAddMode(on ? 'search' : 'camera');
@@ -1333,7 +1322,7 @@ function AddBottle() {
               {/* Several bottles from one purchase: the import page reads the
                   whole receipt at once (Import → Scan a receipt). */}
               <Link to={`/cellars/${cellarId}/import`} className="wine-select-manual-link">
-                {t('addBottle.scanReceiptInstead', 'Bought several? Scan the receipt instead (beta) →')}
+                {t('addBottle.scanReceiptInstead', 'Bought several? Scan the receipt instead →')}
               </Link>
             </div>
           )}
