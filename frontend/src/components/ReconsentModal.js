@@ -50,7 +50,6 @@ export default function ReconsentModal() {
     <Modal title={isNew ? t('reconsent.welcomeTitle', 'Welcome to Cellarion') : t('reconsent.title')} onClose={() => {}} trapFocus>
       {isNew ? (
         <>
-          <p>{t('reconsent.welcomeBody', 'One thing before you start:')}</p>
           <p>
             <Trans i18nKey="auth.consent">
               I agree to the <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a> and consent to the processing of my personal data as described therein.

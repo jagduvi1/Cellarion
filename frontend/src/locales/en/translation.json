@@ -1283,6 +1283,7 @@
     "cardPurchased": "Bought {{date}}",
     "cardDrunkRating_one": "{{rating}} from {{count}} drunk",
     "cardDrunkRating_other": "{{rating}} from {{count}} drunk",
+    "addFirstBottle": "Add Your First Bottle",
     "loadMore": "Load more bottles",
     "myCellarColor": "My Cellar Color",
     "colorOnlyYou": "Only you see this color — it won't affect others.",
@@ -1301,13 +1302,9 @@
     "wineListsDesc": "Restaurant menus & PDF",
     "importBottles": "Import Bottles",
     "empty": {
-      "title": "Add your bottles",
       "why": "Cellarion then shows you when each wine is at its best.",
-      "scan": "Scan a label",
       "scanText": "Take a photo of the bottle, and we fill in the wine.",
-      "type": "Type the name",
-      "typeText": "Find the wine in our library.",
-      "import": "Import a list",
+      "typeText": "Type the name and find it in our library.",
       "importText": "From CellarTracker, Vivino or a spreadsheet.",
       "guide": "See what Cellarion can do"
     },
@@ -6421,7 +6418,6 @@
   },
   "reconsent": {
     "welcomeTitle": "Welcome to Cellarion",
-    "welcomeBody": "One thing before you start:",
     "agree": "I agree",
     "title": "We've updated our Privacy Policy",
     "body": "We've updated our Privacy Policy. Please review and acknowledge the update to continue.",

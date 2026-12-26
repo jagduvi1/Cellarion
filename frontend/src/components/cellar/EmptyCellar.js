@@ -19,17 +19,17 @@ export default function EmptyCellar({ cellarId }) {
   const cellar = `/cellars/${cellarId}`;
   const scan = {
     key: 'scan', icon: Camera, to: `${cellar}/add-bottle`, state: { cameFrom: cellar, start: 'camera' },
-    title: t('cellarDetail.empty.scan', 'Scan a label'),
+    title: t('addBottle.scanPromptTitle', 'Scan the wine label'),
     text: t('cellarDetail.empty.scanText', 'Take a photo of the bottle, and we fill in the wine.'),
   };
   const type = {
     key: 'type', icon: Search, to: `${cellar}/add-bottle`, state: { cameFrom: cellar, start: 'search' },
-    title: t('cellarDetail.empty.type', 'Type the name'),
-    text: t('cellarDetail.empty.typeText', 'Find the wine in our library.'),
+    title: t('addBottle.searchForWine'),
+    text: t('cellarDetail.empty.typeText', 'Type the name and find it in our library.'),
   };
   const importList = {
     key: 'import', icon: FileInput, to: `${cellar}/import`,
-    title: t('cellarDetail.empty.import', 'Import a list'),
+    title: t('cellarDetail.importBottles'),
     text: t('cellarDetail.empty.importText', 'From CellarTracker, Vivino or a spreadsheet.'),
   };
   const guideText = t('cellarDetail.empty.guide', 'See what Cellarion can do');
@@ -37,7 +37,7 @@ export default function EmptyCellar({ cellarId }) {
 
   return (
     <section className="empty-cellar">
-      <h2>{t('cellarDetail.empty.title', 'Add your bottles')}</h2>
+      <h2>{t('cellarDetail.addFirstBottle')}</h2>
       <p>{t('cellarDetail.empty.why', 'Cellarion then shows you when each wine is at its best.')}</p>
       <div className="empty-cellar-ways">
         {ways.map((way) => (

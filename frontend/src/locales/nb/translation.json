@@ -1100,6 +1100,7 @@
       "purchased": "Kjøpsdato"
     },
     "cardPurchased": "Kjøpt {{date}}",
+    "addFirstBottle": "Legg til den første flasken",
     "loadMore": "Last inn flere flasker",
     "myCellarColor": "Kjellerfargen min",
     "colorOnlyYou": "Bare du ser denne fargen. Den påvirker ikke andre.",

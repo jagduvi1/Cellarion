@@ -11,7 +11,7 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k) => k, i18n: { language: 'en' } }),
 }));
 
-const EMPTY = 'cellarDetail.empty.title';
+const EMPTY = 'cellarDetail.addFirstBottle';
 
 let auth;
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth }));
@@ -72,9 +72,9 @@ test('an empty cellar offers to scan, to type and to import, the scan first on a
   expect(await screen.findByText(EMPTY)).toBeInTheDocument();
   const ways = [...document.querySelectorAll('.empty-cellar-way')];
   expect(ways.map((a) => [a.querySelector('strong').textContent, a.getAttribute('href')])).toEqual([
-    ['cellarDetail.empty.scan', '/cellars/c1/add-bottle'],
-    ['cellarDetail.empty.type', '/cellars/c1/add-bottle'],
-    ['cellarDetail.empty.import', '/cellars/c1/import'],
+    ['addBottle.scanPromptTitle', '/cellars/c1/add-bottle'],
+    ['addBottle.searchForWine', '/cellars/c1/add-bottle'],
+    ['cellarDetail.importBottles', '/cellars/c1/import'],
   ]);
 });
 
@@ -89,7 +89,7 @@ test('on a computer typing the name comes first', async () => {
   vi.stubGlobal('matchMedia', (query) => ({ matches: query.includes('pointer: fine'), addEventListener() {}, removeEventListener() {} }));
   renderCellar();
   await screen.findByText(EMPTY);
-  expect(document.querySelector('.empty-cellar-way strong').textContent).toBe('cellarDetail.empty.type');
+  expect(document.querySelector('.empty-cellar-way strong').textContent).toBe('addBottle.searchForWine');
 });
 
 test('an empty cellar has nothing to search or sort', async () => {

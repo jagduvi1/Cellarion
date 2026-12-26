@@ -1245,6 +1245,7 @@
     "cardPurchased": "Gekauft {{date}}",
     "cardDrunkRating_one": "{{rating}} ({{count}} getrunken)",
     "cardDrunkRating_other": "{{rating}} ({{count}} getrunken)",
+    "addFirstBottle": "Füge deine erste Flasche hinzu",
     "loadMore": "Weitere Flaschen laden",
     "myCellarColor": "Meine Kellerfarbe",
     "colorOnlyYou": "Nur du siehst diese Farbe — für andere ändert sich nichts.",
@@ -1263,13 +1264,9 @@
     "wineListsDesc": "Restaurantkarten und PDF",
     "importBottles": "Flaschen importieren",
     "empty": {
-      "title": "Füge deine Flaschen hinzu",
       "why": "Cellarion zeigt dir dann, wann jeder Wein am besten ist.",
-      "scan": "Etikett scannen",
       "scanText": "Mach ein Foto der Flasche, und wir tragen den Wein ein.",
-      "type": "Namen eingeben",
-      "typeText": "Finde den Wein in unserem Register.",
-      "import": "Liste importieren",
+      "typeText": "Gib den Namen ein und finde ihn in unserem Register.",
       "importText": "Aus CellarTracker, Vivino oder einer Tabelle.",
       "guide": "Sieh dir an, was Cellarion kann"
     },
@@ -5687,7 +5684,6 @@
   },
   "reconsent": {
     "welcomeTitle": "Willkommen bei Cellarion",
-    "welcomeBody": "Eine Sache, bevor du anfängst:",
     "agree": "Ich stimme zu",
     "title": "Wir haben unsere Datenschutzrichtlinie aktualisiert",
     "body": "Wir haben unsere Datenschutzrichtlinie aktualisiert. Bitte lies und bestätige die Aktualisierung, um fortzufahren.",

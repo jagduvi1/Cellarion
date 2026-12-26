@@ -1268,6 +1268,7 @@
     "cardDrunkRating_one": "{{rating}} d'après {{count}} bue",
     "cardDrunkRating_many": "{{rating}} d'après {{count}} bues",
     "cardDrunkRating_other": "{{rating}} d'après {{count}} bues",
+    "addFirstBottle": "Ajoutez votre première bouteille",
     "loadMore": "Charger plus de bouteilles",
     "myCellarColor": "Ma couleur de cave",
     "colorOnlyYou": "Vous seul voyez cette couleur — elle ne change rien pour les autres.",
@@ -1286,13 +1287,9 @@
     "wineListsDesc": "Cartes de restaurant et PDF",
     "importBottles": "Importer des bouteilles",
     "empty": {
-      "title": "Ajoutez vos bouteilles",
       "why": "Cellarion vous montre ensuite quand chaque vin est à son apogée.",
-      "scan": "Scanner une étiquette",
       "scanText": "Prenez la bouteille en photo, et nous remplissons la fiche du vin.",
-      "type": "Saisir le nom",
-      "typeText": "Trouvez le vin dans notre registre.",
-      "import": "Importer une liste",
+      "typeText": "Saisissez son nom et trouvez-le dans notre registre.",
       "importText": "Depuis CellarTracker, Vivino ou un tableur.",
       "guide": "Découvrez ce que Cellarion peut faire"
     },
@@ -5909,7 +5906,6 @@
   },
   "reconsent": {
     "welcomeTitle": "Bienvenue sur Cellarion",
-    "welcomeBody": "Une chose avant de commencer :",
     "agree": "J'accepte",
     "title": "Nous avons mis à jour notre politique de confidentialité",
     "body": "Nous avons mis à jour notre politique de confidentialité. Veuillez la consulter et confirmer en avoir pris connaissance pour continuer.",
