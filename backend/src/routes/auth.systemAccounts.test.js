@@ -40,10 +40,11 @@ jest.mock('../services/authTokens', () => ({
 jest.mock('../services/mailgun', () => ({
   EMAIL_VERIFICATION_ENABLED: true,
   sendVerificationEmail: jest.fn().mockResolvedValue(undefined),
+  sendAlreadyVerifiedEmail: jest.fn().mockResolvedValue(undefined),
   sendPasswordResetEmail: jest.fn().mockResolvedValue(undefined),
   sendAccountLockoutAlert: jest.fn().mockResolvedValue(undefined),
 }));
-jest.mock('../services/audit', () => ({ logAudit: jest.fn() }));
+jest.mock('../services/audit', () => ({ logAudit: jest.fn(), logger: { warn: jest.fn() } }));
 jest.mock('../services/pendingShares', () => ({ resolvePendingShares: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('../services/mcpOAuth', () => ({ revokeOAuthConnectionsForUser: jest.fn().mockResolvedValue(0) }));
 jest.mock('../services/search', () => ({
@@ -61,7 +62,7 @@ jest.mock('../utils/clientIp', () => {
 const crypto = require('crypto');
 const express = require('express');
 const http = require('http');
-const { sendVerificationEmail, sendPasswordResetEmail } = require('../services/mailgun');
+const { sendVerificationEmail, sendAlreadyVerifiedEmail, sendPasswordResetEmail } = require('../services/mailgun');
 const { issueTokens } = require('../services/authTokens');
 const { SENTINEL_USERNAME, SENTINEL_EMAIL } = require('../utils/deletedUser');
 const authRouter = require('./auth');
@@ -96,6 +97,8 @@ function account(username, email) {
     setEmailVerificationToken: jest.fn(() => 'verify-token'),
     validatePasswordResetToken: jest.fn(() => true),
     validateEmailVerificationToken: jest.fn(() => true),
+    emailVerificationTokenUsed: jest.fn(() => false),
+    markEmailVerified: jest.fn(function mark() { this.emailVerified = true; }),
   };
 }
 
@@ -168,4 +171,35 @@ test('resend-verification: an address typed with a stray space and capitals find
   expect(res.status).toBe(200);
   expect(member.setEmailVerificationToken).toHaveBeenCalled();
   expect(sendVerificationEmail).toHaveBeenCalledWith('alice@example.com', 'alice', 'verify-token');
+});
+
+// The answer may not tell a verified address from an unknown one, and the app
+// says "check your inbox" for both: the email is what tells the owner.
+test('resend-verification: a verified member gets an email saying so, not a new link', async () => {
+  const member = { ...account('alice', 'alice@example.com'), emailVerified: true };
+  mockByEmail.set('alice@example.com', member);
+  const known = await post('/resend-verification', { email: 'alice@example.com' });
+  const unknown = await post('/resend-verification', { email: 'nobody@example.com' });
+  expect([known.status, await known.json()]).toEqual([unknown.status, await unknown.json()]);
+  expect(sendAlreadyVerifiedEmail.mock.calls).toEqual([['alice@example.com', 'alice', { hasPassword: true }]]);
+  expect(member.setEmailVerificationToken).not.toHaveBeenCalled();
+  expect(sendVerificationEmail).not.toHaveBeenCalled();
+});
+
+test('resend-verification: a member without a password is told to use the provider', async () => {
+  mockByEmail.set('sso@example.com', { ...account('sso', 'sso@example.com'), emailVerified: true, password: undefined });
+  await post('/resend-verification', { email: 'sso@example.com' });
+  await new Promise((resolve) => { setImmediate(resolve); });
+  expect(sendAlreadyVerifiedEmail).toHaveBeenCalledWith('sso@example.com', 'sso', { hasPassword: false });
+});
+
+test('resend-verification: a verified system account or demo account gets no email at all', async () => {
+  mockByEmail.set(SENTINEL_EMAIL, { ...account(SENTINEL_USERNAME, SENTINEL_EMAIL), emailVerified: true });
+  mockByEmail.set('demo@example.com', { ...account('demo', 'demo@example.com'), emailVerified: true, isDemo: true });
+  for (const email of [SENTINEL_EMAIL, 'demo@example.com']) {
+    expect((await post('/resend-verification', { email })).status).toBe(200);
+  }
+  await new Promise((resolve) => { setImmediate(resolve); });
+  expect(sendAlreadyVerifiedEmail).not.toHaveBeenCalled();
+  expect(sendVerificationEmail).not.toHaveBeenCalled();
 });
