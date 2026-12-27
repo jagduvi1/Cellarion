@@ -18,10 +18,10 @@ vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth }));
 const AddOnBuilder = (await import('./AddOnBuilder')).default;
 
 const answer = (status, body) => ({ ok: status < 400, status, headers: { get: () => null }, json: async () => body });
-const EMPTY = { about: '', platforms: [], isFree: false, getUrl: '', logoUrl: null, pictures: [] };
+const EMPTY = { about: '', texts: [], languages: [], platforms: [], isFree: false, getUrl: '', logoUrl: null, pictures: [] };
 const ABOUT = 'Out for dinner with forty wines on the list? It puts yours on top.';
 const FULL = {
-  about: ABOUT, platforms: ['android'], isFree: true, getUrl: 'https://menu.example/get', logoUrl: '/api/uploads/add-ons/l.webp',
+  about: ABOUT, texts: [], languages: ['en'], platforms: ['android'], isFree: true, getUrl: 'https://menu.example/get', logoUrl: '/api/uploads/add-ons/l.webp',
   pictures: ['a', 'b'].map((name) => ({ name: `${name}.webp`, url: `/api/uploads/add-ons/${name}.webp` })),
 };
 const NEVER = { state: 'none', isChecked: false, askedAt: null, checkedAt: null, refused: null };
@@ -74,7 +74,7 @@ test('asking saves first what is still in the form, and then says that it waits'
   fireEvent.change(await screen.findByLabelText('More about it'), { target: { value: ABOUT } });
   await press('Ask for the check');
   expect(sent(apiFetch)).toEqual(['PUT /page', 'POST /check']);
-  expect(JSON.parse(apiFetch.mock.calls[1][1].body)).toEqual({ about: ABOUT, platforms: ['android'], isFree: true, getUrl: 'https://menu.example/get' });
+  expect(JSON.parse(apiFetch.mock.calls[1][1].body)).toEqual({ about: ABOUT, texts: [], languages: ['en'], platforms: ['android'], isFree: true, getUrl: 'https://menu.example/get' });
   expect(screen.getByText('You have asked, and we are looking at it.')).toBeInTheDocument();
   expect(at()[2]).toEqual(['3. We are looking at it', 'now']);
   // Of the members nothing was answered, so what was known stays.
@@ -84,10 +84,40 @@ test('asking saves first what is still in the form, and then says that it waits'
 });
 
 test('a page that is not finished says what is missing, by the names on the screen', async () => {
-  show(addOn(), { 'POST /check': () => answer(400, { error: 'Fill in the page first.', code: 'addon_page_incomplete', fields: ['logo', 'about', 'platforms', 'getUrl'] }) });
+  show(addOn(), { 'POST /check': () => answer(400, { error: 'Fill in the page first.', code: 'addon_page_incomplete', fields: ['logo', 'about', 'texts', 'languages', 'platforms', 'getUrl'] }) });
   await screen.findByLabelText('More about it');
   await press('Ask for the check');
-  expect(screen.getByRole('alert')).toHaveTextContent('This is missing or too short: Logo, More about it, Where members use it, Where a member gets it');
+  expect(screen.getByRole('alert')).toHaveTextContent('This is missing or too short: Logo, More about it, The texts in other languages, Languages it speaks, Where members use it, Where a member gets it');
+});
+
+test('the texts in one more language, and the languages it speaks, in the order of the list', async () => {
+  const saved = [];
+  show(addOn({ page: { ...FULL, texts: [{ language: 'sv', purpose: 'Se vilka viner som passar.', about: 'Fyrtio viner på listan?' }] } }), {
+    'PUT /page': (page) => { saved.push(page); return { page: { ...FULL, ...page } }; },
+  });
+  await screen.findByLabelText('More about it');
+  const choice = screen.getByRole('combobox', { name: 'Add a language' });
+  expect(within(choice).getAllByRole('option').map((option) => option.value)).not.toContain('sv');
+  fireEvent.change(choice, { target: { value: 'fr' } });
+  await press('Add a language');
+  fireEvent.change(screen.getByLabelText('What it adds (French)'), { target: { value: 'Les vins qui vous vont.' } });
+  fireEvent.change(screen.getByLabelText('More about it (French)'), { target: { value: 'Au restaurant ?' } });
+  fireEvent.click(screen.getByRole('checkbox', { name: 'French' }));
+
+  await press('See your page');
+  const page = within(screen.getByRole('dialog', { name: 'See your page' }));
+  for (const words of ['See which wines fit you.', 'Les vins qui vous vont.', 'Au restaurant ?', 'Fyrtio viner på listan?']) expect(page.getByText(words)).toBeInTheDocument();
+  await act(async () => { fireEvent.click(page.getByRole('button', { name: /close/i })); });
+
+  await press('Save');
+  expect(saved.at(-1).languages).toEqual(['en', 'fr']);
+  expect(saved.at(-1).texts).toEqual([
+    { language: 'fr', purpose: 'Les vins qui vous vont.', about: 'Au restaurant ?' }, { language: 'sv', purpose: 'Se vilka viner som passar.', about: 'Fyrtio viner på listan?' },
+  ]);
+  expect(button('Save')).toBeDisabled();
+  await press('Remove (Swedish)');
+  await press('Save');
+  expect(saved.at(-1).texts.map((text) => text.language)).toEqual(['fr']);
 });
 
 test('pictures: a new one, another order, one less', async () => {

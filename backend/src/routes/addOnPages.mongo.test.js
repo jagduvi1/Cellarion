@@ -39,6 +39,7 @@ const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
 const sharp = require('sharp');
 const { ADDON_LIMITS } = require('../config/addOnRights');
+const { LANGUAGES } = require('../config/addOnLanguages');
 const { DEJA_BU, DEJA_BU_PAGE } = require('../config/builtInAddOn');
 const featureFlags = require('../config/featureFlags');
 const { UPLOAD_DIR } = require('../config/upload');
@@ -115,7 +116,7 @@ describeWithMongo('the page of an add-on (real MongoDB)', () => {
       async fillIn() {
         ok(await upload('logo'), 201);
         ok(await upload('picture'), 201);
-        ok(await this.page({ about: ABOUT, platforms: ['android', 'iphone'], isFree: false, getUrl: 'https://menu.example/get' }));
+        ok(await this.page({ about: ABOUT, languages: ['en'], platforms: ['android', 'iphone'], isFree: false, getUrl: 'https://menu.example/get' }));
       },
     };
   };
@@ -166,11 +167,11 @@ describeWithMongo('the page of an add-on (real MongoDB)', () => {
   test('from the first word to the list: nobody sees anything before an admin has said yes', async () => {
     const addOn = await newAddOn('Menu Match');
     expect(refusal(await addOn.ask())).toEqual([400, 'addon_page_incomplete']);
-    expect((await addOn.ask()).body.fields).toEqual(['logo', 'about', 'platforms', 'getUrl']);
+    expect((await addOn.ask()).body.fields).toEqual(['logo', 'about', 'languages', 'platforms', 'getUrl']);
     await addOn.fillIn();
 
     const page = (await addOn.now()).page;
-    expect(page).toMatchObject({ about: ABOUT, platforms: ['android', 'iphone'], isFree: false, getUrl: 'https://menu.example/get' });
+    expect(page).toMatchObject({ about: ABOUT, texts: [], languages: ['en'], platforms: ['android', 'iphone'], isFree: false, getUrl: 'https://menu.example/get' });
     // Made anew: a square WebP for the logo, whatever was sent.
     const logo = await sharp(path.join(DIR, path.basename(page.logoUrl))).metadata();
     expect([logo.format, logo.width, logo.height]).toEqual(['webp', 512, 512]);
@@ -190,7 +191,7 @@ describeWithMongo('the page of an add-on (real MongoDB)', () => {
     expect(shown).toEqual({
       slug: 'menu-match', clientId: addOn.clientId, name: 'Menu Match', operator: 'Example Studio',
       purpose: 'Take a photo of the wine list, and see which wines fit you.', platforms: ['android', 'iphone'], isFree: false,
-      cost: '3 € a month', logoUrl: page.logoUrl, checkedAt: expect.any(String), about: ABOUT, website: 'https://menu.example/',
+      cost: '3 € a month', logoUrl: page.logoUrl, checkedAt: expect.any(String), about: ABOUT, texts: [], languages: ['en'], website: 'https://menu.example/',
       privacyUrl: 'https://menu.example/privacy', getUrl: 'https://menu.example/get', pictures: page.pictures.map((p) => p.url),
       rights: ['identity', 'wishlist_add', 'wine_match'],
     });
@@ -199,7 +200,8 @@ describeWithMongo('the page of an add-on (real MongoDB)', () => {
 
   test('our own app stands among the others, by the alphabet, with a page of its own', async () => {
     const page = ok(await seen(DEJA_BU_PAGE.slug)).addOn;
-    expect(page).toMatchObject({ name: 'Déjà Bu', clientId: DEJA_BU.clientId, isFree: true, pictures: expect.any(Array), rights: expect.arrayContaining(['identity', 'wine_tell']) });
+    expect(page).toMatchObject({ name: 'Déjà Bu', clientId: DEJA_BU.clientId, isFree: true, pictures: expect.any(Array), rights: expect.arrayContaining(['identity', 'wine_tell']), builtIn: true });
+    expect([page.languages, page.texts]).toEqual([['en', 'de', 'fr'], DEJA_BU_PAGE.texts]);
     const addOn = await newAddOn('Cork Counter');
     await addOn.fillIn();
     ok(await addOn.ask());
@@ -483,6 +485,55 @@ describeWithMongo('the page of an add-on (real MongoDB)', () => {
     ]) expect([body, ...refusal(await addOn.page(body))]).toEqual([body, 400, code]);
     // Unfinished is fine while it is only the builder's.
     expect(ok(await addOn.page({ about: 'Soon.', getUrl: '' })).addOn.page).toMatchObject({ about: 'Soon.', getUrl: '' });
+  });
+
+  test('its texts in more languages: finished before the check, read by the admin, and shown only after the yes', async () => {
+    const french = { language: 'fr', purpose: 'Photographiez la carte des vins, et voyez lesquels vous vont.', about: 'Au restaurant, quarante vins sur la carte ?\n\nMenu Match met les plus proches de vos goûts en haut.' };
+    const german = { language: 'de', purpose: 'Die Weinkarte fotografieren und sehen, was passt.', about: 'Vierzig Weine auf der Karte? Die passenden stehen oben.' };
+    const addOn = await newAddOn('Carte Match');
+    await addOn.fillIn();
+
+    // Unfinished is fine while it is only the builder's, and in the order of the list whatever was sent.
+    const saved = ok(await addOn.page({ texts: [{ ...french, about: '' }, german], languages: ['fr', 'en'] })).addOn.page;
+    expect([saved.texts, saved.languages]).toEqual([[german, { ...french, about: '' }], ['en', 'fr']]);
+    const asked = await addOn.ask();
+    expect([...refusal(asked), asked.body.fields]).toEqual([400, 'addon_page_incomplete', ['texts']]);
+    ok(await addOn.page({ texts: [french, german] }));
+    ok(await addOn.ask());
+
+    // What the admin read is every language: a word changed in one of them is another add-on.
+    const read = await inAdminList(addOn);
+    expect(read.page.texts).toEqual([german, french]);
+    ok(await addOn.page({ texts: [{ ...french, purpose: 'Achetez mon livre sur le vin.' }, german] }));
+    expect(refusal(await asAdmin('POST', addOn, '/check', { version: read.version }))).toEqual([409, 'addon_changed']);
+    ok(await addOn.page({ texts: [french, german] }));
+    const { slug } = ok(await sayYes(addOn));
+
+    const everybody = async () => {
+      const inList = ok(await call('GET', '/api/add-ons/directory')).addOns.find((one) => one.slug === slug);
+      const page = ok(await seen(slug)).addOn;
+      return [inList.texts, page.texts, page.languages, (await consent(addOn.builder, addOn)).addOn.texts];
+    };
+    const purposes = [german, french].map(({ language, purpose }) => ({ language, purpose }));
+    expect(await everybody()).toEqual([purposes, [german, french], ['en', 'fr'], purposes]);
+    // A change is the builder's own until its own yes.
+    ok(await addOn.page({ texts: [], languages: ['en'] }));
+    expect(await everybody()).toEqual([purposes, [german, french], ['en', 'fr'], purposes]);
+  });
+
+  test('a text in every language at its full length gets in; a language twice, an unknown one and hidden characters do not', async () => {
+    const addOn = await newAddOn('Many Tongues');
+    const full = LANGUAGES.map((language) => ({ language, purpose: '酒'.repeat(200), about: '酒'.repeat(2000) }));
+    expect(ok(await addOn.page({ about: '酒'.repeat(2000), texts: full })).addOn.page.texts).toEqual(full);
+    const one = { language: 'fr', purpose: 'Une phrase sur le vin.', about: 'Un peu plus sur le vin.' };
+    for (const [body, field] of [
+      [{ texts: [one, one] }, 'texts'], [{ texts: [{ ...one, language: 'xx' }] }, 'texts'], [{ texts: [null] }, 'texts'], [{ texts: 'fr' }, 'texts'],
+      [{ texts: [{ ...one, purpose: 'x'.repeat(201) }] }, 'purpose'], [{ texts: [{ ...one, purpose: 'Two\nlines' }] }, 'purpose'],
+      [{ texts: [{ ...one, about: 'Hidden\u200b text' }] }, 'about'], [{ languages: ['xx'] }, 'languages'], [{ languages: 'fr' }, 'languages'],
+    ]) {
+      const res = await addOn.page(body);
+      expect([body, ...refusal(res), res.body.field]).toEqual([body, 400, 'addon_field_invalid', field]);
+    }
   });
 
   test('closed while add-ons are not open to everybody', async () => {

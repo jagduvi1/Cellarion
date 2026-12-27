@@ -56,6 +56,19 @@ test('a free one says so', async () => {
   expect(graphByType(html).SoftwareApplication.offers).toMatchObject({ price: 0 });
 });
 
+test('the pages are in English: with the builder\'s English words where the main ones are in another language', async () => {
+  const french = { purpose: 'Les vins de la carte qui vous vont.', about: 'Au restaurant ?' };
+  const english = { language: 'en', purpose: 'The wines on the menu that suit you.', about: 'Dinner tonight?' };
+  const german = { language: 'de', purpose: 'Weine, die passen.', about: 'Heute Abend essen gehen?' };
+  listDirectory.mockResolvedValue({ addOns: [addOn({ ...french, texts: [german, english].map(({ language, purpose }) => ({ language, purpose })) })] });
+  directoryPage.mockResolvedValue({ addOn: addOn({ ...french, texts: [german, english] }) });
+  expect((await pages.get('/add-ons')).html).toContain(english.purpose);
+  const { html } = await pages.get('/add-ons/menu-match');
+  expect([metaDescription(html), html.includes(`<p>${english.about}</p>`), html.includes(french.about)]).toEqual([english.purpose, true, false]);
+  directoryPage.mockResolvedValue({ addOn: addOn({ ...french, texts: [german] }) });
+  expect(metaDescription((await pages.get('/add-ons/menu-match')).html)).toBe(french.purpose);
+});
+
 test('no word of a builder becomes markup', async () => {
   const words = Object.fromEntries(['name', 'operator', 'purpose', 'about', 'cost'].map((field) => [field, HOSTILE]));
   listDirectory.mockResolvedValue({ addOns: [addOn(words)] });

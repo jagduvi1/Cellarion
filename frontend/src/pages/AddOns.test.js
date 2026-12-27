@@ -1,9 +1,10 @@
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
-import { render, screen, within, fireEvent, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, within, fireEvent, waitFor } from '@testing-library/react';
 import { HelmetProvider } from 'react-helmet-async';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { LOCALE_CODES } from 'virtual:locale-coverage';
 
 // /add-ons and /add-ons/:slug: what everybody can look through, signed in or not. The
 // words, pictures and links on them are other people's, so they stay text, and a button
@@ -17,13 +18,16 @@ vi.mock('react-i18next', async () => {
     const text = key.split('.').reduce((node, part) => node?.[part], words) ?? key;
     return text.replace(/\{\{(\w+)\}\}/g, (m, name) => opts.replace?.[name] ?? opts[name] ?? m);
   };
-  return { useTranslation: () => ({ t, i18n: { language: 'en' } }) };
+  return { useTranslation: () => ({ t, i18n: { language: readerLanguage } }) };
 });
 let auth;
+let readerLanguage = 'en';
+afterEach(() => { readerLanguage = 'en'; });
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth }));
 
 const AddOns = (await import('./AddOns')).default;
 const AddOnPage = (await import('./AddOnPage')).default;
+const { ADD_ON_LANGUAGES } = await import('../config/addOnLanguages');
 const { ADD_ON_PLATFORMS, getItLabel, platformLabel } = await import('../config/addOnPlatforms');
 
 const answer = (status, body) => ({ ok: status < 400, status, headers: { get: () => null }, json: async () => body });
@@ -137,6 +141,41 @@ test('an add-on that may read the cellar does not say that it never gets the lis
   show('/add-ons/menu-match', { [ONE]: answer(200, { addOn: { ...PAGE, rights: ['identity', 'cellar_read'] } }) });
   await screen.findByRole('heading', { level: 1 });
   expect(screen.queryByText('A list of your wines')).toBeNull();
+});
+
+const FRENCH = { language: 'fr', purpose: 'Les vins de la carte qui vous vont.', about: 'Au restaurant ?\n\nPhotographiez la carte.' };
+
+test('a reader gets the builder\'s words in their own language, and the main ones where there are none', async () => {
+  readerLanguage = 'fr-CA';
+  show('/add-ons', all(card({ texts: [{ language: 'de', purpose: 'Weine, die passen.' }, { language: 'fr', purpose: FRENCH.purpose }] }), card({ slug: 'shelf-talker', name: 'Shelf Talker', texts: [{ language: 'de', purpose: 'Weine, die passen.' }] })));
+  expect(within((await screen.findByText('Menu Match')).closest('li')).getByText(FRENCH.purpose)).toBeInTheDocument();
+  expect(within(screen.getByText('Shelf Talker').closest('li')).getByText('See which wines on the list fit you.')).toBeInTheDocument();
+});
+
+test('its page is in the reader\'s language too, and names the languages it speaks', async () => {
+  readerLanguage = 'fr';
+  show('/add-ons/menu-match', { [ONE]: answer(200, { addOn: { ...PAGE, texts: [FRENCH], languages: ['en', 'fr'] } }) });
+  expect(await screen.findByText('Photographiez la carte.')).toBeInTheDocument();
+  expect(screen.getByText(FRENCH.purpose)).toBeInTheDocument();
+  expect(screen.queryByText('<b>Second</b> paragraph.')).toBeNull();
+  expect(screen.getByText(/ · anglais, français · /)).toBeInTheDocument();
+  expect(screen.queryByText('The texts in other languages')).toBeNull();
+});
+
+test('beside the mark stands what it means; our own app, whose code we have, does not say it', async () => {
+  const means = /^We have tried this add-on, but we have not read its code/;
+  show('/add-ons/menu-match', { [ONE]: answer(200, { addOn: PAGE }) });
+  expect(await screen.findByText(means)).toBeInTheDocument();
+  cleanup();
+  show('/add-ons/menu-match', { [ONE]: answer(200, { addOn: { ...PAGE, builtIn: true } }) });
+  expect(await screen.findByText(/^Works with Cellarion, checked/)).toBeInTheDocument();
+  expect(screen.queryByText(means)).toBeNull();
+});
+
+test('the languages a builder can choose are the server\'s, and each is one the app is read in', () => {
+  const { LANGUAGES } = createRequire(import.meta.url)('../../../backend/src/config/addOnLanguages.js');
+  expect(ADD_ON_LANGUAGES).toEqual([...LANGUAGES]);
+  expect(LOCALE_CODES).toEqual(expect.arrayContaining(ADD_ON_LANGUAGES));
 });
 
 test('an add-on that is not there any more is said, with the way back', async () => {

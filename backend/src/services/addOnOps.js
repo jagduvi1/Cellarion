@@ -175,6 +175,8 @@ const findClient = (addOn) => OAuthClient.findOne(clientOf(addOn)).select(CLIENT
 
 const pageView = (page) => ({
   about: page?.about || '',
+  texts: (page?.texts || []).map(({ language, purpose, about }) => ({ language, purpose: purpose || '', about: about || '' })),
+  languages: page?.languages || [],
   platforms: page?.platforms || [],
   isFree: !!page?.isFree,
   getUrl: page?.getUrl || '',

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { getAddOnConsent } from '../api/addOns';
 import { approveOAuthConnection } from '../api/mcp';
+import { wordsFor } from '../config/addOnLanguages';
 import { ADD_ON_RIGHTS, BASE_RIGHT, addOnFieldLabel, addOnRightText, hostOf } from '../config/addOnRights';
 import { friendlyError, httpError, messageForCode } from '../utils/friendlyError';
 import AuthLogo from '../components/AuthLogo';
@@ -68,7 +69,7 @@ function Refusal({ children }) {
 }
 
 function BuilderWords({ addOn }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const headingId = useId();
   const link = (address) => <a href={address} target="_blank" rel="noopener noreferrer">{hostOf(address)}</a>;
   const row = (field, value) => (
@@ -82,7 +83,7 @@ function BuilderWords({ addOn }) {
       <h2 id={headingId}>{t('addOns.consent.builderSays', 'What its builder says')}</h2>
       <dl>
         {row('name', addOn.name)}
-        {row('purpose', addOn.purpose)}
+        {row('purpose', wordsFor(addOn, i18n.language).purpose)}
         {row('operator', addOn.operator)}
         {row('website', link(addOn.website))}
         {row('privacyUrl', link(addOn.privacyUrl))}

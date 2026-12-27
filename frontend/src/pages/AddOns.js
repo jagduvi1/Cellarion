@@ -7,6 +7,7 @@ import { AddOnLogo, CheckedMark } from '../components/AddOnPageView';
 import AddOnTabs from '../components/AddOnTabs';
 import LoadError from '../components/LoadError';
 import SEOHead from '../components/SEOHead';
+import { wordsFor } from '../config/addOnLanguages';
 import { ADD_ON_PLATFORMS, platformLabel } from '../config/addOnPlatforms';
 import { friendlyError, messageForResponse } from '../utils/friendlyError';
 import './AddOns.css';
@@ -15,7 +16,7 @@ import './AddOns.css';
 // are here, in alphabetical order (backend services/addOnDirectory).
 
 function Card({ addOn, connected }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   return (
     <li className="card add-ons-card">
       <div className="add-ons-card-head">
@@ -25,7 +26,7 @@ function Card({ addOn, connected }) {
           <span className="add-ons-by">{t('addOns.page.by', 'by {{operator}}', { operator: addOn.operator })}</span>
         </div>
       </div>
-      <p>{addOn.purpose}</p>
+      <p>{wordsFor(addOn, i18n.language).purpose}</p>
       <div className="add-ons-tags">
         {addOn.platforms.map((platform) => <span key={platform} className="add-ons-tag">{platformLabel(t, platform)}</span>)}
         <span className="add-ons-tag">{addOn.isFree ? t('addOns.list.free', 'Free') : addOn.cost}</span>

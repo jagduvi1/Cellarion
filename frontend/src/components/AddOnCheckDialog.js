@@ -9,8 +9,8 @@ import Modal from './Modal';
 const REASON = { min: 10, max: 300 };
 
 /**
- * An admin reads the page of an add-on that waits, exactly as everybody would see it, and
- * says yes or no (backend services/addOnCheck). A yes is for the version that was read:
+ * An admin reads the page of an add-on that waits, exactly as everybody would see it and
+ * with its texts in every language, and says yes or no (backend services/addOnCheck). A yes is for the version that was read:
  * when the builder has changed something since, the server refuses it and `onDone` loads
  * the list again.
  */
@@ -54,7 +54,7 @@ export default function AddOnCheckDialog({ addOn, onDone, onClose }) {
         </dd>
       </dl>
       <hr />
-      <AddOnPageView addOn={previewOf(addOn)} heading="h3" />
+      <AddOnPageView addOn={previewOf(addOn)} heading="h3" allTexts />
       <hr />
       <div className="form-group">
         <label htmlFor="add-on-check-reason">{t('adminAddOns.checkReason', 'For a no: the reason the builder reads')}</label>

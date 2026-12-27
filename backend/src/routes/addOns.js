@@ -178,7 +178,7 @@ router.patch('/:id', passwordConfirmLimiter, asyncHandler(async (req, res) => {
   send(res, await updateAddOn({ req }, req.user.id, req.params.id, req.body || {}));
 }));
 
-// PUT /api/add-ons/:id/page { …any of about, platforms, isFree, getUrl, pictures } → { addOn }
+// PUT /api/add-ons/:id/page { …any of about, texts, languages, platforms, isFree, getUrl, pictures } → { addOn }
 router.put('/:id/page', asyncHandler(async (req, res) => {
   send(res, await savePage({ req }, req.user.id, req.params.id, req.body || {}));
 }));

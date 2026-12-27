@@ -11,6 +11,7 @@
  */
 const AddOn = require('../models/AddOn');
 const { PAGE_LIMITS } = require('../models/addOnPageSchema');
+const { LANGUAGES } = require('../config/addOnLanguages');
 const { PLATFORMS } = require('../config/addOnPlatforms');
 const { ADDON_LIMITS } = require('../config/addOnRights');
 const { errorBody } = require('../config/errorCodes');
@@ -30,9 +31,29 @@ function readAbout(raw) {
   return isFine ? { value: text } : fieldInvalid('about');
 }
 
-function readPlatforms(raw) {
-  if (!Array.isArray(raw) || raw.some((platform) => !PLATFORMS.includes(platform))) return fieldInvalid('platforms');
-  return { value: PLATFORMS.filter((platform) => raw.includes(platform)) };
+function readPurpose(raw) {
+  const text = typeof raw === 'string' ? raw.trim() : '';
+  return text.length <= PAGE_LIMITS.purpose.max && !hasHiddenCharacters(text) ? { value: text } : fieldInvalid('purpose');
+}
+
+// Some names of a list, in the order of that list.
+const readSome = (field, list) => (raw) => (
+  Array.isArray(raw) && raw.every((name) => list.includes(name)) ? { value: list.filter((name) => raw.includes(name)) } : fieldInvalid(field)
+);
+
+// The texts in more languages, each once.
+function readTexts(raw) {
+  const languages = Array.isArray(raw) ? raw.map((text) => text?.language) : [null];
+  if (new Set(languages).size !== languages.length || languages.some((language) => !LANGUAGES.includes(language))) return fieldInvalid('texts');
+  const texts = [];
+  for (const language of LANGUAGES.filter((code) => languages.includes(code))) {
+    const text = raw[languages.indexOf(language)];
+    const purpose = readPurpose(text.purpose);
+    const about = readAbout(text.about);
+    if (purpose.error || about.error) return purpose.error ? purpose : about;
+    texts.push({ language, purpose: purpose.value, about: about.value });
+  }
+  return { value: texts };
 }
 
 // Only pictures that are there already, in the order the builder wants: a name from
@@ -44,7 +65,9 @@ function readPictures(raw, has) {
 
 const READERS = {
   about: readAbout,
-  platforms: readPlatforms,
+  texts: readTexts,
+  languages: readSome('languages', LANGUAGES),
+  platforms: readSome('platforms', PLATFORMS),
   isFree: (raw) => (typeof raw === 'boolean' ? { value: raw } : fieldInvalid('isFree')),
   // Empty while the add-on is not out yet.
   getUrl: (raw) => (raw === '' ? { value: '' } : readHttpsAddress('getUrl', raw)),
@@ -109,10 +132,14 @@ async function addPicture({ req }, userId, id, kind, buffer) {
   return saved ? viewOf(saved) : notFound();
 }
 
+const isShort = (text, { min }) => (text || '').length < min;
+
 /** What a page still needs before somebody can judge it, by the names of its fields. */
 const missingOf = (page = {}) => [
   !page.logo && 'logo',
-  (page.about || '').length < PAGE_LIMITS.about.min && 'about',
+  isShort(page.about, PAGE_LIMITS.about) && 'about',
+  page.texts?.some(({ purpose, about }) => isShort(purpose, PAGE_LIMITS.purpose) || isShort(about, PAGE_LIMITS.about)) && 'texts',
+  !page.languages?.length && 'languages',
   !page.platforms?.length && 'platforms',
   !page.getUrl && 'getUrl',
 ].filter(Boolean);

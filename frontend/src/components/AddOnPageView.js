@@ -3,8 +3,10 @@ import { ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import Icon from './Icon';
 import { addOnRightText, hostOf } from '../config/addOnRights';
+import { wordsFor } from '../config/addOnLanguages';
 import { checkedLabel, getItLabel, platformLabel } from '../config/addOnPlatforms';
 import { API_URL } from '../api/apiConstants';
+import { languageName } from '../utils/blogLanguage';
 import './AddOnPageView.css';
 
 /** A picture a builder sent is the server's; ours are files of the app itself. */
@@ -36,18 +38,27 @@ export function CheckedMark({ checkedAt }) {
   );
 }
 
+/** Paragraphs as the builder made them, and never anything but text. */
+const paragraphsOf = (about) => (about || '').split(/\n{2,}/).map((paragraph, i) => <p key={i} className="add-on-page-text">{paragraph}</p>);
+
 /**
  * The page of one add-on, as everybody sees it: for a member (pages/AddOnPage), for its
  * builder before it is asked about (pages/AddOnBuilder), and for the admin who says yes
  * or no to exactly this (components/AddOnCheckDialog). `addOn` is what GET
  * /api/add-ons/directory/:slug answers. The builder's words are only ever text.
+ *
+ * A reader gets them in their own language where the builder wrote them in it. With
+ * `allTexts`, for the builder and the admin, the main ones stand in their place and those
+ * in the other languages below.
  */
-export default function AddOnPageView({ addOn, connected = false, heading: Heading = 'h1' }) {
-  const { t } = useTranslation();
+export default function AddOnPageView({ addOn, connected = false, allTexts = false, heading: Heading = 'h1' }) {
+  const { t, i18n } = useTranslation();
+  const { purpose, about } = allTexts ? addOn : wordsFor(addOn, i18n.language);
   const Section = Heading === 'h1' ? 'h2' : 'h4';
   const facts = [
     t('addOns.page.by', 'by {{operator}}', { operator: addOn.operator }),
     addOn.platforms.map((platform) => platformLabel(t, platform)).join(', '),
+    (addOn.languages || []).map((language) => languageName(language, i18n.language)).join(', '),
     addOn.cost,
   ].filter(Boolean);
   const outside = { target: '_blank', rel: 'noopener noreferrer nofollow ugc' };
@@ -60,6 +71,9 @@ export default function AddOnPageView({ addOn, connected = false, heading: Headi
           <Heading>{addOn.name}</Heading>
           <p className="add-on-page-facts">{facts.join(' · ')}</p>
           {addOn.checkedAt && <CheckedMark checkedAt={addOn.checkedAt} />}
+          {addOn.checkedAt && !addOn.builtIn && (
+            <p className="add-on-page-quiet">{t('addOns.page.checkedMeans', 'We have tried this add-on, but we have not read its code. Connect it only if you trust whoever runs it.')}</p>
+          )}
         </div>
         <div className="add-on-page-get">
           {connected && <span className="add-on-connected">{t('addOns.list.connected', 'Connected')}</span>}
@@ -67,7 +81,7 @@ export default function AddOnPageView({ addOn, connected = false, heading: Headi
         </div>
       </header>
 
-      <p className="add-on-page-purpose">{addOn.purpose}</p>
+      <p className="add-on-page-purpose">{purpose}</p>
 
       {addOn.pictures.length > 0 && (
         <ul className="add-on-page-pictures">
@@ -85,8 +99,7 @@ export default function AddOnPageView({ addOn, connected = false, heading: Headi
         <div>
           <section className="card add-on-page-card">
             <Section>{t('addOns.page.what', 'What it does')}</Section>
-            {/* Paragraphs as the builder made them, and never anything but text. */}
-            {(addOn.about || '').split(/\n{2,}/).map((paragraph, i) => <p key={i} className="add-on-page-text">{paragraph}</p>)}
+            {paragraphsOf(about)}
           </section>
           <section className="card add-on-page-card">
             <Section>{t('settings.addOns.operatorLabel', 'Who runs it')}</Section>
@@ -115,6 +128,21 @@ export default function AddOnPageView({ addOn, connected = false, heading: Headi
           </p>
         </div>
       </div>
+
+      {allTexts && addOn.texts?.length > 0 && (
+        <section className="card add-on-page-card">
+          <Section>{t('addOns.build.texts', 'The texts in other languages')}</Section>
+          {addOn.texts.map((text) => (
+            <div key={text.language}>
+              <h5>{languageName(text.language, i18n.language)}</h5>
+              <div lang={text.language}>
+                <p className="add-on-page-text"><strong>{text.purpose}</strong></p>
+                {paragraphsOf(text.about)}
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
     </article>
   );
 }

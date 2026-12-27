@@ -1,7 +1,7 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 
 vi.mock('virtual:locale-coverage', () => ({
-  BETA_BELOW: 0.9,
+  BETA_BELOW: 0.85,
   LIST_ABOVE: 0.1,
   LOCALES: [
     { code: 'en', translated: 100, total: 100, ratio: 1, beta: false, unreviewed: false },
@@ -90,7 +90,7 @@ describe('LanguagePicker with no unfinished languages', () => {
   test('says nothing about beta at all', async () => {
     vi.resetModules();
     vi.doMock('virtual:locale-coverage', () => ({
-      BETA_BELOW: 0.9,
+      BETA_BELOW: 0.85,
       LOCALES: [{ code: 'en', translated: 100, total: 100, ratio: 1, beta: false }],
       LOCALE_CODES: ['en'],
       SHIPPED_CODES: ['en'],

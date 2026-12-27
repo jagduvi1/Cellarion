@@ -197,6 +197,14 @@ describe('what the member reads', () => {
     expect(screen.getByRole('main').textContent.split('"quoted"')).toHaveLength(5);
   });
 
+  test('the sentence is in the member\'s own language when its builder wrote it in that', async () => {
+    await open(consentOf({ addOn: { texts: [{ language: 'fr', purpose: 'Imprime une étiquette.' }, { language: 'sv', purpose: 'Skriver ut en etikett.' }] } }));
+    expect(screen.getByText('Prints a label for each new bottle.')).toBeInTheDocument();
+    await act(async () => { await i18n.changeLanguage('sv'); });
+    expect(await screen.findByText('Skriver ut en etikett.')).toBeInTheDocument();
+    expect(screen.queryByText('Prints a label for each new bottle.')).toBeNull();
+  });
+
   test('our own app: who makes and runs it is said in place of the warning, and nothing of a payment that is not with us', async () => {
     await open(consentOf({ addOn: { name: 'Déjà Bu', operator: 'Cellarion', cost: 'Free', checked: true, builtIn: true } }));
     const said = screen.getByText(words.builtIn);

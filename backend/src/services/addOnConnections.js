@@ -20,6 +20,7 @@ const { ADDON_BASE_SCOPE, ADDON_LIMITS, ADDON_SCOPES, API_AUDIENCE } = require('
 const { DEJA_BU_PAGE, builtInAddOn } = require('../config/builtInAddOn');
 const { errorBody } = require('../config/errorCodes');
 const { isChecked } = require('./addOnChecked');
+const { purposesOf } = require('./addOnDirectory');
 const { logAudit } = require('./audit');
 const eventBus = require('./eventBus');
 const { isAddOnOpenFor } = require('./featureAccess');
@@ -83,9 +84,10 @@ async function consentView(userId, { clientId, redirectUri, scope }) {
   const checkedAt = checkedAtOf(addOn, client);
   // Beside the mark stand only words an admin has read.
   const { purpose, cost } = (checkedAt && addOn.shown) || addOn;
+  const texts = purposesOf(builtIn ? DEJA_BU_PAGE : (checkedAt && addOn.shown) || addOn.page);
   const address = new URL(redirectUri);
   return {
-    addOn: { name, purpose, operator, website, privacyUrl, cost, checked: !!checkedAt, checkedAt, ...(builtIn ? { builtIn } : {}) },
+    addOn: { name, purpose, texts, operator, website, privacyUrl, cost, checked: !!checkedAt, checkedAt, ...(builtIn ? { builtIn } : {}) },
     version: versionOf(addOn),
     rights: clientTerms(client).offered(scope),
     held: rightsOn(keys, client),
