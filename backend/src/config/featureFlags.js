@@ -102,6 +102,15 @@ const FEATURES = Object.freeze([
     defaultState: 'off',
     since: '2026-12-23',
   }),
+  // The Statistics page's map by region (components/charts/RegionMap), on a phone too, in
+  // place of the one by country. The places come with the statistics for everyone
+  // (services/statsService regionMap); the flag only decides who sees the map.
+  Object.freeze({
+    key: 'regionMap',
+    title: 'Your wines on the map',
+    defaultState: 'off',
+    since: '2026-12-27',
+  }),
 ]);
 
 const FEATURE_KEYS = Object.freeze(FEATURES.map((f) => f.key));

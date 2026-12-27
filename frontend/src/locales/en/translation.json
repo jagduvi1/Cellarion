@@ -3785,6 +3785,23 @@
       "unmapped_one": "{{count}} country without ISO code hidden",
       "unmapped_other": "{{count}} countries without ISO code hidden"
     },
+    "regionMap": {
+      "views": "Part of the map",
+      "world": "World",
+      "europe": "Europe",
+      "northAmerica": "North America",
+      "southAmerica": "South America",
+      "africa": "Africa",
+      "westAsia": "Western Asia",
+      "asia": "Asia",
+      "oceania": "Oceania",
+      "show": "See these wines",
+      "closer": "Come closer",
+      "regions_one": "{{count}} region",
+      "regions_other": "{{count}} regions",
+      "missing_one": "{{count}} bottle is not on the map: we don't know its region, or where it lies.",
+      "missing_other": "{{count}} bottles are not on the map: we don't know their region, or where it lies."
+    },
     "sections": {
       "wineTypes": "Wine Types",
       "maturityStatus": "Maturity Status",
@@ -7111,6 +7128,11 @@
         "name": "Add-ons",
         "description": "Do you build an app or a service for people who like wine? Register it as an add-on, so that members can connect it to their account. It can add something to Cellarion, but never delete what a member has.",
         "where": "In the menu, under Add-ons: Build your own."
+      },
+      "regionMap": {
+        "name": "Your wines on the map",
+        "description": "A map with a dot on every region you have wine from, bigger the more bottles there are. Choose a part of the world or a country to come closer, and tap a dot to see the bottles.",
+        "where": "On the Statistics page."
       }
     }
   },

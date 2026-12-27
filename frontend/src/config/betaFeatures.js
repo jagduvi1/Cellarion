@@ -37,6 +37,12 @@ export function betaFeatureText(t, key) {
         description: t('earlyAccess.features.addOns.description', 'Do you build an app or a service for people who like wine? Register it as an add-on, so that members can connect it to their account. It can add something to Cellarion, but never delete what a member has.'),
         where: t('earlyAccess.features.addOns.where', 'In the menu, under Add-ons: Build your own.'),
       };
+    case 'regionMap':
+      return {
+        name: t('earlyAccess.features.regionMap.name', 'Your wines on the map'),
+        description: t('earlyAccess.features.regionMap.description', 'A map with a dot on every region you have wine from, bigger the more bottles there are. Choose a part of the world or a country to come closer, and tap a dot to see the bottles.'),
+        where: t('earlyAccess.features.regionMap.where', 'On the Statistics page.'),
+      };
     default:
       return { name: key, description: '', where: '' };
   }

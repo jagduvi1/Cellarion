@@ -189,6 +189,16 @@ connectDB().then(async () => {
     console.error('[migration] Country code backfill failed (will retry next boot):', err.message);
   }
 
+  // Migration: every region the checked list knows gets its place on the map. After the
+  // codes above, because the list goes by country code. Idempotent.
+  try {
+    const { backfillRegionPlaces } = require('./src/services/regionPlaceBackfill');
+    const n = await backfillRegionPlaces();
+    if (n > 0) console.log(`[migration] Place set on ${n} region${n === 1 ? '' : 's'}`);
+  } catch (err) {
+    console.error('[migration] Region place backfill failed (will retry next boot):', err.message);
+  }
+
   // Migration: new accounts get drink-window email and push on by default.
   // Older accounts with nothing stored for them get it stored off, so the new
   // default never switches anyone on. Idempotent.

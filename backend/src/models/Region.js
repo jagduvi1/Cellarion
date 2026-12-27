@@ -1,5 +1,7 @@
 const mongoose = require('mongoose');
+const placeSchema = require('./placeSchema');
 const { slugify, normalizeString } = require('../utils/normalize');
+const { placeOf } = require('../utils/regionPlace');
 
 const regionSchema = new mongoose.Schema({
   name: {
@@ -29,6 +31,8 @@ const regionSchema = new mongoose.Schema({
     required: [true, 'Country is required'],
     index: true
   },
+  // Where it lies on the map. A region without a safe place has none.
+  place: { type: placeSchema, default: undefined },
   parentRegion: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Region',
@@ -139,6 +143,14 @@ regionSchema.pre('save', async function(next) {
   }
   this.slug = candidate;
   next();
+});
+
+// A new region gets its place from the checked list (utils/regionPlace). The rows that are
+// there get theirs on the start of the server (services/regionPlaceBackfill).
+regionSchema.pre('save', async function() {
+  if (!this.isNew || this.place || !mongoose.models.Country) return;
+  const country = await mongoose.models.Country.findById(this.country).select('code').lean();
+  this.place = placeOf(country?.code, [this.name, ...(this.synonyms || [])]) || undefined;
 });
 
 module.exports = mongoose.model('Region', regionSchema);
