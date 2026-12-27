@@ -23,7 +23,7 @@ const PICTURES = 4;
 const ABOUT = { min: 40, max: 2000 };
 
 const formOf = ({ page }) => ({
-  about: page.about, texts: page.texts, languages: page.languages, platforms: page.platforms, isFree: page.isFree, getUrl: page.getUrl,
+  about: page.about, texts: page.texts, languages: page.languages, platforms: page.platforms, isFree: page.isFree, comingSoon: page.comingSoon, getUrl: page.getUrl,
 });
 
 /** The four steps to the list, and which one the builder is at. */
@@ -52,12 +52,18 @@ function Steps({ addOn }) {
 /** What Cellarion said last, in words. */
 function Answer({ addOn }) {
   const { t } = useTranslation();
-  const { state, isChecked, checkedAt, refused } = addOn.check;
+  const { state, isShown, isChecked, checkedAt, refused } = addOn.check;
+  const seeShown = addOn.slug && <Link to={`/add-ons/${addOn.slug}`}>{t('addOns.build.seeShown', 'See what everybody sees')}</Link>;
   return (
     <>
       {isChecked && (
         <p className="alert alert-success">
-          {checkedLabel(t, checkedAt)}. {addOn.slug && <Link to={`/add-ons/${addOn.slug}`}>{t('addOns.build.seeShown', 'See what everybody sees')}</Link>}
+          {checkedLabel(t, checkedAt)}. {seeShown}
+        </p>
+      )}
+      {isShown && !isChecked && (
+        <p className="alert alert-info">
+          {t('addOns.build.soonShown', 'Everybody sees this add-on as coming soon. When it is out, say so on the page below, write where a member gets it, and ask for the check.')} {seeShown}
         </p>
       )}
       {state === 'changed' && (
@@ -246,13 +252,26 @@ function Editor({ addOn, onChanged }) {
           </label>
         </div>
 
-        <div className="form-group">
+        {/* One that has been tried and has the mark is out. */}
+        {(!addOn.check.isChecked || form.comingSoon) && (
+          <div className="form-group">
+            <label className="add-on-build-option">
+              <input type="checkbox" checked={!!form.comingSoon} onChange={(e) => set('comingSoon', e.target.checked)} aria-describedby={id('soon-hint')} />
+              {' '}{t('addOns.build.comingSoon', 'It is not out yet: show it as coming soon')}
+            </label>
+            <p id={id('soon-hint')} className="add-on-build-hint">
+              {t('addOns.build.comingSoonHint', 'We only read your page then, because there is nothing to try yet. So the add-on does not count as checked, and the limit of 25 members stays.')}
+            </p>
+          </div>
+        )}
+
+        {!form.comingSoon && <div className="form-group">
           <label htmlFor={id('getUrl')}>{fieldNames.getUrl}</label>
           <input id={id('getUrl')} type="url" className="input" maxLength={300} placeholder="https://" value={form.getUrl} onChange={(e) => set('getUrl', e.target.value)} aria-describedby={id('getUrl-hint')} />
           <p id={id('getUrl-hint')} className="add-on-build-hint">
             {t('addOns.build.getUrlHint', 'The page in the app shop, or the page on your website where a member begins. The button on your page leads there.')}
           </p>
-        </div>
+        </div>}
 
         <div className="add-on-build-actions">
           <button type="submit" className="btn btn-primary" disabled={busy || isSaved}>{t('common.save', 'Save')}</button>
@@ -263,7 +282,11 @@ function Editor({ addOn, onChanged }) {
 
       <section className="card add-on-build-card">
         <h2>{t('addOns.build.askTitle', 'Ask for the check')}</h2>
-        <p>{t('addOns.build.askText', 'We try the add-on and read your page, and you get the answer as a notification. When it is checked, everybody sees the page, and the add-on can have as many members as want it.')}</p>
+        <p>
+          {form.comingSoon
+            ? t('addOns.build.askSoon', 'We read your page, and you get the answer as a notification. With a yes, everybody sees the page with the words "Coming soon".')
+            : t('addOns.build.askText', 'We try the add-on and read your page, and you get the answer as a notification. When it is checked, everybody sees the page, and the add-on can have as many members as want it.')}
+        </p>
         {isWaiting ? (
           <>
             <p className="alert alert-info">{t('addOns.build.waiting', 'You have asked, and we are looking at it.')}</p>

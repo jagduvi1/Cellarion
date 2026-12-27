@@ -10,6 +10,7 @@ const { SITE_URL, esc, serializeJsonLd, hreflangLinks, ogLimiter } = require('./
 
 const LIST_TITLE = 'Add-ons for your wine cellar';
 const LIST_TEXT = 'Apps and services that do something extra with your cellar in Cellarion. Most of them are made by other people. You choose what each one may do, and you can remove it at any time.';
+const SOON = 'coming soon';
 const ON = { android: 'Android', iphone: 'iPhone', web: 'Web', smart_home: 'Smart home', computer: 'Computer' };
 
 // These pages are in English: the builder's English words, where the main ones are in another language.
@@ -66,7 +67,7 @@ router.use('/add-ons', ogLimiter, (req, res, next) => (isOpen('addOns') ? next()
 router.get('/add-ons', asyncHandler(async (req, res) => {
   const addOns = (await listDirectory()).addOns.map(inEnglish);
   const address = `${SITE_URL}/add-ons`;
-  const items = addOns.map((addOn) => `<li><a href="${esc(addressOf(addOn))}"><strong>${esc(addOn.name)}</strong></a> by ${esc(addOn.operator)}<br/>${esc(addOn.purpose)}</li>`);
+  const items = addOns.map((addOn) => `<li><a href="${esc(addressOf(addOn))}"><strong>${esc(addOn.name)}</strong></a> by ${esc(addOn.operator)}${addOn.comingSoon ? ` (${SOON})` : ''}<br/>${esc(addOn.purpose)}</li>`);
   send(res, pageOf({
     title: LIST_TITLE, description: LIST_TEXT, address, image: `${SITE_URL}/cellarion-logo.jpg`,
     jsonLd: [
@@ -100,18 +101,19 @@ router.get('/add-ons/:slug', asyncHandler(async (req, res) => {
         '@type': 'SoftwareApplication', name: addOn.name, description: addOn.purpose, url: address, applicationCategory: 'LifestyleApplication', operatingSystem: platformsOf(addOn),
         ...(logo ? { image: logo } : {}), ...(pictures.length ? { screenshot: pictures } : {}),
         author: { '@type': 'Organization', name: addOn.operator, url: addOn.website },
-        ...(addOn.isFree ? { offers: { '@type': 'Offer', price: 0, priceCurrency: 'EUR' } } : {}),
+        // Nothing is on offer before it is out.
+        ...(addOn.isFree && !addOn.comingSoon ? { offers: { '@type': 'Offer', price: 0, priceCurrency: 'EUR' } } : {}),
       },
       breadcrumbs(['Add-ons', `${SITE_URL}/add-ons`], [addOn.name, address]),
     ],
     body: `  <nav><a href="${esc(SITE_URL)}">Cellarion</a> / <a href="${esc(SITE_URL)}/add-ons">Add-ons</a> / ${esc(addOn.name)}</nav>
   <main>
     <h1>${esc(addOn.name)}</h1>
-    <p>by ${esc(addOn.operator)}. ${esc(platformsOf(addOn))}. ${esc(addOn.isFree ? 'Free' : addOn.cost)}.</p>
+    <p>by ${esc(addOn.operator)}. ${esc(platformsOf(addOn))}. ${esc(addOn.isFree ? 'Free' : addOn.cost)}.${addOn.comingSoon ? ' Coming soon.' : ''}</p>
     <p>${esc(addOn.purpose)}</p>
     ${addOn.about.split(/\n+/).filter(Boolean).map((line) => `<p>${esc(line)}</p>`).join('\n    ')}
     ${pictures.map((picture, i) => `<img src="${esc(picture)}" alt="${esc(`Picture ${i + 1} of ${addOn.name}`)}" />`).join('\n    ')}
-    <p>${theirLink(addOn.getUrl, `Get ${addOn.name}`)} · ${theirLink(addOn.website, 'Website')} · ${theirLink(addOn.privacyUrl, 'Privacy policy')}</p>
+    <p>${addOn.getUrl ? `${theirLink(addOn.getUrl, `Get ${addOn.name}`)} · ` : ''}${theirLink(addOn.website, 'Website')} · ${theirLink(addOn.privacyUrl, 'Privacy policy')}</p>
   </main>`,
   }));
 }));

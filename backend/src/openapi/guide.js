@@ -255,7 +255,9 @@ Cellarion has a page where everybody can look through the add-ons. Yours is ther
    - what the page says it costs is what it costs.
 3. When it is checked, the page is public, members see "Works with Cellarion" on it and when they connect it, and there is no limit of members any more.
 
-You can change the page at any time and ask again; everybody sees the checked page until then. **A new name, operator, website, privacy policy, right or return address takes the mark away until we have checked the add-on again.** Fewer rights do not. We do not read the code of an add-on, and cannot see what it does with the data afterwards. Its page says that to members. The add-ons stand in alphabetical order, and nobody can pay for a place.
+**Not ready yet?** Say on the page that your add-on is coming soon, and ask for the check. We read the page only, because there is nothing to try yet. Everybody then sees the page with the words "Coming soon", after the add-ons that are out. It has no mark, and the limit of members stays, so you can go on trying it with people who want to help. When it is out, take the words away, write where a member gets it, and ask for the check.
+
+You can change the page at any time and ask again; everybody sees the page we said yes to until then. **A new name, operator, website, privacy policy, right or return address takes the mark away, and the page with it, until we have checked the add-on again.** Fewer rights do not. We do not read the code of an add-on, and cannot see what it does with the data afterwards. Its page says that to members. The add-ons stand in alphabetical order, and nobody can pay for a place.
 
 ### If you need more
 

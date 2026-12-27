@@ -62,6 +62,8 @@ const DEJA_BU_PAGE = Object.freeze({
   languages: Object.freeze(['en', 'de', 'fr']),
   platforms: Object.freeze(['android']),
   isFree: true,
+  // Until a member can get it in Google Play. Whoever has it can connect it all the same.
+  comingSoon: true,
   getUrl: 'https://scan.cellarion.app/',
   logoUrl: '/add-on-pictures/deja-bu/logo.webp',
   pictures: Object.freeze(['yes', 'camera', 'which', 'no'].map((name) => `/add-on-pictures/deja-bu/${name}.webp`)),

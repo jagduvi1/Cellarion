@@ -33,6 +33,10 @@
   color: var(--color-success);
 }
 
+.add-on-mark--soon {
+  color: var(--color-text-secondary);
+}
+
 .add-on-connected {
   font: var(--text-ui);
   color: var(--color-success);

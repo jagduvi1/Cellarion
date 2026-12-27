@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { getAddOnDirectory, listConnectedAddOns } from '../api/addOns';
-import { AddOnLogo, CheckedMark } from '../components/AddOnPageView';
+import { AddOnLogo, CheckedMark, ComingSoon } from '../components/AddOnPageView';
 import AddOnTabs from '../components/AddOnTabs';
 import LoadError from '../components/LoadError';
 import SEOHead from '../components/SEOHead';
@@ -12,8 +12,9 @@ import { ADD_ON_PLATFORMS, platformLabel } from '../config/addOnPlatforms';
 import { friendlyError, messageForResponse } from '../utils/friendlyError';
 import './AddOns.css';
 
-// The add-ons everybody can look through (/add-ons), signed in or not. Only checked ones
-// are here, in alphabetical order (backend services/addOnDirectory).
+// The add-ons everybody can look through (/add-ons), signed in or not. Only those we said
+// yes to are here, in alphabetical order, and after them the ones that are coming soon
+// (backend services/addOnDirectory).
 
 function Card({ addOn, connected }) {
   const { t, i18n } = useTranslation();
@@ -31,7 +32,7 @@ function Card({ addOn, connected }) {
         {addOn.platforms.map((platform) => <span key={platform} className="add-ons-tag">{platformLabel(t, platform)}</span>)}
         <span className="add-ons-tag">{addOn.isFree ? t('addOns.list.free', 'Free') : addOn.cost}</span>
       </div>
-      <CheckedMark checkedAt={addOn.checkedAt} />
+      {addOn.comingSoon ? <ComingSoon /> : <CheckedMark checkedAt={addOn.checkedAt} />}
       {connected && <span className="add-on-connected">{t('addOns.list.connected', 'Connected')}</span>}
     </li>
   );
@@ -135,6 +136,7 @@ export default function AddOns() {
           <div>
             <h2>{t('addOns.list.buildTitle', 'Do you build something?')}</h2>
             <p>{t('addOns.list.buildText', 'Register your add-on, try it with up to 25 members, and ask us to check it. Then it is shown here.')}</p>
+            <p>{t('addOns.list.buildSoon', 'It can be shown as coming soon while you still work on it.')}</p>
           </div>
           {isSignedIn
             ? <Link className="btn btn-secondary" to="/add-ons/build">{t('settings.addOns.title', 'Build an add-on')}</Link>

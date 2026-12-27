@@ -186,19 +186,19 @@ describeWithMongo('the page of an add-on (real MongoDB)', () => {
     const { slug } = ok(await sayYes(addOn));
     expect(slug).toBe('menu-match');
     expect(await news('addon_check_answered', addOn.builder)).toEqual(['"Menu Match" is now in the list of add-ons, where everybody can see it.']);
-    expect(await names()).toEqual([DEJA_BU.name, 'Menu Match']);
+    expect(await names()).toEqual(['Menu Match', DEJA_BU.name]);
     const shown = ok(await seen('menu-match')).addOn;
     expect(shown).toEqual({
       slug: 'menu-match', clientId: addOn.clientId, name: 'Menu Match', operator: 'Example Studio',
       purpose: 'Take a photo of the wine list, and see which wines fit you.', platforms: ['android', 'iphone'], isFree: false,
-      cost: '3 € a month', logoUrl: page.logoUrl, checkedAt: expect.any(String), about: ABOUT, texts: [], languages: ['en'], website: 'https://menu.example/',
+      cost: '3 € a month', logoUrl: page.logoUrl, comingSoon: false, checkedAt: expect.any(String), about: ABOUT, texts: [], languages: ['en'], website: 'https://menu.example/',
       privacyUrl: 'https://menu.example/privacy', getUrl: 'https://menu.example/get', pictures: page.pictures.map((p) => p.url),
       rights: ['identity', 'wishlist_add', 'wine_match'],
     });
     expect(JSON.stringify(shown)).not.toContain('builder@menu.example');
   });
 
-  test('our own app stands among the others, by the alphabet, with a page of its own', async () => {
+  test('our own app stands among the others, by the alphabet in its half of the list, with a page of its own', async () => {
     const page = ok(await seen(DEJA_BU_PAGE.slug)).addOn;
     expect(page).toMatchObject({ name: 'Déjà Bu', clientId: DEJA_BU.clientId, isFree: true, pictures: expect.any(Array), rights: expect.arrayContaining(['identity', 'wine_tell']), builtIn: true });
     expect([page.languages, page.texts]).toEqual([['en', 'de', 'fr'], DEJA_BU_PAGE.texts]);
@@ -206,7 +206,57 @@ describeWithMongo('the page of an add-on (real MongoDB)', () => {
     await addOn.fillIn();
     ok(await addOn.ask());
     ok(await sayYes(addOn));
-    expect(await names()).toEqual(['Cork Counter', DEJA_BU.name, 'Menu Match']);
+    // Ours is not out yet, so it stands after those that are.
+    expect(DEJA_BU_PAGE.comingSoon).toBe(true);
+    expect(await names()).toEqual(['Cork Counter', 'Menu Match', DEJA_BU.name]);
+    expect([page.comingSoon, page.checkedAt, page.getUrl]).toEqual([true, null, null]);
+  });
+
+  test('one that is not out yet is shown as coming soon, without the mark, until it is checked', async () => {
+    const addOn = await newAddOn('Wine Clock');
+    await addOn.fillIn();
+    ok(await addOn.page({ getUrl: '', comingSoon: true }));
+    expect(refusal(await addOn.page({ comingSoon: 'yes' }))).toEqual([400, 'addon_field_invalid']);
+    ok(await addOn.ask());
+    ok(await sayYes(addOn));
+    expect(await news('addon_check_answered', addOn.builder)).toEqual(['"Wine Clock" is now in the list of add-ons, where everybody can see that it is coming. When it is out, change its page and ask for the check.']);
+
+    const now = await addOn.now();
+    expect(now.check).toMatchObject({ state: 'coming', isShown: true, isChecked: false });
+    expect(now.members.max).toBe(ADDON_LIMITS.membersUnchecked);
+    expect((await names()).slice(-2)).toEqual([DEJA_BU.name, 'Wine Clock']);
+    expect(ok(await seen('wine-clock')).addOn).toMatchObject({ comingSoon: true, checkedAt: null, getUrl: null });
+    // Whoever helps to try it reads that it is not checked.
+    const helper = await newMember('helper-clock');
+    expect((await consent(helper, addOn)).addOn).toMatchObject({ checked: false, checkedAt: null });
+
+    // It is out: everybody sees the old page until somebody has tried it.
+    ok(await addOn.page({ comingSoon: false }));
+    expect((await addOn.ask()).body.fields).toEqual(['getUrl']);
+    ok(await addOn.page({ getUrl: 'https://menu.example/clock' }));
+    ok(await addOn.ask());
+    expect((await addOn.now()).check).toMatchObject({ state: 'waiting', isShown: true, isChecked: false });
+    expect(ok(await seen('wine-clock')).addOn.comingSoon).toBe(true);
+    ok(await sayYes(addOn));
+    expect(ok(await seen('wine-clock')).addOn).toMatchObject({ comingSoon: false, checkedAt: expect.any(String), getUrl: 'https://menu.example/clock' });
+    expect(await addOn.now()).toMatchObject({ check: { state: 'checked', isChecked: true }, members: { max: null } });
+    expect((await consent(helper, addOn)).addOn.checked).toBe(true);
+  });
+
+  test('one that is coming soon goes from the list when it becomes another one, or an admin takes it off', async () => {
+    const addOn = await newAddOn('Slow Clock');
+    await addOn.fillIn();
+    ok(await addOn.page({ comingSoon: true }));
+    ok(await addOn.ask());
+    ok(await sayYes(addOn));
+    ok(await addOn.edit({ operator: 'Somebody Else' }));
+    expect((await addOn.now()).check).toMatchObject({ state: 'changed', isShown: false });
+    expect(refusal(await seen('slow-clock'))).toEqual([404, 'addon_not_found']);
+    ok(await addOn.edit({ operator: 'Example Studio' }));
+    expect(ok(await seen('slow-clock')).addOn.comingSoon).toBe(true);
+    ok(await asAdmin('DELETE', addOn, '/check', { reason: REASON }));
+    expect((await addOn.now()).check).toMatchObject({ state: 'refused', isShown: false });
+    expect(refusal(await seen('slow-clock'))).toEqual([404, 'addon_not_found']);
   });
 
   test('an admin says yes only to what they have read', async () => {

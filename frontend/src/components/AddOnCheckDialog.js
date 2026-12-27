@@ -40,7 +40,11 @@ export default function AddOnCheckDialog({ addOn, onDone, onClose }) {
 
   return (
     <Modal title={t('adminAddOns.checkTitle', 'Check this add-on')} wide trapFocus showClose={!busy} onClose={busy ? undefined : onClose}>
-      <p>{t('adminAddOns.checkText', 'Try it first: connect it to your own account. Then read the page. With a yes everybody sees it, and the add-on can have as many members as want it.')}</p>
+      <p>
+        {addOn.page?.comingSoon
+          ? t('adminAddOns.checkSoonText', 'It is not out yet, so there is nothing you have to try. Read the page, and look at the website and the privacy policy. With a yes everybody sees it as coming soon. It gets no mark, and it can have no more than 25 members until it is checked.')
+          : t('adminAddOns.checkText', 'Try it first: connect it to your own account. Then read the page. With a yes everybody sees it, and the add-on can have as many members as want it.')}
+      </p>
       <dl className="admin-bridge-sub">
         <dt>{t('settings.addOns.redirectLabel', 'Return addresses')}</dt>
         {addOn.redirectUris.map((address) => <dd key={address}><code>{address}</code></dd>)}

@@ -23,6 +23,10 @@
         "title": "Your add-on is checked",
         "message": "\"{{name}}\" is now in the list of add-ons, where everybody can see it."
       },
+      "shownAsComing": {
+        "title": "Your add-on is shown as coming soon",
+        "message": "\"{{name}}\" is now in the list of add-ons, where everybody can see that it is coming. When it is out, change its page and ask for the check."
+      },
       "checkRefused": {
         "title": "Your add-on needs a change",
         "message": "We looked at \"{{name}}\" and could not say yes. The reason: {{reason}} Change it, and ask again."

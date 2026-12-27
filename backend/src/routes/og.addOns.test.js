@@ -56,6 +56,16 @@ test('a free one says so', async () => {
   expect(graphByType(html).SoftwareApplication.offers).toMatchObject({ price: 0 });
 });
 
+test('one that is coming soon says so, and offers nothing yet', async () => {
+  const coming = addOn({ isFree: true, comingSoon: true, checkedAt: null, getUrl: null });
+  listDirectory.mockResolvedValue({ addOns: [coming] });
+  directoryPage.mockResolvedValue({ addOn: coming });
+  expect((await pages.get('/add-ons')).html).toContain('</a> by Example Studio (coming soon)<br/>');
+  const { html } = await pages.get('/add-ons/menu-match');
+  expect(html).toContain('Smart home. Free. Coming soon.</p>');
+  expect([html.includes('Get Menu Match'), html.includes('null'), graphByType(html).SoftwareApplication.offers]).toEqual([false, false, undefined]);
+});
+
 test('the pages are in English: with the builder\'s English words where the main ones are in another language', async () => {
   const french = { purpose: 'Les vins de la carte qui vous vont.', about: 'Au restaurant ?' };
   const english = { language: 'en', purpose: 'The wines on the menu that suit you.', about: 'Dinner tonight?' };

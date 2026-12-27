@@ -41,6 +41,8 @@ const readSome = (field, list) => (raw) => (
   Array.isArray(raw) && raw.every((name) => list.includes(name)) ? { value: list.filter((name) => raw.includes(name)) } : fieldInvalid(field)
 );
 
+const readYesOrNo = (field) => (raw) => (typeof raw === 'boolean' ? { value: raw } : fieldInvalid(field));
+
 // The texts in more languages, each once.
 function readTexts(raw) {
   const languages = Array.isArray(raw) ? raw.map((text) => text?.language) : [null];
@@ -68,7 +70,8 @@ const READERS = {
   texts: readTexts,
   languages: readSome('languages', LANGUAGES),
   platforms: readSome('platforms', PLATFORMS),
-  isFree: (raw) => (typeof raw === 'boolean' ? { value: raw } : fieldInvalid('isFree')),
+  isFree: readYesOrNo('isFree'),
+  comingSoon: readYesOrNo('comingSoon'),
   // Empty while the add-on is not out yet.
   getUrl: (raw) => (raw === '' ? { value: '' } : readHttpsAddress('getUrl', raw)),
   pictures: (raw, page) => readPictures(raw, page?.pictures || []),
@@ -141,7 +144,7 @@ const missingOf = (page = {}) => [
   page.texts?.some(({ purpose, about }) => isShort(purpose, PAGE_LIMITS.purpose) || isShort(about, PAGE_LIMITS.about)) && 'texts',
   !page.languages?.length && 'languages',
   !page.platforms?.length && 'platforms',
-  !page.getUrl && 'getUrl',
+  !page.comingSoon && !page.getUrl && 'getUrl',
 ].filter(Boolean);
 
 const TELL_AGAIN_MS = 12 * 60 * 60 * 1000;
@@ -183,7 +186,7 @@ async function takeBackQuestion({ req }, userId, id) {
 
 /**
  * The builder's list (services/addOnOps listAddOns) with how many of its places each
- * add-on has used: `members: { taken, max }`, `max` null once Cellarion has checked it.
+ * add-on has used: `members: { taken, max }`, `max` null while it has Cellarion's mark.
  * REST: GET /api/add-ons.
  */
 async function listForBuilder(userId) {
