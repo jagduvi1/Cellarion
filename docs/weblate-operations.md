@@ -112,7 +112,7 @@ When a language has genuinely been read by a speaker:
 
 1. Confirm the Approved % in Weblate reflects real review, not a bulk-approve.
 2. Remove the code from `UNREVIEWED` — and from `MACHINE_DRAFTED` if it was drafted — in [`frontend/src/locales/coverage.js`](../frontend/src/locales/coverage.js).
-3. If it crosses 90 % of user-facing units, it stops being beta automatically. Add it to `CRAWLER_LANGUAGES` in [`backend/src/config/languages.js`](../backend/src/config/languages.js) in the same release, or the crawler pages won't advertise it.
+3. If it crosses 85 % of user-facing units, it stops being beta automatically. Add it to `CRAWLER_LANGUAGES` in [`backend/src/config/languages.js`](../backend/src/config/languages.js) in the same release, or the crawler pages won't advertise it.
 4. Ship it in a normal release and say so in the notes.
 
 Nothing about this can be automated from Weblate's side — see §1.

@@ -30,7 +30,7 @@ const addOn = (over = {}) => ({
   runsOn: 'server', rights: ['identity', 'bottles_add'], owner: { username: 'anna', email: 'anna@labels.example' }, builtIn: false,
   members: 12, lastUsedAt: null, usage: { checks: 1200, adds: 3, newWines: 1, drinks: 2, changes: 4 }, mostWinesInADay: 45, stopped: null, incomplete: false,
   version: 'a1b2c3', updatedAt: '2026-12-20T08:00:00.000Z', redirectUris: ['https://labels.example/callback'], check: NEVER,
-  page: { about: 'It prints a label for each bottle you add.', platforms: ['web'], isFree: true, getUrl: 'https://labels.example/', logoUrl: null, pictures: [] }, ...over,
+  page: { about: 'It prints a label for each bottle you add.', texts: [], languages: ['en'], platforms: ['web'], isFree: true, getUrl: 'https://labels.example/', logoUrl: null, pictures: [] }, ...over,
 });
 const OURS = addOn({ clientId: 'addon_deja_bu', name: 'Déjà Bu', owner: null, builtIn: true, mostWinesInADay: null });
 const STOPPED = { at: '2026-12-20T09:00:00.000Z', reason: REASON };
@@ -111,7 +111,7 @@ const bodyOf = (apiFetch, method, url) => JSON.parse(apiFetch.mock.calls.find(([
 test('one that waits for the check is on top; a yes is for the version that was read', async () => {
   const YES = '/api/admin/add-ons/addon_2/check';
   const apiFetch = renderWith({
-    [LIST]: () => answer(200, { addOns: [OURS, addOn(), addOn({ clientId: 'addon_2', name: 'Cork Counter', cost: '2 € a month', check: WAITING })] }),
+    [LIST]: () => answer(200, { addOns: [OURS, addOn(), addOn({ clientId: 'addon_2', name: 'Cork Counter', cost: '2 € a month', check: WAITING, page: { ...addOn().page, texts: [{ language: 'fr', purpose: 'Compte vos bouchons.', about: 'Chaque bouchon est compté.' }] } })] }),
     [`POST ${YES}`]: () => answer(200, { check: CHECKED, slug: 'cork-counter' }),
   });
   const cork = await row('Cork Counter');
@@ -121,7 +121,8 @@ test('one that waits for the check is on top; a yes is for the version that was 
   const dialog = screen.getByRole('dialog', { name: 'Check this add-on' });
   // What everybody would see, and what only an admin has to look at.
   const free = 'Shown as "Free". Its builder says that it costs: 2 € a month';
-  for (const text of ['It prints a label for each bottle you add.', 'https://labels.example/callback', 'help@labels.example', free]) {
+  // Its words in every language, whatever the admin's own is.
+  for (const text of ['It prints a label for each bottle you add.', 'French', 'Compte vos bouchons.', 'Chaque bouchon est compté.', 'https://labels.example/callback', 'help@labels.example', free]) {
     expect(within(dialog).getByText(text)).toBeInTheDocument();
   }
   expect(within(dialog).getByRole('button', { name: 'No, with this reason' })).toBeDisabled();

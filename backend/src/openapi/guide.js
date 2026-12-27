@@ -245,11 +245,16 @@ A member who looked up a wine that is not in the registry can ask for it with on
 
 Cellarion has a page where everybody can look through the add-ons. Yours is there once we have checked it.
 
-1. In *Add-ons → Build your own*, make its page: a logo, a text, up to four pictures, where it runs, and the address where a member gets it.
-2. Ask for the check. We try the add-on and read the page, and you get the answer as a notification.
+1. In *Add-ons → Build your own*, make its page: a logo, a text, up to four pictures, the languages it speaks, where it runs, and the address where a member gets it. You can write the sentence and the text in more languages: a member reads them in their own, and the ones you wrote first in every other.
+2. Ask for the check. We connect the add-on to an account of ours and read the page, and you get the answer as a notification. We look at five things:
+   - it does what its page says;
+   - it asks only for what it needs;
+   - we can see who runs it: the website is there, and the contact address answers;
+   - its privacy policy says what happens with the data;
+   - what the page says it costs is what it costs.
 3. When it is checked, the page is public, members see "Works with Cellarion" on it and when they connect it, and there is no limit of members any more.
 
-You can change the page at any time and ask again; everybody sees the checked page until then. **A new name, operator, website, privacy policy, right or return address takes the mark away until we have checked the add-on again.** Fewer rights do not. The add-ons stand in alphabetical order, and nobody can pay for a place.
+You can change the page at any time and ask again; everybody sees the checked page until then. **A new name, operator, website, privacy policy, right or return address takes the mark away until we have checked the add-on again.** Fewer rights do not. We do not read the code of an add-on, and cannot see what it does with the data afterwards. Its page says that to members. The add-ons stand in alphabetical order, and nobody can pay for a place.
 
 ### If you need more
 

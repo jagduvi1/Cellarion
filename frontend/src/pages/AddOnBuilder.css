@@ -56,6 +56,30 @@ h2 + .add-on-build-hint {
   color: var(--color-text);
 }
 
+.add-on-build-text {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.75rem 0;
+  padding-left: 0.9rem;
+  border-left: 2px solid var(--color-border);
+}
+
+.add-on-build-text .btn {
+  justify-self: start;
+}
+
+.add-on-build-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.6rem;
+}
+
+.add-on-build-add select {
+  width: auto;
+}
+
 .add-on-build-actions {
   display: flex;
   flex-wrap: wrap;

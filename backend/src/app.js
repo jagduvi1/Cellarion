@@ -240,6 +240,9 @@ app.use(['/api/bridge/v1/requests', '/api/registry/v1/requests'], express.json({
 // A contributed wine carries one label photo inline under the same cap, plus
 // its identity and up to 30 drink windows (services/registryContributionIntake).
 app.use(['/api/bridge/v1/contributions', '/api/registry/v1/contributions'], express.json({ limit: '700kb' }));
+// The page of an add-on in every language (services/addOnPage): a text of 2,000
+// characters and a sentence of 200 for each, up to three bytes a character.
+app.use(/^\/api\/add-ons\/[^/]+\/page$/, express.json({ limit: '96kb' }));
 // A climate post may carry 100 readings (routes/climate INGEST_MAX_READINGS):
 // with timestamps and long channel names that passes 10 kB.
 app.use('/api/climate/ingest', express.json({ limit: '32kb' }));

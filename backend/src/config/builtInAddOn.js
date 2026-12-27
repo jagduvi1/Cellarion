@@ -38,6 +38,28 @@ const DEJA_BU_PAGE = Object.freeze({
     'Put it on your wishlist or in your cellar with one tap. The label is read on your phone.',
     'We made this app to show what an add-on can be. It is open source: take the code and make your own app of it.',
   ].join('\n\n'),
+  // What it says in the other languages the app speaks.
+  texts: Object.freeze([
+    {
+      language: 'de',
+      purpose: 'Einen Wein im Laden nachschlagen: Habe ich ihn, wie ist er bewertet, liegt er nah an meinem Geschmack?',
+      about: [
+        'Du stehst im Laden und hast eine Flasche in der Hand. Richte dein Handy auf das Etikett, und Déjà Bu sagt dir, ob du den Wein zu Hause hast, wie du ihn bewertet hast, ob er auf deiner Wunschliste steht und ob er nah an deinem Geschmack liegt.',
+        'Einmal tippen, und er ist auf deiner Wunschliste oder in deinem Keller. Das Etikett wird direkt auf deinem Handy gelesen.',
+        'Wir haben diese App gemacht, um zu zeigen, was ein Add-on sein kann. Ihr Code ist offen: Nimm ihn und mach deine eigene App daraus.',
+      ].join('\n\n'),
+    },
+    {
+      language: 'fr',
+      purpose: 'Vérifiez un vin en magasin : est-ce que je l\'ai, quelle note a-t-il, est-il proche de mes goûts ?',
+      about: [
+        'Vous êtes au magasin, une bouteille à la main. Pointez votre téléphone vers l\'étiquette, et Déjà Bu vous dit si vous avez ce vin chez vous, quelle note vous lui avez donnée, s\'il est dans votre liste d\'envies et s\'il est proche de vos goûts.',
+        'Un seul geste, et il est dans votre liste d\'envies ou dans votre cave. L\'étiquette est lue sur votre téléphone.',
+        'Nous avons créé cette application pour montrer ce que peut être un module complémentaire. Son code est ouvert : prenez-le et faites-en votre propre application.',
+      ].join('\n\n'),
+    },
+  ].map(Object.freeze)),
+  languages: Object.freeze(['en', 'de', 'fr']),
   platforms: Object.freeze(['android']),
   isFree: true,
   getUrl: 'https://scan.cellarion.app/',

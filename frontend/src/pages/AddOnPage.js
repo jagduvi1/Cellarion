@@ -6,13 +6,14 @@ import { getAddOnPage, listConnectedAddOns } from '../api/addOns';
 import AddOnPageView from '../components/AddOnPageView';
 import LoadError from '../components/LoadError';
 import SEOHead from '../components/SEOHead';
+import { wordsFor } from '../config/addOnLanguages';
 import SITE_URL from '../config/siteUrl';
 import { friendlyError, messageForResponse } from '../utils/friendlyError';
 import './AddOns.css';
 
 // One add-on (/add-ons/:slug), signed in or not: the copy of its page that was checked.
 export default function AddOnPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { slug } = useParams();
   const { user, apiFetch } = useAuth();
   const [addOn, setAddOn] = useState(null);
@@ -65,7 +66,7 @@ export default function AddOnPage() {
         <>
           <SEOHead
             title={t('addOns.page.seoTitle', '{{name}}: an add-on for Cellarion', { name: addOn.name })}
-            description={addOn.purpose}
+            description={wordsFor(addOn, i18n.language).purpose}
             path={`/add-ons/${addOn.slug}`}
             image={addOn.logoUrl ? `${SITE_URL}${addOn.logoUrl}` : undefined}
           />

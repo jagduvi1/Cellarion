@@ -161,7 +161,7 @@ describe('what the approve screen shows', () => {
     aKey('addon_planner', { user: OTHER });
     // Exactly these fields: no contact address, owner, other address or number of members.
     expect(await ask()).toEqual({
-      addOn: { ...TOLD, purpose: PURPOSE, checked: false, checkedAt: null },
+      addOn: { ...TOLD, purpose: PURPOSE, texts: [], checked: false, checkedAt: null },
       version: VERSION,
       rights: ['identity', 'wishlist_add', 'wine_match'],
       held: [],

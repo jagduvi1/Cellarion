@@ -42,7 +42,7 @@ function* slugsFor(addOn) {
   for (let i = 2; i < SLUG_TRIES; i += 1) yield `${base}-${i}`;
 }
 
-const PAGE_FIELDS = ['about', 'platforms', 'isFree', 'getUrl', 'logo', 'pictures'];
+const PAGE_FIELDS = ['about', 'texts', 'languages', 'platforms', 'isFree', 'getUrl', 'logo', 'pictures'];
 const FACT_FIELDS = ['name', 'purpose', 'operator', 'website', 'privacyUrl', 'cost'];
 const pick = (from, fields) => Object.fromEntries(fields.filter((field) => from?.[field] !== undefined).map((field) => [field, from[field]]));
 const copyOf = (addOn, slug) => ({ ...pick(addOn.page, PAGE_FIELDS), ...pick(addOn, FACT_FIELDS), slug });

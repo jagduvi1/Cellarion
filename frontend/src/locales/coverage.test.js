@@ -203,12 +203,9 @@ describe('virtual:locale-coverage (build-time plugin output)', () => {
     expect(SHIPPED_CODES).toContain('en');
   });
 
-  // 2026-08-19: the #987 analytics feature added ~60 en keys, which diluted
-  // sv to just under the 90% gate — a mechanical consequence of feature work,
-  // not a translation regression. Johan's call: sv wears the beta label until
-  // Weblate refills it, and these pins assert the MECHANISM (beta follows the
-  // ratio) rather than hard-coding Swedish's status either way — so they hold
-  // through the dip AND flip nothing when Weblate catches up.
+  // New English texts dilute every translation, which can take a language under
+  // the gate until Weblate refills it. So these pins assert the MECHANISM (beta
+  // follows the ratio) and never Swedish's status of the day.
   test("Swedish's ship status follows the threshold, never a hardcoded label", () => {
     const sv = LOCALES.find((l) => l.code === 'sv');
     expect(sv).toBeDefined();

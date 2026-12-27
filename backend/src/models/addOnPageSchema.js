@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { LANGUAGES } = require('../config/addOnLanguages');
 const { PLATFORMS } = require('../config/addOnPlatforms');
 
 /**
@@ -15,6 +16,8 @@ const { PLATFORMS } = require('../config/addOnPlatforms');
  * a file name in the folder of services/addOnPictures.
  */
 const PAGE_LIMITS = Object.freeze({
+  // The one sentence, which is registered with the add-on (models/AddOn): the same for a translation of it.
+  purpose: Object.freeze({ min: 10, max: 200 }),
   about: Object.freeze({ min: 40, max: 2000 }),
   pictures: 4,
   // The largest file a builder can send for one.
@@ -25,8 +28,19 @@ const PAGE_LIMITS = Object.freeze({
 const part = (fields) => new mongoose.Schema(fields, { _id: false });
 const list = (type, extra = {}) => ({ type: [{ type, ...extra }], default: undefined });
 
+// The sentence and the longer text in one more language. The ones the builder registered
+// and wrote first are the main ones, shown wherever a translation says nothing.
+const textSchema = part({
+  language: { type: String, enum: LANGUAGES },
+  purpose: { type: String, maxlength: PAGE_LIMITS.purpose.max },
+  about: { type: String, maxlength: PAGE_LIMITS.about.max },
+});
+
 const PAGE = {
   about: { type: String, maxlength: PAGE_LIMITS.about.max },
+  texts: list(textSchema),
+  // The languages the add-on itself speaks.
+  languages: list(String, { enum: LANGUAGES }),
   platforms: list(String, { enum: PLATFORMS }),
   // Whether it costs nothing. What it costs otherwise is `cost`, in the builder's words.
   isFree: Boolean,

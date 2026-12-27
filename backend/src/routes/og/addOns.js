@@ -12,6 +12,11 @@ const LIST_TITLE = 'Add-ons for your wine cellar';
 const LIST_TEXT = 'Apps and services that do something extra with your cellar in Cellarion. Most of them are made by other people. You choose what each one may do, and you can remove it at any time.';
 const ON = { android: 'Android', iphone: 'iPhone', web: 'Web', smart_home: 'Smart home', computer: 'Computer' };
 
+// These pages are in English: the builder's English words, where the main ones are in another language.
+const inEnglish = (addOn) => {
+  const { purpose, about } = addOn.texts?.find((text) => text.language === 'en') || {};
+  return { ...addOn, purpose: purpose || addOn.purpose, about: about || addOn.about };
+};
 const absolute = (path) => (path && path.startsWith('/') ? `${SITE_URL}${path}` : path);
 const addressOf = (addOn) => `${SITE_URL}/add-ons/${addOn.slug}`;
 const platformsOf = (addOn) => addOn.platforms.map((platform) => ON[platform] || platform).join(', ');
@@ -59,7 +64,7 @@ router.use('/add-ons', ogLimiter, (req, res, next) => (isOpen('addOns') ? next()
 
 // GET /og/add-ons — nginx sends crawlers here for /add-ons.
 router.get('/add-ons', asyncHandler(async (req, res) => {
-  const { addOns } = await listDirectory();
+  const addOns = (await listDirectory()).addOns.map(inEnglish);
   const address = `${SITE_URL}/add-ons`;
   const items = addOns.map((addOn) => `<li><a href="${esc(addressOf(addOn))}"><strong>${esc(addOn.name)}</strong></a> by ${esc(addOn.operator)}<br/>${esc(addOn.purpose)}</li>`);
   send(res, pageOf({
@@ -81,8 +86,9 @@ router.get('/add-ons', asyncHandler(async (req, res) => {
 
 // GET /og/add-ons/:slug — nginx sends crawlers here for /add-ons/<slug>.
 router.get('/add-ons/:slug', asyncHandler(async (req, res) => {
-  const { addOn } = await directoryPage(req.params.slug);
-  if (!addOn) return gone(res);
+  const { addOn: found } = await directoryPage(req.params.slug);
+  if (!found) return gone(res);
+  const addOn = inEnglish(found);
   const address = addressOf(addOn);
   const title = `${addOn.name}: an add-on for Cellarion`;
   const pictures = addOn.pictures.map(absolute);

@@ -5,9 +5,12 @@ import { useAuth } from '../contexts/AuthContext';
 import { askForAddOnCheck, listAddOns, saveAddOnPage, takeBackAddOnCheck, uploadAddOnPicture } from '../api/addOns';
 import { API_URL } from '../api/apiConstants';
 import AddOnPageView, { AddOnLogo, previewOf } from '../components/AddOnPageView';
+import AddOnTextsEditor from '../components/AddOnTextsEditor';
 import LoadError from '../components/LoadError';
 import Modal from '../components/Modal';
+import { ADD_ON_LANGUAGES } from '../config/addOnLanguages';
 import { ADD_ON_PLATFORMS, checkedLabel, platformLabel } from '../config/addOnPlatforms';
+import { languageName } from '../utils/blogLanguage';
 import { friendlyError, messageForResponse } from '../utils/friendlyError';
 import './AddOns.css';
 import './AddOnBuilder.css';
@@ -19,7 +22,9 @@ import './AddOnBuilder.css';
 const PICTURES = 4;
 const ABOUT = { min: 40, max: 2000 };
 
-const formOf = ({ page }) => ({ about: page.about, platforms: page.platforms, isFree: page.isFree, getUrl: page.getUrl });
+const formOf = ({ page }) => ({
+  about: page.about, texts: page.texts, languages: page.languages, platforms: page.platforms, isFree: page.isFree, getUrl: page.getUrl,
+});
 
 /** The four steps to the list, and which one the builder is at. */
 function Steps({ addOn }) {
@@ -127,8 +132,23 @@ function Pictures({ addOn, busy, onUpload, onKeep }) {
   );
 }
 
+/** Some names of a list to tick. The value keeps the order of the list, as the server answers it: else the form would look unsaved. */
+function Ticks({ id, label, names, wordFor, value, onChange }) {
+  return (
+    <div className="form-group" role="group" aria-labelledby={id}>
+      <span id={id} className="add-on-build-label">{label}</span>
+      {names.map((name) => (
+        <label key={name} className="add-on-build-option">
+          <input type="checkbox" checked={value.includes(name)} onChange={(e) => onChange(names.filter((one) => (one === name ? e.target.checked : value.includes(one))))} />
+          {' '}{wordFor(name)}
+        </label>
+      ))}
+    </div>
+  );
+}
+
 function Editor({ addOn, onChanged }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { apiFetch } = useAuth();
   const formId = useId();
   const id = (field) => `${formId}-${field}`;
@@ -145,6 +165,9 @@ function Editor({ addOn, onChanged }) {
   const fieldNames = {
     logo: t('addOns.build.logo', 'Logo'),
     about: t('addOns.build.about', 'More about it'),
+    purpose: t('settings.addOns.purposeLabel', 'What it adds'),
+    texts: t('addOns.build.texts', 'The texts in other languages'),
+    languages: t('addOns.build.languages', 'Languages it speaks'),
     platforms: t('addOns.build.platforms', 'Where members use it'),
     getUrl: t('addOns.build.getUrl', 'Where a member gets it'),
     pictures: t('addOns.build.picturesName', 'Pictures'),
@@ -210,20 +233,11 @@ function Editor({ addOn, onChanged }) {
           </p>
         </div>
 
-        <div className="form-group" role="group" aria-labelledby={id('platforms')}>
-          <span id={id('platforms')} className="add-on-build-label">{fieldNames.platforms}</span>
-          {ADD_ON_PLATFORMS.map((platform) => (
-            <label key={platform} className="add-on-build-option">
-              <input
-                type="checkbox"
-                checked={form.platforms.includes(platform)}
-                // In the order of the list, as the server answers it: else the form would look unsaved.
-                onChange={(e) => set('platforms', ADD_ON_PLATFORMS.filter((name) => (name === platform ? e.target.checked : form.platforms.includes(name))))}
-              />
-              {' '}{platformLabel(t, platform)}
-            </label>
-          ))}
-        </div>
+        <AddOnTextsEditor texts={form.texts} onChange={(texts) => set('texts', texts)} />
+
+        <Ticks id={id('languages')} label={fieldNames.languages} names={ADD_ON_LANGUAGES} wordFor={(language) => languageName(language, i18n.language)} value={form.languages} onChange={(languages) => set('languages', languages)} />
+
+        <Ticks id={id('platforms')} label={fieldNames.platforms} names={ADD_ON_PLATFORMS} wordFor={(platform) => platformLabel(t, platform)} value={form.platforms} onChange={(platforms) => set('platforms', platforms)} />
 
         <div className="form-group">
           <label className="add-on-build-option">
@@ -270,7 +284,7 @@ function Editor({ addOn, onChanged }) {
 
       {isLooking && (
         <Modal title={t('addOns.build.see', 'See your page')} wide trapFocus showClose onClose={() => setIsLooking(false)}>
-          <AddOnPageView addOn={previewOf({ ...addOn, page: { ...addOn.page, ...form } })} heading="h3" />
+          <AddOnPageView addOn={previewOf({ ...addOn, page: { ...addOn.page, ...form } })} heading="h3" allTexts />
         </Modal>
       )}
     </>

@@ -16,6 +16,9 @@ const { errorBody } = require('../config/errorCodes');
 const { isChecked } = require('./addOnChecked');
 const { urlOf } = require('./addOnPictures');
 
+/** The one sentence in the languages it was translated to: the page picks the reader's own. */
+const purposesOf = (page) => (page?.texts || []).map(({ language, purpose }) => ({ language, purpose }));
+
 /** One add-on in the list. `clientId` lets a member's own list say that it is connected. */
 const cardOf = (entry) => ({
   slug: entry.slug,
@@ -23,6 +26,7 @@ const cardOf = (entry) => ({
   name: entry.name,
   operator: entry.operator,
   purpose: entry.purpose,
+  texts: purposesOf(entry),
   platforms: entry.platforms || [],
   isFree: !!entry.isFree,
   cost: entry.cost,
@@ -33,6 +37,10 @@ const cardOf = (entry) => ({
 const pageOf = (entry) => ({
   ...cardOf(entry),
   about: entry.about,
+  texts: (entry.texts || []).map(({ language, purpose, about }) => ({ language, purpose, about })),
+  languages: entry.languages || [],
+  // Our own app: the page says of the others that we have not read their code.
+  ...(entry.clientId === DEJA_BU.clientId ? { builtIn: true } : {}),
   website: entry.website,
   privacyUrl: entry.privacyUrl,
   getUrl: entry.getUrl,
@@ -82,4 +90,4 @@ async function directoryPage(slug) {
   return { error: { status: 404, message: error, ...rest } };
 }
 
-module.exports = { listDirectory, directoryPage };
+module.exports = { listDirectory, directoryPage, purposesOf };

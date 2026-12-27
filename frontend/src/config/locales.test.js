@@ -5,7 +5,7 @@
  */
 
 vi.mock('virtual:locale-coverage', () => ({
-  BETA_BELOW: 0.9,
+  BETA_BELOW: 0.85,
   LIST_ABOVE: 0.1,
   LOCALES: [
     { code: 'en', translated: 100, total: 100, ratio: 1, beta: false },
@@ -42,7 +42,7 @@ describe('LANGUAGE_OPTIONS', () => {
     expect(LANGUAGE_OPTIONS.map((l) => l.code)).toEqual(['en', 'sv', 'fr']);
   });
 
-  test('floors the percentage so 89.9 % can never read as the 90 % that ships', () => {
+  test('floors the percentage so 84.9 % can never read as the 85 % that ships', () => {
     expect(byCode('fr').percent).toBe(62);
     expect(byCode('de').percent).toBe(5);
     expect(byCode('en').percent).toBe(100);

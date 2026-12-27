@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { pageSchema, checkSchema, shownSchema } = require('./addOnPageSchema');
+const { PAGE_LIMITS, pageSchema, checkSchema, shownSchema } = require('./addOnPageSchema');
 
 /**
  * AddOn — an add-on a member registered: whose it is, and what it says about
@@ -23,7 +23,7 @@ const { pageSchema, checkSchema, shownSchema } = require('./addOnPageSchema');
 const MAX_PER_OWNER = 5;
 const LIMITS = Object.freeze({
   name: Object.freeze({ min: 2, max: 60 }),
-  purpose: Object.freeze({ min: 10, max: 200 }),
+  purpose: PAGE_LIMITS.purpose,
   operator: Object.freeze({ min: 2, max: 80 }),
   cost: Object.freeze({ min: 1, max: 120 }),
 });
