@@ -1314,6 +1314,11 @@ exports[`the slot popups > a slot with a bottle 1`] = `
     <button
       class="btn btn-secondary btn-small"
     >
+      bottleDetail.addMore.action
+    </button>
+    <button
+      class="btn btn-secondary btn-small"
+    >
       racks.removeFromRack
     </button>
     <button
