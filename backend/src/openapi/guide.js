@@ -251,6 +251,12 @@ Cellarion has a page where everybody can look through the add-ons. Yours is ther
 
 You can change the page at any time and ask again; everybody sees the checked page until then. **A new name, operator, website, privacy policy, right or return address takes the mark away until we have checked the add-on again.** Fewer rights do not. The add-ons stand in alphabetical order, and nobody can pay for a place.
 
+### If you need more
+
+**A right or a call you miss:** [tell us](https://github.com/jagduvi1/Cellarion/discussions) what you want to build. We are open to more of both when an add-on needs them for something that is good for members. Three things stay as they are: no add-on deletes anything, none gets an email address, and none uses Cellarion's own label scan or chat.
+
+**What is here stays:** ${early ? 'when add-ons leave early access, the promises under *Stability and versioning* cover' : 'the promises under *Stability and versioning* cover'} these calls and their rights too. Before one is removed, or changed so that an add-on breaks, there are at least six months.
+
 ### An example
 
 **The code on this page is free to copy.** Use it in any add-on, also in one that costs money or whose code you keep to yourself, and you need not name us (the MIT-0 licence). This is about the examples only: Cellarion itself is under the AGPL-3.0.

@@ -64,6 +64,13 @@ test('the introduction denies no right the table lists', () => {
   expect(introduction).not.toMatch(/cannot read|cannot change/);
 });
 
+test('a builder reads that more can be opened, and that the six months count for add-ons once they are open', () => {
+  expect(guide('everyone')).toMatch(/takes effect \*\*no sooner than six months later\*\*/);
+  for (const state of ['beta', 'everyone']) expect(chapterOf(state)).toMatch(/We are open to more of both/);
+  expect(chapterOf('everyone')).toMatch(/What is here stays:\*\* the promises under/);
+  expect(chapterOf('beta')).toMatch(/What is here stays:\*\* when add-ons leave early access, the promises under/);
+});
+
 test('the rule for an Idempotency-Key is the one the server holds a key to', () => {
   const { KEY_PATTERN } = require('../middleware/idempotency');
   expect(guide('everyone')).toContain('16 to 100 letters, digits, `-` or `_`');
