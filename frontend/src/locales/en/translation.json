@@ -2047,6 +2047,7 @@
     "casePlaceBtn_other": "Place {{count}} bottles",
     "casePlacing": "Placing…",
     "removeFromRack": "Remove from rack",
+    "addMoreNote": "Next, tap the slot where each new bottle goes.",
     "remove": "Drink",
     "quickCreate": "Quick Create",
     "builder": "Builder",

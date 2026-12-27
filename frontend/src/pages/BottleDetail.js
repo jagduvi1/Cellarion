@@ -40,6 +40,7 @@ import { useContributionReviewed } from '../utils/contributionReview';
 import DialogBox from '../components/DialogBox';
 import JournalPrompt, { journalPromptOptedOut } from '../components/JournalPrompt';
 import { formatVintage } from '../utils/vintage';
+import AddedMoreNote from '../components/AddedMoreNote';
 import { DOT } from '../utils/dot';
 import { producerOnLabel, otherProducerWords } from '../utils/producerNames';
 import useTaxonomyNames from '../hooks/useTaxonomyNames';
@@ -527,11 +528,9 @@ function BottleDetail() {
     leaveToList(); // stay with the source cellar (or the list this visit started from)
   };
 
-  const handleAddedMore = (n, vintage) => {
+  const handleAddedMore = (n, vintage, ids) => {
     setAddMoreOpen(false);
-    setAddMoreMsg(vintage && vintage !== bottle?.vintage
-      ? t('bottleDetail.addMore.successOtherVintage', { count: n, vintage: formatVintage(vintage, t) })
-      : t('bottleDetail.addMore.success', { count: n }));
+    setAddMoreMsg(<AddedMoreNote count={n} vintage={vintage} ownVintage={bottle?.vintage} ids={ids} cellarId={cellarId} hasRacks={cellarHasRacks} />);
     // Same refresh path every other mutation on this page uses (edit, open):
     // re-pull the bottle + its cellar/rack context after the cellar changed.
     fetchBottle();

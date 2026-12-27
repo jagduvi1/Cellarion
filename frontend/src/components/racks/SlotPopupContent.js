@@ -257,7 +257,8 @@ export function DisabledSlotContent({ position, canEdit, onEnable, onClose }) {
 // ---- Content for filled slot: show bottle info + actions ----
 // bottleLink ({ to, state }): the bottle's own page, opened from its picture
 // and its name. Optional, so a caller without a route keeps plain text.
-export function FilledSlotContent({ position, place, slot, zone, canEdit, bottleLink, onRemoveFromRack, onMove, onConsume, onPour, onClose }) {
+// onAddMore: more bottles of this wine; left out where none can be added.
+export function FilledSlotContent({ position, place, slot, zone, canEdit, bottleLink, onAddMore, onRemoveFromRack, onMove, onConsume, onPour, onClose }) {
   const { t } = useTranslation();
   const taxonomyNames = useTaxonomyNames();
   const bottle = slot.bottle;
@@ -328,6 +329,11 @@ export function FilledSlotContent({ position, place, slot, zone, canEdit, bottle
           {onMove && (
             <button className="btn btn-secondary btn-small" onClick={onMove}>
               {t('racks.moveMode.button', 'Move')}
+            </button>
+          )}
+          {onAddMore && (
+            <button className="btn btn-secondary btn-small" onClick={onAddMore}>
+              {t('bottleDetail.addMore.action', 'Add more bottles')}
             </button>
           )}
           <button className="btn btn-secondary btn-small" onClick={onRemoveFromRack}>
