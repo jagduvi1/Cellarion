@@ -1,0 +1,188 @@
+.region-map-views {
+  position: relative;
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.region-map-view {
+  font: var(--text-ui);
+  flex: none;
+  min-height: 2.25rem;
+  padding: 0.35rem 0.9rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.region-map-view.active {
+  background: var(--color-btn-primary-bg);
+  border-color: var(--color-btn-primary-bg);
+  color: var(--color-btn-primary-text);
+}
+
+.region-map-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 17rem;
+  gap: 1.25rem;
+}
+
+.region-map-frame {
+  overflow: hidden;
+  border-radius: 8px;
+  background: rgba(var(--color-primary-rgb), 0.04);
+}
+
+.region-map-country {
+  fill: var(--color-border);
+  stroke: var(--color-surface);
+  stroke-width: 0.6;
+  outline: none;
+}
+
+.region-map-country.is-own {
+  fill: rgba(var(--color-primary-rgb), 0.24);
+}
+
+.region-map-dot {
+  cursor: pointer;
+  outline: none;
+}
+
+.region-map-reach {
+  fill: transparent;
+}
+
+.region-map-point {
+  fill: var(--color-primary);
+  fill-opacity: 0.82;
+  stroke: var(--color-surface);
+  stroke-width: 1.4;
+}
+
+.region-map-dot.is-picked .region-map-point {
+  fill-opacity: 1;
+}
+
+.region-map-ring {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 3;
+}
+
+.region-map-dot:focus-visible .region-map-point {
+  stroke: var(--color-text);
+  stroke-width: 3;
+}
+
+.region-map-number {
+  font: var(--text-badge);
+  fill: var(--color-surface);
+  text-anchor: middle;
+  pointer-events: none;
+}
+
+.region-map-label {
+  font: var(--text-caption);
+  fill: var(--color-text);
+  stroke: var(--color-surface);
+  stroke-width: 3px;
+  paint-order: stroke;
+  pointer-events: none;
+}
+
+.region-map-picked {
+  margin: 0.75rem 0 0;
+  padding: 0.25rem 0.9rem;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-accent-light);
+  list-style: none;
+}
+
+.region-map-picked li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+}
+
+.region-map-picked li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.region-map-picked strong,
+.region-map-picked strong + span {
+  display: block;
+}
+
+.region-map-quiet {
+  font: var(--text-meta);
+  color: var(--color-text-muted);
+}
+
+.region-map-show {
+  font: var(--text-ui);
+  flex: none;
+  min-height: 2.75rem;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-primary);
+  cursor: pointer;
+}
+
+.region-map-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.region-map-list button {
+  font: var(--text-ui);
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.5rem 0.65rem;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.region-map-list button:hover,
+.region-map-list button[aria-pressed='true'] {
+  background: var(--color-accent-light);
+}
+
+.region-map-missing {
+  margin: 0.75rem 0 0;
+}
+
+/* A phone has the most common regions in a chart of their own further down. */
+@media (max-width: 900px) {
+  /* One row to push sideways; it fades out where there is more of it. */
+  .region-map-views {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-right: 2rem;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+  }
+
+  .region-map-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .region-map-list {
+    display: none;
+  }
+}
