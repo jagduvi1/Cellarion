@@ -11,7 +11,7 @@ function VerifyEmail() {
   const { verifyEmail } = useAuth();
   const navigate = useNavigate();
 
-  const [status, setStatus] = useState('verifying'); // 'verifying' | 'success' | 'signedIn' | 'error'
+  const [status, setStatus] = useState('verifying'); // 'verifying' | 'success' | 'already' | 'signedIn' | 'error'
   const [errorMessage, setErrorMessage] = useState('');
   const [resendEmail, setResendEmail] = useState('');
   const [resendStatus, setResendStatus] = useState(null); // null | 'sending' | 'sent' | 'error'
@@ -40,12 +40,13 @@ function VerifyEmail() {
         setStatus('signedIn');
         setTimeout(() => navigate('/cellars', { replace: true }), 1500);
       } else if (result.success) {
-        setStatus('success');
-        // Anywhere else verification does not sign in:
-        // send them to log in. The flag lets the login page say why they are
-        // there: on a phone this usually opens in the mail app's own browser,
-        // where no session exists yet.
-        setTimeout(() => navigate('/login', { replace: true, state: { verified: true } }), 1500);
+        setStatus(result.alreadyVerified ? 'already' : 'success');
+        // Anywhere else verification does not sign in, nor does a link that
+        // was used before: send them to log in. The state lets the login page
+        // say why they are there and fill in the username: on a phone this
+        // usually opens in the mail app's own browser, where no session exists
+        // yet and no password manager knows the account.
+        setTimeout(() => navigate('/login', { replace: true, state: { verified: true, username: result.username } }), 1500);
       } else {
         setStatus('error');
         setErrorMessage(result.error);
@@ -84,6 +85,12 @@ function VerifyEmail() {
         {status === 'success' && (
           <div className="alert alert-success">
             {t('auth.verified')}
+          </div>
+        )}
+
+        {status === 'already' && (
+          <div className="alert alert-success">
+            {t('auth.alreadyVerified', 'Your email is already verified. Taking you to the login page...')}
           </div>
         )}
 

@@ -391,6 +391,9 @@ const userSchema = new mongoose.Schema({
     type: Date,
     default: null
   },
+  // Hash of the emailed verification token. It stays after use, with the
+  // expiry cleared, so a link opened a second time can be answered with
+  // "already verified" instead of "invalid".
   emailVerificationTokenHash: {
     type: String,
     default: null
@@ -575,7 +578,7 @@ const userSchema = new mongoose.Schema({
   }
 });
 
-// Sparse index so verify-email lookup is efficient; sparse avoids bloat after verification
+// The verify-email lookup, for a fresh link and for one already used
 userSchema.index({ emailVerificationTokenHash: 1 }, { sparse: true });
 userSchema.index({ passwordResetTokenHash: 1 }, { sparse: true });
 // Every /api/auth/refresh resolves the device session via these hashes —
@@ -684,6 +687,18 @@ userSchema.methods.validateEmailVerificationToken = function(candidateToken) {
   if (Date.now() > this.emailVerificationExpiresAt.getTime()) return false;
   const hash = crypto.createHash('sha256').update(candidateToken).digest('hex');
   return crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(this.emailVerificationTokenHash));
+};
+
+// Mark the address verified and the token used. Without an expiry
+// validateEmailVerificationToken refuses it, so it can never verify again.
+userSchema.methods.markEmailVerified = function() {
+  this.emailVerified = true;
+  this.emailVerificationExpiresAt = null;
+};
+
+// Whether the token this account was found by has already done its work
+userSchema.methods.emailVerificationTokenUsed = function() {
+  return this.emailVerified === true && !this.emailVerificationExpiresAt;
 };
 
 // Generate a raw password-reset token, store its hash, set 1h expiry; returns raw token to email

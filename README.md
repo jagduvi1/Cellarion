@@ -701,6 +701,8 @@ You are free to use, modify, self-host, and even offer this software as a servic
 
 Contributions are accepted under the same license; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
+One exception: the example code of the developer guide (the samples on `/developers` and `backend/src/openapi/example-add-on.mjs`) is under [MIT-0](https://spdx.org/licenses/MIT-0.html), so you can copy it into a program of your own, whatever its license.
+
 ---
 
 ## Acknowledgements

@@ -401,7 +401,7 @@ const sections = [
       'Open the cellar and tap ⋮ → Import Bottles.',
       'Upload a file: a Cellarion export (JSON), Vivino, CellarTracker, Oeno by Vintec, Ploc, or any CSV with Wine, Producer and Vintage columns.',
       'Imported wines are matched to the registry automatically, and you check the matches before anything is added.',
-      'Bought several bottles? "Scan a receipt or order" (in beta) reads photos or a PDF of the receipt into rows you check the same way.',
+      'Bought several bottles? "Scan a receipt or order" reads photos or a PDF of the receipt into rows you check the same way.',
       'To recreate whole cellars, with their racks and layout, from a Cellarion export, use "Import a cellar export" in Settings → Your data.',
     ],
     tourId: 'import-bottles',

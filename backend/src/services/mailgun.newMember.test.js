@@ -127,3 +127,26 @@ describe('"your cellar is still empty"', () => {
     expect(msg.html).not.toMatch(NO_ASKING);
   });
 });
+
+describe('the guide on the blog', () => {
+  const GUIDE = '/blog/getting-started-with-cellarion-your-complete-guide';
+  const send = {
+    'the cellar so far': () => sendNewMemberCellarEmail('a@example.com', 'Anna', USER, { bottles: 1, readyCount: 0, ready: [], cellarPath: '/cellars/c1' }),
+    'still empty': () => sendNewMemberEmptyEmail('a@example.com', 'Anna', USER),
+  };
+
+  test.each(Object.keys(send))('"%s" links to it on cellarion.app, in text and html', async (kind) => {
+    const saved = process.env.FRONTEND_URL;
+    process.env.FRONTEND_URL = 'https://cellarion.app';
+    try { await send[kind](); } finally { process.env.FRONTEND_URL = saved; }
+    expect(sent().text).toContain(`Cellarion can do: https://cellarion.app${GUIDE}`);
+    expect(sent().html).toContain(`href="https://cellarion.app${GUIDE}"`);
+  });
+
+  test.each(Object.keys(send))('"%s" has no such line on another install, whose blog has no guide', async (kind) => {
+    await send[kind]();
+    expect(sent().text).not.toMatch(/\/blog\//);
+    expect(sent().html).not.toMatch(/\/blog\//);
+    expect(sent().html).not.toContain('null');
+  });
+});

@@ -130,7 +130,7 @@ export default function AddOnForm({ values, onChange, registering = false, rules
                 />
                 {' '}{label}
               </label>
-              <p id={id(right)} className="add-on-hint">{hint}</p>
+              <p id={id(right)} className="add-on-hint"><code>{right}</code> · {hint}</p>
             </div>
           );
         })}

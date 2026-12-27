@@ -40,7 +40,7 @@ const show = async (userRole) => {
       <Routes><Route path="/cellars/:id" element={<CellarDetail />} /></Routes>
     </MemoryRouter>,
   );
-  await screen.findByText('cellarDetail.noBottles');
+  await screen.findByText(userRole === 'viewer' ? 'cellarDetail.noBottles' : 'cellarDetail.addFirstBottle');
 };
 const toLists = () => screen.getAllByRole('link').filter((a) => a.getAttribute('href') === '/cellars/c1/wine-lists');
 

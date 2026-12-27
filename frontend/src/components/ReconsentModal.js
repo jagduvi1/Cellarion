@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import Modal from './Modal';
 import { useAuth } from '../contexts/AuthContext';
 import useSignOut from '../hooks/useSignOut';
@@ -9,7 +9,10 @@ import useSignOut from '../hooks/useSignOut';
  * Shown when the signed-in user accepted an older privacy-policy version than the
  * current one (User.requiresPolicyReconsent === true, derived server-side). It
  * surfaces the updated terms and asks the user to review and acknowledge the
- * update — a transparency prompt, not consent to any optional feature. It is
+ * update — a transparency prompt, not consent to any optional feature. An account
+ * that never accepted one (made through a sign-in provider, which skips the
+ * registration form) is new: it gets a welcome and the consent sentence of that
+ * form instead of news about an update it knows nothing of. It is
  * intentionally non-dismissible (no close button, backdrop is a no-op, focus is
  * trapped) so the update isn't ignored; acknowledging clears the flag (the
  * refreshed user unmounts this modal). Logging out also removes it.
@@ -41,22 +44,37 @@ export default function ReconsentModal() {
     // this component unmounts — no further state changes needed.
   };
 
+  const isNew = !user.gdprConsent?.privacyPolicy?.accepted;
+
   return (
-    <Modal title={t('reconsent.title')} onClose={() => {}} trapFocus>
-      <p>
-        {t('reconsent.body')}
-      </p>
-      <p>
-        {t('reconsent.readPolicy')}{' '}
-        <Link to="/privacy" target="_blank" rel="noopener noreferrer">{t('reconsent.policyLink')}</Link>.
-      </p>
+    <Modal title={isNew ? t('reconsent.welcomeTitle', 'Welcome to Cellarion') : t('reconsent.title')} onClose={() => {}} trapFocus>
+      {isNew ? (
+        <>
+          <p>
+            <Trans i18nKey="auth.consent">
+              I agree to the <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a> and consent to the processing of my personal data as described therein.
+            </Trans>
+          </p>
+          <p className="form-hint">{t('auth.drinkWindowEmailNotice')}</p>
+        </>
+      ) : (
+        <>
+          <p>
+            {t('reconsent.body')}
+          </p>
+          <p>
+            {t('reconsent.readPolicy')}{' '}
+            <Link to="/privacy" target="_blank" rel="noopener noreferrer">{t('reconsent.policyLink')}</Link>.
+          </p>
+        </>
+      )}
       {error && <p className="error-message" role="alert">{error}</p>}
       <div className="modal-actions">
         <button type="button" className="btn btn-secondary" onClick={() => signOut()} disabled={submitting}>
           {t('reconsent.logout')}
         </button>
         <button type="button" className="btn btn-primary" onClick={handleAccept} disabled={submitting}>
-          {submitting ? t('common.saving') : t('reconsent.acknowledge')}
+          {submitting ? t('common.saving') : isNew ? t('reconsent.agree', 'I agree') : t('reconsent.acknowledge')}
         </button>
       </div>
     </Modal>

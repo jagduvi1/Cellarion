@@ -117,7 +117,7 @@ async function idempotency(req, res, next) {
   if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
   const key = req.get('Idempotency-Key');
   if (!key) return next();
-  if (!KEY_PATTERN.test(key)) return res.status(400).json({ error: 'Invalid Idempotency-Key' });
+  if (!KEY_PATTERN.test(key)) return res.status(400).json({ error: 'Invalid Idempotency-Key: send 16 to 100 letters, digits, - or _' });
   if (!req.user?.id) return next();
 
   const path = req.originalUrl.split('?')[0];

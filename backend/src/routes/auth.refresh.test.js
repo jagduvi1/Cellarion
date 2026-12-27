@@ -938,18 +938,20 @@ describe('POST /api/auth/verify-email', () => {
       if (Date.now() > this.emailVerificationExpiresAt.getTime()) return false;
       return sha256(candidate) === this.emailVerificationTokenHash;
     },
+    emailVerificationTokenUsed: () => false,
+    markEmailVerified() { this.emailVerified = true; this.emailVerificationExpiresAt = null; },
   });
 
   test('verifies the email and issues NO session (no token, no refresh cookie)', async () => {
     const user = withVerifyToken('verify-raw-token');
     const res = await request({ method: 'POST', path: '/api/auth/verify-email', body: { token: 'verify-raw-token' } });
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ verified: true, message: expect.any(String) });
+    expect(res.body).toEqual({ verified: true, username: user.username, message: expect.any(String) });
     // The login-CSRF/session-fixation fix: no access token, no refresh cookie.
     expect(res.body.token).toBeUndefined();
     expect(res.setCookies).toEqual([]);
     expect(user.emailVerified).toBe(true);
-    expect(user.emailVerificationTokenHash).toBeNull();
+    expect(user.emailVerificationExpiresAt).toBeNull();
     expect(user.save).toHaveBeenCalled();
   });
 

@@ -1336,36 +1336,6 @@ function ImportBottles() {
           </div>
         </div>
       )}
-      {/* Receipt scan: photos or a PDF of a purchase, read by the AI into rows
-          for the same review as a file. The document itself is not stored.
-          First on the page: on a phone, photographing a receipt is the import
-          most people come here for. */}
-      <div className="receipt-scan">
-        <div className="receipt-scan-text">
-          <h3>{t('importBottles.receipt.title')}</h3>
-          <p>{t('importBottles.receipt.desc')}</p>
-          <p className="receipt-scan-privacy">{t('importBottles.receipt.privacy')}</p>
-        </div>
-        <input
-          id="receipt-file-input"
-          type="file"
-          accept="image/*,application/pdf"
-          multiple
-          onChange={(e) => { handleReceiptFiles(e.target.files); e.target.value = ''; }}
-          style={{ display: 'none' }}
-        />
-        <button
-          type="button"
-          className="btn btn-primary receipt-scan-btn"
-          disabled={receiptScanning}
-          onClick={() => document.getElementById('receipt-file-input').click()}
-        >
-          {receiptScanning ? t('importBottles.receipt.reading') : t('importBottles.receipt.choose')}
-        </button>
-      </div>
-
-      <ImportFormatCards />
-
       <div
         className={`drop-zone ${dragOver ? 'drag-over' : ''} ${parsedItems.length > 0 ? 'has-file' : ''}`}
         onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
@@ -1406,6 +1376,36 @@ function ImportBottles() {
           </div>
         )}
       </div>
+
+      {/* Receipt scan: photos or a PDF of a purchase, read by the AI into rows
+          for the same review as a file. The document itself is not stored. */}
+      {(parsedItems.length === 0 || detectedFormat === 'receipt') && (
+      <div className="receipt-scan">
+        <div className="receipt-scan-text">
+          <h3>{t('importBottles.receipt.title')}</h3>
+          <p>{t('importBottles.receipt.desc')}</p>
+          <p className="receipt-scan-privacy">{t('importBottles.receipt.privacy')}</p>
+        </div>
+        <input
+          id="receipt-file-input"
+          type="file"
+          accept="image/*,application/pdf"
+          multiple
+          onChange={(e) => { handleReceiptFiles(e.target.files); e.target.value = ''; }}
+          style={{ display: 'none' }}
+        />
+        <button
+          type="button"
+          className="btn btn-primary receipt-scan-btn"
+          disabled={receiptScanning}
+          onClick={() => document.getElementById('receipt-file-input').click()}
+        >
+          {receiptScanning ? t('importBottles.receipt.reading') : t('importBottles.receipt.choose')}
+        </button>
+      </div>
+      )}
+
+      {parsedItems.length === 0 && <ImportFormatCards />}
 
       {parsedItems.length > 0 && detectedFormat === 'receipt' && receiptInfo && renderReceiptSummary()}
       {parsedItems.length > 0 && <ImportParseWarnings importWarnings={importWarnings} parsedItems={parsedItems} setImportWarnings={setImportWarnings} />}

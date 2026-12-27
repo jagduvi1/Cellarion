@@ -87,7 +87,10 @@ function unverifiedAccount(id, token, extra = {}) {
   const user = {
     _id: id, username: id, email: `${id}@example.com`, emailVerified: false,
     emailVerificationTokenHash: hash,
-    validateEmailVerificationToken: (t) => t === token,
+    emailVerificationExpiresAt: new Date(Date.now() + 864e5),
+    validateEmailVerificationToken(t) { return Boolean(this.emailVerificationExpiresAt) && t === token; },
+    emailVerificationTokenUsed() { return this.emailVerified && !this.emailVerificationExpiresAt; },
+    markEmailVerified() { this.emailVerified = true; this.emailVerificationExpiresAt = null; },
     save: jest.fn(async function save() { return this; }),
     toJSON() { return { id: this._id, username: this.username }; },
     ...extra,
@@ -160,6 +163,29 @@ test('any other browser only verifies (no session)', async () => {
   expect(body.token).toBeUndefined();
   expect(user.emailVerified).toBe(true);
   expect(issueTokens).not.toHaveBeenCalled();
+});
+
+test('the answer without a session names the username, for the login page to fill in', async () => {
+  unverifiedAccount('u2b', 'tok-2b');
+  expect(await (await verify('tok-2b')).json()).toMatchObject({ verified: true, username: 'u2b' });
+});
+
+test('a link opened again after it worked says already verified, and never signs in', async () => {
+  const user = unverifiedAccount('u7', 'tok-7');
+  await verify('tok-7');
+  user.save.mockClear();
+  logAudit.mockClear();
+
+  // Even in the browser that registered the account: the link did its work.
+  const res = await verify('tok-7', `signupBinding=${bindingFor('u7')}`);
+
+  expect(res.status).toBe(200);
+  const body = await res.json();
+  expect(body).toMatchObject({ verified: true, alreadyVerified: true, username: 'u7' });
+  expect(body.token).toBeUndefined();
+  expect(issueTokens).not.toHaveBeenCalled();
+  expect(user.save).not.toHaveBeenCalled();
+  expect(logAudit).not.toHaveBeenCalled();
 });
 
 test("login-CSRF: a victim's browser opening an attacker's link is not signed in to the attacker's account", async () => {
