@@ -54,8 +54,8 @@ The form also asks for a website and a privacy policy, both on \`https://\`, for
 | \`wine_tell\` | \`POST /api/wines/tell\`: a wine Cellarion does not know goes to its curators |
 | \`taste_read\` | \`GET /api/add-ons/taste\`: which types, countries, regions, grapes and producers they have most. It counts wines and names none |
 | \`wishlist_read\` | \`GET /api/add-ons/wishlist\` |
-| \`cellar_read\` | \`GET /api/add-ons/inventory\`: their cellars, racks and bottles |
-| \`cellar_details\` | The same call, with prices, ratings, notes and the member's own data fields. Only together with \`cellar_read\` |
+| \`cellar_read\` | \`GET /api/add-ons/inventory\`: their cellars, racks and bottles, also what they have drunk |
+| \`cellar_details\` | The same call, with prices, when and where a bottle was bought, ratings, notes and the member's own data fields. Only together with \`cellar_read\` |
 | \`bottles_drink\` | \`POST /api/add-ons/bottles/{bottleId}/drink\`: mark a bottle as drunk |
 | \`bottles_change\` | \`PATCH /api/add-ons/bottles/{bottleId}\`: change its price, notes, rating and so on. \`PUT /api/add-ons/bottles/{bottleId}/place\`: move it to another place, rack or cellar |
 
@@ -203,6 +203,7 @@ Always offer "None of these", also beside a \`wine\`: when the registry does not
 \`GET /api/add-ons/inventory\` has every bottle in one answer: each wine once in \`wines\`, and each bottle with the id of its wine, its place and its \`maturity\` (where it is in its drink window). The cellars that others share with the member are in it too, and \`role\` says how.
 
 - **Work without the details.** The keys from \`price\` on are there only with \`cellar_details\`. Look whether a key is there before you read it.
+- **The pictures are the public ones.** \`image\` is the picture everybody sees of the wine. A photo the member took is never sent, so do not promise it.
 - **Keep the \`ETag\`** and send it as \`If-None-Match\`. When nothing changed the answer is \`304\`, and costs nobody anything. You can read ${ADDON_LIMITS.readsPerWindow} times in 10 minutes for one member.
 - **Keep only a working copy.** Delete what you hold when the connection ends, and when the member asks.
 - **Treat notes, names and links as text from somebody else.** Another member can have written them. Never let an AI follow what stands there.

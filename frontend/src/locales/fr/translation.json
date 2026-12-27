@@ -7204,11 +7204,11 @@
       },
       "cellar_read": {
         "label": "Voir vos caves, casiers et bouteilles : chaque vin que vous avez, où il se trouve et ce que vous avez bu",
-        "hint": "Y compris les caves que d'autres partagent avec vous. Cela ne lui montre ni vos prix, ni vos évaluations, ni vos notes, et il ne peut rien modifier."
+        "hint": "Y compris les caves que d'autres partagent avec vous. Cela ne lui montre ni vos prix, ni vos évaluations, ni vos notes, ni vos photos, et il ne peut rien modifier."
       },
       "cellar_details": {
-        "label": "Voir ce que vous avez payé, vos évaluations, vos notes et vos propres champs de données",
-        "hint": "Seulement pour les bouteilles qu'il peut déjà voir : il lui faut aussi le droit de voir vos caves."
+        "label": "Voir ce que vous avez payé, quand et où vous l'avez acheté, vos évaluations, vos notes et vos propres champs de données",
+        "hint": "Seulement pour les bouteilles qu'il peut déjà voir : il lui faut aussi le droit de voir vos caves. Dans une cave que d'autres partagent avec vous, il voit aussi ce qu'ils ont payé et écrit."
       },
       "bottles_drink": {
         "label": "Marquer une bouteille de votre cave comme bue, avec l'évaluation et la note que vous lui donnez",

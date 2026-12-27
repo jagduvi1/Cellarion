@@ -6940,11 +6940,11 @@
       },
       "cellar_read": {
         "label": "Deine Keller, Regale und Flaschen sehen: jeden Wein, den du hast, wo er liegt und was du getrunken hast",
-        "hint": "Auch Keller, die andere mit dir teilen. Deine Preise, Bewertungen und Notizen sieht es damit nicht, und es kann nichts ändern."
+        "hint": "Auch Keller, die andere mit dir teilen. Deine Preise, Bewertungen, Notizen und Fotos sieht es damit nicht, und es kann nichts ändern."
       },
       "cellar_details": {
-        "label": "Sehen, was du bezahlt hast, deine Bewertungen, deine Notizen und deine eigenen Datenfelder",
-        "hint": "Nur für Flaschen, die es schon sehen darf: Es braucht auch das Recht, deine Keller zu sehen."
+        "label": "Sehen, was du bezahlt hast, wann und wo du gekauft hast, deine Bewertungen, deine Notizen und deine eigenen Datenfelder",
+        "hint": "Nur für Flaschen, die es schon sehen darf: Es braucht auch das Recht, deine Keller zu sehen. In einem Keller, den andere mit dir teilen, sieht es auch, was sie bezahlt und geschrieben haben."
       },
       "bottles_drink": {
         "label": "Eine Flasche in deinem Keller als getrunken markieren, mit der Bewertung und der Notiz, die du ihr gibst",

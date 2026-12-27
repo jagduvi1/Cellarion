@@ -60,12 +60,12 @@ export function addOnRightText(t, right) {
     case 'cellar_read':
       return {
         label: t('addOns.rights.cellar_read.label', 'See your cellars, racks and bottles: every wine you have, where it lies, and what you have drunk'),
-        hint: t('addOns.rights.cellar_read.hint', 'Cellars that others share with you too. This does not show it your prices, ratings or notes, and it cannot change anything.'),
+        hint: t('addOns.rights.cellar_read.hint', 'Cellars that others share with you too. This does not show it your prices, ratings, notes or photos, and it cannot change anything.'),
       };
     case 'cellar_details':
       return {
-        label: t('addOns.rights.cellar_details.label', 'See what you paid, your ratings, your notes and your own data fields'),
-        hint: t('addOns.rights.cellar_details.hint', 'Only for the bottles it can already see: it needs the right to see your cellars too.'),
+        label: t('addOns.rights.cellar_details.label', 'See what you paid, when and where you bought it, your ratings, your notes and your own data fields'),
+        hint: t('addOns.rights.cellar_details.hint', 'Only for the bottles it can already see: it needs the right to see your cellars too. In a cellar that others share with you, it also sees what they paid and wrote.'),
       };
     case 'bottles_drink':
       return {

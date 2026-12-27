@@ -7003,11 +7003,11 @@
       },
       "cellar_read": {
         "label": "Se dina källare, ställ och flaskor: varje vin du har, var det ligger och vad du har druckit",
-        "hint": "Även källare som andra delar med dig. Det ser inte dina priser, betyg eller anteckningar och kan inte ändra något."
+        "hint": "Även källare som andra delar med dig. Det ser inte dina priser, betyg, anteckningar eller foton och kan inte ändra något."
       },
       "cellar_details": {
-        "label": "Se vad du har betalat, dina betyg, dina anteckningar och dina egna datafält",
-        "hint": "Bara för flaskor som det redan får se: det behöver också rätten att se dina källare."
+        "label": "Se vad du har betalat, när och var du köpte det, dina betyg, dina anteckningar och dina egna datafält",
+        "hint": "Bara för flaskor som det redan får se: det behöver också rätten att se dina källare. I en källare som andra delar med dig ser det också vad de har betalat och skrivit."
       },
       "bottles_drink": {
         "label": "Markera en flaska i din källare som drucken, med betyget och anteckningen du ger den",
