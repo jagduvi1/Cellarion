@@ -100,6 +100,12 @@ export default function RegionMap({ regionMap, byCountry, onShow }) {
     if (closer) go(closer.key, dot.places[0].id);
     else setChosen(dot.places[0].id);
   };
+  // From the list, out of the world view: to the part of it where the region has its own dot.
+  const pickPlace = (place) => {
+    const near = view.kind === 'world' ? closerView(views, view, [place]) : null;
+    if (near) go(near.key, place.id);
+    else setChosen(place.id);
+  };
   // What the card names: each region of the dot, or the view they are in when that is closer.
   const closer = closerOf(picked);
   const rows = closer
@@ -165,7 +171,7 @@ export default function RegionMap({ regionMap, byCountry, onShow }) {
         <ol className="region-map-list">
           {view.places.slice(0, LISTED).map((place) => (
             <li key={place.id}>
-              <button type="button" aria-pressed={picked.places.includes(place)} onClick={() => setChosen(place.id)}>
+              <button type="button" aria-pressed={!closer && picked.places.includes(place)} onClick={() => pickPlace(place)}>
                 <span>{nameOf(place)}{view.kind !== 'country' && <> <span className="region-map-quiet">{countryOf(place)}</span></>}</span>
                 <strong>{formatNumber(place.count)}</strong>
               </button>

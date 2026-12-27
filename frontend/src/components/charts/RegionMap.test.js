@@ -90,6 +90,17 @@ test('in the world, a part of it is named with how much it holds, and not region
   expect(onShow).not.toHaveBeenCalled();
 });
 
+test('a region chosen in the list beside the world is shown where it has its own dot', () => {
+  show();
+  fireEvent.click(view('World'));
+  const row = () => within(screen.getAllByRole('list')[1]).getByRole('button', { name: /^Tuscany/ });
+  expect(row()).toHaveAttribute('aria-pressed', 'false');
+  fireEvent.click(row());
+  expect(view('Europe')).toHaveAttribute('aria-pressed', 'true');
+  expect(row()).toHaveAttribute('aria-pressed', 'true');
+  expect(card()).toHaveTextContent('TuscanyItaly · 36 bottles');
+});
+
 test('what is not on the map is said, and nothing when all of it is', () => {
   show();
   expect(screen.getByText('15 bottles are not on the map: we don\'t know their region, or where it lies.')).toBeInTheDocument();
