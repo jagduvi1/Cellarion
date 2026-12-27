@@ -46,6 +46,8 @@ const BASE_URI = process.env.CONTRACT_MONGO_URI;
 const URI = BASE_URI ? (() => { const u = new URL(BASE_URI); u.pathname = '/cellarion_contract_blog'; return u.toString(); })() : null;
 const describeWithMongo = URI ? describe : describe.skip;
 if (!URI) console.warn('routes/blog.languages.mongo.test.js skipped: set CONTRACT_MONGO_URI to run it');
+// The database can take longer than Jest's five seconds on a busy machine.
+jest.setTimeout(60000);
 
 describeWithMongo('blog posts in more than one language (real MongoDB)', () => {
   let server; let base; let BlogPost; let ids;

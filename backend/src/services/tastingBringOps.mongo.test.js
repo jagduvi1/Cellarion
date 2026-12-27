@@ -156,7 +156,8 @@ describeWithMongo('each taster brings a bottle (real MongoDB)', () => {
         ['Chablis Les Clos', String(seatOf(doc, HOST)._id)], ['Barolo Cannubi', String(seatOf(doc, ANNA)._id)], ['Gran Reserva', String(seatOf(doc, 'Carla')._id)],
       ]);
       const secrets = ['Barolo', 'Brovia', 'Nebbiolo', 'Piedmont', '4321', 'Reserva', 'Tondonia', '2011', String(bottle), String(doc.wines[1].wineDefinition), doc.wines[1].pick, doc.wines[2].pick];
-      const said = (answer) => secrets.filter((secret) => JSON.stringify(answer).includes(secret));
+      // Whole words: the hex id of a row can hold the digits of a price or a year.
+      const said = (answer) => secrets.filter((secret) => new RegExp(`\\b${secret}\\b`).test(JSON.stringify(answer)));
 
       const before = (await api('GET', `/${id}`, HOST)).body;
       expect(said(before)).toEqual([]);
@@ -190,7 +191,7 @@ describeWithMongo('each taster brings a bottle (real MongoDB)', () => {
       expect(broughtBy(await viewOf(id, BEN))).toEqual(expected);
       expect(broughtBy((await guestApi('GET', `/${id}`, guestKey)).body.tasting)).toEqual(expected);
       // What Anna said it cost was not asked about, and is told to nobody but her.
-      expect(JSON.stringify(await viewOf(id, HOST))).not.toContain('4321');
+      expect(JSON.stringify(await viewOf(id, HOST))).not.toMatch(/\b4321\b/);
       expect((await viewOf(id, ANNA)).myWines[0].answer.price).toBe(4321);
     });
 
@@ -671,7 +672,7 @@ describeWithMongo('each taster brings a bottle (real MongoDB)', () => {
       for (const as of [HOST, ANNA, BEN]) {
         const view = await viewOf(id, as);
         expect(view.glasses.find((g) => g.letter === letter).answer).toEqual({ price: null, currency: null });
-        expect(JSON.stringify(view)).not.toContain('4321');
+        expect(JSON.stringify(view)).not.toMatch(/\b4321\b/);
       }
       // The host's own bottle keeps what is on record, theirs to correct before the start.
       const hosts = await newTasting({ mode: 'blind', bring: true, wines: [{ bottleId: String(BOTTLE) }] });
