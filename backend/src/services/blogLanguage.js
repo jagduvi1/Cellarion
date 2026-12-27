@@ -38,6 +38,17 @@ async function alternatesOf(post) {
 }
 
 /**
+ * The picture a link to a post is shown with: the post's own cover, else, for a
+ * translation, the one of its published original; '' when neither has one.
+ * The crawler page /og/blog/:slug.
+ */
+async function previewPictureOf(post) {
+  if (post.coverImage || !post.translationOf) return post.coverImage || '';
+  const original = await BlogPost.findOne({ _id: post.translationOf, status: 'published' }).select('coverImage').lean();
+  return original?.coverImage || '';
+}
+
+/**
  * A language's name in itself, capitalised ('sv' → 'Svenska'), or its code
  * when the runtime cannot name it: the label of a link to a translation, as
  * the app's post page labels it (frontend utils/blogLanguage.js).
@@ -100,5 +111,5 @@ async function resolveLanguageFields(body, post) {
 }
 
 module.exports = {
-  DEFAULT_LANGUAGE, LISTED, alternatesOf, defaultAlternate, nativeLanguageName, resolveLanguageFields,
+  DEFAULT_LANGUAGE, LISTED, alternatesOf, defaultAlternate, nativeLanguageName, previewPictureOf, resolveLanguageFields,
 };

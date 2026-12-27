@@ -178,6 +178,23 @@ describeWithMongo('blog posts in more than one language (real MongoDB)', () => {
       expect(text).not.toContain('Also in');
     });
 
+    test('a link to a translation is previewed with the picture of its original, until it has one of its own', async () => {
+      const setCover = (id, coverImage) => BlogPost.updateOne({ _id: id }, { $set: { coverImage } });
+      const picture = async (slug) => /<meta property="og:image" content="([^"]*)"/.exec((await get(`/api/og/blog/${slug}`)).text)?.[1];
+
+      expect(await picture('drickfonster')).toBeUndefined();
+      await setCover(ids.drink, '/api/uploads/blog/original.webp?v=1');
+      expect(await picture('drink-windows')).toBe('https://cellarion.app/api/uploads/blog/original.webp?v=1');
+      expect(await picture('drickfonster')).toBe('https://cellarion.app/api/uploads/blog/original.webp?v=1');
+      await setCover(ids.svDrink, '/api/uploads/blog/svensk.webp?v=1');
+      expect(await picture('drickfonster')).toBe('https://cellarion.app/api/uploads/blog/svensk.webp?v=1');
+
+      await setCover(ids.svDrink, '');
+      await BlogPost.updateOne({ _id: ids.drink }, { $set: { status: 'draft' } });
+      expect(await picture('drickfonster')).toBeUndefined();
+      await BlogPost.updateOne({ _id: ids.drink }, { $set: { status: 'published', coverImage: '' } });
+    });
+
     test('the crawler index lists the originals, like the app', async () => {
       const { text } = await get('/api/og/blog');
       expect(text).toContain('href="https://cellarion.app/blog/drink-windows"><strong>');

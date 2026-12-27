@@ -4,9 +4,9 @@
 const express = require('express');
 const BlogPost = require('../../models/BlogPost');
 const { sanitizeBlogHtml, extractFaqFromHtml, extractHowToFromHtml } = require('../../utils/sanitizeHtml');
-const { SITE_URL, esc, serializeJsonLd, ogLimiter } = require('./shared');
+const { SITE_URL, esc, absolute, serializeJsonLd, ogLimiter } = require('./shared');
 const {
-  DEFAULT_LANGUAGE, LISTED, alternatesOf, defaultAlternate, nativeLanguageName,
+  DEFAULT_LANGUAGE, LISTED, alternatesOf, defaultAlternate, nativeLanguageName, previewPictureOf,
 } = require('../../services/blogLanguage');
 
 /**
@@ -149,7 +149,9 @@ router.get('/blog/:slug', ogLimiter, async (req, res) => {
     const metaTitle = post.metaTitle || post.title;
     const metaDescription = post.metaDescription || post.excerpt || `${post.title} — Cellarion Blog`;
     const language = post.language || DEFAULT_LANGUAGE;
-    const alternates = await alternatesOf(post);
+    const [alternates, cover] = await Promise.all([alternatesOf(post), previewPictureOf(post)]);
+    // Whoever shows a preview of a link does not know which site a bare path belongs to.
+    const picture = absolute(cover);
     const postUrl = `${SITE_URL}/blog/${post.slug}`;
     const publishedDate = post.publishedAt ? new Date(post.publishedAt).toISOString().split('T')[0] : '';
     const modifiedDate = post.updatedAt ? new Date(post.updatedAt).toISOString().split('T')[0] : '';
@@ -188,7 +190,7 @@ router.get('/blog/:slug', ogLimiter, async (req, res) => {
         },
         mainEntityOfPage: { '@type': 'WebPage', '@id': postUrl },
         inLanguage: language,
-        ...(post.coverImage ? { image: post.coverImage } : {})
+        ...(picture ? { image: picture } : {})
       },
       {
         '@type': 'BreadcrumbList',
@@ -233,14 +235,14 @@ router.get('/blog/:slug', ogLimiter, async (req, res) => {
   <meta property="og:type" content="article" />
   <meta property="og:title" content="${esc(metaTitle)}" />
   <meta property="og:description" content="${esc(metaDescription)}" />
-  ${post.coverImage ? `<meta property="og:image" content="${esc(post.coverImage)}" />` : ''}
+  ${picture ? `<meta property="og:image" content="${esc(picture)}" />` : ''}
   <meta property="og:url" content="${esc(postUrl)}" />
   <meta property="og:site_name" content="Cellarion" />
   ${publishedDate ? `<meta property="article:published_time" content="${esc(new Date(post.publishedAt).toISOString())}" />` : ''}
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="${esc(metaTitle)}" />
   <meta name="twitter:description" content="${esc(metaDescription)}" />
-  ${post.coverImage ? `<meta name="twitter:image" content="${esc(post.coverImage)}" />` : ''}
+  ${picture ? `<meta name="twitter:image" content="${esc(picture)}" />` : ''}
   <link rel="canonical" href="${esc(postUrl)}" />${alternateLinks(alternates)}
   <script type="application/ld+json">${serializeJsonLd(jsonLd)}</script>
 </head>

@@ -36,6 +36,32 @@ describe('serializeJsonLd', () => {
   });
 });
 
+describe('the preview picture', () => {
+  const pictureFor = async (image) => {
+    render(
+      <HelmetProvider>
+        <SEOHead title="Cellarion" description="d" path="/blog/x" image={image} />
+      </HelmetProvider>
+    );
+    const tag = () => document.head.querySelector('meta[property="og:image"]');
+    await waitFor(() => expect(tag()).not.toBeNull());
+    expect(document.head.querySelector('meta[name="twitter:image"]').content).toBe(tag().content);
+    return tag().content;
+  };
+
+  test('a path on this site is given as a full address', async () => {
+    expect(await pictureFor('/api/uploads/blog/cover.webp?v=1')).toBe(`${window.location.origin}/api/uploads/blog/cover.webp?v=1`);
+  });
+
+  test('a full address stays as it is', async () => {
+    expect(await pictureFor('https://pictures.example/cover.webp')).toBe('https://pictures.example/cover.webp');
+  });
+
+  test('without a picture it is the logo', async () => {
+    expect(await pictureFor(undefined)).toBe(`${window.location.origin}/cellarion-logo.jpg`);
+  });
+});
+
 describe('hreflang alternates', () => {
   const renderHead = (props) =>
     render(

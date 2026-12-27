@@ -24,4 +24,7 @@ const SITE_URL = resolveSiteUrl(
   typeof window !== 'undefined' ? window.location : undefined,
 );
 
+/** A full address: a path on this site gets the site in front, anything else is left as it is. */
+export const absoluteUrl = (path) => (path.startsWith('/') ? `${SITE_URL}${path}` : path);
+
 export default SITE_URL;

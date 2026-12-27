@@ -127,6 +127,16 @@ describe('GET /api/og/blog/:slug', () => {
     expect(res.html).not.toContain('<p>Tags: ');
   });
 
+  test('a cover stored as a path is given to link previews and the JSON-LD as a full address', async () => {
+    mockPost = post({ coverImage: '/api/uploads/blog/decanter.webp?v=2' });
+    const res = await pages.get('/blog/how-long-to-decant');
+    const full = `${SITE}/api/uploads/blog/decanter.webp?v=2`;
+
+    expect(res.html).toContain(`<meta property="og:image" content="${full}" />`);
+    expect(res.html).toContain(`<meta name="twitter:image" content="${full}" />`);
+    expect(graphByType(res.html).BlogPosting.image).toBe(full);
+  });
+
   test('two question headings make an FAQPage; one does not', async () => {
     mockPost = post({
       content: '<h2>Does white wine need air?</h2><p>Rarely.</p><h3>How long is too long?</h3><p>Past four hours most reds fade.</p>',

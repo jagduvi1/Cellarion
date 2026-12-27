@@ -6,7 +6,7 @@ const express = require('express');
 const { isOpen } = require('../../config/featureFlags');
 const { listDirectory, directoryPage } = require('../../services/addOnDirectory');
 const asyncHandler = require('../../utils/asyncHandler');
-const { SITE_URL, esc, serializeJsonLd, hreflangLinks, ogLimiter } = require('./shared');
+const { SITE_URL, esc, absolute, serializeJsonLd, hreflangLinks, ogLimiter } = require('./shared');
 
 const LIST_TITLE = 'Add-ons for your wine cellar';
 const LIST_TEXT = 'Apps and services that do something extra with your cellar in Cellarion. Most of them are made by other people. You choose what each one may do, and you can remove it at any time.';
@@ -18,7 +18,6 @@ const inEnglish = (addOn) => {
   const { purpose, about } = addOn.texts?.find((text) => text.language === 'en') || {};
   return { ...addOn, purpose: purpose || addOn.purpose, about: about || addOn.about };
 };
-const absolute = (path) => (path && path.startsWith('/') ? `${SITE_URL}${path}` : path);
 const addressOf = (addOn) => `${SITE_URL}/add-ons/${addOn.slug}`;
 const platformsOf = (addOn) => addOn.platforms.map((platform) => ON[platform] || platform).join(', ');
 /** A link out of the builder's own words: we do not vouch for where it leads. */
