@@ -3,7 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { Camera, ChevronRight, FileInput, Search } from 'lucide-react';
 import Icon from '../Icon';
 import { startAddMode } from '../../utils/addBottleMode';
+import { useAuth } from '../../contexts/AuthContext';
 import { HOSTED_ORIGIN, isHostedOrigin } from '../../utils/mcpConnect';
+import { track } from '../../utils/track';
 import './EmptyCellar.css';
 
 // The guide on the hosted blog, kept up to date there. A self-hosted install
@@ -13,9 +15,14 @@ const GUIDE = '/blog/getting-started-with-cellarion-your-complete-guide';
 /**
  * A cellar without bottles: the three ways to fill it, each one tap away.
  * On a computer typing the name comes first, on a phone the label photo.
+ * Below them a quiet line for those who use an AI assistant of their own: only
+ * where one can connect, so on cellarion.app (Claude and ChatGPT cannot reach
+ * most self-hosted servers) and never in the demo.
  */
 export default function EmptyCellar({ cellarId }) {
   const { t } = useTranslation();
+  const { user } = useAuth();
+  const isHosted = isHostedOrigin(window.location.origin);
   const cellar = `/cellars/${cellarId}`;
   const scan = {
     key: 'scan', icon: Camera, to: `${cellar}/add-bottle`, state: { cameFrom: cellar, start: 'camera' },
@@ -51,8 +58,15 @@ export default function EmptyCellar({ cellarId }) {
           </Link>
         ))}
       </div>
+      {isHosted && !user?.isDemo && (
+        <p className="empty-cellar-guide">
+          <Link to="/connect-ai" onClick={() => track('connect-ai-opened', { via: 'empty-cellar' })}>
+            {t('cellarDetail.empty.ownAi', 'Do you use Claude or ChatGPT? It can add your wines for you.')}
+          </Link>
+        </p>
+      )}
       <p className="empty-cellar-guide">
-        {isHostedOrigin(window.location.origin)
+        {isHosted
           ? <Link to={GUIDE}>{guideText}</Link>
           : <a href={HOSTED_ORIGIN + GUIDE} target="_blank" rel="noopener noreferrer">{guideText}</a>}
       </p>

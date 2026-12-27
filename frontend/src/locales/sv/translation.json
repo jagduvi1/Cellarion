@@ -1193,6 +1193,9 @@
     "wineLists": "Vinlistor",
     "wineListsDesc": "Restaurangmenyer & PDF",
     "importBottles": "Importera flaskor",
+    "empty": {
+      "ownAi": "Använder du Claude eller ChatGPT? Din AI kan lägga till dina viner åt dig."
+    },
     "export": "Exportera",
     "tabBottles": "Flaskor",
     "tabOverview": "Översikt",
@@ -4572,6 +4575,8 @@
     "featureLabelDesc": "Ta ett foto av etiketten så fyller vi i detaljerna. Bakgrundsborttagning håller flaskbilder rena och vackra.",
     "featureImportTitle": "Import och export",
     "featureImportDesc": "Importera din befintliga samling via CSV. Ett strukturerat vinregister delat mellan användare säkerställer ren, konsekvent data.",
+    "featureAiTitle": "Fråga din egen AI",
+    "featureAiDesc": "Koppla Claude eller ChatGPT till din källare. Fråga vad du ska öppna i kväll, eller vilket vin på menyn som passar dig.",
     "whyTitle": "Därför väljer vinälskare Cellarion",
     "whySub": "Byggd kring det som faktiskt spelar roll när du bryr dig om din samling.",
     "whyFreeTitle": "Alla funktioner gratis",

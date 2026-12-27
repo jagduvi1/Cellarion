@@ -1268,7 +1268,8 @@
       "scanText": "Mach ein Foto der Flasche, und wir tragen den Wein ein.",
       "typeText": "Gib den Namen ein und finde ihn in unserem Register.",
       "importText": "Aus CellarTracker, Vivino oder einer Tabelle.",
-      "guide": "Sieh dir an, was Cellarion kann"
+      "guide": "Sieh dir an, was Cellarion kann",
+      "ownAi": "Nutzt du Claude oder ChatGPT? Deine KI kann deine Weine für dich hinzufügen."
     },
     "export": "Exportieren",
     "tabBottles": "Flaschen",
@@ -4303,6 +4304,8 @@
     "featureLabelDesc": "Fotografiere das Etikett, und wir füllen die Details aus. Die Hintergrundentfernung hält Flaschenbilder sauber und schön.",
     "featureImportTitle": "Import und Export",
     "featureImportDesc": "Bring deine bestehende Sammlung per CSV mit. Ein strukturiertes, gemeinsam genutztes Weinregister sorgt für saubere, einheitliche Daten.",
+    "featureAiTitle": "Frag deine eigene KI",
+    "featureAiDesc": "Verbinde Claude oder ChatGPT mit deinem Keller. Frag, was du heute Abend öffnen sollst oder welcher Wein auf der Karte zu dir passt.",
     "whyTitle": "Warum Weinliebhaber Cellarion wählen",
     "whySub": "Gebaut um die Dinge, auf die es wirklich ankommt, wenn dir deine Sammlung am Herzen liegt.",
     "whyFreeTitle": "Alle Funktionen kostenlos",

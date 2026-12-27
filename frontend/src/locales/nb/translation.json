@@ -1118,6 +1118,9 @@
     "wineLists": "Vinlister",
     "wineListsDesc": "Vinkart og PDF",
     "importBottles": "Importer flasker",
+    "empty": {
+      "ownAi": "Bruker du Claude eller ChatGPT? KI-assistenten kan legge til vinene dine for deg."
+    },
     "export": "Eksporter",
     "tabBottles": "Flasker",
     "tabOverview": "Oversikt",
@@ -3835,6 +3838,8 @@
     "featureLabelDesc": "Ta et bilde av etiketten, så fyller vi inn resten. Bakgrunnen fjernes automatisk, så flaskebildene blir rene og pene.",
     "featureImportTitle": "Import og eksport",
     "featureImportDesc": "Ta med samlingen du har fra før via CSV. Alle bruker det samme vinregisteret, så hver vin er registrert likt og ryddig for alle.",
+    "featureAiTitle": "Spør din egen KI-assistent",
+    "featureAiDesc": "Koble Claude eller ChatGPT til kjelleren din. Spør hva du bør åpne i kveld, eller hvilken vin på menyen som passer for deg.",
     "whyTitle": "Derfor velger vinelskere Cellarion",
     "whySub": "Laget for det som faktisk betyr noe når du bryr deg om samlingen din.",
     "whyFreeTitle": "Alle funksjoner gratis",

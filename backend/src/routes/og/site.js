@@ -22,7 +22,7 @@ const LANDING_COPY = require('../../data/landingCopy.json');
 // The cards in the order the app's landing page shows them (pages/LandingPage.js):
 // each name is the middle of a landing.feature<Name>Title / …Desc pair, and of
 // a landing.why<Name>Title / …Desc pair.
-const FEATURES = ['Bottle', 'Cellar', 'Drink', 'Stats', 'Search', 'Share', 'Label', 'Import'];
+const FEATURES = ['Bottle', 'Cellar', 'Drink', 'Stats', 'Search', 'Share', 'Label', 'Import', 'Ai'];
 const REASONS = ['Free', 'Export', 'Privacy', 'Gdpr'];
 
 const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=app.cellarion.twa';

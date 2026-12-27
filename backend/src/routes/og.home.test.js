@@ -79,7 +79,7 @@ describe.each(LANGUAGES)('the front page in %s', (lang) => {
 
   test('has a heading for every feature the app entity lists', () => {
     const features = graphByType(html()).SoftwareApplication.featureList;
-    expect(features).toHaveLength(8);
+    expect(features).toHaveLength(9);
     expect(features[0]).toBe(copy[lang].featureBottleTitle);
     for (const feature of features) {
       expect(html()).toContain(`<h3>${escHtml(feature)}</h3>`);
