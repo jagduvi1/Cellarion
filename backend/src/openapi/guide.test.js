@@ -60,7 +60,7 @@ test('early access is mentioned while it lasts, and by that name', () => {
 test('the introduction denies no right the table lists', () => {
   const [introduction, rest] = chapterOf('everyone').split('### Register it');
   for (const right of ['cellar_read', 'bottles_drink', 'bottles_change']) expect(rest).toContain(`| \`${right}\` |`);
-  expect(introduction).toMatch(/also read the member's cellars, mark a bottle as drunk, and change or move a bottle/);
+  expect(introduction).toMatch(/read the wishlist, the taste and the cellars, mark a bottle as drunk, and change and move bottles/);
   expect(introduction).not.toMatch(/cannot read|cannot change/);
 });
 
