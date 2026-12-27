@@ -179,6 +179,16 @@ connectDB().then(async () => {
     console.error('[migration] Wine list currency failed (will retry next boot):', err.message);
   }
 
+  // Migration: a country without a code gets the one its name stands for, so it is
+  // on the world map. Idempotent.
+  try {
+    const { backfillCountryCodes } = require('./src/services/countryCodeBackfill');
+    const n = await backfillCountryCodes();
+    if (n > 0) console.log(`[migration] ISO code set on ${n} countr${n === 1 ? 'y' : 'ies'}`);
+  } catch (err) {
+    console.error('[migration] Country code backfill failed (will retry next boot):', err.message);
+  }
+
   // Migration: new accounts get drink-window email and push on by default.
   // Older accounts with nothing stored for them get it stored off, so the new
   // default never switches anyone on. Idempotent.
