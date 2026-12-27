@@ -1,4 +1,5 @@
 import { render, screen, within, fireEvent } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 
 // The map by region on the Statistics page. A member has to reach every region with a tap or
 // a key, know what a dot stands for, and be told what is not on the map.
@@ -19,6 +20,8 @@ vi.mock('react-simple-maps', () => ({
   Geographies: ({ children }) => children({ geographies: [{ id: '380', rsmKey: 'it' }, { id: '250', rsmKey: 'fr' }, { id: '010', rsmKey: 'aq' }] }),
   Geography: ({ geography, className }) => <path data-testid={geography.rsmKey} className={className} />,
 }));
+let auth = {};
+vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => auth }));
 const RegionMap = (await import('./RegionMap')).default;
 
 const place = (name, country, code, lat, lng, count) => ({ id: name, name, country, code, lat, lng, count });
@@ -28,9 +31,10 @@ const PLACES = [
 ];
 const show = (regionMap = {}) => {
   const onShow = vi.fn();
-  render(<RegionMap regionMap={{ places: PLACES, notOnMap: 15, ...regionMap }} byCountry={[{ name: 'Italy', code: 'IT', count: 78 }]} onShow={onShow} />);
+  render(<MemoryRouter><RegionMap regionMap={{ places: PLACES, unplaced: [], notOnMap: 15, ...regionMap }} byCountry={[{ name: 'Italy', code: 'IT', count: 78 }]} onShow={onShow} /></MemoryRouter>);
   return onShow;
 };
+beforeEach(() => { auth = { user: { id: 'u1' }, apiFetch: vi.fn(async () => ({ ok: true, status: 201, json: async () => ({}) })) }; });
 const view = (name) => screen.getByRole('button', { name });
 const dot = (name) => screen.getByRole('button', { name });
 const card = () => screen.getAllByRole('list')[0];
@@ -101,9 +105,59 @@ test('a region chosen in the list beside the world is shown where it has its own
   expect(card()).toHaveTextContent('TuscanyItaly · 36 bottles');
 });
 
-test('what is not on the map is said, and nothing when all of it is', () => {
+const SOUTH_EAST = { id: 'sea', name: 'South Eastern Australia', country: 'Australia', code: 'AU', count: 12 };
+
+test('what is not on the map is said, and which regions that are', () => {
+  show({ unplaced: [SOUTH_EAST] });
+  const missing = screen.getByText('15 bottles are not on the map: we don\'t know their region, or where it lies.').closest('details');
+  expect(within(missing).getAllByRole('listitem', { hidden: true }).map((item) => item.textContent)).toEqual(['South Eastern Australia, Australia: 12 bottles', 'The wine has no region: 3 bottles']);
+});
+
+const report = () => fireEvent.click(screen.getByRole('button', { name: 'Something wrong on the map?' }));
+const sent = () => { const [[url, { body }]] = auth.apiFetch.mock.calls; return [url, JSON.parse(body)]; };
+
+test('a dot in the wrong place is reported with the region and where it is now', async () => {
   show();
-  expect(screen.getByText('15 bottles are not on the map: we don\'t know their region, or where it lies.')).toBeInTheDocument();
+  fireEvent.click(dot('Tuscany, Italy: 36 bottles'));
+  report();
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.getByRole('combobox')).toHaveValue('Tuscany');
+  expect(dialog.getByRole('button', { name: 'Send' })).toBeDisabled();
+  fireEvent.change(dialog.getByRole('textbox'), { target: { value: ' It is near Siena. ' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Send' }));
+  expect(await screen.findByText(/The answer comes like a support reply/)).toBeInTheDocument();
+  expect(sent()).toEqual(['/api/support', { category: 'bug', subject: 'Map: Tuscany, Italy', message: 'It is near Siena.\n\n[Tuscany, Italy: on the map at 43.4, 11.2. Region Tuscany]' }]);
+});
+
+test('a region without a dot can be reported too, and something that is about none', async () => {
+  show({ unplaced: [SOUTH_EAST] });
+  report();
+  const dialog = within(screen.getByRole('dialog'));
+  fireEvent.change(dialog.getByRole('combobox'), { target: { value: 'sea' } });
+  fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'Put it at Mildura.' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Send' }));
+  await screen.findByText(/The answer comes like a support reply/);
+  expect(sent()[1].message).toContain('[South Eastern Australia, Australia: not on the map. Region sea]');
+  expect(dialog.queryByRole('alert')).toBeNull();
+});
+
+test('a report that did not arrive says so and keeps the words', async () => {
+  show();
+  auth.apiFetch.mockRejectedValue(new TypeError('Failed to fetch'));
+  report();
+  const dialog = within(screen.getByRole('dialog'));
+  fireEvent.change(dialog.getByRole('combobox'), { target: { value: 'other' } });
+  fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'The sea is wrong.' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Send' }));
+  expect(await dialog.findByRole('alert')).toBeInTheDocument();
+  expect(dialog.getByRole('textbox')).toHaveValue('The sea is wrong.');
+  expect(sent()[1]).toEqual({ category: 'bug', subject: 'Map of the regions', message: 'The sea is wrong.' });
+});
+
+test('the demo, whose reports would reach nobody, is not offered one', () => {
+  auth.user.isDemo = true;
+  show();
+  expect(screen.queryByRole('button', { name: 'Something wrong on the map?' })).toBeNull();
 });
 
 test('one region alone needs no choice of views', () => {

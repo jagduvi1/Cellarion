@@ -1,7 +1,7 @@
 /**
  * Gives every region the place the checked list has for it (utils/regionPlace): one that
  * has none yet, and one whose place was corrected in the list since. A region the list does
- * not know keeps what it has. Called on every start (server.js); a second run finds nothing
+ * not know keeps what it has, and so does one whose place an admin decided. Called on every start (server.js); a second run finds nothing
  * to do. Returns how many regions were written.
  */
 const Country = require('../models/Country');
@@ -13,7 +13,7 @@ const isSame = (a, b) => !!a && a.lat === b.lat && a.lng === b.lng && (a.ref || 
 async function backfillRegionPlaces() {
   const [countries, regions] = await Promise.all([
     Country.find({}).select('code').lean(),
-    Region.find({}).select('name synonyms country place').lean(),
+    Region.find({ placeByHand: { $ne: true } }).select('name synonyms country place').lean(),
   ]);
   const codeOf = new Map(countries.map(({ _id, code }) => [String(_id), code]));
   const changed = regions

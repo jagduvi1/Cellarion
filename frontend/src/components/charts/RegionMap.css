@@ -162,8 +162,29 @@
   background: var(--color-accent-light);
 }
 
-.region-map-missing {
-  margin: 0.75rem 0 0;
+.region-map-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.25rem 1.5rem;
+  margin-top: 0.75rem;
+}
+
+.region-map-foot summary {
+  cursor: pointer;
+}
+
+.region-map-foot ul {
+  margin: 0.25rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.region-map-foot .region-map-report {
+  font: var(--text-meta);
+  min-height: 0;
+  margin-left: auto;
+  text-decoration: underline;
 }
 
 /* A phone has the most common regions in a chart of their own further down. */
