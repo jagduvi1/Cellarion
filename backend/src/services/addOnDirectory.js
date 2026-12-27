@@ -3,17 +3,17 @@
  * /api/add-ons/directory and /directory/:slug (routes/addOns.js), for anybody, signed in
  * or not. There is no MCP twin.
  *
- * Only add-ons with the mark are here (services/addOnChecked), and of each the copy of
- * its page that an admin said yes to. One that was stopped, or has become another one
- * since, is not here. The order is the alphabet, ours among the others: nobody can pay
- * for a place.
+ * Only add-ons an admin said yes to are here (services/addOnChecked), each with the copy
+ * of its page that was read. One that was stopped, or has become another one since, is not
+ * here. The order is the alphabet, ours among the others, and after it those that are
+ * coming soon: nobody can pay for a place.
  */
 const AddOn = require('../models/AddOn');
 const OAuthClient = require('../models/OAuthClient');
 const { ADDON_BASE_SCOPE, API_AUDIENCE } = require('../config/addOnRights');
 const { DEJA_BU, DEJA_BU_PAGE } = require('../config/builtInAddOn');
 const { errorBody } = require('../config/errorCodes');
-const { isChecked } = require('./addOnChecked');
+const { isShown } = require('./addOnChecked');
 const { urlOf } = require('./addOnPictures');
 
 /** The one sentence in the languages it was translated to: the page picks the reader's own. */
@@ -31,7 +31,9 @@ const cardOf = (entry) => ({
   isFree: !!entry.isFree,
   cost: entry.cost,
   logoUrl: entry.logoUrl,
-  checkedAt: entry.checkedAt,
+  // One that is coming soon has no mark: nobody has tried it.
+  comingSoon: !!entry.comingSoon,
+  checkedAt: entry.comingSoon ? null : entry.checkedAt,
 });
 
 const pageOf = (entry) => ({
@@ -43,7 +45,7 @@ const pageOf = (entry) => ({
   ...(entry.clientId === DEJA_BU.clientId ? { builtIn: true } : {}),
   website: entry.website,
   privacyUrl: entry.privacyUrl,
-  getUrl: entry.getUrl,
+  getUrl: entry.comingSoon ? null : entry.getUrl,
   pictures: entry.pictures,
   // What it can ask for. The member ticks each when they connect it.
   rights: [ADDON_BASE_SCOPE, ...entry.rights.filter((right) => right !== ADDON_BASE_SCOPE)],
@@ -69,7 +71,7 @@ async function entries(filter = {}) {
   const clientOf = new Map(clients.map((client) => [client.clientId, client]));
   const theirs = addOns
     .map((addOn) => ({ addOn, client: clientOf.get(addOn.clientId) }))
-    .filter(({ addOn, client }) => client && !client.stopped && isChecked(addOn, client))
+    .filter(({ addOn, client }) => client && !client.stopped && isShown(addOn, client))
     .map(({ addOn, client }) => ofBuilder(addOn, client));
   const isOurs = own && !own.stopped && (!filter['shown.slug'] || filter['shown.slug'] === DEJA_BU_PAGE.slug);
   return isOurs ? [...theirs, { ...DEJA_BU, ...DEJA_BU_PAGE }] : theirs;
@@ -79,7 +81,7 @@ async function entries(filter = {}) {
 async function listDirectory() {
   const byName = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
   const cards = (await entries()).map(cardOf);
-  return { addOns: cards.sort((a, b) => byName.compare(a.name, b.name)) };
+  return { addOns: cards.sort((a, b) => a.comingSoon - b.comingSoon || byName.compare(a.name, b.name)) };
 }
 
 /** GET /api/add-ons/directory/:slug. Returns { addOn } or a 404. */

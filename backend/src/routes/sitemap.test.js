@@ -20,7 +20,7 @@ jest.mock('../models/Region', () => ({ find: jest.fn() }));
 jest.mock('../models/Grape', () => ({ find: jest.fn() }));
 jest.mock('../models/Discussion', () => ({ find: jest.fn(), countDocuments: jest.fn() }));
 jest.mock('./taxonomy', () => ({ countWinesBy: jest.fn() }));
-jest.mock('../services/addOnDirectory', () => ({ listDirectory: jest.fn(async () => ({ addOns: [{ slug: 'deja-bu', checkedAt: '2026-12-25T00:00:00.000Z' }] })) }));
+jest.mock('../services/addOnDirectory', () => ({ listDirectory: jest.fn(async () => ({ addOns: [{ slug: 'menu-match', checkedAt: '2026-12-25T00:00:00.000Z' }, { slug: 'deja-bu', comingSoon: true, checkedAt: null }] })) }));
 
 const http = require('http');
 const express = require('express');
@@ -122,7 +122,7 @@ beforeEach(async () => {
 test('add-ons are listed while everybody can see them, and not before', async () => {
   const addOns = async () => locs((await get('?part=pages')).body).filter((address) => address.includes('/add-ons'));
   try {
-    for (const [state, expected] of [['superadmin', []], ['everyone', [`${SITE}/add-ons`, `${SITE}/add-ons/deja-bu`]]]) {
+    for (const [state, expected] of [['superadmin', []], ['everyone', [`${SITE}/add-ons`, `${SITE}/add-ons/menu-match`, `${SITE}/add-ons/deja-bu`]]]) {
       featureFlags.set({ addOns: { state } });
       await mount();
       expect([state, await addOns()]).toEqual([state, expected]);

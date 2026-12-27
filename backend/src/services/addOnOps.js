@@ -179,6 +179,7 @@ const pageView = (page) => ({
   languages: page?.languages || [],
   platforms: page?.platforms || [],
   isFree: !!page?.isFree,
+  comingSoon: !!page?.comingSoon,
   getUrl: page?.getUrl || '',
   logoUrl: urlOf(page?.logo),
   // By their names the builder says which to keep, and in which order.

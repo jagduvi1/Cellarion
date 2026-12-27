@@ -161,3 +161,24 @@ test('the mark says since when, and is taken back only with a reason', async () 
   await press(dialog, 'Take the mark back');
   expect(bodyOf(apiFetch, 'DELETE', '/api/admin/add-ons/addon_1/check')).toEqual({ reason: REASON });
 });
+
+test('one that is coming soon is read, not tried, and is taken off the list with a reason', async () => {
+  const COMING = { ...NEVER, state: 'coming', isShown: true, checkedAt: '2026-12-20T09:00:00.000Z' };
+  const page = { ...addOn().page, comingSoon: true };
+  const apiFetch = renderWith({
+    [LIST]: () => answer(200, { addOns: [addOn({ page, check: COMING }), addOn({ clientId: 'addon_2', name: 'Cork Counter', page, check: WAITING })] }),
+    'DELETE /api/admin/add-ons/addon_1/check': () => answer(200, { check: NEVER }),
+  });
+  const printer = await row('Label printer');
+  expect(within(printer).getByText('Shown as coming soon')).toBeInTheDocument();
+  expect(names(printer)).toEqual(['Take it off the list', 'Stop']);
+  await press(await row('Cork Counter'), 'Look at it');
+  expect(within(screen.getByRole('dialog', { name: 'Check this add-on' })).getByText(/^It is not out yet, so there is nothing you have to try/)).toBeInTheDocument();
+  await press(screen.getByRole('dialog', { name: 'Check this add-on' }), 'Close');
+  await press(await row('Label printer'), 'Take it off the list');
+  const dialog = screen.getByRole('dialog', { name: 'Take this add-on off the list' });
+  expect(within(dialog).getByRole('button', { name: 'Take it off the list' })).toBeDisabled();
+  fireEvent.change(within(dialog).getByLabelText('The reason they read'), { target: { value: REASON } });
+  await press(dialog, 'Take it off the list');
+  expect(bodyOf(apiFetch, 'DELETE', '/api/admin/add-ons/addon_1/check')).toEqual({ reason: REASON });
+});

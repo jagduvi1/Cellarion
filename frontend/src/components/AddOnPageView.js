@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { ShieldCheck } from 'lucide-react';
+import { Hourglass, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import Icon from './Icon';
 import { addOnRightText, hostOf } from '../config/addOnRights';
@@ -38,6 +38,17 @@ export function CheckedMark({ checkedAt }) {
   );
 }
 
+/** In the place of the mark, for one that is not out yet. */
+export function ComingSoon() {
+  const { t } = useTranslation();
+  return (
+    <span className="add-on-mark add-on-mark--soon">
+      <Icon icon={Hourglass} size="sm" />
+      {t('addOns.page.soon', 'Coming soon')}
+    </span>
+  );
+}
+
 /** Paragraphs as the builder made them, and never anything but text. */
 const paragraphsOf = (about) => (about || '').split(/\n{2,}/).map((paragraph, i) => <p key={i} className="add-on-page-text">{paragraph}</p>);
 
@@ -70,6 +81,10 @@ export default function AddOnPageView({ addOn, connected = false, allTexts = fal
         <div className="add-on-page-title">
           <Heading>{addOn.name}</Heading>
           <p className="add-on-page-facts">{facts.join(' · ')}</p>
+          {addOn.comingSoon && <ComingSoon />}
+          {addOn.comingSoon && !addOn.builtIn && (
+            <p className="add-on-page-quiet">{t('addOns.page.soonMeans', 'This add-on is not out yet. We have read this page, but we have not tried the add-on.')}</p>
+          )}
           {addOn.checkedAt && <CheckedMark checkedAt={addOn.checkedAt} />}
           {addOn.checkedAt && !addOn.builtIn && (
             <p className="add-on-page-quiet">{t('addOns.page.checkedMeans', 'We have tried this add-on, but we have not read its code. Connect it only if you trust whoever runs it.')}</p>
@@ -77,7 +92,7 @@ export default function AddOnPageView({ addOn, connected = false, allTexts = fal
         </div>
         <div className="add-on-page-get">
           {connected && <span className="add-on-connected">{t('addOns.list.connected', 'Connected')}</span>}
-          {addOn.getUrl && <a className="btn btn-primary" href={addOn.getUrl} {...outside}>{getItLabel(t, addOn.getUrl)}</a>}
+          {addOn.getUrl && !addOn.comingSoon && <a className="btn btn-primary" href={addOn.getUrl} {...outside}>{getItLabel(t, addOn.getUrl)}</a>}
         </div>
       </header>
 

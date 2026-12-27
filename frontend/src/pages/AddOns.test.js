@@ -33,7 +33,7 @@ const { ADD_ON_PLATFORMS, getItLabel, platformLabel } = await import('../config/
 const answer = (status, body) => ({ ok: status < 400, status, headers: { get: () => null }, json: async () => body });
 const card = (over) => ({
   slug: 'menu-match', clientId: 'addon_1', name: 'Menu Match', operator: 'Example Studio', purpose: 'See which wines on the list fit you.',
-  platforms: ['android', 'iphone'], isFree: false, cost: '3 € a month', logoUrl: null, checkedAt: '2026-12-10T09:00:00.000Z', ...over,
+  platforms: ['android', 'iphone'], isFree: false, cost: '3 € a month', logoUrl: null, comingSoon: false, checkedAt: '2026-12-10T09:00:00.000Z', ...over,
 });
 const DEJA_BU = card({ slug: 'deja-bu', clientId: 'addon_deja_bu', name: 'Déjà Bu', operator: 'Cellarion', platforms: ['android'], isFree: true, cost: 'Free', logoUrl: '/add-on-pictures/deja-bu/logo.webp' });
 const TALKER = card({ slug: 'shelf-talker', clientId: 'addon_2', name: 'Shelf Talker', platforms: ['smart_home'], isFree: true, cost: 'Free' });
@@ -74,6 +74,23 @@ test('a visitor reads each add-on, its mark and what it costs, and is asked noth
   }
   expect(apiFetch.mock.calls.map(([url]) => url)).toEqual([DIRECTORY]);
   expect(screen.getByRole('link', { name: 'Build an add-on' })).toHaveAttribute('href', '/developers#section/Build-an-add-on');
+});
+
+test('one that is not out yet says so in the place of the mark, and what that means', async () => {
+  const soon = { comingSoon: true, checkedAt: null };
+  show('/add-ons', all(card(), card({ slug: 'wine-clock', name: 'Wine Clock', ...soon })));
+  const clock = (await screen.findByText('Wine Clock')).closest('li');
+  expect(within(clock).getByText('Coming soon')).toBeInTheDocument();
+  expect(within(clock).queryByText(/^Works with Cellarion/)).toBeNull();
+  expect(within(screen.getByText('Menu Match').closest('li')).queryByText('Coming soon')).toBeNull();
+
+  const means = 'This add-on is not out yet. We have read this page, but we have not tried the add-on.';
+  for (const [builtIn, count] of [[undefined, 1], [true, 0]]) {
+    cleanup();
+    show('/add-ons/menu-match', { [ONE]: answer(200, { addOn: { ...PAGE, ...soon, getUrl: null, builtIn } }) });
+    expect(await screen.findByText('Coming soon')).toBeInTheDocument();
+    expect([builtIn, screen.queryAllByText(means).length, screen.queryAllByRole('link', { name: /^Get it/ }).length]).toEqual([builtIn, count, 0]);
+  }
 });
 
 test('the filter offers only what is there, and both halves count', async () => {

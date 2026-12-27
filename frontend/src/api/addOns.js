@@ -83,8 +83,8 @@ export const disconnectAddOn = (apiFetch, clientId) =>
   apiFetch(`/api/add-ons/connected/${encodeURIComponent(clientId)}`, { method: 'DELETE' });
 
 // GET /api/add-ons/directory — { addOns: [{ slug, clientId, name, operator, purpose,
-// platforms, isFree, cost, logoUrl, checkedAt }] }, the checked ones by name. Needs no
-// account. 404 while add-ons are closed.
+// platforms, isFree, cost, logoUrl, comingSoon, checkedAt }] }, by name, and those that are
+// coming soon last (their checkedAt is null). Needs no account. 404 while add-ons are closed.
 export const getAddOnDirectory = (apiFetch) => apiFetch('/api/add-ons/directory');
 
 // GET /api/add-ons/directory/:slug — { addOn }: the same with about, website, privacyUrl,

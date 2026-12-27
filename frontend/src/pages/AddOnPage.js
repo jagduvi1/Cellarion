@@ -11,7 +11,7 @@ import SITE_URL from '../config/siteUrl';
 import { friendlyError, messageForResponse } from '../utils/friendlyError';
 import './AddOns.css';
 
-// One add-on (/add-ons/:slug), signed in or not: the copy of its page that was checked.
+// One add-on (/add-ons/:slug), signed in or not: the copy of its page that we said yes to.
 export default function AddOnPage() {
   const { t, i18n } = useTranslation();
   const { slug } = useParams();

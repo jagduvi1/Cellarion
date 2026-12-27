@@ -5,7 +5,8 @@
  *
  * A yes does two things at once: the add-on gets the mark (services/addOnChecked), so
  * that it may have more members, and a copy of its page is made, which is what
- * everybody sees (services/addOnDirectory). The builder is told every answer.
+ * everybody sees (services/addOnDirectory). A page that says "coming soon" is only
+ * shown, and gets no mark. The builder is told every answer.
  */
 const AddOn = require('../models/AddOn');
 const OAuthClient = require('../models/OAuthClient');
@@ -42,7 +43,7 @@ function* slugsFor(addOn) {
   for (let i = 2; i < SLUG_TRIES; i += 1) yield `${base}-${i}`;
 }
 
-const PAGE_FIELDS = ['about', 'texts', 'languages', 'platforms', 'isFree', 'getUrl', 'logo', 'pictures'];
+const PAGE_FIELDS = ['about', 'texts', 'languages', 'platforms', 'isFree', 'comingSoon', 'getUrl', 'logo', 'pictures'];
 const FACT_FIELDS = ['name', 'purpose', 'operator', 'website', 'privacyUrl', 'cost'];
 const pick = (from, fields) => Object.fromEntries(fields.filter((field) => from?.[field] !== undefined).map((field) => [field, from[field]]));
 const copyOf = (addOn, slug) => ({ ...pick(addOn.page, PAGE_FIELDS), ...pick(addOn, FACT_FIELDS), slug });
@@ -97,9 +98,9 @@ async function tellAdminsOfChange(addOn, members) {
 }
 
 /**
- * Yes: the mark, and the page as it is now for everybody to see. `version` is that of
- * the add-on the admin has read (services/addOnChecked versionOf); one that changed
- * since is not checked.
+ * Yes: the page as it is now for everybody to see, and the mark, unless the page says
+ * that the add-on is coming soon. `version` is that of the add-on the admin has read
+ * (services/addOnChecked versionOf); one that changed since is not checked.
  * REST: POST /api/admin/add-ons/:clientId/check { version }. Returns { check } or a refusal.
  */
 async function approve({ req }, clientId, { version } = {}) {
@@ -123,8 +124,9 @@ async function approve({ req }, clientId, { version } = {}) {
     }
     if (!saved) return refusal(409, errorBody('addon_changed'));
     await deleteUnused(addOn, saved);
-    logAudit(req, 'addon.checked', { type: 'addOn', id: addOn._id }, { clientId, name: addOn.name, slug });
-    tellBuilder(addOn, 'checked');
+    const comingSoon = !!saved.shown.comingSoon;
+    logAudit(req, 'addon.checked', { type: 'addOn', id: addOn._id }, { clientId, name: addOn.name, slug, comingSoon });
+    tellBuilder(addOn, comingSoon ? 'shownAsComing' : 'checked');
     return { check: checkView(saved, client), slug };
   }
   throw new Error(`No free address for the add-on ${clientId}`);

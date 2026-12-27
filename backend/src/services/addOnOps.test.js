@@ -407,8 +407,8 @@ describe('registering', () => {
       addOn: {
         ...FORM, id: row._id, clientId: row.clientId, runsOn: 'server', rights: ['identity', 'wishlist_add', 'wine_match'],
         rulesVersion: CURRENT_ADDON_RULES_VERSION, rulesAcceptedAt: row.rulesAcceptedAt, createdAt: undefined, updatedAt: undefined, incomplete: false, stopped: null,
-        page: { about: '', texts: [], languages: [], platforms: [], isFree: false, getUrl: '', logoUrl: null, pictures: [] },
-        check: { state: 'none', isChecked: false, askedAt: null, checkedAt: null, refused: null }, slug: null,
+        page: { about: '', texts: [], languages: [], platforms: [], isFree: false, comingSoon: false, getUrl: '', logoUrl: null, pictures: [] },
+        check: { state: 'none', isShown: false, isChecked: false, askedAt: null, checkedAt: null, refused: null }, slug: null,
       },
       clientSecret: expect.stringMatching(/^[a-f0-9]{64}$/),
     });

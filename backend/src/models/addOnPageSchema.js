@@ -44,6 +44,8 @@ const PAGE = {
   platforms: list(String, { enum: PLATFORMS }),
   // Whether it costs nothing. What it costs otherwise is `cost`, in the builder's words.
   isFree: Boolean,
+  // It is not out yet: the list shows it as coming soon, without the mark (services/addOnChecked).
+  comingSoon: Boolean,
   // Where a member gets it or starts to use it: a page in an app shop, or its own site.
   getUrl: { type: String, maxlength: PAGE_LIMITS.address },
   logo: String,
@@ -57,7 +59,7 @@ const checkSchema = part({
   askedAt: Date,
   // When the admins were last told that it waits. Gone with every answer of theirs.
   toldAt: Date,
-  // When Cellarion last said yes, and to what.
+  // When Cellarion last said yes, and to what. The yes to a page that is coming soon is one too.
   checkedAt: Date,
   facts: part({
     name: String, operator: String, website: String, privacyUrl: String, rights: list(String), redirectUris: list(String),

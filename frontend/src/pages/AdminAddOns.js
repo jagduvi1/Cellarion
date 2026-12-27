@@ -19,15 +19,16 @@ import './AdminBridge.css';
 const DAYS = 30;
 const REASON = { min: 10, max: 300 };
 
-/** The check: whether it waits, when Cellarion said yes, or that it has become another one since. */
+/** The check: whether it waits, when Cellarion said yes, that it is shown as coming soon, or that it has become another one since. */
 function Check({ addOn }) {
   const { t } = useTranslation();
-  const { state, isChecked, checkedAt } = addOn.check;
+  const { state, isShown, isChecked, checkedAt } = addOn.check;
   if (addOn.builtIn || addOn.incomplete) return null;
   return (
     <span className="admin-bridge-sub">
       {state === 'waiting' && <strong>{t('adminAddOns.waits', 'Waits for the check')}<br /></strong>}
       {isChecked && checkedLabel(t, checkedAt)}
+      {isShown && !isChecked && t('adminAddOns.soon', 'Shown as coming soon')}
       {state === 'changed' && t('adminAddOns.changed', 'Changed since the check, so it is not shown')}
     </span>
   );
@@ -51,6 +52,7 @@ function Status({ addOn }) {
 
 function AddOnRow({ addOn, onAction }) {
   const { t } = useTranslation();
+  const isComing = addOn.check.isShown && !addOn.check.isChecked;
   const link = (address) => <a href={address} target="_blank" rel="noopener noreferrer">{hostOf(address)}</a>;
   const button = (kind, style, label) => (
     <button type="button" className={`btn ${style} btn-small`} onClick={() => onAction({ kind, addOn })}>{label}</button>
@@ -95,7 +97,8 @@ function AddOnRow({ addOn, onAction }) {
       <td className={addOn.stopped ? 'admin-bridge-text' : undefined}><Status addOn={addOn} /><Check addOn={addOn} /></td>
       <td className="admin-bridge-buttons">
         {!addOn.builtIn && !addOn.stopped && addOn.check.state === 'waiting' && button('check', 'btn-primary', t('adminAddOns.look', 'Look at it'))}
-        {!addOn.builtIn && addOn.check.checkedAt && button('unmark', 'btn-secondary', t('adminAddOns.unmark', 'Take the mark back'))}
+        {!addOn.builtIn && isComing && button('unlist', 'btn-secondary', t('adminAddOns.unlist', 'Take it off the list'))}
+        {!addOn.builtIn && !isComing && addOn.check.checkedAt && button('unmark', 'btn-secondary', t('adminAddOns.unmark', 'Take the mark back'))}
         {!addOn.incomplete && !addOn.stopped && button('stop', 'btn-danger', t('adminAddOns.stop', 'Stop'))}
         {addOn.stopped && button('start', 'btn-secondary', t('adminAddOns.start', 'Start again'))}
         {!addOn.builtIn && (addOn.stopped || addOn.incomplete) && button('remove', 'btn-danger', t('adminAddOns.remove', 'Remove for good'))}
@@ -105,9 +108,9 @@ function AddOnRow({ addOn, onAction }) {
 }
 
 /** What needs a reason that somebody reads. */
-const WITH_REASON = ['stop', 'unmark'];
+const WITH_REASON = ['stop', 'unmark', 'unlist'];
 
-/** Stopping, starting or removing one, or taking its mark back: what it does, the reason, and the answer when it did not work. */
+/** Stopping, starting or removing one, or taking its mark back or its page off the list: what it does, the reason, and the answer when it did not work. */
 function ActionDialog({ kind, addOn, onDone, onClose }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
@@ -133,6 +136,12 @@ function ActionDialog({ kind, addOn, onDone, onClose }) {
       title: t('adminAddOns.unmarkTitle', 'Take the mark back'),
       text: t('adminAddOns.unmarkText', 'Nobody sees its page any more, and it can have no more than 25 members again. Whoever is connected stays connected. The builder reads your reason.'),
       submit: t('adminAddOns.unmark', 'Take the mark back'),
+      send: () => adminTakeMarkBack(apiFetch, addOn.clientId, reason.trim()),
+    },
+    unlist: {
+      title: t('adminAddOns.unlistTitle', 'Take this add-on off the list'),
+      text: t('adminAddOns.unlistText', 'Nobody sees its page any more. Whoever is connected stays connected. The builder reads your reason.'),
+      submit: t('adminAddOns.unlist', 'Take it off the list'),
       send: () => adminTakeMarkBack(apiFetch, addOn.clientId, reason.trim()),
     },
     remove: {

@@ -231,6 +231,7 @@ function AddOnRow({ addOn, onAction }) {
             ? addOn.members.taken
             : t('addOns.build.members', '{{taken}} of {{max}}, until Cellarion has checked it', addOn.members)}
           {addOn.check.isChecked && <> · {checkedLabel(t, addOn.check.checkedAt)}</>}
+          {addOn.check.isShown && !addOn.check.isChecked && <> · {t('addOns.page.soon', 'Coming soon')}</>}
           {addOn.check.state === 'waiting' && <> · {t('addOns.build.step3Waits', 'We are looking at it')}</>}
         </dd>
         <dt>{addOnFieldLabel(t, 'rights')}</dt>
@@ -354,6 +355,11 @@ function OwnAddOns() {
           {target.check.isChecked && (
             <p className="alert alert-warning">
               {t('addOns.build.markGoes', 'Cellarion has checked this add-on as it is. With another name, website, privacy policy, return address or person who runs it, or with one more right, it does not count as checked until you ask again.')}
+            </p>
+          )}
+          {target.check.isShown && !target.check.isChecked && (
+            <p className="alert alert-warning">
+              {t('addOns.build.soonGoes', 'Everybody sees this add-on as coming soon. With another name, website, privacy policy, return address or person who runs it, or with one more right, nobody sees it until you ask again.')}
             </p>
           )}
           <AddOnForm values={edited} onChange={setEdited} />

@@ -1,4 +1,4 @@
-import { render, screen, within, fireEvent, act } from '@testing-library/react';
+import { cleanup, render, screen, within, fireEvent, act } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 // /add-ons/build/:id: a builder makes the page of their add-on and asks Cellarion to
@@ -18,13 +18,13 @@ vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth }));
 const AddOnBuilder = (await import('./AddOnBuilder')).default;
 
 const answer = (status, body) => ({ ok: status < 400, status, headers: { get: () => null }, json: async () => body });
-const EMPTY = { about: '', texts: [], languages: [], platforms: [], isFree: false, getUrl: '', logoUrl: null, pictures: [] };
+const EMPTY = { about: '', texts: [], languages: [], platforms: [], isFree: false, comingSoon: false, getUrl: '', logoUrl: null, pictures: [] };
 const ABOUT = 'Out for dinner with forty wines on the list? It puts yours on top.';
 const FULL = {
-  about: ABOUT, texts: [], languages: ['en'], platforms: ['android'], isFree: true, getUrl: 'https://menu.example/get', logoUrl: '/api/uploads/add-ons/l.webp',
+  about: ABOUT, texts: [], languages: ['en'], platforms: ['android'], isFree: true, comingSoon: false, getUrl: 'https://menu.example/get', logoUrl: '/api/uploads/add-ons/l.webp',
   pictures: ['a', 'b'].map((name) => ({ name: `${name}.webp`, url: `/api/uploads/add-ons/${name}.webp` })),
 };
-const NEVER = { state: 'none', isChecked: false, askedAt: null, checkedAt: null, refused: null };
+const NEVER = { state: 'none', isShown: false, isChecked: false, askedAt: null, checkedAt: null, refused: null };
 const addOn = (over = {}) => ({
   id: 'a1', clientId: 'addon_1', name: 'Menu Match', purpose: 'See which wines fit you.', operator: 'Example Studio', cost: '3 € a month',
   website: 'https://menu.example/', privacyUrl: 'https://menu.example/privacy', rights: ['identity', 'wine_match'], incomplete: false, stopped: null,
@@ -74,7 +74,7 @@ test('asking saves first what is still in the form, and then says that it waits'
   fireEvent.change(await screen.findByLabelText('More about it'), { target: { value: ABOUT } });
   await press('Ask for the check');
   expect(sent(apiFetch)).toEqual(['PUT /page', 'POST /check']);
-  expect(JSON.parse(apiFetch.mock.calls[1][1].body)).toEqual({ about: ABOUT, texts: [], languages: ['en'], platforms: ['android'], isFree: true, getUrl: 'https://menu.example/get' });
+  expect(JSON.parse(apiFetch.mock.calls[1][1].body)).toEqual({ about: ABOUT, texts: [], languages: ['en'], platforms: ['android'], isFree: true, comingSoon: false, getUrl: 'https://menu.example/get' });
   expect(screen.getByText('You have asked, and we are looking at it.')).toBeInTheDocument();
   expect(at()[2]).toEqual(['3. We are looking at it', 'now']);
   // Of the members nothing was answered, so what was known stays.
@@ -150,7 +150,7 @@ test('the preview shows what is in the form, also before it is saved', async () 
 });
 
 test.each([
-  ['checked, and shown', { check: { ...NEVER, state: 'checked', isChecked: true, checkedAt: '2026-12-10T09:00:00.000Z' }, slug: 'menu-match', members: { taken: 40, max: null } }, /^Works with Cellarion, checked .*2026\./, 'done'],
+  ['checked, and shown', { check: { ...NEVER, state: 'checked', isShown: true, isChecked: true, checkedAt: '2026-12-10T09:00:00.000Z' }, slug: 'menu-match', members: { taken: 40, max: null } }, /^Works with Cellarion, checked .*2026\./, 'done'],
   ['refused, with the reason', { check: { ...NEVER, state: 'refused', refused: { at: '2026-12-10T09:00:00.000Z', reason: 'The logo is another app\'s.' } } }, 'We could not say yes. The reason: The logo is another app\'s.', 'later'],
   ['changed since', { check: { ...NEVER, state: 'changed', checkedAt: '2026-12-10T09:00:00.000Z' } }, /^You changed what the add-on is or may do/, 'later'],
 ])('what Cellarion said: %s', async (_label, over, words, last) => {
@@ -161,6 +161,37 @@ test.each([
     expect(screen.getByRole('link', { name: 'See what everybody sees' })).toHaveAttribute('href', '/add-ons/menu-match');
     expect(at()[1][0]).toBe('2. Members: 40');
   }
+});
+
+test('one that is not out yet: no address is asked for, and the builder reads what a yes means', async () => {
+  const saved = [];
+  show(addOn({ page: FULL }), { 'PUT /page': (page) => { saved.push(page); return { page: { ...FULL, ...page } }; } });
+  const tick = await screen.findByRole('checkbox', { name: 'It is not out yet: show it as coming soon' });
+  expect(screen.getByLabelText('Where a member gets it')).toBeInTheDocument();
+  fireEvent.click(tick);
+  expect(screen.queryByLabelText('Where a member gets it')).toBeNull();
+  expect(screen.getByText(/^We read your page, and you get the answer/)).toBeInTheDocument();
+  await press('See your page');
+  const page = within(screen.getByRole('dialog', { name: 'See your page' }));
+  expect(page.getByText('Coming soon')).toBeInTheDocument();
+  expect(page.queryByRole('link', { name: /^Get it/ })).toBeNull();
+  await act(async () => { fireEvent.click(page.getByRole('button', { name: /close/i })); });
+  await press('Save');
+  // The address that was written stays for later.
+  expect(saved).toEqual([expect.objectContaining({ comingSoon: true, getUrl: 'https://menu.example/get' })]);
+});
+
+test('shown as coming soon, it is on the list and still has to be checked; one with the mark is out', async () => {
+  const since = '2026-12-10T09:00:00.000Z';
+  show(addOn({ page: { ...FULL, comingSoon: true }, check: { ...NEVER, state: 'coming', isShown: true, checkedAt: since }, slug: 'menu-match' }));
+  expect(await screen.findByText(/^Everybody sees this add-on as coming soon/)).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'See what everybody sees' })).toHaveAttribute('href', '/add-ons/menu-match');
+  expect(at().map(([, place]) => place)).toEqual(['done', 'done', 'now', 'later']);
+  expect(screen.queryByText(/^Works with Cellarion/)).toBeNull();
+  cleanup();
+  show(addOn({ page: FULL, check: { ...NEVER, state: 'checked', isShown: true, isChecked: true, checkedAt: since }, slug: 'menu-match', members: { taken: 40, max: null } }));
+  await screen.findByText(/^Works with Cellarion/);
+  expect(screen.queryByRole('checkbox', { name: /coming soon/ })).toBeNull();
 });
 
 test('an add-on of somebody else, or one half removed, is not here', async () => {
