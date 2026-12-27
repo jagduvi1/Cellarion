@@ -57,6 +57,19 @@ test('early access is mentioned while it lasts, and by that name', () => {
   for (const state of ['beta', 'everyone']) expect(guide(state)).not.toMatch(/\bbeta\b/i);
 });
 
+test('the introduction denies no right the table lists', () => {
+  const [introduction, rest] = chapterOf('everyone').split('### Register it');
+  for (const right of ['cellar_read', 'bottles_drink', 'bottles_change']) expect(rest).toContain(`| \`${right}\` |`);
+  expect(introduction).toMatch(/read the wishlist, the taste and the cellars, mark a bottle as drunk, and change and move bottles/);
+  expect(introduction).not.toMatch(/cannot read|cannot change/);
+});
+
+test('the rule for an Idempotency-Key is the one the server holds a key to', () => {
+  const { KEY_PATTERN } = require('../middleware/idempotency');
+  expect(guide('everyone')).toContain('16 to 100 letters, digits, `-` or `_`');
+  for (const [length, good] of [[15, false], [16, true], [100, true], [101, false]]) expect(KEY_PATTERN.test('aZ9-_'.repeat(21).slice(0, length))).toBe(good);
+});
+
 test('the chapter shows this server\'s address and no other, and the example file as it is', () => {
   const example = fs.readFileSync(path.join(__dirname, 'example-add-on.mjs'), 'utf8');
   for (const state of ['beta', 'everyone']) {

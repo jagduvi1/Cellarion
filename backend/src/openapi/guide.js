@@ -32,15 +32,17 @@ const longDate = (d) => d.toLocaleDateString('en-GB', { day: 'numeric', month: '
 const addOnChapter = (base, early) => `
 ## Build an add-on
 
-An add-on is an app or a service of your own that other members connect to their Cellarion account. For example, a phone app that reads a label in a shop, and shows whether the member has the wine, whether it is on their wishlist, and how close it is to the wines they choose. An add-on can ask about one wine at a time, add to the wishlist or to a cellar, and tell Cellarion about a wine it does not know. It cannot read a cellar, and it cannot change or remove anything.
+An add-on is an app or a service of your own that other members connect to their Cellarion account. For example, a phone app that reads a label in a shop, and shows whether the member has the wine, whether it is on their wishlist, and how close it is to the wines they choose. With the member's yes to each of these, an add-on can ask about one wine or a whole list, add to the wishlist or to a cellar, tell Cellarion about a wine it does not know, read the wishlist, the taste and the cellars, mark a bottle as drunk, and change and move bottles. It can never delete a bottle, a rack or a cellar, and it never gets an email address.
 
 ### Register it
 
-${early ? 'Add-ons are in early access: to register one, turn on *Settings → Early access* first. The members who connect it do not need to.\n\n' : ''}In the app, open *Add-ons → Build your own*. Three answers in the form decide what you write:
+${early ? 'Add-ons are in early access: to register one, turn on *Settings → Early access* first. The members who connect it do not need to.\n\n' : ''}In the app, open *Add-ons → Build your own*. On a server of your own, open add-ons first: in *SuperAdmin → Feature flags*, set *Add-ons* to ${early ? 'early access or to ' : ''}everyone. With *Only me*, no add-on of yours can connect. Three answers in the form decide what you write:
 
 - **Where it runs.** An add-on on a server gets a client id and a secret. A phone or desktop app gets only a client id. You cannot change this later. A web page without a server cannot connect: the browser stops its calls to Cellarion.
-- **Return addresses:** where a member comes back after connecting. The address in your request must be the same as a registered one, character by character. Use \`https://\`, or \`http://localhost:8080/callback\` on your own computer. A phone app uses an \`https://\` address that it has claimed (an Android App Link, an iOS Universal Link), because \`myapp://\` is refused.
-- **What it may do.** Each right opens these calls. Every add-on has \`identity\`.
+- **Return addresses:** where a member comes back after connecting. The address in your request must be the same as a registered one, character by character. Use \`https://\`, or an address such as \`http://localhost:8080/callback\` while you try it on your own computer. A phone app uses an \`https://\` address that it has claimed (an Android App Link, an iOS Universal Link), because \`myapp://\` is refused.
+- **What it may do.** Each right opens these calls. Every add-on has \`identity\`. The form shows the name of each right as your code writes it.
+
+The form also asks for a website and a privacy policy, both on \`https://\`, for a first try on your own computer too. Any page of yours will do until others use the add-on, and you can change both later.
 
 | Right | Opens |
 |---|---|
@@ -56,6 +58,8 @@ ${early ? 'Add-ons are in early access: to register one, turn on *Settings → E
 | \`cellar_details\` | The same call, with prices, ratings, notes and the member's own data fields. Only together with \`cellar_read\` |
 | \`bottles_drink\` | \`POST /api/add-ons/bottles/{bottleId}/drink\`: mark a bottle as drunk |
 | \`bottles_change\` | \`PATCH /api/add-ons/bottles/{bottleId}\`: change its price, notes, rating and so on. \`PUT /api/add-ons/bottles/{bottleId}/place\`: move it to another place, rack or cellar |
+
+A right you did not tick in the form is left out when a member connects, and so is one that is spelled wrong. Neither gives an error, so compare \`scope\` in the answer with what you asked for.
 
 Ask for the least that does the job. A member reads every one of these lines before they connect. To say whether they have a wine you need no \`cellar_read\`: a wine check tells it.
 
@@ -155,7 +159,9 @@ A check creates nothing. How you ask depends on what your app knows about the wi
 
 - **A \`wine\`:** Cellarion's wine registry has it. Use its \`_id\` when you add it, and link to its \`url\` when there is one.
 - **\`candidates\`:** several wines come close. Let the member choose, and check again with that \`_id\` as \`wineDefinition\`, or with \`newWine.confirmCreate: true\` when it is none of them.
-- **Neither:** the registry does not have the wine. You can add it with the same \`newWine\`.
+- **Neither:** the registry does not have the wine under that name. You can add it with the same \`newWine\`.
+
+Give the names as completely as you have them: *Cloudy Bay, Sauvignon* finds nothing, and *Cloudy Bay, Sauvignon Blanc* finds the wine. Where the name can be a short one, as on a menu, ask once more before you call a wine unknown, with the same words as \`label\` lines (\`{"label": {"lines": ["Cloudy Bay", "Sauvignon"]}}\`). That search copes with half a name. \`country\` is required in \`newWine\`, and a \`label\` needs none: when a menu does not print it, take it from the region or the heading, or ask the member.
 
 **It reads labels:** send what the text recognition on the phone gave you, line by line and in any order, with the barcode if there is one. You do not have to find out which line is the name.
 
@@ -177,7 +183,7 @@ Always offer "None of these", also beside a \`wine\`: when the registry does not
 
 \`similar\` is for "You have something like this at home", and is there only when the member allowed \`wine_similar\`. It names up to three wines in their cellars, with how many they have and how each is rated, the nearest first. An empty list means that nothing at home is much like it. Null means that it cannot be told. It speaks of the kind of wine, so do not say that it is as good.
 
-**It has a whole wine list,** such as the one of a restaurant: ask about up to ${ADDON_LIMITS.winesPerList} wines at once with \`POST /api/wines/check-list\`. Reading the menu and finding the wines on it is your app's work. Cellarion adds what only it knows: what this member has of each wine, how it is rated, and how close it is to their wines. So describe each wine you found with \`newWine\`, its type too. A list takes no text of the menu.
+**It has a whole wine list,** such as the one of a restaurant: ask about up to ${ADDON_LIMITS.winesPerList} wines at once with \`POST /api/wines/check-list\`. Reading the menu and finding the wines on it is your app's work. Cellarion adds what only it knows: what this member has of each wine, how it is rated, and how close it is to their wines. So describe each wine you found with \`newWine\`, its type too. A list takes no text of the menu: ask about a wine that came back empty by itself, with its words as a \`label\`.
 
 \`\`\`json
 {"wines": [{"newWine": {"name": "Grand Vin", "producer": "Château Exemple", "country": "France", "type": "red"}}, {"newWine": {"name": "Exemple Blanc", "producer": "Château Exemple", "country": "France", "type": "white"}}]}
@@ -246,6 +252,8 @@ Cellarion has a page where everybody can look through the add-ons. Yours is ther
 You can change the page at any time and ask again; everybody sees the checked page until then. **A new name, operator, website, privacy policy, right or return address takes the mark away until we have checked the add-on again.** Fewer rights do not. The add-ons stand in alphabetical order, and nobody can pay for a place.
 
 ### An example
+
+**The code on this page is free to copy.** Use it in any add-on, also in one that costs money or whose code you keep to yourself, and you need not name us (the MIT-0 licence). This is about the examples only: Cellarion itself is under the AGPL-3.0.
 
 A whole add-on for a server, in one file. Register it with the right \`wine_match\` and the return address \`http://localhost:8080/callback\`.
 
@@ -369,7 +377,7 @@ New wines created by adding bottles have their own daily allowance per account; 
 - **When a few wines come close**, the answer is \`200\` with \`candidates\` and nothing is added. Send the request again with the right one as \`wineDefinition\`, or with \`newWine.confirmCreate: true\` when none of them is yours.
 - **A wine the registry does not have is created for you.** On a server that reviews contributions, such as cellarion.app, it waits for a curator's check: your bottle shows it at once, nobody else sees it until then, and the curator may complete it, correct it or merge it into a wine the registry already has. The bottle follows, so read the wine from the bottle later instead of keeping the id.
 - **New wines have a daily allowance per account.** Past it, a description of a wine the registry has still adds the bottle, and one that would create a wine answers \`429\` with \`code: new_wine_limit\` until the next UTC day.
-- **Send an \`Idempotency-Key\`** with every add, new for each request. If the answer is lost, send the same request with the same key: nothing is added twice. After \`candidates\`, the request completed with your choice may keep the key; any other change needs a new one.
+- **Send an \`Idempotency-Key\`** with every add, new for each request: 16 to 100 letters, digits, \`-\` or \`_\`, such as a UUID. If the answer is lost, send the same request with the same key: nothing is added twice. After \`candidates\`, the request completed with your choice may keep the key; any other change needs a new one.
 - **Many bottles at once:** \`POST /api/bottles/bulk-add\` takes up to ${BULK_ADD_MAX} bottles for one cellar, each with the fields of a single add, and counts once against the write limit. Each bottle is added as it would be alone and gets its own result in \`results\`, with the status the single add would have answered; one that is refused never stops the others. Send the bottles that were not added again in a new call, with a new key.
 - **Then place them** in a rack with \`PUT /api/racks/{rackId}/slots/{position}\`.
 

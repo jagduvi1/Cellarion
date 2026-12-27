@@ -1,6 +1,7 @@
 // A small add-on: a member connects it, describes a wine, and reads what Cellarion knows about the two.
 // Node 20.6 or later, no packages. Put CLIENT_ID=… and CLIENT_SECRET=… in a file .env, then run:
 //   node --env-file=.env example-add-on.mjs
+// SPDX-License-Identifier: MIT-0
 import { createServer } from 'node:http';
 import { createHash, randomBytes } from 'node:crypto';
 
