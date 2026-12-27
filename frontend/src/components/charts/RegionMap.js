@@ -1,12 +1,15 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { ComposableMap, Geographies, Geography } from 'react-simple-maps';
 import worldData from 'world-atlas/countries-50m.json';
+import { useAuth } from '../../contexts/AuthContext';
 import useTaxonomyNames from '../../hooks/useTaxonomyNames';
 import { formatNumber } from '../../utils/appLocale';
 import { NUM_TO_A2 } from '../../utils/isoCountryCodes';
 import { closerView, dotsOf, firstView, fit, labelsOf, viewsOf } from '../../utils/regionMap';
 import { taxonomyName } from '../../utils/taxonomyName';
+import ReportPlaceModal from './ReportPlaceModal';
 import './RegionMap.css';
 
 const ANTARCTICA = '010';
@@ -47,7 +50,9 @@ const Countries = memo(function Countries({ own }) {
  */
 export default function RegionMap({ regionMap, byCountry, onShow }) {
   const { t } = useTranslation();
+  const { user } = useAuth();
   const names = useTaxonomyNames();
+  const [isReporting, setIsReporting] = useState(false);
   const [ref, width] = useWidth();
   const views = useMemo(() => viewsOf(regionMap.places), [regionMap.places]);
   const [viewKey, setViewKey] = useState(null);
@@ -101,6 +106,9 @@ export default function RegionMap({ regionMap, byCountry, onShow }) {
     else setChosen(dot.places[0].id);
   };
   // From the list, out of the world view: to the part of it where the region has its own dot.
+  const unplaced = regionMap.unplaced || [];
+  const withoutRegion = regionMap.notOnMap - unplaced.reduce((sum, region) => sum + region.count, 0);
+
   const pickPlace = (place) => {
     const near = view.kind === 'world' ? closerView(views, view, [place]) : null;
     if (near) go(near.key, place.id);
@@ -180,11 +188,23 @@ export default function RegionMap({ regionMap, byCountry, onShow }) {
         </ol>
       </div>
 
-      {regionMap.notOnMap > 0 && (
-        <p className="region-map-quiet region-map-missing">
-          {t('statistics.regionMap.missing', { count: regionMap.notOnMap })}
-        </p>
-      )}
+      <div className="region-map-foot">
+        {regionMap.notOnMap > 0 && (
+          <details className="region-map-quiet">
+            <summary>{t('statistics.regionMap.missing', { count: regionMap.notOnMap })}</summary>
+            <ul>
+              {unplaced.map((region) => <li key={region.id}>{nameOf(region)}, {countryOf(region)}: {bottles(region.count)}</li>)}
+              {withoutRegion > 0 && <li>{t('statistics.regionMap.noRegion', 'The wine has no region')}: {bottles(withoutRegion)}</li>}
+            </ul>
+          </details>
+        )}
+        {/* A ticket of the demo would reach nobody (the server refuses it). */}
+        {!user?.isDemo && (
+          <button type="button" className="region-map-show region-map-report" onClick={() => setIsReporting(true)}>{t('statistics.regionMap.report', 'Something wrong on the map?')}</button>
+        )}
+      </div>
+      {/* On the page itself: a card that fades in would keep the dialog inside it. */}
+      {isReporting && createPortal(<ReportPlaceModal regionMap={regionMap} about={closer ? null : picked.places[0].id} onClose={() => setIsReporting(false)} />, document.body)}
     </div>
   );
 }

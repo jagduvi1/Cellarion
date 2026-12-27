@@ -27,10 +27,11 @@ test('a dot for each region with a place, the most bottles first, and how many b
       { id: 'n', name: 'Naoussa', country: 'Greece', code: 'GR', lat: 40.63, lng: 22.07, count: 1 },
       { id: 'g', name: 'Thrace', country: 'Greece', code: 'GR', lat: 41.1, lng: 26, count: 1 },
     ],
+    unplaced: [{ id: 'x', name: 'Limnara', country: 'Greece', code: 'GR', count: 1 }],
     notOnMap: 3,
   });
 });
 
 test('nothing in the cellar is an empty map, not a missing one', () => {
-  expect(buildEmptyStats('EUR', '5').regionMap).toEqual({ places: [], notOnMap: 0 });
+  expect(buildEmptyStats('EUR', '5').regionMap).toEqual({ places: [], unplaced: [], notOnMap: 0 });
 });

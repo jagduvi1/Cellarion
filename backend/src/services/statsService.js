@@ -38,14 +38,16 @@ function ratingViews(cellar, history) {
   };
 }
 
-// The map of the Statistics page: each region with a place, and how many bottles have
-// none (no region, or one whose place is not known). By the region's id, because two
-// countries can have a region of one name.
+// The map of the Statistics page: each region with a place, each without one, and how many
+// bottles are not on it (their region has no place, or the wine has no region). By the
+// region's id, because two countries can have a region of one name.
 const mapPlace = (id, { region, country }) => ({
-  id, name: region.name, country: country?.name || null, code: country?.code || null, lat: region.place.lat, lng: region.place.lng, count: 0,
+  id, name: region.name, country: country?.name || null, code: country?.code || null, ...(region.place ? { lat: region.place.lat, lng: region.place.lng } : {}), count: 0,
 });
-const regionMapOf = (places, bottles) => ({
-  places: places.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
+const byCount = (a, b) => b.count - a.count || a.name.localeCompare(b.name);
+const regionMapOf = (places, unplaced, bottles) => ({
+  places: places.sort(byCount),
+  unplaced: unplaced.sort(byCount),
   notOnMap: bottles - places.reduce((sum, place) => sum + place.count, 0),
 });
 
@@ -91,6 +93,7 @@ async function computeOverview({ activeBottles, consumedBottles, cellars, target
   const byCountry     = {}; // name → { count, code }
   const byRegion      = {};
   const mapped        = new Map(); // region id → its dot on the map
+  const unplaced      = new Map(); // region id → a region without one
   const byGrape       = {};
   const byVintage     = {};
   const byRating      = emptyBands();
@@ -131,10 +134,11 @@ async function computeOverview({ activeBottles, consumedBottles, cellars, target
     if (!byCountry[country]) byCountry[country] = { count: 0, code: wd?.country?.code || null };
     byCountry[country].count++;
     if (wd?.region?.name) byRegion[wd.region.name] = (byRegion[wd.region.name] || 0) + 1;
-    if (wd?.region?.place) {
+    if (wd?.region?._id) {
       const id = String(wd.region._id);
-      if (!mapped.has(id)) mapped.set(id, mapPlace(id, wd));
-      mapped.get(id).count++;
+      const regions = wd.region.place ? mapped : unplaced;
+      if (!regions.has(id)) regions.set(id, mapPlace(id, wd));
+      regions.get(id).count++;
     }
     for (const g of (wd?.grapes || [])) {
       const gn = g.name || 'Unknown';
@@ -450,7 +454,7 @@ async function computeOverview({ activeBottles, consumedBottles, cellars, target
     byType,
     byCountry: Object.entries(byCountry).sort((a, b) => b[1].count - a[1].count).map(([name, d]) => ({ name, count: d.count, code: d.code })),
     byRegion:  sortDesc(byRegion),
-    regionMap: regionMapOf([...mapped.values()], activeBottles.length),
+    regionMap: regionMapOf([...mapped.values()], [...unplaced.values()], activeBottles.length),
     byGrape:   sortDesc(byGrape),
     byVintage: [
       ...Object.entries(byVintage).filter(([y]) => y !== 'NV').sort((a, b) => parseInt(a[0], 10) - parseInt(b[0], 10)).map(([year, count]) => ({ year, count })),
@@ -505,7 +509,7 @@ function buildEmptyStats(currency, targetRatingScale) {
       healthScore: null, healthGrade: null, regretIndex: 0,
     },
     byType: {}, byCountry: [], byRegion: [], byGrape: [],
-    regionMap: regionMapOf([], 0),
+    regionMap: regionMapOf([], [], 0),
     byVintage: [], byRating: emptyBands(),
     ratingViews: ratingViews({ byRating: emptyBands(), sum: 0, count: 0 }, { byRating: emptyBands(), sum: 0, count: 0 }),
     byBottleSize: {}, byPurchaseYear: [],

@@ -52,7 +52,9 @@ test('the start of the server places what has no place, corrects what the list s
     { _id: 5, name: 'Isle of Islay', country: 'sc' },
   ]));
   const write = jest.spyOn(Region, 'bulkWrite').mockResolvedValue({});
+  // Those an admin decided are not even read.
   expect(await backfillRegionPlaces()).toBe(2);
+  expect(Region.find).toHaveBeenCalledWith({ placeByHand: { $ne: true } });
   expect(write.mock.calls[0][0].map(({ updateOne }) => [updateOne.filter._id, updateOne.update])).toEqual([1, 2].map((id) => [id, { $set: { place: piedmont } }]));
 });
 

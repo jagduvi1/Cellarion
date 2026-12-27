@@ -33,6 +33,8 @@ const regionSchema = new mongoose.Schema({
   },
   // Where it lies on the map. A region without a safe place has none.
   place: { type: placeSchema, default: undefined },
+  // An admin set the place, or took it away: the checked list leaves it alone then.
+  placeByHand: { type: Boolean, default: undefined },
   parentRegion: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Region',

@@ -21,6 +21,15 @@ const SWEETNESS_BANDS = {
   sparkling: ['brut-nature', 'extra-brut', 'brut', 'extra-dry', 'sec', 'demi-sec', 'doux'],
 };
 
+/** What the form changed of a region's place: a point, null for no dot, or nothing. */
+const placeChange = (region, { lat, lng }) => {
+  if (!region) return {};
+  const [newLat, newLng] = [lat, lng].map((value) => (value === '' || value === undefined ? null : Number(value)));
+  const { lat: oldLat = null, lng: oldLng = null } = region.place || {};
+  if (newLat === oldLat && newLng === oldLng) return {};
+  return { place: newLat === null || newLng === null ? null : { lat: newLat, lng: newLng } };
+};
+
 function AdminTaxonomy() {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
@@ -327,6 +336,8 @@ function AdminTaxonomy() {
         prestigeLevel: item.prestigeLevel || '',
         typicalGrapes: (item.typicalGrapes || []).map(g => g._id || g),
         permittedGrapes: (item.permittedGrapes || []).map(g => g._id || g),
+        lat: item.place?.lat ?? '',
+        lng: item.place?.lng ?? '',
         description: item.description || ''
       });
     } else if (activeTab === 'grapes') {
@@ -404,6 +415,7 @@ function AdminTaxonomy() {
         prestigeLevel: fd.prestigeLevel || null,
         typicalGrapes: fd.typicalGrapes || [],
         permittedGrapes: fd.permittedGrapes || [],
+        ...placeChange(editItem, fd),
         description: fd.description || ''
       };
     }
@@ -595,6 +607,23 @@ function AdminTaxonomy() {
             placeholder={t('admin.taxonomy.agingNotesPlaceholder', 'Optional aging rule notes')}
           />
         </div>
+        {/* A new region gets its place from the checked list, so this is for one that is there. */}
+        {editItem && [['lat', t('admin.taxonomy.latLabel', 'Place on the map: latitude'), 90], ['lng', t('admin.taxonomy.lngLabel', 'Place on the map: longitude'), 180]].map(([field, label, most]) => (
+          <div key={field} className="form-group">
+            <label htmlFor={`region-${field}`}>{label}</label>
+            <input
+              id={`region-${field}`}
+              type="number"
+              step="any"
+              min={-most}
+              max={most}
+              value={formData[field] ?? ''}
+              onChange={(e) => setFormData({ ...formData, [field]: e.target.value })}
+              required={formData[field === 'lat' ? 'lng' : 'lat'] !== ''}
+              placeholder={t('admin.taxonomy.noPlace', 'Not on the map')}
+            />
+          </div>
+        ))}
       </div>
       {allGrapes.length > 0 && (
         <>
@@ -1010,6 +1039,7 @@ function AdminTaxonomy() {
           {item.country?.name && <em> — {item.country.name}</em>}
           {item.classification && <span className="badge taxonomy-badge">{item.classification}</span>}
           {item.prestigeLevel && <span className="badge taxonomy-badge taxonomy-badge--prestige">{item.prestigeLevel}</span>}
+          {!item.place && item.wineCount > 0 && <span className="badge taxonomy-badge">{t('admin.taxonomy.noPlace', 'Not on the map')}</span>}
         </span>
       );
     }
