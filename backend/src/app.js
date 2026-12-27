@@ -193,6 +193,10 @@ app.use('/api/bottles', express.json({ limit: '64kb' }));
 // A wish within the limits of its fields (2,000-character notes, a shop link,
 // a described wine) passes 10 kB once its letters take two or three bytes each.
 app.use('/api/wishlist', express.json({ limit: '32kb' }));
+// A question to Cellar Chat brings the conversation so far: the last turns at
+// 2,000 characters each and 6,000 of the wines they were about (routes/chat),
+// up to three bytes a character. The page sends no more than that.
+app.use('/api/chat', express.json({ limit: '256kb' }));
 app.use('/api/blog/admin/posts', express.json({ limit: '2mb' }));
 app.use('/api/wine-lists', express.json({ limit: '1mb' }));
 // The write-up of a tasting: 4,000 characters pass the 10 kb default where a
