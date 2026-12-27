@@ -6,7 +6,7 @@ import { getBlogPost } from '../api/blog';
 import { getDiscussions } from '../api/discussions';
 import { useAuth } from '../contexts/AuthContext';
 import SEOHead from '../components/SEOHead';
-import SITE_URL from '../config/siteUrl';
+import SITE_URL, { absoluteUrl } from '../config/siteUrl';
 import { isTranslation, languageName, nativeLanguageName } from '../utils/blogLanguage';
 import './Blog.css';
 import { formatDate } from '../utils/appLocale';
@@ -129,7 +129,7 @@ function BlogPost() {
           '@type': 'WebPage',
           '@id': postUrl
         },
-        ...(post.coverImage ? { image: post.coverImage } : {})
+        ...(post.coverImage ? { image: absoluteUrl(post.coverImage) } : {})
       },
       {
         '@type': 'BreadcrumbList',

@@ -1,10 +1,8 @@
 import { Helmet } from 'react-helmet-async';
 import { SHIPPED_CODES } from 'virtual:locale-coverage';
-import SITE_URL from '../config/siteUrl';
+import SITE_URL, { absoluteUrl } from '../config/siteUrl';
 
 const DEFAULT_IMAGE = `${SITE_URL}/cellarion-logo.jpg`;
-
-const absolute = (path) => (path.startsWith('http') ? path : `${SITE_URL}${path}`);
 
 // Serialize JSON-LD for embedding inside <script type="application/ld+json">.
 // JSON.stringify does NOT escape `<`/`>`/`&`, and react-helmet-async applies
@@ -43,8 +41,8 @@ export default function SEOHead({
   hreflang = 'public',
   articleMeta,
 }) {
-  const url = absolute(path);
-  const imageUrl = image || DEFAULT_IMAGE;
+  const url = absoluteUrl(path);
+  const imageUrl = image ? absoluteUrl(image) : DEFAULT_IMAGE;
 
   return (
     <Helmet>
@@ -70,13 +68,13 @@ export default function SEOHead({
       ))}
       {hreflang === 'public' && <link rel="alternate" hrefLang="x-default" href={url} />}
       {Array.isArray(hreflang) && hreflang.map((alt) => (
-        <link key={alt.lang} rel="alternate" hrefLang={alt.lang} href={absolute(alt.path)} />
+        <link key={alt.lang} rel="alternate" hrefLang={alt.lang} href={absoluteUrl(alt.path)} />
       ))}
       {Array.isArray(hreflang) && hreflang.length > 0 && (
         <link
           rel="alternate"
           hrefLang="x-default"
-          href={absolute((hreflang.find((alt) => alt.lang === 'en') || hreflang[0]).path)}
+          href={absoluteUrl((hreflang.find((alt) => alt.lang === 'en') || hreflang[0]).path)}
         />
       )}
       {articleMeta?.publishedTime && (
