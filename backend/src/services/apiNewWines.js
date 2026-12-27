@@ -122,6 +122,9 @@ function apiWinesWaitForCheck() {
 
 const namedRef = (value) => (value && value.name ? { _id: value._id, name: value.name } : null);
 
+// Only its member and the curators see such a wine, so its picture is at most the photo the member took.
+const isUnpublished = (wine) => wine.pendingIdentity === true || wine.draft === true;
+
 /** What a wine is, as a program is told it: never the whole record. `country` and `region` must be populated. */
 function apiWineIdentity(wine) {
   return {
@@ -134,7 +137,7 @@ function apiWineIdentity(wine) {
     country: namedRef(wine.country),
     region: namedRef(wine.region),
     // As GET /api/inventory tells it: a path on this server, never an address somebody stored.
-    image: thumbPath(wine.image),
+    image: isUnpublished(wine) ? null : thumbPath(wine.image),
   };
 }
 
@@ -149,7 +152,7 @@ function apiCandidates(candidates) {
 
 /** The address of a wine's public page, or null when it has none: it waits for a check, is a private draft, or is no wine. */
 function publicWineUrl(wine) {
-  return wine.pendingIdentity === true || wine.draft === true || wine.nonWine === true ? null : wineUrl(wine);
+  return isUnpublished(wine) || wine.nonWine === true ? null : wineUrl(wine);
 }
 
 /**

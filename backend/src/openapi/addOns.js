@@ -28,8 +28,8 @@ const RIGHTS = Object.freeze({
   wine_tell: 'Tell Cellarion about a wine it does not know, with a photo of the label if the member adds one.',
   taste_read: 'Read a summary of the member\'s taste. It counts wines and names none.',
   wishlist_read: 'Read the member\'s wishlist, with their notes and shop links.',
-  cellar_read: 'Read the member\'s cellars, racks and bottles, without prices, ratings or notes.',
-  cellar_details: 'With `cellar_read`: also the prices, the ratings, the notes and the member\'s own data fields.',
+  cellar_read: 'Read the member\'s cellars, racks and bottles, also the drunk ones, without prices, ratings, notes or photos of their own.',
+  cellar_details: 'With `cellar_read`: also the prices, when and where a bottle was bought, the ratings, the notes and the member\'s own data fields.',
   bottles_drink: 'Mark a bottle that is in the cellar as drunk, with the rating and the note the member gives it.',
   bottles_change: 'Change what stands on a bottle, and move it to another place, rack or cellar. Not delete it.',
 });

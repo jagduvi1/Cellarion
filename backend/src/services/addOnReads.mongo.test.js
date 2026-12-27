@@ -88,6 +88,26 @@ describeWithMongo('what an add-on reads (real MongoDB)', () => {
     await mongoose.disconnect();
   });
 
+  test('the pictures are the public ones: never a photo the member took, not even the one they chose for the bottle', async () => {
+    const photo = (name, over) => ({ _id: oid(), uploadedBy: ANNA, wineDefinition: wines.a._id, vintage: '2015', kind: 'bottle', side: 'front', status: 'approved', visibility: 'private', processedUrl: `/api/uploads/processed/${name}.webp`, createdAt: new Date(), ...over });
+    const mine = photo('kitchen');
+    const waits = photo('queue', { status: 'processed', visibility: 'public', wineDefinition: wines.b._id });
+    const everybodys = photo('published', { uploadedBy: BEN, visibility: 'public' });
+    await db().collection('bottleimages').insertMany([mine, waits, everybodys]);
+    await db().collection('bottles').updateMany({ cellar: HERS, wineDefinition: wines.a._id }, { $set: { defaultImage: mine._id } });
+    const setImage = (of, name) => db().collection('winedefinitions').updateOne({ _id: of._id }, { $set: { image: `/api/uploads/processed/${name}.webp` } });
+    await setImage(wines.b, 'registry');
+    await setImage(wines.waits, 'kitchen-of-a-waiting-wine');
+
+    const answer = await reads.inventoryFor(request(['cellar_read', 'cellar_details']), []);
+    const { bottles } = answer;
+    const picturesOf = ({ _id }) => [...new Set(bottles.filter((b) => b.wine === String(_id)).map((b) => b.image))].join();
+    expect(picturesOf(wines.a)).toContain('published');
+    expect(picturesOf(wines.b)).toContain('registry');
+    expect(picturesOf(wines.waits)).toBe('');
+    expect(JSON.stringify([answer, await reads.wishlistFor(request(['wishlist_read']))])).not.toMatch(/kitchen|queue/);
+  });
+
   test('the cellars are the ones the member can see; while only the super admin has add-ons, the ones they own', async () => {
     expect(await cellarsOf()).toEqual(['Edits: editor', 'Hers: owner', 'Views: viewer']);
     featureFlags.set({ addOns: { state: 'superadmin' } });

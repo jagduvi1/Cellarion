@@ -10,23 +10,40 @@
  * same as with a personal token (utils/cellarAccess addOnReadableCellars). The
  * answers are written out field by field, never passed on as they were loaded: what
  * the app or a personal token learns to read later is not for add-ons by itself.
- * Never in them: a year of a drink window (the phase is), the name of another
- * person, and that an add-on wrote something. The phase of a wine without a vintage is
+ * Never in them: a year of a drink window (the phase is), a photo the member took
+ * (services/bottleImageUrls picks it for their own screens; an add-on gets the picture
+ * everybody sees), the name of another person, and that an add-on wrote something. The phase of a wine without a vintage is
  * counted from the day it was bought. An add-on could try one day after the other and
  * read the years from the phases, so it gets none for a bottle whose day an add-on wrote.
  */
 const { ADDON_LIMITS } = require('../config/addOnRights');
 const { isOnlyForSuperAdmin } = require('../config/featureFlags');
 const Bottle = require('../models/Bottle');
+const WineDefinition = require('../models/WineDefinition');
 const WishlistItem = require('../models/WishlistItem');
 const { addOnReadableCellars } = require('../utils/cellarAccess');
+const { photoVintage, vintageKey } = require('../utils/imageVintage');
 const { apiWineIdentity, publicWineUrl } = require('./apiNewWines');
-const { attachBottleImageUrls } = require('./bottleImageUrls');
 const { buildInventory } = require('./integrationInventory');
 const { WINE_POPULATE } = require('./labelWineMatch');
 const { snapshotTag } = require('./offlineSnapshot');
+const { findVintageOfficials } = require('./vintageImages');
 
 const INVENTORY_SCHEMA = 1;
+
+const wineIdOf = (bottle) => (bottle.wineDefinition ? String(bottle.wineDefinition._id || bottle.wineDefinition) : null);
+
+/**
+ * The published photo of each bottle's wine and vintage, in the field bottleImageOf
+ * (services/integrationInventory) reads it from. With none it falls back to the wine's
+ * registry image. The member's own photos, also the private ones, are not looked up.
+ */
+async function attachPublicPictures(bottles) {
+  const named = bottles.map((bottle) => ({ wine: wineIdOf(bottle), vintage: photoVintage(bottle.vintage) }));
+  const distinct = (field) => [...new Set(named.map((one) => one[field]).filter(Boolean))];
+  const officials = await findVintageOfficials(distinct('wine'), distinct('vintage'));
+  return bottles.map((bottle, i) => ({ ...bottle, vintageImageUrl: officials.get(vintageKey(named[i].wine, named[i].vintage))?.url ?? null }));
+}
 
 /** What stands on every bottle: which wine it is, and where it lies or how it left. */
 const bottleOf = (b) => ({
@@ -69,26 +86,31 @@ const hasDetails = (req) => req.apiToken.scopes.includes('cellar_details');
  * the member's shared cellars are left out.
  */
 const inventoryTagFor = (req, include) => snapshotTag(req.user.id, Date.now(), {
-  salt: ['add-on-inventory', INVENTORY_SCHEMA, hasDetails(req), isOnlyForSuperAdmin('addOns'), ...include].join(':'),
+  salt: ['add-on-inventory', 'public-pictures', INVENTORY_SCHEMA, hasDetails(req), isOnlyForSuperAdmin('addOns'), ...include].join(':'),
 });
 
 /** Every bottle in the cellars the member can see, with its wine and its place. `include`: services/integrationInventory parseInclude. */
 async function inventoryFor(req, include) {
-  const all = await buildInventory(req.user.id, { attachBottleImageUrls, include, cellarFilter: addOnReadableCellars(req.user.id) });
+  const all = await buildInventory(req.user.id, { attachBottleImageUrls: attachPublicPictures, include, cellarFilter: addOnReadableCellars(req.user.id) });
   const withDetails = hasDetails(req);
   const datedByAddOns = new Set((await Bottle.distinct('_id', {
     cellar: { $in: all.cellars.map((cellar) => cellar.id) },
     vintage: { $in: ['NV', null, ''] },
     $or: [{ addOn: { $type: 'string' } }, { editedAddOn: { $type: 'string' } }],
   })).map(String));
+  // A wine that waits for a check or is a draft has at most the photo its member took.
+  const unpublished = new Set((await WineDefinition.distinct('_id', {
+    _id: { $in: Object.keys(all.wines) }, $or: [{ pendingIdentity: true }, { draft: true }],
+  })).map(String));
+  const pictureOf = (wineId, image) => (unpublished.has(String(wineId)) ? null : image);
   const phaseOf = (b) => (datedByAddOns.has(String(b.id)) ? { maturity: null } : {});
   return {
     schema: INVENTORY_SCHEMA,
     generatedAt: all.generatedAt,
     cellars: all.cellars.map(({ id, name, role }) => ({ id, name, role })),
     racks: all.racks.map(({ id, cellar, name }) => ({ id, cellar, name })),
-    wines: all.wines,
-    bottles: all.bottles.map((b) => ({ ...bottleOf(b), ...phaseOf(b), ...(withDetails ? detailsOf(b) : {}) })),
+    wines: Object.fromEntries(Object.entries(all.wines).map(([id, wine]) => [id, { ...wine, image: pictureOf(id, wine.image) }])),
+    bottles: all.bottles.map((b) => ({ ...bottleOf(b), image: pictureOf(b.wine, b.image), ...phaseOf(b), ...(withDetails ? detailsOf(b) : {}) })),
     ...(include.includes('consumed') ? { consumedTotal: all.consumedTotal, consumedTruncated: all.consumedTruncated } : {}),
   };
 }

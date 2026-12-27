@@ -8061,11 +8061,11 @@
       },
       "cellar_read": {
         "label": "See your cellars, racks and bottles: every wine you have, where it lies, and what you have drunk",
-        "hint": "Cellars that others share with you too. This does not show it your prices, ratings or notes, and it cannot change anything."
+        "hint": "Cellars that others share with you too. This does not show it your prices, ratings, notes or photos, and it cannot change anything."
       },
       "cellar_details": {
-        "label": "See what you paid, your ratings, your notes and your own data fields",
-        "hint": "Only for the bottles it can already see: it needs the right to see your cellars too."
+        "label": "See what you paid, when and where you bought it, your ratings, your notes and your own data fields",
+        "hint": "Only for the bottles it can already see: it needs the right to see your cellars too. In a cellar that others share with you, it also sees what they paid and wrote."
       },
       "bottles_drink": {
         "label": "Mark a bottle in your cellar as drunk, with the rating and the note you give it",

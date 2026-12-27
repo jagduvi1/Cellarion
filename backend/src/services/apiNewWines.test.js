@@ -122,6 +122,12 @@ test('candidates carry the identity and the score, never the whole record', () =
   }]);
 });
 
+test('a wine nobody else sees yet has no image: it could only be the photo its member took', () => {
+  const image = '/api/uploads/processed/a-1.png';
+  expect(apiWineIdentity({ _id: 'w1', name: 'A', image }).image).not.toBeNull();
+  for (const state of [{ pendingIdentity: true }, { draft: true }]) expect(apiWineIdentity({ _id: 'w1', name: 'A', image, ...state }).image).toBeNull();
+});
+
 test('the image of a wine is a thumbnail of this server or null, never an address somebody stored', () => {
   for (const image of [undefined, null, '', 'https://elsewhere.example/a.jpg', 'data:image/png;base64,AAAA']) {
     expect([image, apiWineIdentity({ _id: 'w1', name: 'A', image }).image]).toEqual([image, null]);

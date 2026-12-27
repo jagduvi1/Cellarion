@@ -35,7 +35,8 @@
  *                  opens /api/mcp, the notifications, the event stream and the
  *                  drink-window years, and an add-on gets none of them.
  *   cellar_details — with cellar_read, what the member wrote about each bottle and
- *                  paid for it: prices, ratings, notes and their own data fields. A
+ *                  paid for it: prices, when and where they bought it, ratings, notes and
+ *                  their own data fields. A
  *                  right of its own, so that a member can show their wines and keep
  *                  the rest. Alone it opens nothing.
  *   wishlist_read — read the member's wishlist, with their notes and shop links.
