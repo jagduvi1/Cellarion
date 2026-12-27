@@ -9,8 +9,10 @@ import { createRackTypeConfig } from '../../utils/rackTypeConfig';
 import WallBuilder from './WallBuilder';
 import CabinetShapeFields from './CabinetShapeFields';
 import ShelfOneAtField from './ShelfOneAtField';
+import RackRowsField from './RackRowsField';
 import { WALL_MAX_SLOTS } from '../../utils/wallLayout';
 import { hasNumberedShelves, shelfOneAtOf } from '../../utils/shelfNumber';
+import { rowEnds, rowOriginsFromRack, rowsUpdate } from '../../utils/rackRows';
 
 // The server's bound for a rack's columns (backend models/Rack.js).
 const MAX_BOTTLES_ACROSS = 20;
@@ -28,7 +30,10 @@ const CABINET_BOX = { maxWidth: 'min(96vw, 880px)' };
  * without it. It is the number beside a shelf and nothing else, so it goes
  * without the shape.
  *
- * Two racks have their SHAPE edited here, while they are in use.
+ * A grid, an open shelf, a honeycomb and a stack get or lose rows here, at the
+ * top or the bottom (RackRowsField, utils/rackRows).
+ *
+ * Two racks have their whole SHAPE edited here, while they are in use.
  *
  * A wine cabinet: its shelves, with the fields the new-rack form has
  * (CabinetShapeFields) — rows, width, alternating rows, two deep and how the
@@ -65,6 +70,8 @@ export default function EditRackModal({ rack, groups = [], onSave, onClose }) {
   const cabinetUsage = useMemo(() => (isCabinet ? cabinetEditUsage(rack, cabinet) : null), [isCabinet, rack, cabinet]);
   const numbered = hasNumberedShelves(rack);
   const [shelfOneAt, setShelfOneAt] = useState(() => shelfOneAtOf(rack));
+  const hasRows = rowEnds(rack).length > 0;
+  const [rowOrigins, setRowOrigins] = useState(() => (hasRows ? rowOriginsFromRack(rack) : null));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -98,6 +105,7 @@ export default function EditRackModal({ rack, groups = [], onSave, onClose }) {
         ...(shelfOrigins ? { shelfOrigins } : {}),
         expectRenumberedAt: formed.renumberedAt || null,
       } : {}),
+      ...(hasRows ? rowsUpdate(formed, rowOrigins) : {}),
       ...(isWall ? { rows: wall.rows, cols: wall.cols, typeConfig: toTypeConfig(wall) } : {}),
     });
     // The page closed the dialog itself (the rack had changed underneath it).
@@ -116,7 +124,9 @@ export default function EditRackModal({ rack, groups = [], onSave, onClose }) {
         ? t('racks.wall.editTitle', 'Wall: name, group and boxes')
         : isCabinet
           ? t('racks.cabinetEditTitle', 'Cabinet: name, group and shelves')
-          : t('racks.editRackTitle', 'Rack name and group')}
+          : hasRows
+            ? t('racks.rowsEdit.title', 'Rack: name, group and rows')
+            : t('racks.editRackTitle', 'Rack name and group')}
       onClose={onClose} showClose trapFocus wide={isWall}
       boxStyle={isCabinet ? CABINET_BOX : undefined}
     >
@@ -143,6 +153,8 @@ export default function EditRackModal({ rack, groups = [], onSave, onClose }) {
         </label>
 
         {numbered && <ShelfOneAtField value={shelfOneAt} onChange={setShelfOneAt} disabled={saving} />}
+
+        {hasRows && <RackRowsField rack={formed} value={rowOrigins} onChange={setRowOrigins} disabled={saving} />}
 
         {isWall && (
           <fieldset className="form-group edit-rack-wall">

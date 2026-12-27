@@ -169,10 +169,10 @@ test('a stored list in which every shelf agrees shows as the cabinet setting', (
   expect(shelfBoxes('two deep').map((b) => b.checked)).toEqual([false, false, false]);
 });
 
-test('a rack of another type keeps its name and group only', async () => {
+test('a rack without shelves or plain rows keeps its name and group only', async () => {
   const onSave = vi.fn(async () => ({ ok: true }));
-  render(<EditRackModal rack={{ _id: 'g1', name: 'Grid', type: 'grid', rows: 4, cols: 6, slots: [] }} onSave={onSave} onClose={vi.fn()} />);
+  render(<EditRackModal rack={{ _id: 'g1', name: 'Cube', type: 'cube', rows: 4, cols: 6, slots: [] }} onSave={onSave} onClose={vi.fn()} />);
   expect(screen.getByText('Rack name and group')).toBeInTheDocument();
   expect(screen.queryByText('The shelves')).toBeNull();
-  expect(await sentBy(onSave)).toEqual({ name: 'Grid', group: '' });
+  expect(await sentBy(onSave)).toEqual({ name: 'Cube', group: '' });
 });

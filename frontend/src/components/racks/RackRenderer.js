@@ -6,6 +6,7 @@ import { computeLayout, computeModularLayout, SLOT_RADIUS, SLOT_HIT_FACTOR, minS
 import useSlotDrag from '../../hooks/useSlotDrag';
 import WallDecor from './WallDecor';
 import { isReserved } from '../../utils/reservation';
+import { rowEnds, rowNumbers } from '../../utils/rackRows';
 import { swatchType, RACK_COLOURS } from '../../utils/wineColour';
 import './RackRenderer.css';
 import { formatVintage } from '../../utils/vintage';
@@ -24,6 +25,9 @@ const SHELF_COLOR   = '#D4BA94';
 const DISABLED_FILL   = '#BFB09A';
 const DISABLED_STROKE = '#A89880';
 const DISABLED_CROSS  = 'rgba(90, 74, 56, 0.45)';
+
+// The middle of the frame left of the first slot (utils/rackLayouts PADDING).
+const ROW_NUMBER_X = 10.5;
 
 /** Wood-tone cell tray colour — slightly darker than the rack background */
 const CELL_TRAY_FILL = '#C8AD82';
@@ -54,6 +58,8 @@ export default function RackRenderer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [isModular, rack.modules, rack.type, rack.rows, rack.cols, rack.typeConfig]
   );
+
+  const numbers = useMemo(() => (isModular ? [] : rowNumbers(rack, layout)), [isModular, rack, layout]);
 
   const slotMap = useMemo(() => {
     const m = {};
@@ -114,13 +120,15 @@ export default function RackRenderer({
     return m;
   }, [rack.zones]);
 
-  // What the edit button opens: name and group, and for a wall or a cabinet
-  // its shape too.
+  // What the edit button opens: name and group, for a wall or a cabinet its
+  // shape too, and the rows of a rack that has plain ones.
   const editLabel = layout.wall
     ? t('racks.wall.editRack', 'Rename, group or change this wall')
     : layout.cabinet
       ? t('racks.cabinetEditRack', 'Rename, group or change this cabinet')
-      : t('racks.editRack', 'Rename or group this rack');
+      : rowEnds(rack).length > 0
+        ? t('racks.rowsEdit.editRack', 'Rename, group or change the rows of this rack')
+        : t('racks.editRack', 'Rename or group this rack');
 
   // A click that lands right after a drop must not open the slot popup.
   const handleSlotClick = (pos, slotData) => {
@@ -288,6 +296,11 @@ export default function RackRenderer({
                 stroke={WOOD_FRAME} strokeWidth={3} opacity={0.6} />
             </>
           )}
+
+          {/* The number of each row or shelf, in the frame to its left. */}
+          {numbers.map(({ number, y }) => (
+            <text key={number} x={ROW_NUMBER_X} y={y} className="rack-row-number" textAnchor="middle" dominantBaseline="central" aria-hidden="true">{number}</text>
+          ))}
 
           {/* Zone halos — soft colored discs behind the slots */}
           {zoneColorByPos.size > 0 && slotCenters.map(s => {
