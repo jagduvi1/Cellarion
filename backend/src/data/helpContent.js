@@ -211,6 +211,7 @@ const sections = [
       'Place bottles into rack slots by tapping an empty slot and choosing a bottle.',
       'The rack shows which slots are filled and which are empty.',
       'On an open shelf or a wine cabinet, "Shelf 1 is" sets whether the shelves are counted from the top or from the bottom.',
+      'To make a grid, an open shelf, a honeycomb or a stack bigger or smaller, tap the pencil on the rack and add or remove a row. A row can go when it holds no bottles, and every other bottle stays in its row.',
     ],
     tourId: 'manage-racks',
   },

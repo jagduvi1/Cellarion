@@ -13,7 +13,8 @@ const {
   validateShelfOneAt, hasNumberedShelves,
 } = require('../utils/rackGeometry');
 const { validateWallConfig, wallNumbering, wallFillOrder } = require('../utils/wallGeometry');
-const { planWallRenumber, planCabinetRenumber, renumberRack, renumberOpenedFromSlots } = require('../services/rackShapeEdit');
+const { rowWidths } = require('../utils/rackRows');
+const { planWallRenumber, planCabinetRenumber, planRowsRenumber, renumberRack, renumberOpenedFromSlots } = require('../services/rackShapeEdit');
 const { errorBody } = require('../config/errorCodes');
 const {
   createGridRack, placeBottleInRack, clearRackSlot,
@@ -446,8 +447,15 @@ router.put('/:id', async (req, res) => {
     const wasCabinet = !rack.isModular && rack.type === 'cabinet';
     const willBeCabinet = !willBeModular && (type !== undefined ? type : rack.type) === 'cabinet';
     let cabinetPlan = null;
-    if (shelfOrigins !== undefined && shelfOrigins !== null && !(shapeSent && wasCabinet && willBeCabinet)) {
-      return res.status(400).json({ error: 'shelfOrigins goes with a change of the shelves of a cabinet rack (rows, cols or typeConfig)' });
+    // Any other rack with plain rows takes the same list for a change of its
+    // rows alone: which row each new row was. Without the list, rows come and
+    // go at the bottom, where no slot gets a new number.
+    const rowsAlone = rows !== undefined && typeConfig === undefined && !willBeModular
+      && (type === undefined || type === rack.type) && (cols === undefined || cols === rack.cols);
+    const isRowsEdit = Array.isArray(shelfOrigins) && rowsAlone && rowWidths(rack) !== null;
+    let rowsPlan = null;
+    if (shelfOrigins !== undefined && shelfOrigins !== null && !(shapeSent && wasCabinet && willBeCabinet) && !isRowsEdit) {
+      return res.status(400).json({ error: 'shelfOrigins goes with a change of the shelves of a cabinet rack (rows, cols or typeConfig), or of the rows alone of a grid, shelf, hex or stack rack' });
     }
     // shelfOrigins counts the shelves as the rack is NOW, so the same request
     // sent twice (a retry after a lost answer) would move the shelves twice.
@@ -483,6 +491,17 @@ router.put('/:id', async (req, res) => {
       // As for a wall: zones sent along could be in either numbering.
       if (zones !== undefined && cabinetPlan.renumbers) {
         return res.status(400).json({ error: 'This change gives slots of the cabinet new numbers. Send the zones in a request of their own, before or after it.' });
+      }
+    }
+
+    if (isRowsEdit) {
+      const originsError = shelfOriginsProblem(shelfOrigins, rack.rows, rows);
+      if (originsError) return res.status(400).json({ error: originsError });
+      rowsPlan = await planRowsRenumber(rack, rows, shelfOrigins.map((n) => (n === null ? null : n - 1)));
+      if (rowsPlan.widths) return res.status(400).json({ error: 'The rows of this rack are wide and narrow in turn. Add or remove rows at the end where the others keep their width.' });
+      if (rowsPlan.lost) return res.status(400).json(errorBody('rack_rows_hold_bottles', { count: rowsPlan.lost }));
+      if (zones !== undefined && rowsPlan.renumbers) {
+        return res.status(400).json({ error: 'This change gives slots of the rack new numbers. Send the zones in a request of their own, before or after it.' });
       }
     }
 
@@ -528,6 +547,11 @@ router.put('/:id', async (req, res) => {
       if (cabinetPlan.renumbers) rack.renumberedAt = nextRenumberStamp(rack);
     }
 
+    if (rowsPlan) {
+      renumberRack(rack, rowsPlan, { zonesSent: zones !== undefined });
+      if (rowsPlan.renumbers) rack.renumberedAt = nextRenumberStamp(rack);
+    }
+
     // Validate that existing slots still fit within new dimensions
     const newMax = getMaxPosition(rack);
     const outOfBounds = rack.slots.filter(s => s.position > newMax);
@@ -551,7 +575,8 @@ router.put('/:id', async (req, res) => {
     }
 
     await rack.save();
-    if (wallPlan || cabinetPlan) await renumberOpenedFromSlots(rack, wallPlan || cabinetPlan);
+    const plan = wallPlan || cabinetPlan || rowsPlan;
+    if (plan) await renumberOpenedFromSlots(rack, plan);
 
     // The audit row is written before the answer is built: the change is
     // stored, whatever happens to the answer.
@@ -576,9 +601,9 @@ router.put('/:id', async (req, res) => {
       group: rack.group || null,
       ...(shapeChanged ? { shape: { from: shapeBefore, to: shapeAfter } } : {}),
       ...(rack.shelfOneAt !== shelfOneBefore ? { shelfOneAt: { from: shelfOneBefore || null, to: rack.shelfOneAt || null } } : {}),
-      // Which shelf each shelf of a cabinet was: where two shelves are alike,
+      // Which shelf or row each one was: where two are alike,
       // the only trace that they changed places.
-      ...(cabinetPlan && Array.isArray(shelfOrigins) ? { shelfOrigins } : {}),
+      ...((cabinetPlan || rowsPlan) && Array.isArray(shelfOrigins) ? { shelfOrigins } : {}),
     });
     await rack.populate(SLOT_BOTTLES);
     res.json({ rack: await withSlotDetails(rack, req.user.id) });

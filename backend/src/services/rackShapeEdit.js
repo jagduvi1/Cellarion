@@ -1,13 +1,15 @@
 // Editing the shape of a rack that is already in use. A wall's positions run
 // box after box (utils/wallGeometry.js) and a cabinet's shelf after shelf, row
 // after row (utils/rackGeometry.js), so changing one box or shelf renumbers
-// everything after it; this carries everything numbered by a position along:
+// everything after it, and so does a row added or taken out above others in a
+// grid, an open shelf, a honeycomb or a stack (utils/rackRows.js); this carries everything numbered by a position along:
 // the placed bottles, the switched-off slots, the zones, and the slot an
 // opened bottle left (Bottle.openedFromSlot). Called by PUT /api/racks/:id
 // only; there is no MCP tool that reshapes a rack.
 const Bottle = require('../models/Bottle');
 const { planWallEdit } = require('../utils/wallGeometry');
 const { planCabinetEdit } = require('../utils/rackGeometry');
+const { planRowsEdit } = require('../utils/rackRows');
 const { logger } = require('./audit');
 
 // Everything on and around the rack that a position numbers: its shape as
@@ -53,6 +55,18 @@ async function planCabinetRenumber(rack, after, origins) {
   const { before, opened, bottles, marked } = await numberedBy(rack);
   const plan = planCabinetEdit(before, after, { bottles, marked, origins });
   return plan.lost ? plan : { ...plan, opened };
+}
+
+/**
+ * The same for a rack that gets or loses whole rows: row n of the new shape is
+ * row `origins[n]` of the old one (0-based, null = new), and every bottle keeps
+ * its row and its place in it. Returns { lost } or { widths } when that cannot
+ * be (utils/rackRows.planRowsEdit; the route answers 400), else the plan.
+ */
+async function planRowsRenumber(rack, rowsAfter, origins) {
+  const { before, opened, bottles, marked } = await numberedBy(rack);
+  const plan = planRowsEdit({ ...before, type: rack.type }, rowsAfter, { bottles, marked, origins });
+  return plan.move ? { ...plan, opened } : plan;
 }
 
 const moved = (plan, positions) => positions
@@ -107,4 +121,4 @@ async function renumberOpenedFromSlots(rack, plan) {
   }
 }
 
-module.exports = { planWallRenumber, planCabinetRenumber, renumberRack, renumberOpenedFromSlots };
+module.exports = { planWallRenumber, planCabinetRenumber, planRowsRenumber, renumberRack, renumberOpenedFromSlots };

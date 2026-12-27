@@ -341,7 +341,7 @@ describe('PUT /api/racks/:id changing the shelves of a cabinet in use', () => {
     expect(positions(doc)).toEqual([11, 28]);
   });
 
-  test('shelfOrigins is checked, and belongs to a change of a cabinet\'s shelves only', async () => {
+  test('shelfOrigins is checked, and belongs to a change of a cabinet\'s shelves or of plain rows only', async () => {
     const tries = [
       [{ typeConfig: { ...SHAPE }, shelfOrigins: [1, 1, 3], expectRenumberedAt: null }, /names shelf 1 more than once/],
       [{ typeConfig: { ...SHAPE }, shelfOrigins: [1, 2], expectRenumberedAt: null }, /one entry per shelf of the new shape/],
@@ -356,11 +356,11 @@ describe('PUT /api/racks/:id changing the shelves of a cabinet in use', () => {
       expect(res.body.error).toMatch(message);
       expect(doc.save).not.toHaveBeenCalled();
     }
-    const grid = rackDoc();
-    Rack.findOne.mockResolvedValue(grid);
-    const onGrid = await put({ rows: 4, shelfOrigins: [1, 2, 3, 4], expectRenumberedAt: null });
-    expect(onGrid.status).toBe(400);
-    expect(onGrid.body.error).toMatch(/goes with a change of the shelves of a cabinet rack/);
+    const cube = rackDoc({ type: 'cube' });
+    Rack.findOne.mockResolvedValue(cube);
+    const onCube = await put({ rows: 4, shelfOrigins: [1, 2, 3, 4], expectRenumberedAt: null });
+    expect(onCube.status).toBe(400);
+    expect(onCube.body.error).toMatch(/goes with a change of the shelves of a cabinet rack/);
   });
 
   // shelfOrigins counts the shelves as the rack is now, so the same request

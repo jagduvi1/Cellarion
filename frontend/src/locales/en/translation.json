@@ -183,6 +183,8 @@
       "label_crop_daily_limit": "You have changed {{max}} label close-ups in the last 24 hours, which is the most one member can change in a day. Try again tomorrow.",
       "label_crop_failed": "The label close-up could not be cut from this photo. Try again, or report the photo.",
       "rack_not_found": "This rack is no longer there.",
+      "rack_rows_hold_bottles_one": "There is a bottle in the rows you want to remove. Move it first, then remove the rows.",
+      "rack_rows_hold_bottles_other": "There are {{count}} bottles in the rows you want to remove. Move them first, then remove the rows.",
       "cabinet_edit_bottles_without_place_one": "This change would leave a bottle without a place, on shelf {{shelves}} (counted from the top, as the cabinet is now). Move it first, then change the shelves.",
       "cabinet_edit_bottles_without_place_other": "This change would leave {{count}} bottles without a place, on shelf {{shelves}} (counted from the top, as the cabinet is now). Move them first, then change the shelves.",
       "rack_renumbered_since_read": "This rack got new slot numbers after you opened it, so this save was not applied. The rack is shown as it is now. It may already have your change: check before you make it again.",
@@ -1826,6 +1828,21 @@
     "groupHint": "Optional. Racks with the same group are shown together — a room, a fridge, a cooler. Leave it empty for no group.",
     "editRack": "Rename or group this rack",
     "editRackTitle": "Rack name and group",
+    "rowsEdit": {
+      "title": "Rack: name, group and rows",
+      "editRack": "Rename, group or change the rows of this rack",
+      "top": "At the top",
+      "bottom": "At the bottom",
+      "add": "Add a row",
+      "remove": "Remove a row",
+      "addTop": "Add a row at the top",
+      "addBottom": "Add a row at the bottom",
+      "removeTop": "Remove the top row",
+      "removeBottom": "Remove the bottom row",
+      "holds_one": "This row holds {{count}} bottle. Move it first to remove the row.",
+      "holds_other": "This row holds {{count}} bottles. Move them first to remove the row.",
+      "help": "Every bottle stays in its row."
+    },
     "nameRequired": "Give the rack a name.",
     "editFailed": "Could not save the rack.",
     "title": "Storage Racks",
@@ -4601,7 +4618,8 @@
         "d3": "Customize each rack with a name, size, and layout that matches your real storage.",
         "d4": "Place bottles into rack slots by clicking an empty slot and selecting a bottle. An unplaced bottle's own page also offers \"Place in a rack\", which opens the rack page ready to place it.",
         "d5": "Visual grid shows which slots are filled and which are empty.",
-        "d6": "On an open shelf or a wine cabinet, \"Shelf 1 is\" sets whether the shelves are counted from the top or from the bottom."
+        "d6": "On an open shelf or a wine cabinet, \"Shelf 1 is\" sets whether the shelves are counted from the top or from the bottom.",
+        "d7": "To make a grid, an open shelf, a honeycomb or a stack bigger or smaller, tap the pencil on the rack and add or remove a row. A row can go when it holds no bottles, and every other bottle stays in its row."
       },
       "roomView": {
         "title": "3D Room View",
