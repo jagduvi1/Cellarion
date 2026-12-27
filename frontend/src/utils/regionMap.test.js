@@ -91,6 +91,6 @@ test('a name stands beside its dot where there is room, and never on another one
   const labels = labelsOf(dots, FRAME, (one) => one.name);
   expect(labels.map((label) => label.name)).toEqual(['Piedmont', 'Tuscany']);
   const crowd = Array.from({ length: 40 }, (_, i) => ({ id: String(i), x: 20 + (i % 8) * 40, y: 20 + Math.floor(i / 8) * 40, r: 15, places: [{ name: 'A rather long name' }] }));
-  const boxes = labelsOf(crowd, FRAME, (one) => one.name).map(({ x, y, name }) => [x, y - 12, x + name.length * 6.4, y]);
+  const boxes = labelsOf(crowd, FRAME, (one) => one.name).map(({ x, y, name }) => [x, y - 12, x + name.length * 6.6, y]);
   for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]).toBe(false);
 });

@@ -79,14 +79,14 @@
 }
 
 .region-map-number {
-  font: 600 11px/1 var(--font-body, inherit);
+  font: var(--text-badge);
   fill: var(--color-surface);
   text-anchor: middle;
   pointer-events: none;
 }
 
 .region-map-label {
-  font: 500 11.5px/1 var(--font-body, inherit);
+  font: var(--text-caption);
   fill: var(--color-text);
   stroke: var(--color-surface);
   stroke-width: 3px;

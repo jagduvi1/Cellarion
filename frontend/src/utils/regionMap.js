@@ -116,7 +116,7 @@ export function dotsOf(view, frame, { min, max }) {
   return dots.map((dot) => ({ ...dot, count: total(dot.places), r: radius(total(dot.places)) })).sort((a, b) => b.r - a.r);
 }
 
-const LETTER = 6.4; // the width of an average letter of a label, in pixels
+const LETTER = 6.6; // the width of an average letter of a label, in pixels
 const LINE = 12;
 
 /**
