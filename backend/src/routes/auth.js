@@ -19,6 +19,7 @@ const { isAccountLocked, isAccountLockedNow, recordLoginFailure, resetLoginAttem
 const { rateLimitKey } = require('../utils/clientIp');
 const { sanitizeSignupSource } = require('../utils/signupSource');
 const { isReservedUsername } = require('../utils/deletedUser');
+const { isReservedEmail } = require('../utils/reservedEmail');
 const { isProviderOnlyStaff, noPasswordError } = require('../utils/staffAccount');
 // Token issuance + refresh-cookie handling and pending-share resolution are
 // extracted to services so the password flow (here) and the SSO flow
@@ -166,7 +167,8 @@ router.post('/register', authLimiter, async (req, res) => {
       $or: [{ email: email.trim().toLowerCase() }, { username: uname.toLowerCase() }]
     });
 
-    if (existingUser) {
+    // An address of the server's own people gets the answer of a taken one.
+    if (existingUser || isReservedEmail(email)) {
       // The code lets the app say what to try next in the user's language; it
       // is the same for a taken username and a taken email (no enumeration).
       return res.status(400).json(errorBody('REGISTRATION_REJECTED'));
