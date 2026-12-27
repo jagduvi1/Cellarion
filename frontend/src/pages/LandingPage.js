@@ -13,6 +13,7 @@ import { getPublicSettings } from '../api/settings';
 import { messageForCode } from '../utils/friendlyError';
 import { readStored, writeStored, removeStored } from '../utils/safeStorage';
 import { isRunningInstalled } from '../utils/offlineMode';
+import { track } from '../utils/track';
 import './LandingPage.css';
 
 const LOGO_LIGHT = '/cellarion-logo-light.png';
@@ -73,6 +74,10 @@ export default function LandingPage({ pageLanguage = 'en' }) {
     { icon: '🤝', title: t('landing.featureShareTitle'), desc: t('landing.featureShareDesc') },
     { icon: '📷', title: t('landing.featureLabelTitle'), desc: t('landing.featureLabelDesc') },
     { icon: '📥', title: t('landing.featureImportTitle'), desc: t('landing.featureImportDesc') },
+    {
+      icon: '💬', title: t('landing.featureAiTitle'), desc: t('landing.featureAiDesc'),
+      link: { to: '/connect-ai', text: t('landing.footerConnectAi'), onClick: () => track('connect-ai-opened', { via: 'front-page' }) },
+    },
   ];
 
   const whyPoints = [
@@ -271,6 +276,9 @@ export default function LandingPage({ pageLanguage = 'en' }) {
                 <span className="landing-feature-icon">{f.icon}</span>
                 <h3 className="landing-feature-title">{f.title}</h3>
                 <p className="landing-feature-desc">{f.desc}</p>
+                {f.link && (
+                  <Link to={f.link.to} onClick={f.link.onClick} className="landing-feature-link">{f.link.text} &rarr;</Link>
+                )}
               </div>
             ))}
           </div>

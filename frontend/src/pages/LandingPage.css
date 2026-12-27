@@ -289,6 +289,13 @@ button.btn-landing-ghost:disabled {
   margin: 0;
 }
 
+.landing-feature-link {
+  display: inline-block;
+  margin-top: 10px;
+  font: var(--text-meta);
+  font-weight: 600;
+}
+
 /* ── Why Cellarion ── */
 .landing-why {
   padding: 80px 0;

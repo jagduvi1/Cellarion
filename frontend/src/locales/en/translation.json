@@ -1306,7 +1306,8 @@
       "scanText": "Take a photo of the bottle, and we fill in the wine.",
       "typeText": "Type the name and find it in our library.",
       "importText": "From CellarTracker, Vivino or a spreadsheet.",
-      "guide": "See what Cellarion can do"
+      "guide": "See what Cellarion can do",
+      "ownAi": "Do you use Claude or ChatGPT? It can add your wines for you."
     },
     "export": "Export",
     "tabBottles": "Bottles",
@@ -4800,6 +4801,8 @@
     "featureLabelDesc": "Snap a photo of the label and we'll fill in the details. Background removal keeps bottle images clean and beautiful.",
     "featureImportTitle": "Import & Export",
     "featureImportDesc": "Bring your existing collection in via CSV. A structured wine registry shared across users ensures clean, consistent data.",
+    "featureAiTitle": "Ask your own AI",
+    "featureAiDesc": "Connect Claude or ChatGPT to your cellar. Ask what to open tonight, or which wine on the menu suits you.",
     "whyTitle": "Why wine lovers choose Cellarion",
     "whySub": "Built around the things that actually matter when you care about your collection.",
     "whyFreeTitle": "Free, every feature",
