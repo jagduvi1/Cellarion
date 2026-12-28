@@ -132,6 +132,13 @@ describeWithMongo('wine texts to translate (real MongoDB)', () => {
     expect(await WineTextTranslation.countDocuments({})).toBe(0);
   });
 
+  test('a year with an ending on it is there, a longer number is not that year', () => {
+    const english = 'A ripe 2021, best from 2030.';
+    expect(queue.problemWith(english, 'Ein reifer 2021er, am besten ab 2030.')).toBeNull();
+    expect(queue.problemWith(english, 'En mogen 2021:a, bäst från 2030.')).toBeNull();
+    expect(queue.problemWith(english, 'Ein reifer 20210, am besten ab 2030.')).toBe('a year of the English is missing');
+  });
+
   test('markup in an answer is taken out before it is kept', async () => {
     const note = (await queue.textsWithout('fr')).find((x) => x.english === NOTES.a);
     expect((await queue.keepTranslations('fr', [{ ...note, text: '<b>Fruits noirs</b> et cèdre.' }])).saved).toBe(1);

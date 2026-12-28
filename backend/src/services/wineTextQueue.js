@@ -81,6 +81,8 @@ async function wantedBy(lang) {
 }
 
 const YEAR = /\b(?:1[89]|20)\d\d\b/g;
+/** The year in a translation, also with an ending on it, as in the German "2021er". */
+const hasYear = (text, year) => new RegExp(`(?<!\\d)${year}(?!\\d)`).test(text);
 /**
  * Why a translation cannot be what the English says, or null. It cannot tell a good
  * translation from a poor one: it finds an answer that is none, one that lost a
@@ -90,8 +92,7 @@ function problemWith(english, text) {
   if (typeof text !== 'string' || !text.trim()) return 'empty';
   if (text.length > 3 * english.length + 80) return 'much longer than the English';
   if (/https?:|www\.|[<>]/i.test(text) && !/https?:|www\.|[<>]/i.test(english)) return 'has a link or markup the English does not have';
-  const years = new Set(text.match(YEAR) || []);
-  if ((english.match(YEAR) || []).some((year) => !years.has(year))) return 'a year of the English is missing';
+  if ((english.match(YEAR) || []).some((year) => !hasYear(text, year))) return 'a year of the English is missing';
   return null;
 }
 
