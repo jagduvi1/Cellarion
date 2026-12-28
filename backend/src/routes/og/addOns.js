@@ -9,7 +9,7 @@ const asyncHandler = require('../../utils/asyncHandler');
 const { SITE_URL, esc, absolute, serializeJsonLd, hreflangLinks, ogLimiter } = require('./shared');
 
 const LIST_TITLE = 'Add-ons for your wine cellar';
-const LIST_TEXT = 'Apps and services that do something extra with your cellar in Cellarion. Most of them are made by other people. You choose what each one may do, and you can remove it at any time.';
+const LIST_TEXT = 'Apps and services that do something extra with your cellar in Cellarion. Most of them are made by other people. Before you connect one, you see everything it asks for, and you can remove it at any time.';
 const SOON = 'coming soon';
 const ON = { android: 'Android', iphone: 'iPhone', web: 'Web', smart_home: 'Smart home', computer: 'Computer' };
 

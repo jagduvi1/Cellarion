@@ -99,12 +99,12 @@ export default function AddOns() {
     <div className="add-ons-page">
       <SEOHead
         title={t('addOns.list.seoTitle', 'Add-ons for your wine cellar | Cellarion')}
-        description={t('addOns.list.intro', 'Apps and services that do something extra with your cellar. Most of them are made by other people. You choose what each one may do, and you can remove it at any time.')}
+        description={t('addOns.list.intro', 'Apps and services that do something extra with your cellar. Most of them are made by other people. Before you connect one, you see everything it asks for, and you can remove it at any time.')}
         path="/add-ons"
       />
       <AddOnTabs />
       <p className="add-ons-intro">
-        {t('addOns.list.intro', 'Apps and services that do something extra with your cellar. Most of them are made by other people. You choose what each one may do, and you can remove it at any time.')}
+        {t('addOns.list.intro', 'Apps and services that do something extra with your cellar. Most of them are made by other people. Before you connect one, you see everything it asks for, and you can remove it at any time.')}
       </p>
 
       {error && <LoadError message={error} onRetry={load} />}
