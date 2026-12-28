@@ -391,7 +391,7 @@ async function updateAddOn({ req }, userId, id, body = {}) {
   const claimed = await claimName(() => AddOn.findOneAndUpdate(
     { _id: addOn._id, owner: userId },
     { $set: { ...own, ...(own.name ? { nameKey: nameKey(own.name) } : {}) } },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean());
   if (claimed.error) return claimed;
   if (!claimed.addOn) return notFound();
@@ -399,7 +399,7 @@ async function updateAddOn({ req }, userId, id, body = {}) {
   const saved = await OAuthClient.findOneAndUpdate(
     clientOf(addOn),
     { $set: { clientName: claimed.addOn.name, ...(redirectUris ? { redirectUris } : {}), ...(rights ? { scopes: rights } : {}) } },
-    { new: true },
+    { returnDocument: 'after' },
   ).select(CLIENT_FIELDS).lean();
   if (!saved) return incomplete();
 

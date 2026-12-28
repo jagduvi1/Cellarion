@@ -264,7 +264,7 @@ async function sendQueued({ max = SEND_BATCH_MAX, ids = null, pauseMs = CALL_PAU
       const wine = await WineDefinition.findOneAndUpdate(
         { ...OFFERABLE, ...only, 'registryContribution.status': 'queued' },
         stateSet({ status: 'sending', sentAt: new Date() }),
-        { sort: { 'registryContribution.queuedAt': 1, _id: 1 }, new: true }
+        { sort: { 'registryContribution.queuedAt': 1, _id: 1 }, returnDocument: 'after' }
       ).populate('country region grapes classifications labelSweetness');
       if (!wine) break;
       if (sent + failed > 0) await pause(pauseMs);

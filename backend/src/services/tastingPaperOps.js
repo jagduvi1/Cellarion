@@ -61,7 +61,7 @@ async function addPaperTasters({ req, via }, id, rawNames) {
       // Still theirs and open, with room for all of them.
       { _id: tasting._id, host: req.user.id, status: { $ne: 'closed' }, ...roomForGuests(tasting, names.length) },
       { $push: { tasters: { $each: rows } }, $inc: { version: 1 } },
-      { new: true },
+      { returnDocument: 'after' },
     ).lean();
     if (updated) {
       logAudit(req, 'tasting.paper.add', { type: 'tasting', id: updated._id }, auditDetail(via, { tasters: rows.map((row) => String(row._id)) }));

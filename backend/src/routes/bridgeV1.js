@@ -216,7 +216,7 @@ async function reportCanaryFetch(req, wine) {
     const alerted = await BridgeKey.findOneAndUpdate(
       { _id: req.bridge.keyDoc._id, $or: [{ canaryAlertAt: null }, { canaryAlertAt: { $lt: new Date(Date.now() - CANARY_ALERT_THROTTLE_MS) } }] },
       { $set: { canaryAlertAt: new Date() } },
-      { new: false }
+      { returnDocument: 'before' }
     ).select('_id').lean();
     if (!alerted) return;   // already told today; the audit row still records the hit
     const admins = await User.find({ roles: 'admin' }).select('_id').lean();

@@ -332,7 +332,7 @@ async function applyWindows(wineId, windows, userId, now, syncedAt = null) {
         },
         $unset: { deferral: '' },
       },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
+      { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
     );
   }
 }
@@ -394,7 +394,7 @@ async function applyValues(wineId, values, userId, now, syncedAt = null) {
       await RegistryDataValue.findOneAndUpdate(
         { wineDefinition: wineId, key: key._id, vintage, status: 'published' },
         { $set: { value, suggestedBy: userId, decidedBy: userId, decidedAt: now, reason: REGISTRY_NOTE } },
-        { upsert: true, new: true, setDefaultsOnInsert: true }
+        { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
       );
     };
     await publish(null, f.wineValue !== undefined && f.wineValue !== null ? f.wineValue : f.value);

@@ -44,9 +44,7 @@ test('comparePassword works on a stored bcryptjs hash and on an SSO-only account
 });
 
 // The save hooks, run without a database (Kareem's own runner).
-const runSaveHooks = (doc) => new Promise((resolve, reject) => {
-  User.schema.s.hooks.execPre('save', doc, [{}], (err) => (err ? reject(err) : resolve()));
-});
+const runSaveHooks = async (doc) => { await User.schema.s.hooks.execPre('save', doc, [{}]); };
 
 test('a password cleared to nothing is not hashed: the account becomes sign-in-provider only', async () => {
   const user = new User({

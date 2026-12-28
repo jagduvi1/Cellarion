@@ -372,7 +372,7 @@ describe('amending the caller\'s own pending suggestion', () => {
       fields: ['grapes'], reason: 'Importer data sheet: 80% Merlot, 20% Malbec.', evidenceUrl: 'https://new.example/sheet',
     }));
     expect(update.$push.amendments.at).toBeInstanceOf(Date);
-    expect(opts).toEqual({ new: true, runValidators: true, context: 'query' });
+    expect(opts).toEqual({ returnDocument: 'after', runValidators: true, context: 'query' });
     expect(WineCorrectionProposal.create).not.toHaveBeenCalled();
     expect(logAudit).toHaveBeenCalledWith(null, 'wine_proposal.user_amend',
       expect.objectContaining({ type: 'wine' }),

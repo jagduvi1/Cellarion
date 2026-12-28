@@ -226,7 +226,7 @@ async function updatePreferences(userId, body) {
   const user = await User.findByIdAndUpdate(
     userId,
     { $set: update, ...(Object.keys(mongoUnset).length ? { $unset: mongoUnset } : {}) },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!user) return { error: err(404, 'User not found') };
   return { user, changed: Object.keys(update) };
@@ -272,7 +272,7 @@ function buildProfileUpdate(body = {}) {
 async function updateProfile(userId, body) {
   const { update, error } = buildProfileUpdate(body);
   if (error) return { error };
-  const user = await User.findByIdAndUpdate(userId, { $set: update }, { new: true });
+  const user = await User.findByIdAndUpdate(userId, { $set: update }, { returnDocument: 'after' });
   if (!user) return { error: err(404, 'User not found') };
   return { user, changed: Object.keys(update) };
 }

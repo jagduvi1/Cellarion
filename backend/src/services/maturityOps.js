@@ -247,7 +247,7 @@ async function deferRow(profile, reason, { req, via } = {}) {
   const updated = await WineVintageProfile.findOneAndUpdate(
     { _id: profile._id, status: 'pending' },
     { $set: { 'deferral.at': at, 'deferral.reason': text }, $inc: { 'deferral.count': 1 } },
-    { new: true, projection: { deferral: 1 } }
+    { returnDocument: 'after', projection: { deferral: 1 } }
   ).lean();
   if (!updated) {
     return { ok: false, code: 'conflict', message: 'That row is no longer pending — someone reviewed or removed it. list_maturity_queue shows where it stands.' };

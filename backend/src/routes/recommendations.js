@@ -224,7 +224,7 @@ router.put('/:id/status', async (req, res) => {
     const rec = await Recommendation.findOneAndUpdate(
       { _id: id, recipient: req.user.id },
       { status },
-      { new: true }
+      { returnDocument: 'after' }
     )
       .populate('sender', 'username displayName')
       .populate('wine', 'name producer appellation country region image')

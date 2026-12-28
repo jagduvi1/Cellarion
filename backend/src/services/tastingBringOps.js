@@ -120,7 +120,7 @@ async function takeWineBack({ req, via }, who, id, wineId) {
   const updated = await Tasting.findOneAndUpdate(
     { _id: tasting._id, status: 'planned', wines: { $elemMatch: { _id: wine._id, broughtBy: me._id } } },
     { $pull: { wines: { _id: wine._id } }, $inc: { version: 1 } },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
   if (!updated) return REFUSE.changed();
   audit(req, me, 'tasting.wines.remove', updated, auditDetail(via, { taster: String(me._id), guest: !me.user }));

@@ -513,7 +513,7 @@ async function decideKey(adminId, keyId, decision, rejectReason, { req, notify =
         ...(decision === 'reject' && rejectReason ? { rejectReason: stripHtml(String(rejectReason)).slice(0, 2000) } : {}),
       },
     },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!key) return fail('not_found', 'No proposed key with that id (already decided?)');
   invalidateVocabCache();

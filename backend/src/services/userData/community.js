@@ -160,7 +160,7 @@ module.exports = [
       }));
       if (ops.length) await Review.bulkWrite(ops);
       // Any counter that would have gone negative (drift): clamp to 0.
-      await Review.updateMany({ _id: { $in: Object.keys(perReview) }, likesCount: { $lt: 0 } }, [{ $set: { likesCount: 0 } }]);
+      await Review.updateMany({ _id: { $in: Object.keys(perReview) }, likesCount: { $lt: 0 } }, [{ $set: { likesCount: 0 } }], { updatePipeline: true });
       await ReviewVote.deleteMany({ user: ctx.userId });
     },
     // A vote is the row itself: ReviewVote holds only user, review and createdAt.
@@ -196,8 +196,8 @@ module.exports = [
       ];
       if (ops.length) await User.bulkWrite(ops);
       // Clamp any counter that may have drifted negative.
-      await User.updateMany({ followersCount: { $lt: 0 } }, [{ $set: { followersCount: 0 } }]);
-      await User.updateMany({ followingCount: { $lt: 0 } }, [{ $set: { followingCount: 0 } }]);
+      await User.updateMany({ followersCount: { $lt: 0 } }, [{ $set: { followersCount: 0 } }], { updatePipeline: true });
+      await User.updateMany({ followingCount: { $lt: 0 } }, [{ $set: { followingCount: 0 } }], { updatePipeline: true });
       return Follow.deleteMany({ $or: [{ follower: ctx.userId }, { following: ctx.userId }] });
     },
     exportFragment: async (ctx) => {

@@ -87,20 +87,18 @@ const classificationSchema = new mongoose.Schema({
   }
 });
 
-classificationSchema.pre('validate', function(next) {
+classificationSchema.pre('validate', function() {
   if (this.name && (this.isModified('name') || !this.normalizedName)) {
     this.normalizedName = normalizeString(this.name);
   }
-  next();
 });
 
-classificationSchema.pre('save', function(next) {
+classificationSchema.pre('save', function() {
   if (this.isModified('synonyms') || this.isNew) {
     this.normalizedSynonyms = (this.synonyms || [])
       .map(s => normalizeString(s))
       .filter(Boolean);
   }
-  next();
 });
 
 const Classification = mongoose.model('Classification', classificationSchema);

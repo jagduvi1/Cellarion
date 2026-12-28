@@ -211,7 +211,7 @@ async function saveRanking({ req, via }, who, id, { flight, order } = {}, { forT
       ],
     },
     rankingUpdate(tasting, me, read),
-    { new: true },
+    { returnDocument: 'after', updatePipeline: true },
   ).lean();
   if (!updated) {
     // The guard said no: read once more and say which part of it.

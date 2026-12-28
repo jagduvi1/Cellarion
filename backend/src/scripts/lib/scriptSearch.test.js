@@ -64,7 +64,7 @@ test('registers every model indexWine populates (country, region, grapes)', () =
   const WineDefinition = require('../../models/WineDefinition');
   const refOf = (p) => {
     const type = WineDefinition.schema.path(p);
-    return type.options.ref || type.caster?.options?.ref;
+    return type.options.ref || type.embeddedSchemaType?.options?.ref;
   };
 
   for (const p of ['country', 'region', 'grapes']) {

@@ -59,9 +59,8 @@ savedViewSchema.index(
   { unique: true, partialFilterExpression: { kind: 'preset-star' } }
 );
 
-savedViewSchema.pre('save', function (next) {
+savedViewSchema.pre('save', function () {
   this.updatedAt = Date.now();
-  next();
 });
 
 module.exports = mongoose.model('SavedView', savedViewSchema);

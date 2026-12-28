@@ -124,7 +124,7 @@ describe('userDataRegistry', () => {
       // Once more after the batch: a sign-in logged while it ran.
       updateSpy.mockClear();
       await audit.postPurge({ userId: 'u1' });
-      expect(updateSpy).toHaveBeenCalledWith({ 'resource.type': 'user', 'resource.id': 'u1' }, expect.any(Array));
+      expect(updateSpy).toHaveBeenCalledWith({ 'resource.type': 'user', 'resource.id': 'u1' }, expect.any(Array), { updatePipeline: true });
     } finally {
       updateSpy.mockRestore();
     }

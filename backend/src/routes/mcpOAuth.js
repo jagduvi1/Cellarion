@@ -624,7 +624,7 @@ router.post('/token', oauthLimiter, async (req, res) => {
       const codeDoc = await OAuthAuthCode.findOneAndUpdate(
         { codeHash: OAuthAuthCode.hashCode(code), consumedAt: null, expiresAt: { $gt: new Date() } },
         { $set: { consumedAt: new Date() } },
-        { new: false }
+        { returnDocument: 'before' }
       );
       if (!codeDoc) return refuse(client, 400, 'invalid_grant', 'authorization code is invalid, expired, or already used');
       if (codeDoc.clientId !== client.clientId) return refuse(client, 400, 'invalid_grant', 'code was issued to a different client');
@@ -769,7 +769,7 @@ router.post('/token', oauthLimiter, async (req, res) => {
           // An add-on keeps the token it has until a pair arrives: the next answer can be lost too.
           ? { $set: { ...cred.fields, ...(forAddOn ? {} : { prevRefreshTokenHash: token.refreshTokenHash }) } }
           : { $set: { ...cred.fields, prevRefreshTokenHash: token.refreshTokenHash, refreshRotatedAt: new Date() } },
-        { new: true }
+        { returnDocument: 'after' }
       );
       if (!rotated) return refuse(client, 400, 'invalid_grant', 'refresh token is invalid or revoked');
       if (clientTerms(client).audience) rememberKey(rotated, client);

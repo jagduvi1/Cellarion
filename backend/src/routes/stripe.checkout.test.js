@@ -197,7 +197,7 @@ describe('POST /api/stripe/checkout — first-checkout customer race (L-6)', () 
     expect(User.findOneAndUpdate).toHaveBeenCalledWith(
       { _id: 'u1', stripeCustomerId: null },
       { stripeCustomerId: 'cus_1' },
-      { new: true }
+      { returnDocument: 'after' }
     );
     expect(mockStripe.customers.del).not.toHaveBeenCalled();
     const [params, opts] = mockStripe.checkout.sessions.create.mock.calls[0];

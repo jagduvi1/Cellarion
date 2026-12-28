@@ -96,7 +96,7 @@ async function savePage({ req }, userId, id, body = {}) {
   if (!Object.keys(set).length) return viewOf(addOn);
   // The pictures are judged against the row that was read: one added meanwhile must not fall out.
   const same = set['page.pictures'] && addOn.page ? { 'page.pictures': addOn.page.pictures } : {};
-  const saved = await AddOn.findOneAndUpdate({ _id: addOn._id, owner: userId, ...same }, { $set: set }, { new: true }).lean();
+  const saved = await AddOn.findOneAndUpdate({ _id: addOn._id, owner: userId, ...same }, { $set: set }, { returnDocument: 'after' }).lean();
   if (!saved) return coded(409, errorBody('addon_changed'));
   await deleteUnused(addOn, saved);
   logAudit(req, 'addon.page_saved', { type: 'addOn', id: addOn._id }, { fields: Object.keys(set).map((path) => path.slice('page.'.length)) });
@@ -161,7 +161,7 @@ async function askForCheck({ req }, userId, id) {
   const saved = await AddOn.findOneAndUpdate(
     { _id: addOn._id, owner: userId, 'check.askedAt': null },
     { $set: { 'check.askedAt': new Date() }, $unset: { 'check.refused': 1 } },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
   if (!saved) return coded(409, errorBody('addon_check_waiting'));
   logAudit(req, 'addon.check_asked', { type: 'addOn', id: addOn._id }, { name: addOn.name });
@@ -178,7 +178,7 @@ async function takeBackQuestion({ req }, userId, id) {
   const addOn = await findOwn(userId, id);
   if (!addOn) return notFound();
   const saved = await AddOn.findOneAndUpdate(
-    { _id: addOn._id, owner: userId, 'check.askedAt': { $ne: null } }, { $unset: { 'check.askedAt': 1 } }, { new: true },
+    { _id: addOn._id, owner: userId, 'check.askedAt': { $ne: null } }, { $unset: { 'check.askedAt': 1 } }, { returnDocument: 'after' },
   ).lean();
   if (saved) logAudit(req, 'addon.check_taken_back', { type: 'addOn', id: addOn._id }, { name: addOn.name });
   return viewOf(saved || addOn);

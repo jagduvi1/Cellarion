@@ -178,7 +178,7 @@ router.put('/:id/status', async (req, res) => {
     const ticket = await SupportTicket.findByIdAndUpdate(
       req.params.id,
       { status: safeStatus, updatedAt: new Date() },
-      { new: true }
+      { returnDocument: 'after' }
     )
       .populate('user', 'username email')
       .populate('respondedBy', 'username');

@@ -51,7 +51,7 @@ describe('takeQuota', () => {
     expect(BridgeUsageDay.findOneAndUpdate).toHaveBeenCalledWith(
       { user: 'u1', day: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) },
       expect.objectContaining({ $inc: { searches: 1 }, $setOnInsert: expect.objectContaining({ key: 'k1' }) }),
-      expect.objectContaining({ upsert: true, new: true })
+      expect.objectContaining({ upsert: true, returnDocument: 'after' })
     );
     expect(r).toMatchObject({ allowed: true, used: 600, cap: 600, counted: true });
     expect(r.resetAt.toISOString()).toMatch(/T00:00:00\.000Z$/);

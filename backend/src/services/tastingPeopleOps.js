@@ -138,7 +138,7 @@ async function inviteMembers({ req, via }, id, userIds, { byUsername = [] } = {}
           $pull: { keptOut: { $in: fresh.map(oid) } },
           $inc: { version: 1 },
         },
-        { new: true },
+        { returnDocument: 'after' },
       ).lean();
     }
   } finally {
@@ -209,7 +209,7 @@ async function respondToInvitation({ req, via }, id, accept) {
   const updated = await Tasting.findOneAndUpdate(
     { _id: tasting._id, tasters: { $elemMatch: { _id: me._id, state: 'invited' } } },
     { $set: { 'tasters.$.state': 'declined' }, $inc: { version: 1 } },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
   if (!updated) return whyNot();
   audit(req, 'tasting.decline', updated, auditDetail(via));
@@ -249,7 +249,7 @@ async function setHelper({ req, via }, id, tasterId) {
     // The one chosen is still in it when the role is written, not only when the list was read.
     { _id: tasting._id, status: 'planned', ...(target ? { tasters: canHelp(target._id) } : {}) },
     { $set, $inc: { version: 1 } },
-    { new: true, arrayFilters },
+    { returnDocument: 'after', arrayFilters },
   ).lean();
   if (!updated) return REFUSE.changed();
   audit(req, 'tasting.helper', updated, auditDetail(via, { taster: target ? String(target._id) : null }));
@@ -287,6 +287,7 @@ async function pullTaster(tasting, tasterId, { byHost = false } = {}) {
       ...(byHost ? { $or: [{ status: { $ne: 'closed' } }, { tasters: { $elemMatch: { _id: tasterId, user: null } } }] } : {}),
     },
     [...sharesStay(them), ...(byHost ? [{ $set: { keptOut: keptOutWith(them) } }] : []), ...withoutTasters(them)],
+    { updatePipeline: true },
   ).lean();
   if (!before) return null;
   const row = rowById(before.tasters, String(tasterId));
@@ -407,7 +408,7 @@ async function setJoinLink({ req, via }, id, { open, reset = false } = {}) {
     // And the link that was read, where a new one takes its place.
     { _id: tasting._id, status: tasting.status, ...($set.joinCode ? { joinCode: tasting.joinCode ?? null } : {}) },
     { $set, $inc: { version: 1 } },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
   if (!updated) {
     // Another call made a new link in the same moment, and its address was handed out: it is this one's too.
@@ -637,7 +638,7 @@ async function claimGuestSeat({ req, via }, id, guestKey) {
         },
       },
     }],
-    { new: true },
+    { returnDocument: 'after', updatePipeline: true },
   ).lean();
   if (!updated) return REFUSE.changed();
   audit(req, 'tasting.guest.claim', updated, auditDetail(via, { taster: String(guest._id) }));

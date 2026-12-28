@@ -42,7 +42,7 @@ async function setCost({ req, via }, id, input, { shown } = {}) {
       // Still the host's: one that has been handed on starts without a note, and this would be the former host's.
       { _id: tasting._id, host: req.user.id, $and: plan.asRead },
       { $set: plan.$set, $inc: { version: 1 } },
-      { new: true, arrayFilters: plan.arrayFilters, timestamps: false },
+      { returnDocument: 'after', arrayFilters: plan.arrayFilters, timestamps: false },
     ).lean();
     if (updated) {
       logAudit(req, 'tasting.cost', { type: 'tasting', id: updated._id }, auditDetail(via, plan.detail));

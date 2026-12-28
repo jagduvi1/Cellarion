@@ -84,7 +84,7 @@ async function takeQuota(keyDoc, kind) {
         $inc: { [kind]: 1 },
         $setOnInsert: { key: keyDoc._id, expiresAt: new Date(now + BridgeUsageDay.RETENTION_DAYS * 86400e3) },
       },
-      { upsert: true, new: true, projection: { [kind]: 1 } }
+      { upsert: true, returnDocument: 'after', projection: { [kind]: 1 } }
     ).lean();
     const used = row?.[kind] || 0;
     return { allowed: used <= cap, used, cap, resetAt: resetAt(now), counted: true };
@@ -96,7 +96,7 @@ async function takeQuota(keyDoc, kind) {
         const row = await BridgeUsageDay.findOneAndUpdate(
           { user: keyDoc.user, day: dayKey(new Date(now)) },
           { $inc: { [kind]: 1 } },
-          { new: true, projection: { [kind]: 1 } }
+          { returnDocument: 'after', projection: { [kind]: 1 } }
         ).lean();
         const used = row?.[kind] || 0;
         return { allowed: used <= cap, used, cap, resetAt: resetAt(now), counted: true };

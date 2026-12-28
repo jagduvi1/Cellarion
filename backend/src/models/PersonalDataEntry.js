@@ -72,22 +72,20 @@ personalDataEntrySchema.index({ author: 1, wineDefinition: 1 });
 
 // A target carries exactly one ref; the other must be absent so an entry can
 // never straddle both levels.
-personalDataEntrySchema.pre('validate', function (next) {
+personalDataEntrySchema.pre('validate', function () {
   if (this.targetType === 'wine' && this.bottle) {
-    return next(new Error('A wine-level entry must not reference a bottle'));
+    throw new Error('A wine-level entry must not reference a bottle');
   }
   if (this.targetType === 'bottle' && this.wineDefinition) {
-    return next(new Error('A bottle-level entry must not reference a wine definition'));
+    throw new Error('A bottle-level entry must not reference a wine definition');
   }
   if (this.targetType === 'bottle' && this.vintage) {
-    return next(new Error('A bottle-level entry must not carry a vintage — the bottle already has one'));
+    throw new Error('A bottle-level entry must not carry a vintage — the bottle already has one');
   }
-  next();
 });
 
-personalDataEntrySchema.pre('save', function (next) {
+personalDataEntrySchema.pre('save', function () {
   this.updatedAt = Date.now();
-  next();
 });
 
 module.exports = mongoose.model('PersonalDataEntry', personalDataEntrySchema);

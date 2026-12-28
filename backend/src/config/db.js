@@ -1,5 +1,12 @@
 const mongoose = require('mongoose');
 
+// An update written as a pipeline (an array) says `updatePipeline: true` itself:
+// Mongoose refuses it otherwise, and updatePipelines.guard.test.js keeps the mark
+// on each one it can see. The server allows them all the same, so that one built
+// where the guard cannot see it does not fail somebody's request. A script or a
+// suite that connects by itself does not load this file, and stays strict.
+mongoose.set('updatePipeline', true);
+
 const connectDB = async () => {
   try {
     await mongoose.connect(process.env.MONGO_URI);

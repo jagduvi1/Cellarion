@@ -285,7 +285,7 @@ describe('declinePriceRequest and its undo', () => {
     expect(PriceTrackingRequest.findOneAndUpdate).toHaveBeenCalledWith(
       { wineDefinition: 'w1', vintage: '2018' },
       { $setOnInsert: { wineDefinition: 'w1', vintage: '2018', requesters: [{ user: 'u1' }], firstRequestedAt: 'a', lastRequestedAt: 'b' } },
-      { upsert: true, new: false, includeResultMetadata: true });
+      { upsert: true, returnDocument: 'before', includeResultMetadata: true });
     expect(PriceTrackingRequest.updateOne).not.toHaveBeenCalled();
     expect(PriceTrackingSkip.deleteOne).toHaveBeenCalledWith({ wineDefinition: 'w1', vintage: '2018', skippedBy: 'somm1' });
 

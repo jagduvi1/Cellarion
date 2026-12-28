@@ -29,7 +29,7 @@ test('a year vintage seeds a pending stub with relative:false', async () => {
   expect(WineVintageProfile.findOneAndUpdate).toHaveBeenCalledWith(
     { wineDefinition: WINE, vintage: '2018' },
     { $setOnInsert: { wineDefinition: WINE, vintage: '2018', status: 'pending', relative: false } },
-    { upsert: true, new: false }
+    { upsert: true, returnDocument: 'before' }
   );
 });
 

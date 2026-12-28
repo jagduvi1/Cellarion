@@ -159,7 +159,7 @@ const auditSeat = (req, via, tasting, row, by) => logAudit(
 const seatRow = (tastingId, row, clauses) => Tasting.findOneAndUpdate(
   { _id: tastingId, $and: [stillOpen(), rowIs(row._id, 'waiting'), ...clauses] },
   { $set: { 'tasters.$[me].state': 'joined', 'tasters.$[me].joinedAt': new Date() }, $inc: { version: 1 } },
-  { new: true, arrayFilters: [{ 'me._id': row._id }] },
+  { returnDocument: 'after', arrayFilters: [{ 'me._id': row._id }] },
 ).lean();
 
 /**
@@ -224,7 +224,7 @@ async function takePlace(tasting, row, { clauses = [], newcomer = false } = {}) 
         : { $set: Object.fromEntries(Object.entries(fields).map(([key, value]) => [`tasters.$[me].${key}`, value])) }),
       $inc: { version: 1 },
     },
-    { new: true, ...(newcomer ? {} : { arrayFilters: [{ 'me._id': row._id }] }) },
+    { returnDocument: 'after', ...(newcomer ? {} : { arrayFilters: [{ 'me._id': row._id }] }) },
   ).lean();
 
   const seated = await write([seatOpen()], { state: 'joined', joinedAt: new Date() });

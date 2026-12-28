@@ -419,7 +419,7 @@ async function saveLightMap({ req, via }, userId, rackId, body) {
         nudges: built.map.nudges,
       },
     },
-    { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true },
+    { upsert: true, returnDocument: 'after', runValidators: true, setDefaultsOnInsert: true },
   );
 
   logAudit(req, 'lights.map.saved', { type: 'rack', id: rack._id, cellarId: rack.cellar }, {

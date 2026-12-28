@@ -180,7 +180,7 @@ router.post('/me/locale-defaults', requireAuth, async (req, res) => {
     const applied = await User.findOneAndUpdate(
       { _id: req.user.id, localeDefaultsPending: true },
       { ...(Object.keys($set).length ? { $set } : {}), $unset: { localeDefaultsPending: 1 } },
-      { new: true },
+      { returnDocument: 'after' },
     );
     if (applied) {
       // Recorded: the account's language/currency were set automatically, so

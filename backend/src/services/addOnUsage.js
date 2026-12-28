@@ -37,7 +37,7 @@ async function count(req, counter, by = 1, now = new Date()) {
   const raise = () => AddOnUsageDay.findOneAndUpdate(
     today,
     { $inc: { [counter]: by }, $setOnInsert: { expiresAt: new Date(now.getTime() + RETENTION_MS) } },
-    { upsert: true, new: true },
+    { upsert: true, returnDocument: 'after' },
   ).lean();
   try {
     return await raise();

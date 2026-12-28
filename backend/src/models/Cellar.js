@@ -83,9 +83,8 @@ cellarSchema.index({ user: 1, name: 1 }, { unique: true, partialFilterExpression
 cellarSchema.index({ 'members.user': 1 });
 
 // Update timestamp on save
-cellarSchema.pre('save', function(next) {
+cellarSchema.pre('save', function() {
   this.updatedAt = Date.now();
-  next();
 });
 
 // Shipped alert thresholds: the classic 10–14 °C storage band with headroom

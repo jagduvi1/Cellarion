@@ -54,7 +54,7 @@ async function getOrCreateDailySnapshot() {
   const snapshot = await ExchangeRateSnapshot.findOneAndUpdate(
     { date: today },
     { $setOnInsert: { date: today, rates, fetchedAt: new Date() } },
-    { upsert: true, new: true, lean: true }
+    { upsert: true, returnDocument: 'after', lean: true }
   );
   forgetStoredRateDays();
   return snapshot;

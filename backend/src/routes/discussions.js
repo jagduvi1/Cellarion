@@ -320,7 +320,7 @@ router.patch('/moderation/reports/:reportId', requireAuth, requireModeratorOrAdm
   const report = await DiscussionReport.findOneAndUpdate(
     { _id: reportId, ...(readAt ? { createdAt: readAt } : {}) },
     { $set: { status, resolvedBy: req.user.id, resolvedAt: new Date() } },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!report) {
     return await DiscussionReport.exists({ _id: reportId })

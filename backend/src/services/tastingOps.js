@@ -677,7 +677,7 @@ async function updateTasting({ req, via }, id, body = {}, { shown } = {}) {
       $inc: { version: 1 },
     },
     {
-      new: true,
+      returnDocument: 'after',
       arrayFilters: [
         ...(firstCurrency || pricesTold ? [{
           'priced.answer.price': { $ne: null }, 'priced.answer.currency': null, ...(pricesTold ? { 'priced.broughtBy': { $nin: [null, me._id] } } : {}),
@@ -759,7 +759,7 @@ async function putInFlight(tasting, me, rows, clauses = []) {
       filter.$and.push({ wines: open.filter });
     }
   }
-  return { tasting: await Tasting.findOneAndUpdate(filter, update, { new: true }).lean() };
+  return { tasting: await Tasting.findOneAndUpdate(filter, update, { returnDocument: 'after' }).lean() };
 }
 
 /**
@@ -884,7 +884,7 @@ async function removeWine({ req, via }, id, wineId) {
     }
     update = [...update, resultsWhenNothingIsHidden(new Date())];
   }
-  const updated = await Tasting.findOneAndUpdate(filter, update, { new: true }).lean();
+  const updated = await Tasting.findOneAndUpdate(filter, update, { returnDocument: 'after', updatePipeline: true }).lean();
   if (!updated) {
     // The guard said no: read once more and say which part of it.
     const again = await loadForHost(req.user.id, id);
@@ -979,7 +979,7 @@ async function storeWineAnswer(tasting, wine, rawAnswer, { byHost = false } = {}
   const updated = await Tasting.findOneAndUpdate(
     filter,
     { $set, $inc: { version: 1 } },
-    { new: true, arrayFilters: [{ 'w._id': wine._id }] },
+    { returnDocument: 'after', arrayFilters: [{ 'w._id': wine._id }] },
   ).lean();
   if (!updated) {
     // The guard said no: was the wine revealed in the same moment, or has something else moved?
@@ -1025,7 +1025,7 @@ async function arrangeWines({ req, via }, id, order) {
   const updated = await Tasting.findOneAndUpdate(
     { _id: tasting._id, status: 'planned', version: tasting.version },
     { $set: { wines }, $inc: { version: 1 } },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
   if (!updated) return REFUSE.changed();
   audit(req, 'tasting.wines.arrange', updated, auditDetail(via));
@@ -1061,7 +1061,7 @@ async function startTasting({ req, via }, id) {
     // this helper and these settings.
     { _id: tasting._id, status: 'planned', version: tasting.version },
     { $set: { wines, lettersDealt: wines.length, status: 'running', startedAt: new Date() }, $inc: { version: 1 } },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
   if (!updated) return REFUSE.changed();
   audit(req, 'tasting.start', updated, auditDetail(via, { wines: wines.length, mode: updated.mode }));
@@ -1127,7 +1127,7 @@ async function revealWines({ req, via }, id, what) {
       },
       resultsWhenNothingIsHidden(now),
     ],
-    { new: true },
+    { returnDocument: 'after', updatePipeline: true },
   ).lean();
   if (!updated) return REFUSE.changed();
   const complete = updated.status === 'revealed';
@@ -1206,7 +1206,7 @@ async function freezeResults(tasting) {
         bestValue: { $literal: evening.bestValue },
       },
     }],
-    { new: true },
+    { returnDocument: 'after', updatePipeline: true },
   ).lean();
 }
 
@@ -1306,7 +1306,7 @@ async function closeNow(tastingId, onlyIf = {}) {
           version: { $add: ['$version', 1] },
         },
       }],
-      { new: true },
+      { returnDocument: 'after', updatePipeline: true },
     ).lean();
     if (closed) return { closed, before };
   }

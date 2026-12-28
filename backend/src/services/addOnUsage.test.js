@@ -34,7 +34,7 @@ test('a call is counted for the member and the add-on, on the UTC day, in a row 
   expect(AddOnUsageDay.findOneAndUpdate.mock.calls).toEqual([[
     { user: 'u1', clientId: 'addon_1', day: '2026-12-24' },
     { $inc: { checks: 1 }, $setOnInsert: { expiresAt: new Date('2027-03-24T22:00:00Z') } },
-    { upsert: true, new: true },
+    { upsert: true, returnDocument: 'after' },
   ]]);
 });
 

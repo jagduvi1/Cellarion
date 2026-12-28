@@ -62,7 +62,7 @@ test('saves language + currency only while the first-sign-in flag is set, cleari
   expect(filter).toEqual({ _id: USER, localeDefaultsPending: true });
   expect(update.$set).toEqual({ 'preferences.language': 'sv', 'preferences.currency': 'SEK' });
   expect(update.$unset).toEqual({ localeDefaultsPending: 1 });
-  expect(options).toEqual({ new: true });
+  expect(options).toEqual({ returnDocument: 'after' });
   // One query when it applies, and the automatic change is on record.
   expect(User.findById).not.toHaveBeenCalled();
   expect(logAudit).toHaveBeenCalledWith(expect.anything(), 'user.locale_defaults',

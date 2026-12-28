@@ -79,9 +79,8 @@ const wineReportSchema = new mongoose.Schema({
 
 wineReportSchema.index({ status: 1, createdAt: -1 });
 
-wineReportSchema.pre('save', function (next) {
+wineReportSchema.pre('save', function () {
   this.updatedAt = Date.now();
-  next();
 });
 
 module.exports = mongoose.model('WineReport', wineReportSchema);

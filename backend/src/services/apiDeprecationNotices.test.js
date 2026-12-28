@@ -295,7 +295,7 @@ describe('runDeprecationReminders', () => {
     expect(ApiToken.findOneAndUpdate.mock.calls[0]).toEqual([
       { _id: 't1', revokedAt: null, origin: { $ne: 'oauth' }, 'deprecatedUse.sunset': SUNSET, 'deprecatedUse.reminders.daysBefore': { $ne: 90 } },
       { $push: { 'deprecatedUse.reminders': { daysBefore: 90, at: now } } },
-      { new: true },
+      { returnDocument: 'after' },
     ]);
 
     expect(createNotification).toHaveBeenCalledTimes(1);

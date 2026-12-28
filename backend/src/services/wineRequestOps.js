@@ -49,7 +49,7 @@ async function claimRequest(requestId) {
   const request = await WineRequest.findOneAndUpdate(
     { _id: requestId, status: 'pending', $or: [{ claimedAt: null }, { claimedAt: { $lt: new Date(now.getTime() - CLAIM_MS) } }] },
     { $set: { claimedAt: now } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (request) return { request };
   const pending = await WineRequest.exists({ _id: requestId, status: 'pending' });

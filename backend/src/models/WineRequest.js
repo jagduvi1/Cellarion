@@ -202,9 +202,8 @@ wineRequestSchema.index({ instanceHost: 1, createdAt: -1 }, { sparse: true });
 wineRequestSchema.index({ status: 1, registryRequestId: 1 }, { partialFilterExpression: { registryRequestId: { $type: 'string' } } });
 
 // Update timestamp on save
-wineRequestSchema.pre('save', function(next) {
+wineRequestSchema.pre('save', function() {
   this.updatedAt = Date.now();
-  next();
 });
 
 module.exports = mongoose.model('WineRequest', wineRequestSchema);

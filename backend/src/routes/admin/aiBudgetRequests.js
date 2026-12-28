@@ -108,7 +108,7 @@ router.patch('/:id', async (req, res) => {
       request = await AiBudgetRequest.findOneAndUpdate(
         { _id: requestId, status: 'pending' },
         { $set: { status: 'approved', decidedBy: req.user.id, decidedAt: now, grantedMax, grantedUntil } },
-        { new: true }
+        { returnDocument: 'after' }
       );
       if (!request) return decideConflict();
 
@@ -135,7 +135,7 @@ router.patch('/:id', async (req, res) => {
       request = await AiBudgetRequest.findOneAndUpdate(
         { _id: requestId, status: 'pending' },
         { $set: { status: 'denied', decidedBy: req.user.id, decidedAt: now } },
-        { new: true }
+        { returnDocument: 'after' }
       );
       if (!request) return decideConflict();
       // Deny NEVER writes an aiBudgetOverride.

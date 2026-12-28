@@ -82,7 +82,7 @@ async function writeMarks({ req, via }, id, letters, wantedOf) {
         $inc: { version: 1 },
       },
       {
-        new: true,
+        returnDocument: 'after',
         arrayFilters: [
           ...(marked.length ? [{ 'on.letter': { $in: marked } }] : []),
           ...(cleared.length ? [{ 'off.letter': { $in: cleared } }] : []),

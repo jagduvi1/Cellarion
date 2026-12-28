@@ -190,7 +190,7 @@ async function dismissUnmatchedAppellation({ name, reason, userId }) {
   const res = await AppellationReviewSkip.findOneAndUpdate(
     { normalizedKey: key },
     { $setOnInsert: { normalizedKey: key, name: display, reason: cleanReason, skippedBy: userId, skippedAt: new Date() } },
-    { upsert: true, new: false, includeResultMetadata: true }
+    { upsert: true, returnDocument: 'before', includeResultMetadata: true }
   );
   const created = !res?.lastErrorObject?.updatedExisting;
   return { key, name: display, created };

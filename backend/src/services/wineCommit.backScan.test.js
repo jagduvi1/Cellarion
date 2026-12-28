@@ -67,7 +67,7 @@ describe('attachScanImage — two frames, one save', () => {
       expect(BottleImage.findOneAndUpdate).toHaveBeenCalledWith(
         { _id: id, uploadedBy: USER, kind: 'label-scan', wineDefinition: null },
         { $set: { wineDefinition: 'wine-1', updatedAt: expect.any(Date) } },
-        { new: true },
+        { returnDocument: 'after' },
       );
     }
     expect(String(w.scanImage)).toBe(FRONT);

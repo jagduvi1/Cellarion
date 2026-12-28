@@ -207,6 +207,11 @@ function buildDocument(wine) {
 // Meilisearch's payload limit once the catalog is large; a cursor keeps
 // memory flat at CHUNK documents.
 const SYNC_CHUNK_SIZE = 2000;
+// How many documents the cursor fetches at a time. Stated, because the driver
+// sends no batch size of its own and MongoDB then fills each answer up to
+// 16 MB. Mongoose also looks up what a batch refers to (country, region,
+// grapes) in one query for each, where it would ask for every document alone.
+const SYNC_BATCH_SIZE = 1000;
 async function syncViaCursor(query, buildDoc, idx, label) {
   let batch = [];
   let total = 0;
@@ -214,7 +219,7 @@ async function syncViaCursor(query, buildDoc, idx, label) {
   // caller that needs done-means-done (the admin force-reindex) can wait on
   // them. Boot-time and fire-and-forget callers just ignore the return value.
   const taskUids = [];
-  const cursor = query.cursor();
+  const cursor = query.cursor({ batchSize: SYNC_BATCH_SIZE });
   for await (const doc of cursor) {
     batch.push(buildDoc(doc));
     if (batch.length >= SYNC_CHUNK_SIZE) {
@@ -510,7 +515,7 @@ async function fullSyncDiscussions({ throwOnError = false } = {}) {
       .populate('author', 'username displayName')
       .populate({ path: 'wineDefinition', select: 'name producer' })
       .lean()
-      .cursor();
+      .cursor({ batchSize: 500 });
     for await (const d of cursor) {
       batch.push(d);
       if (batch.length >= 500) await flush();

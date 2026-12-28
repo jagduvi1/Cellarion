@@ -156,6 +156,7 @@ async function deleteOldGuests(now) {
         const result = await Tasting.updateOne(
           { _id: tasting._id, status: 'closed', tasters: { $elemMatch: { _id: seat._id, user: null } } },
           [...sharesStay(them), ...withoutTasters(them)],
+          { updatePipeline: true },
         );
         deleted += result.modifiedCount;
       }

@@ -69,7 +69,7 @@ function request(app, { method, path, body, roles = ['admin'] }) {
   });
 }
 
-// The decided document findOneAndUpdate({new:true}) resolves to (the atomic
+// The decided document findOneAndUpdate({ returnDocument: 'after' }) resolves to (the atomic
 // claim already applied the $set); the route only reads `.user`/`._id` and
 // calls `.populate()`.
 function decidedDoc(status) {

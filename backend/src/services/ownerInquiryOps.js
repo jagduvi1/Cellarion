@@ -362,7 +362,7 @@ async function respondToOwnerInquiry({ inquiryId, userId, response, via = 'rest'
       recipients: { $elemMatch: { user: userId, response: null } },
     },
     { $set: { 'recipients.$.response': clean, 'recipients.$.respondedAt': now, status: 'answered' } },
-    { new: true }
+    { returnDocument: 'after' }
   ).populate('wineDefinition', 'name producer');
 
   if (!inquiry) {
@@ -646,7 +646,7 @@ async function resolveOwnerInquiry({ inquiryId, userId, note, ownerReply, moveTo
       ownerReply: cleanReply || null,
       replyMoveTo: target.wine ? target.wine._id : null,
     } },
-    { new: true }
+    { returnDocument: 'after' }
   ).populate('wineDefinition', 'name producer');
 
   if (!inquiry) {
@@ -740,7 +740,8 @@ async function extendAnswerWindows() {
       expiresAt: { $type: 'date' },
       $expr: { $lt: ['$expiresAt', { $subtract: [wholeWindow, EXTEND_SLACK_MS] }] },
     },
-    [{ $set: { expiresAt: wholeWindow } }]
+    [{ $set: { expiresAt: wholeWindow } }],
+    { updatePipeline: true }
   );
   const extended = res.modifiedCount || 0;
   if (extended > 0) {

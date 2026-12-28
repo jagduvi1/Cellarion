@@ -356,7 +356,7 @@ function entryCapError(doc) {
   return null;
 }
 
-wineListSchema.pre('save', function(next) {
+wineListSchema.pre('save', function() {
   this.updatedAt = Date.now();
   // The order of a field's headings goes with its level. A client that only
   // changes the levels leaves it behind, where the editor does not show it and
@@ -372,7 +372,8 @@ wineListSchema.pre('save', function(next) {
     if (isFieldRef(levels[0])) this.autoGrouping.groupBy = 'type';
     else this.autoGrouping.groupBy = levels[0] === 'appellation' ? 'region' : levels[0];
   }
-  next(entryCapError(this)); // null when within the cap
+  const capError = entryCapError(this);
+  if (capError) throw capError;
 });
 
 module.exports = mongoose.model('WineList', wineListSchema);

@@ -183,7 +183,7 @@ async function renameGroup({ req, via }, id, { name } = {}) {
   const parsed = parseName(name);
   if (parsed.error) return parsed;
   if (parsed.name === loaded.group.name) return { group: loaded.group, already: true };
-  const group = await TastingGroup.findOneAndUpdate({ _id: loaded.group._id, owner: oid(req.user.id) }, { $set: { name: parsed.name } }, { new: true }).lean();
+  const group = await TastingGroup.findOneAndUpdate({ _id: loaded.group._id, owner: oid(req.user.id) }, { $set: { name: parsed.name } }, { returnDocument: 'after' }).lean();
   if (!group) return whyMissed(req.user.id, id);
   await tellItsTastings(group, { status: { $ne: 'closed' } }, { $inc: { version: 1 } });
   audit(req, 'tasting.group.update', group, auditDetail(via, { fields: ['name'] }));
@@ -263,7 +263,7 @@ async function inviteToGroup({ req, via }, id, userIds, { byUsername = [] } = {}
           ],
         },
         { $push: { members: { $each: invitedRows(day.granted, now) } }, $pull: { former: { user: { $in: day.granted.map(oid) } } } },
-        { new: true },
+        { returnDocument: 'after' },
       ).lean();
     }
   } finally {
@@ -295,7 +295,7 @@ async function respondToGroupInvitation({ req, via }, id, accept) {
   const updated = await TastingGroup.findOneAndUpdate(
     { _id: group._id, members: { $elemMatch: { _id: me._id, state: { $in: accept ? ['invited', 'declined'] : ['invited'] } } } },
     { $set: accept ? { 'members.$.state': 'joined', 'members.$.joinedAt': now, 'members.$.declinedAt': null } : { 'members.$.state': 'declined', 'members.$.declinedAt': now } },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
   if (!updated) {
     // Two taps in one moment, or the invitation was withdrawn: read once more and say which.
@@ -337,7 +337,7 @@ async function removeGroupMember({ req, via }, id, memberId) {
       members: { $elemMatch: { _id: target._id, user: { $ne: oid(req.user.id) }, state: target.state } },
     },
     { $pull: { members: { _id: target._id } }, ...(target.state === 'joined' ? { $push: remembered(target.user) } : {}) },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
   if (!updated) {
     // The guard said no: read once more and say which part of it.
@@ -369,7 +369,7 @@ async function leaveGroup({ req, via }, id) {
   const updated = await TastingGroup.findOneAndUpdate(
     { _id: group._id, owner: { $ne: me.user }, members: { $elemMatch: { _id: me._id, state: 'joined' } } },
     { $pull: { members: { _id: me._id } }, $push: remembered(me.user) },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
   if (!updated) {
     // They are out already, or the group was handed to them in the same moment.
@@ -401,7 +401,7 @@ async function handOverGroup({ req, via }, id, memberId) {
   const updated = await TastingGroup.findOneAndUpdate(
     { _id: group._id, owner: me.user, members: { $elemMatch: { _id: target._id, user: target.user, state: 'joined' } } },
     { $set: { owner: target.user } },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
   // Handed on already, or the one chosen has just left.
   if (!updated) return whyMissed(req.user.id, id);
@@ -423,7 +423,7 @@ async function removeTastingFromGroup({ req, via }, id, tastingId) {
   const { group } = loaded;
   // One that is in no group, in another one, or not there at all: the same answer.
   const updated = isValidId(tastingId)
-    ? await Tasting.findOneAndUpdate({ _id: tastingId, group: group._id }, { $set: { group: null }, $inc: { version: 1 } }, { new: true, timestamps: false }).lean()
+    ? await Tasting.findOneAndUpdate({ _id: tastingId, group: group._id }, { $set: { group: null }, $inc: { version: 1 } }, { returnDocument: 'after', timestamps: false }).lean()
     : null;
   if (!updated) return REFUSE.notFound();
   audit(req, 'tasting.group.tasting.remove', group, auditDetail(via, { tasting: String(updated._id) }));
@@ -453,7 +453,7 @@ async function setTastingGroup({ req, via }, id, groupId) {
   const updated = await Tasting.findOneAndUpdate(
     { _id: tasting._id, host: oid(req.user.id), group: tasting.group ?? null },
     { $set: { group: next }, $inc: { version: 1 } },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
   if (!updated) {
     const again = await loadForHost(req.user.id, id);
@@ -529,10 +529,10 @@ async function reserveSend(userId, groupId, now = new Date()) {
   const day = now.toISOString().slice(0, 10);
   const theirs = { _id: groupId, members: { $elemMatch: { user: oid(userId), state: 'joined' } } };
   const oneMore = () => TastingGroup.findOneAndUpdate(
-    { ...theirs, 'sends.day': day, 'sends.count': { $lt: LIMITS.groupSendsPerDay } }, { $inc: { 'sends.count': 1 } }, { new: true },
+    { ...theirs, 'sends.day': day, 'sends.count': { $lt: LIMITS.groupSendsPerDay } }, { $inc: { 'sends.count': 1 } }, { returnDocument: 'after' },
   ).lean();
   const firstToday = () => TastingGroup.findOneAndUpdate(
-    { ...theirs, 'sends.day': { $ne: day } }, { $set: { sends: { day, count: 1 } } }, { new: true },
+    { ...theirs, 'sends.day': { $ne: day } }, { $set: { sends: { day, count: 1 } } }, { returnDocument: 'after' },
   ).lean();
   // Asked again after the first of the day missed: another one may have been that first in the same moment.
   const group = await oneMore() || await firstToday() || await oneMore();

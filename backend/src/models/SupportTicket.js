@@ -85,9 +85,8 @@ const supportTicketSchema = new mongoose.Schema({
 
 supportTicketSchema.index({ status: 1, createdAt: -1 });
 
-supportTicketSchema.pre('save', function (next) {
+supportTicketSchema.pre('save', function () {
   this.updatedAt = Date.now();
-  next();
 });
 
 module.exports = mongoose.model('SupportTicket', supportTicketSchema);

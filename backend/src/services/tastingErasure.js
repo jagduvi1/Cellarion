@@ -146,7 +146,7 @@ async function eraseMemberFromTastings(userId) {
   for (const { _id } of theirsIn) {
     // As it was when the row went, which says whether that held a seat.
     const them = { $eq: ['$$row.user', uid] };
-    const before = await Tasting.findOneAndUpdate({ _id, 'tasters.user': uid }, [...sharesStay(them), ...withoutTasters(them)]).lean();
+    const before = await Tasting.findOneAndUpdate({ _id, 'tasters.user': uid }, [...sharesStay(them), ...withoutTasters(them)], { updatePipeline: true }).lean();
     counts.left++;
     const seat = before && before.tasters.find((t) => t.user && sameId(t.user, uid) && t.state === 'joined');
     if (!seat) continue;

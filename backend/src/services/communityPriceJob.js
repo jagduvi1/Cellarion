@@ -73,7 +73,7 @@ async function runCommunityPriceAggregation() {
         vintages: { $push: { vintage: '$_id.vintage', owners: '$owners' } },
       },
     },
-  ]).allowDiskUse(true).cursor();
+  ]).allowDiskUse(true).cursor({ batchSize: 1000 });
 
   let upserted = 0;
   let removed = 0;

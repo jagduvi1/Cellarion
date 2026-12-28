@@ -115,7 +115,7 @@ async function approve({ req }, clientId, { version } = {}) {
     let saved;
     try {
       saved = await AddOn.findOneAndUpdate(
-        { _id: addOn._id, updatedAt: addOn.updatedAt }, { $set: { check, shown: copyOf(addOn, slug) } }, { new: true },
+        { _id: addOn._id, updatedAt: addOn.updatedAt }, { $set: { check, shown: copyOf(addOn, slug) } }, { returnDocument: 'after' },
       ).lean();
     } catch (error) {
       // The unique index decides who has an address.
@@ -144,7 +144,7 @@ async function refuse({ req }, clientId, { reason: raw } = {}) {
   if (!addOn || !client) return refusal(404, errorBody('addon_not_found'));
   const saved = await AddOn.findOneAndUpdate(
     { _id: addOn._id, 'check.askedAt': { $ne: null } },
-    { $unset: { 'check.askedAt': 1, 'check.toldAt': 1 }, $set: { 'check.refused': { at: new Date(), reason } } }, { new: true },
+    { $unset: { 'check.askedAt': 1, 'check.toldAt': 1 }, $set: { 'check.refused': { at: new Date(), reason } } }, { returnDocument: 'after' },
   ).lean();
   if (!saved) return refusal(409, errorBody('addon_check_not_asked'));
   logAudit(req, 'addon.check_refused', { type: 'addOn', id: addOn._id }, { clientId, name: addOn.name, reason });
@@ -165,7 +165,7 @@ async function takeMarkBack({ req }, clientId, { reason: raw } = {}) {
   if (!addOn || !client) return refusal(404, errorBody('addon_not_found'));
   const saved = await AddOn.findOneAndUpdate(
     { _id: addOn._id, 'check.checkedAt': { $ne: null } },
-    { $unset: { shown: 1, 'check.checkedAt': 1, 'check.facts': 1 }, $set: { 'check.refused': { at: new Date(), reason } } }, { new: true },
+    { $unset: { shown: 1, 'check.checkedAt': 1, 'check.facts': 1 }, $set: { 'check.refused': { at: new Date(), reason } } }, { returnDocument: 'after' },
   ).lean();
   if (!saved) return refusal(409, errorBody('addon_not_checked'));
   await deleteUnused(addOn, saved);

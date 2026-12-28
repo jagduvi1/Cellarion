@@ -111,7 +111,7 @@ async function storeWriteup(tasting, does, text) {
         },
         $inc: { version: 1 },
       },
-      { new: true },
+      { returnDocument: 'after' },
     ).lean();
   } catch (err) {
     // Another page has this very link: as good as a miss, and the next try makes another.

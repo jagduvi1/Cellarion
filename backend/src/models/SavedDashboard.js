@@ -56,9 +56,8 @@ const savedDashboardSchema = new mongoose.Schema({
 
 savedDashboardSchema.index({ user: 1, name: 1 }, { unique: true });
 
-savedDashboardSchema.pre('save', function (next) {
+savedDashboardSchema.pre('save', function () {
   this.updatedAt = Date.now();
-  next();
 });
 
 module.exports = mongoose.model('SavedDashboard', savedDashboardSchema);

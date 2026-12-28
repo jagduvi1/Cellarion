@@ -203,7 +203,7 @@ What people most often add:
 | Part | Technology |
 |------|-----------|
 | Frontend | React 19, React Router 7, Vite 7, served by nginx |
-| Backend | Node.js 24, Express 4, Mongoose 8 |
+| Backend | Node.js 24, Express 4, Mongoose 9 |
 | Database | MongoDB 7. It also holds the wine vectors for the AI search |
 | Search | Meilisearch |
 | AI | Anthropic Claude and Voyage embeddings, both replaceable |

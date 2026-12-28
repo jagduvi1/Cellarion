@@ -1171,7 +1171,7 @@ describe.each(featureFlags.STATES)('an AI connection is answered the same with a
     expect(ApiToken.findOneAndUpdate.mock.calls).toStrictEqual([[
       { _id: row, refreshTokenHash: sha256('current'), revokedAt: null },
       { $set: { ...hashes, expiresAt: expect.any(Date), prevRefreshTokenHash: sha256('current'), refreshRotatedAt: expect.any(Date) } },
-      { new: true },
+      { returnDocument: 'after' },
     ]]);
     expect(OAuthClient.findOne.mock.calls).toEqual([[{ clientId: CLIENT.clientId }]]);
   });

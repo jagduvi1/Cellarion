@@ -199,7 +199,7 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}, { forTaster
     const kept = await Tasting.findOneAndUpdate(
       { _id: tasting._id, status: 'running', ...seated },
       { $set: { 'tasters.$.scale': scale }, $inc: { version: 1 } },
-      { new: true },
+      { returnDocument: 'after' },
     ).lean();
     if (!kept) return REFUSE.changed();
     audit(auditReq, 'tasting.scale', kept, auditDetail(via, { ...whose, scale }));
@@ -264,7 +264,7 @@ async function saveEntry({ req, via }, who, id, letter, fields = {}, { forTaster
       ...(bump ? { $inc: { version: 1 } } : {}),
     },
     {
-      new: true,
+      returnDocument: 'after',
       arrayFilters: [...(write.$set ? [{ 'e.taster': me._id, 'e.wine': wine._id }] : []), ...(rememberScale ? [{ 'me._id': me._id }] : [])],
     },
   ).lean();
@@ -399,7 +399,7 @@ async function saveNotes({ req, via }, id, save) {
   const claimed = await Tasting.findOneAndUpdate(
     { _id: tasting._id, tasters: { $elemMatch: { _id: me._id, notesAnsweredAt: null } } },
     { $set: { 'tasters.$.notesAnsweredAt': new Date(), 'tasters.$.notesSaved': save } },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
   if (!claimed) return { saved: me.notesSaved, journalEntries: [], bottlesRated: 0, already: true };
   if (!save) {
@@ -513,7 +513,7 @@ async function answerDrunk({ req, via }, id, letter, drunk) {
   const claimed = await Tasting.findOneAndUpdate(
     { _id: tasting._id, wines: { $elemMatch: { _id: wine._id, drunkAnsweredAt: null } } },
     { $set: { 'wines.$.drunkAnsweredAt': new Date() } },
-    { new: true },
+    { returnDocument: 'after' },
   ).lean();
   if (!claimed) return answered;
   const marked = Boolean(bottle) && !gone;

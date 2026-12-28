@@ -42,7 +42,7 @@ router.put('/:id/dismiss', async (req, res) => {
     const alert = await RestockAlert.findOneAndUpdate(
       { _id: id, user: req.user.id, status: 'active' },
       { status: 'dismissed', dismissedAt: new Date() },
-      { new: true }
+      { returnDocument: 'after' }
     ).lean();
 
     if (!alert) return res.status(404).json({ error: 'Alert not found' });
