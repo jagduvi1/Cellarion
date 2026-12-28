@@ -57,7 +57,7 @@ jest.mock('../services/eventBus', () => ({ dropToken: jest.fn() }));
 jest.mock('../services/addOnConnections', () => ({
   whyBlocked: jest.fn(async () => null),
   isFullFor: jest.fn(async () => null),
-  consentRecord: jest.fn(async (client, rights) => ({ consent: { name: 'Wine Journal', operator: 'Vine Ltd', rights } })),
+  consentRecord: jest.fn(async (client, rights) => ({ consent: { name: 'Wine Journal', operator: 'Vine Ltd', rights }, needs: [] })),
   takeBack: jest.fn(async () => {}),
   makeRoom: jest.fn(async () => {}),
 }));
@@ -1267,7 +1267,7 @@ describe('an add-on consent is an explicit choice inside its own rights', () => 
 
   test('the code carries the record the server made, never one from the body', async () => {
     const own = { at: 'now', name: 'Wine Journal', operator: 'Vine Ltd', rights: ['identity', 'cellar_read'], checked: false };
-    addOnConnections.consentRecord.mockResolvedValueOnce({ consent: own });
+    addOnConnections.consentRecord.mockResolvedValueOnce({ consent: own, needs: [] });
     const forged = { name: 'Cellarion', operator: 'Cellarion', rights: ['identity'], checked: true };
     const r = await approve({ scopes: ['cellar_read', 'identity'], version: 'v1', consent: forged, ...forged });
 
@@ -1287,6 +1287,11 @@ describe('an add-on consent is an explicit choice inside its own rights', () => 
     ]);
   });
 
+  test('a required right that this request does not ask for is not missed', async () => {
+    addOnConnections.consentRecord.mockResolvedValueOnce({ consent: {}, needs: ['cellar_read'] });
+    expect((await approve({ scope: 'identity wishlist_add', scopes: ['identity', 'wishlist_add'] })).status).toBe(200);
+  });
+
   test('allowing everything takes nothing back', async () => {
     expect((await approve({ scopes: ['identity', 'wishlist_add', 'cellar_read'] })).status).toBe(200);
     expect(addOnConnections.takeBack).not.toHaveBeenCalled();
@@ -1301,6 +1306,7 @@ describe('an add-on consent is an explicit choice inside its own rights', () => 
     // The builder took a right off meanwhile. That it is no longer offered would
     // tell the page nothing it can act on.
     ['it changed and no longer offers what was ticked', { record: { error: 'changed' } }, { scopes: ['identity', 'bottles_add'] }, 409, CHANGED],
+    ['a right that is not optional is left out', { record: { consent: {}, needs: ['wishlist_add'] } }, {}, 400, { error: expect.any(String), code: 'addon_rights_required' }],
     ['nothing says any more who is behind it', { record: { error: 'unknown' } }, {}, 400, { error: expect.any(String), code: 'addon_link_invalid' }],
   ])('%s: the member is told, no code is made and nothing is taken back', async (_label, { blocked, record }, over, status, body) => {
     if (blocked) addOnConnections.whyBlocked.mockResolvedValueOnce(blocked);
