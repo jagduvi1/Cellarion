@@ -78,6 +78,10 @@
         "title": "Forespørselen om markedspris er avslått",
         "message": "En sommelier har avslått forespørselen din om markedspris for {{wine}} {{vintage}}. Begrunnelse: {{reason}}",
         "someWine": "denne vinen"
+      },
+      "toldWineKnown": {
+        "title": "Cellarion kjenner nå en vin du fortalte oss om",
+        "message": "Cellarion kjenner {{wine}} nå. Takk for at du sa fra."
       }
     },
     "climate": {
@@ -125,6 +129,29 @@
         "message": "{{who}} anbefaler «{{wine}}»",
         "messageWithNote": "{{who}} anbefaler «{{wine}}»: «{{note}}»",
         "someWine": "en vin"
+      }
+    },
+    "tastings": {
+      "invitation": {
+        "title": "Invitasjon til vinsmaking",
+        "message": "{{who}} inviterer deg til vinsmakingen «{{tasting}}»."
+      },
+      "results": {
+        "title": "Resultater fra vinsmakingen",
+        "message": "Resultatene fra «{{tasting}}» er klare."
+      },
+      "seat": {
+        "title": "Du har fått plass",
+        "message": "Nå har du plass på «{{tasting}}». Hvis du ikke kan komme, går du ut av smakingen, så den neste får plassen."
+      },
+      "dropout": {
+        "title": "Noen har gått ut av smakingen din",
+        "message": "{{who}} har gått ut av «{{tasting}}».",
+        "messageGuest": "{{who}} har gått ut av «{{tasting}}». Plassen gikk til en gjest, som ikke får varsel: si fra selv."
+      },
+      "groupInvitation": {
+        "title": "Invitasjon til smakegruppe",
+        "message": "{{who}} inviterer deg til smakegruppen «{{group}}»."
       }
     }
   }
