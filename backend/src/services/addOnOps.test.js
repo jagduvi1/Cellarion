@@ -251,6 +251,8 @@ const REFUSED = [
   ['rights', ['read'], rightInvalid('read')],
   ['rights', [{ $ne: null }], rightInvalid('{"$ne":null}')],
   ['rights', ['x'.repeat(500)], rightInvalid('x'.repeat(40))],
+  ['needs', null, rightInvalid('null')],
+  ['needs', ['wishlist_add', 'write'], rightInvalid('write')],
   ...[undefined, null, [], 'https://planner.example/callback', { 0: 'https://planner.example/callback', length: 1 }]
     .map((value) => ['redirectUris', value, ADDRESSES_INVALID]),
   ['redirectUris', Array(6).fill('https://planner.example/callback'), ADDRESSES_INVALID],
@@ -394,7 +396,7 @@ describe('registering', () => {
     const [row] = db.AddOn;
     const { rights: _rights, redirectUris: _uris, ...own } = FORM;
     expect(row).toEqual({
-      ...own, _id: expect.anything(), owner: OWNER, nameKey: nameKey('Cellar Planner'), clientId: expect.stringMatching(/^addon_[a-f0-9]{48}$/),
+      ...own, needs: [], _id: expect.anything(), owner: OWNER, nameKey: nameKey('Cellar Planner'), clientId: expect.stringMatching(/^addon_[a-f0-9]{48}$/),
       rulesVersion: CURRENT_ADDON_RULES_VERSION, rulesAcceptedAt: expect.any(Date),
     });
     // No expiresAt: the index on it would delete the add-on after a month.
@@ -405,7 +407,7 @@ describe('registering', () => {
     }]);
     expect(result).toEqual({
       addOn: {
-        ...FORM, id: row._id, clientId: row.clientId, runsOn: 'server', rights: ['identity', 'wishlist_add', 'wine_match'],
+        ...FORM, id: row._id, clientId: row.clientId, runsOn: 'server', rights: ['identity', 'wishlist_add', 'wine_match'], needs: [],
         rulesVersion: CURRENT_ADDON_RULES_VERSION, rulesAcceptedAt: row.rulesAcceptedAt, createdAt: undefined, updatedAt: undefined, incomplete: false, stopped: null,
         page: { about: '', texts: [], languages: [], platforms: [], isFree: false, comingSoon: false, getUrl: '', logoUrl: null, pictures: [] },
         check: { state: 'none', isShown: false, isChecked: false, askedAt: null, checkedAt: null, refused: null }, slug: null,
@@ -879,7 +881,7 @@ test('the hash is not even read, and a view is built from named fields, whatever
   expect(CLIENT_FIELDS.split(' ')).toEqual(['clientId', 'clientName', 'tokenEndpointAuthMethod', 'scopes', 'redirectUris', 'stopped']);
   const view = addOnView({ _id: 'a1', name: 'Cellar Planner', nameKey: 'k', owner: 'u1', clientId: 'addon_1' }, { clientSecretHash: 'the hash', memberIdSalt: 'the salt', scopes: ['cellar_read'] });
   expect(Object.keys(view)).toEqual(['id', 'clientId', 'name', 'purpose', 'operator', 'website', 'privacyUrl', 'contactEmail', 'cost', 'runsOn',
-    'rights', 'redirectUris', 'rulesVersion', 'rulesAcceptedAt', 'createdAt', 'updatedAt', 'incomplete', 'stopped', 'page', 'check', 'slug']);
+    'rights', 'needs', 'redirectUris', 'rulesVersion', 'rulesAcceptedAt', 'createdAt', 'updatedAt', 'incomplete', 'stopped', 'page', 'check', 'slug']);
   expect(JSON.stringify(view)).not.toMatch(/the hash|the salt/);
   // A row can hold the wide right although nobody can ask for it here.
   expect(view.rights).toEqual(['identity', 'cellar_read']);

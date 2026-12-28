@@ -83,6 +83,11 @@
   color: var(--color-text);
 }
 
+/* Belongs to the right above it. */
+.form-group .add-on-needs {
+  margin-left: 1.6rem;
+}
+
 .add-on-credential {
   display: block;
   padding: 0.75rem;

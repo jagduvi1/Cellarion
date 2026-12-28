@@ -128,7 +128,14 @@ export default function AddOnPageView({ addOn, connected = false, allTexts = fal
         <div>
           <section className="card add-on-page-card">
             <Section>{t('addOns.page.asks', 'What it asks for')}</Section>
-            <ul>{addOn.rights.map((right) => <li key={right}>{addOnRightText(t, right).label}</li>)}</ul>
+            <ul>
+              {addOn.rights.map((right) => (
+                <li key={right}>
+                  {addOnRightText(t, right).label}
+                  {addOn.needs?.includes(right) && <> (<em>{t('addOns.page.needed', 'needed')}</em>)</>}
+                </li>
+              ))}
+            </ul>
             <p className="add-on-page-quiet">{t('addOns.page.tick', 'You tick what you allow when you connect it.')}</p>
           </section>
           <section className="card add-on-page-card">

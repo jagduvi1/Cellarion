@@ -193,7 +193,7 @@ describeWithMongo('the page of an add-on (real MongoDB)', () => {
       purpose: 'Take a photo of the wine list, and see which wines fit you.', platforms: ['android', 'iphone'], isFree: false,
       cost: '3 € a month', logoUrl: page.logoUrl, comingSoon: false, checkedAt: expect.any(String), about: ABOUT, texts: [], languages: ['en'], website: 'https://menu.example/',
       privacyUrl: 'https://menu.example/privacy', getUrl: 'https://menu.example/get', pictures: page.pictures.map((p) => p.url),
-      rights: ['identity', 'wishlist_add', 'wine_match'],
+      rights: ['identity', 'wishlist_add', 'wine_match'], needs: [],
     });
     expect(JSON.stringify(shown)).not.toContain('builder@menu.example');
   });
@@ -351,7 +351,7 @@ describeWithMongo('the page of an add-on (real MongoDB)', () => {
     expect((await addOn.now()).check.state).toBe('checked');
     expect((await consent(member, addOn)).addOn).toMatchObject({ checked: true, cost: '3 € a month' });
 
-    for (const change of [{ operator: 'Somebody Else' }, { rights: ['wine_match', 'bottles_add'] }, { redirectUris: [REDIRECT, 'https://other.example/cb'] }, { website: 'https://other.example/' }]) {
+    for (const change of [{ operator: 'Somebody Else' }, { rights: ['wine_match', 'bottles_add'] }, { needs: ['wine_match'] }, { redirectUris: [REDIRECT, 'https://other.example/cb'] }, { website: 'https://other.example/' }]) {
       const before = await addOn.now();
       ok(await addOn.edit(change));
       expect([change, (await addOn.now()).check.state]).toEqual([change, 'changed']);
@@ -362,6 +362,24 @@ describeWithMongo('the page of an add-on (real MongoDB)', () => {
       ok(await addOn.edit({ [field]: before[field] }));
       expect((await addOn.now()).check.state).toBe('checked');
     }
+  });
+
+  test('what it does not work without: its builder says it, and the approve page and its own page have those of its rights', async () => {
+    const addOn = await newAddOn('Must Have');
+    await addOn.fillIn();
+    expect((await addOn.now()).needs).toEqual([]);
+    // cellar_read is none of its rights, so it counts for nothing until it is.
+    ok(await addOn.edit({ rights: ['wishlist_add', 'wine_match'], needs: ['cellar_read', 'wine_match'] }));
+    expect((await addOn.now()).needs).toEqual(['wine_match']);
+    ok(await addOn.ask());
+    ok(await sayYes(addOn));
+    expect(ok(await seen('must-have')).addOn).toMatchObject({ rights: ['identity', 'wishlist_add', 'wine_match'], needs: ['wine_match'] });
+    const member = await newMember('member-must');
+    expect(await consent(member, addOn)).toMatchObject({ needs: ['wine_match'], held: [] });
+    // Needing less is still the add-on that was checked.
+    ok(await addOn.edit({ needs: [] }));
+    expect((await addOn.now()).check.state).toBe('checked');
+    expect(await consent(member, addOn)).toMatchObject({ needs: [] });
   });
 
   test('the mark lifts the limit of members, and without it the limit is back for whoever is new', async () => {

@@ -42,6 +42,7 @@ const consentOf = ({ addOn, ...over } = {}) => ({
   },
   version: '2026-12-01T10:00:00.000Z',
   rights: ['identity', 'wishlist_add', 'bottles_add'],
+  needs: [],
   held: [],
   returnTo: { host: 'labels.example', thisDevice: false },
   blocked: null,
@@ -158,7 +159,7 @@ describe('what the member reads', () => {
     }
 
     const rights = screen.getByRole('group', { name: 'What it may do' });
-    expect(rights).toHaveAccessibleDescription(words.tick);
+    expect(rights).toHaveAccessibleDescription(`${words.tick} ${words.nothingMore}`);
     expect(within(rights).getByText(en.addOns.rights.bottles_add.hint)).toBeInTheDocument();
     expect(box(BOTTLES)).toHaveAccessibleDescription(en.addOns.rights.bottles_add.hint);
 
@@ -275,6 +276,56 @@ describe('the ticks', () => {
     expect(boxes()).toEqual({ 'Select all': 'open', [IDENTITY]: 'ticked, fixed', [WISHLIST]: 'open', [BOTTLES]: 'open', a_later_right: 'ticked' });
     await press('Allow');
     expect(sent(apiFetch)[0].scopes).toEqual(['identity', 'a_later_right']);
+  });
+
+  test('what the add-on requires stands first and is marked, and nothing of it is ticked until the member presses the button for it', async () => {
+    const { apiFetch } = await open(consentOf({ needs: ['bottles_add'] }), { [APPROVE]: () => answer(200, { redirect: SERVER_ADDRESS }) });
+    expect(boxes()).toEqual({ [words.selectAll]: 'open', [IDENTITY]: 'ticked, fixed', [BOTTLES]: 'open', [WISHLIST]: 'open' });
+    expect(Object.keys(boxes())).toEqual([words.selectAll, IDENTITY, BOTTLES, WISHLIST]);
+    expect(box(BOTTLES)).toHaveAccessibleDescription(`${words.needed} ${en.addOns.rights.bottles_add.hint}`);
+    expect(box(WISHLIST)).toHaveAccessibleDescription(en.addOns.rights.wishlist_add.hint);
+    expect(screen.getAllByText(words.needed)).toHaveLength(1);
+    expect(screen.getByRole('status')).toHaveTextContent(words.needsLeftOut);
+
+    await press(words.tickNeeded);
+    expect(boxes()).toEqual({ [words.selectAll]: 'open', [IDENTITY]: 'ticked, fixed', [BOTTLES]: 'ticked', [WISHLIST]: 'open' });
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    await press(words.allow);
+    expect(sent(apiFetch)[0].scopes).toEqual(['identity', 'bottles_add']);
+  });
+
+  test('the button for what is required keeps the other ticks, and a member may still allow less', async () => {
+    const { apiFetch } = await open(consentOf({ needs: ['bottles_add'] }), { [APPROVE]: () => answer(200, { redirect: SERVER_ADDRESS }) });
+    fireEvent.click(box(WISHLIST));
+    await press(words.tickNeeded);
+    expect(boxes()).toMatchObject({ [BOTTLES]: 'ticked', [WISHLIST]: 'ticked' });
+    fireEvent.click(box(BOTTLES));
+    expect(screen.getByRole('status')).toHaveTextContent(words.needsLeftOut);
+    await press(words.allow);
+    expect(sent(apiFetch)[0].scopes).toEqual(['identity', 'wishlist_add']);
+  });
+
+  test('the page says that there is nothing more to give, but not of an add-on that has more already than it asks for now', async () => {
+    const first = await open(consentOf());
+    expect(screen.getByText(`${words.tick} ${words.nothingMore}`)).toBeInTheDocument();
+    first.unmount();
+    await open(consentOf({ held: ['identity', 'wine_match'] }));
+    expect(screen.getByText(words.tick)).toBeInTheDocument();
+  });
+
+  test('that something is required is called the builder\'s word unless Cellarion has checked the add-on; without it there is no such sentence and no button', async () => {
+    const first = await open(consentOf({ needs: ['bottles_add'] }));
+    expect(screen.getByText(words.needsSays)).toBeInTheDocument();
+    expect(screen.queryByText(words.needs)).toBeNull();
+    first.unmount();
+    const second = await open(consentOf({ needs: ['bottles_add'], addOn: { checked: true, checkedAt: '2026-12-25T00:00:00.000Z' } }));
+    expect(screen.getByText(words.needs)).toBeInTheDocument();
+    expect(screen.queryByText(words.needsSays)).toBeNull();
+    second.unmount();
+    await open(consentOf());
+    expect(screen.queryByRole('button', { name: words.tickNeeded })).toBeNull();
+    expect(screen.queryByText(words.needed)).toBeNull();
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
   test('an add-on that asks for identity alone leaves nothing to tick', async () => {

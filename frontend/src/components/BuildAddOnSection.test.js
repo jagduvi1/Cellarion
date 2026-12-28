@@ -33,7 +33,7 @@ const answer = (status, body) => ({ ok: status < 400, status, headers: { get: ()
 const addOn = (over = {}) => ({
   id: 'a1', clientId: CLIENT_ID, name: 'Label printer', purpose: 'Prints a label for each new bottle.',
   operator: 'Anna Andersson', website: 'https://labels.example/', privacyUrl: 'https://labels.example/privacy',
-  contactEmail: 'anna@labels.example', cost: 'Free', runsOn: 'server', rights: ['identity', 'bottles_add'],
+  contactEmail: 'anna@labels.example', cost: 'Free', runsOn: 'server', rights: ['identity', 'bottles_add'], needs: [],
   redirectUris: ['https://labels.example/callback', 'http://localhost:8080/callback'],
   rulesVersion: '2026-12', rulesAcceptedAt: '2026-01-10T09:00:00.000Z',
   createdAt: '2026-01-10T09:00:00.000Z', updatedAt: '2026-01-10T09:00:00.000Z', incomplete: false,
@@ -207,7 +207,7 @@ describe('registering', () => {
     expect(bodyOf(apiFetch, 'POST /api/add-ons')).toEqual({
       name: 'Label printer', purpose: 'Prints a label for each new bottle.', operator: 'Anna Andersson',
       website: 'https://labels.example/', privacyUrl: 'https://labels.example/privacy', contactEmail: 'anna@labels.example',
-      cost: 'Free', runsOn: 'server', rights: ['identity', 'bottles_add'],
+      cost: 'Free', runsOn: 'server', rights: ['identity', 'bottles_add'], needs: [],
       redirectUris: ['https://labels.example/callback', 'http://localhost:8080/callback'],
       acceptRules: true, password: 'pw',
     });
@@ -367,10 +367,19 @@ describe('editing', () => {
     expect(within(dialog).getByRole('checkbox', { name: /See your user name/ })).toBeDisabled();
 
     fill(dialog, 'Name', 'Label maker');
+    // What it does not work without is asked of each right it has, and goes with that right.
+    const needs = () => within(dialog).queryAllByRole('checkbox', { name: 'The add-on does not work without this' });
+    expect(needs()).toHaveLength(1);
+    expect(needs()[0]).toHaveAccessibleDescription(/^bottles_add · /);
+    fireEvent.click(needs()[0]);
+    expect(needs()[0]).toBeChecked();
     fireEvent.click(within(dialog).getByRole('checkbox', { name: /add bottles to the one you choose/ }));
+    expect(needs()).toEqual([]);
     // The name the builder's code has to write stands beside the words a member reads.
     expect(within(dialog).getByRole('checkbox', { name: /Ask about wines, one or a whole list/ })).toHaveAccessibleDescription(/^wine_match · /);
     fireEvent.click(within(dialog).getByRole('checkbox', { name: /Ask about wines, one or a whole list/ }));
+    expect(needs()[0]).not.toBeChecked();
+    fireEvent.click(needs()[0]);
     fill(dialog, PASSWORD, 'pw');
     fireEvent.click(button(dialog, 'Save'));
 
@@ -379,7 +388,7 @@ describe('editing', () => {
     expect(bodyOf(apiFetch, 'PATCH /api/add-ons/a1')).toEqual({
       name: 'Label maker', purpose: 'Prints a label for each new bottle.', operator: 'Anna Andersson',
       website: 'https://labels.example/', privacyUrl: 'https://labels.example/privacy', contactEmail: 'anna@labels.example',
-      cost: 'Free', rights: ['identity', 'wine_match'],
+      cost: 'Free', rights: ['identity', 'wine_match'], needs: ['wine_match'],
       redirectUris: ['https://labels.example/callback', 'http://localhost:8080/callback'], password: 'pw',
     });
   });

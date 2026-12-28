@@ -171,10 +171,10 @@ describeWithMongo('the add-on every server has (real app, real MongoDB)', () => 
     expect([sent.status, sent.location.startsWith(`${here.site}/add-ons/connect?client_id=addon_deja_bu&`)]).toEqual([302, true]);
 
     const page = await consentPage(member, here);
-    const { clientId, rights, ...told } = DEJA_BU;
+    const { clientId, rights, needs, ...told } = DEJA_BU;
     expect(answer(page)).toEqual([200, {
       addOn: { ...told, texts: DEJA_BU_PAGE.texts.map(({ language, purpose }) => ({ language, purpose })), checked: true, checkedAt: DEJA_BU_PAGE.checkedAt, builtIn: true },
-      version: expect.any(String), rights: RIGHTS, held: [], returnTo: { host: 'scan.cellarion.app', thisDevice: false }, blocked: null,
+      version: expect.any(String), rights: RIGHTS, needs: ['wine_match'], held: [], returnTo: { host: 'scan.cellarion.app', thisDevice: false }, blocked: null,
     }]);
     expect(answer(await approve(member, here, 'another version'))).toEqual([409, { error: expect.any(String), code: 'addon_changed' }]);
 

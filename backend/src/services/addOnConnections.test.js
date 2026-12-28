@@ -164,6 +164,7 @@ describe('what the approve screen shows', () => {
       addOn: { ...TOLD, purpose: PURPOSE, texts: [], checked: false, checkedAt: null },
       version: VERSION,
       rights: ['identity', 'wishlist_add', 'wine_match'],
+      needs: [],
       held: [],
       returnTo: { host: 'planner.example', thisDevice: false },
       blocked: null,
@@ -174,6 +175,12 @@ describe('what the approve screen shows', () => {
     anAddOn('addon_planner', { scopes: ['wine_match'] });
     expect((await ask({ scope: 'wishlist_add wine_match cellar_read read' })).rights).toEqual(['identity', 'wine_match']);
     expect((await ask({ scope: '' })).rights).toEqual(['identity']);
+  });
+
+  test('what it does not work without: only what it asks for now and its row allows', async () => {
+    anAddOn('addon_planner', { scopes: ['wishlist_add', 'wine_match'], needs: ['bottles_add', 'wine_match'] });
+    expect((await ask({ scope: 'wishlist_add wine_match bottles_add' })).needs).toEqual(['wine_match']);
+    expect((await ask({ scope: 'wishlist_add' })).needs).toEqual([]);
   });
 
   test('what it holds already: on any live key of this member, and still on its row', async () => {

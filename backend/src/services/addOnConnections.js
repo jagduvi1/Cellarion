@@ -60,8 +60,9 @@ const checkedAtOf = (addOn, client) => {
 
 /**
  * What the approve screen shows a member about the add-on that sent them there.
- * REST: GET /api/add-ons/consent. Returns { addOn, version, rights, held,
- * returnTo, blocked } or a refusal. The page sends `version` to /approve, which
+ * REST: GET /api/add-ons/consent. Returns { addOn, version, rights, needs, held,
+ * returnTo, blocked } or a refusal. `needs`: those of `rights` the add-on does not
+ * work without, as its builder says. The page sends `version` to /approve, which
  * holds it against the add-on's row (consentRecord). `addOn.builtIn` is there
  * for our own app only: the page then says whose it is. Never in the answer: the
  * contact address, the owner, the other return addresses, how many members the
@@ -86,10 +87,12 @@ async function consentView(userId, { clientId, redirectUri, scope }) {
   const { purpose, cost } = (checkedAt && addOn.shown) || addOn;
   const texts = purposesOf(builtIn ? DEJA_BU_PAGE : (checkedAt && addOn.shown) || addOn.page);
   const address = new URL(redirectUri);
+  const rights = clientTerms(client).offered(scope);
   return {
     addOn: { name, purpose, texts, operator, website, privacyUrl, cost, checked: !!checkedAt, checkedAt, ...(builtIn ? { builtIn } : {}) },
     version: versionOf(addOn),
-    rights: clientTerms(client).offered(scope),
+    rights,
+    needs: rights.filter((right) => !!addOn.needs?.includes(right)),
     held: rightsOn(keys, client),
     returnTo: { host: address.host, thisDevice: isThisDevice(address) },
     blocked: await whyBlocked(userId, client),

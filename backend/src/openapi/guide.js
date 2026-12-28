@@ -40,7 +40,7 @@ ${early ? 'Add-ons are in early access: to register one, turn on *Settings → E
 
 - **Where it runs.** An add-on on a server gets a client id and a secret. A phone or desktop app gets only a client id. You cannot change this later. A web page without a server cannot connect: the browser stops its calls to Cellarion.
 - **Return addresses:** where a member comes back after connecting. The address in your request must be the same as a registered one, character by character. Use \`https://\`, or an address such as \`http://localhost:8080/callback\` while you try it on your own computer. A phone app uses an \`https://\` address that it has claimed (an Android App Link, an iOS Universal Link), because \`myapp://\` is refused.
-- **What it may do.** Each right opens these calls. Every add-on has \`identity\`. The form shows the name of each right as your code writes it.
+- **What it may do.** Each right opens these calls. Every add-on has \`identity\`. The form shows the name of each right as your code writes it. Mark the ones your add-on does not work without: the page where a member connects says which they are, and one button there ticks them.
 
 The form also asks for a website and a privacy policy, both on \`https://\`, for a first try on your own computer too. Any page of yours will do until others use the add-on, and you can change both later.
 

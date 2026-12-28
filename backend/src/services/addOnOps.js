@@ -144,6 +144,7 @@ const READERS = Object.freeze({
   contactEmail: readEmail,
   cost: (raw) => readText('cost', raw),
   rights: readRights,
+  needs: readRights,
   redirectUris: readRedirectUris,
 });
 const FIELDS = Object.freeze(Object.keys(READERS));
@@ -192,6 +193,7 @@ const pageView = (page) => ({
  * and by the data export (services/userData/credentialsAndUsage).
  */
 function addOnView(addOn, client) {
+  const rights = ADDON_SCOPES.filter((right) => right === ADDON_BASE_SCOPE || !!client?.scopes?.includes(right));
   return {
     id: addOn._id,
     clientId: addOn.clientId,
@@ -203,7 +205,8 @@ function addOnView(addOn, client) {
     contactEmail: addOn.contactEmail,
     cost: addOn.cost,
     runsOn: client ? (client.tokenEndpointAuthMethod === AUTH_METHODS.device ? 'device' : 'server') : null,
-    rights: ADDON_SCOPES.filter((right) => right === ADDON_BASE_SCOPE || !!client?.scopes?.includes(right)),
+    rights,
+    needs: rights.filter((right) => !!addOn.needs?.includes(right)),
     redirectUris: client?.redirectUris || [],
     rulesVersion: addOn.rulesVersion,
     rulesAcceptedAt: addOn.rulesAcceptedAt,
@@ -287,13 +290,17 @@ async function listAddOns(userId) {
   };
 }
 
+/** What a body says, without the fields that are undefined. */
+const definedOf = (body) => Object.fromEntries(Object.entries(body).filter(([, value]) => value !== undefined));
+
 /**
- * Register an add-on. `rights` may be left out: then it gets `identity` alone.
+ * Register an add-on. `rights` may be left out: then it gets `identity` alone. `needs`,
+ * those of them it does not work without, may be left out too.
  * REST: POST /api/add-ons. Returns { addOn, clientSecret? }: the secret only
  * for one that runs on a server, and never readable again.
  */
 async function registerAddOn({ req }, userId, body = {}) {
-  const read = readFields({ ...body, rights: body.rights === undefined ? [] : body.rights }, FIELDS);
+  const read = readFields({ rights: [], needs: [], ...definedOf(body) }, FIELDS);
   if (read.error) return read;
   if (body.runsOn !== 'server' && body.runsOn !== 'device') return coded(400, errorBody('addon_runs_on_invalid'));
   if (body.acceptRules !== true) return coded(400, errorBody('addon_rules_required'));
