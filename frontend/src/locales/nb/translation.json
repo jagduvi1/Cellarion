@@ -963,7 +963,9 @@
       "removeTitle": "Fjern tillegget",
       "removeConfirm": "Fjerne «{{name}}»? Alle som har koblet det til, mister tilkoblingen med en gang. Dette kan ikke angres.",
       "stopped": "Cellarion har stoppet dette tillegget. Årsak: {{reason}} Rett det opp, og skriv til oss på siden for brukerstøtte.",
-      "moved": "Du lager dine egne tillegg, med nøklene og siden deres, der alle tilleggene ligger."
+      "moved": "Du lager dine egne tillegg, med nøklene og siden deres, der alle tilleggene ligger.",
+      "optional": "Valgfritt: et medlem kan la være å tillate dette",
+      "allOrNothing": "Et medlem tillater alt eller ingenting, bortsett fra det du merker som valgfritt."
     },
     "theme": "Tema",
     "themeHint": "Lagres på kontoen din, så det følger deg på alle enheter. «System» følger innstillingen i operativsystemet.",
@@ -973,7 +975,11 @@
     "cardImage": "Flaskebilder",
     "cardImageHint": "Kort og lister kan vise etiketten klippet ut av hvert bilde i stedet for hele flasken, så det blir lettere å skille vinene fra hverandre. Der det ikke ble funnet noen etikett, vises hele flasken.",
     "cardImageBottle": "Hele flasken",
-    "cardImageLabel": "Etikettutsnitt"
+    "cardImageLabel": "Etikettutsnitt",
+    "wineTexts": "Tekster om viner",
+    "wineTextsHint": "Smaksnotater og notater om drikkevinduer er skrevet på engelsk. Noen er oversatt med KI. Du kan alltid bytte på siden.",
+    "wineTextsTranslated": "På mitt språk, der de er oversatt",
+    "wineTextsOriginal": "På originalspråket engelsk"
   },
   "climate": {
     "title": "Klima",
@@ -4523,7 +4529,9 @@
     "logout": "Logg ut",
     "acknowledge": "Jeg bekrefter at jeg har lest den oppdaterte erklæringen",
     "welcomeTitle": "Velkommen til Cellarion",
-    "agree": "Jeg godtar"
+    "agree": "Jeg godtar",
+    "whatChanged": "Dette er endret siden sist du godtok den",
+    "olderChanges": "Du godtok en eldre versjon enn denne listen går tilbake til, så det finnes også tidligere endringer."
   },
   "imageUpload": {
     "upload": "Last opp",
@@ -6318,7 +6326,10 @@
       "sentTo": "Etterpå blir du sendt til {{host}}.",
       "sentToDevice": "Etterpå blir du sendt til et program på denne enheten. Tillat det bare hvis du nettopp startet dette der.",
       "demo": "Du kan ikke koble til et tillegg i demoen. Opprett en gratis konto for å bruke et.",
-      "nothingMore": "Dette er alt tillegget ber om, og du kan ikke gi det mer."
+      "nothingMore": "Dette er alt tillegget ber om, og du kan ikke gi det mer.",
+      "allOfIt": "Hvis du trykker på «Tillat», får tillegget alt på denne listen. Du kan ikke utelate noe, så trykk på «Avbryt» hvis du ikke vil det.",
+      "optional": "Valgfritt",
+      "worksWithout": "Tillegget virker også uten dette."
     },
     "platforms": {
       "android": "Android",
@@ -6361,7 +6372,10 @@
       "never": "Det får det aldri",
       "neverAccount": "E-postadressen eller passordet ditt",
       "neverList": "En liste over vinene dine",
-      "wrong": "Er noe galt med dette tillegget?"
+      "wrong": "Er noe galt med dette tillegget?",
+      "allOrNothing": "Når du kobler det til, tillater du alt dette eller ingenting.",
+      "onlyOptional": "Du kan bare utelate det som er valgfritt.",
+      "optional": "valgfritt"
     },
     "build": {
       "step1": "Registrert",
@@ -7091,5 +7105,25 @@
       "title": "Referat",
       "unpublishConfirm": "Lenken slutter å virke med en gang. Teksten din blir liggende her, og hvis du publiserer igjen, får du en ny lenke."
     }
+  },
+  "policyChanges": {
+    "title": "Dette er nytt i denne versjonen",
+    "earlier": "Tidligere endringer",
+    "addOnsAtOnce": "Tillegg: Før du kobler til et tillegg, ser du alt det ber om. Nå tillater du alt samlet, eller så kobler du det ikke til. Bare det som er merket som valgfritt, kan utelates.",
+    "whereBought": "Hvis du lar et tillegg se hva du betalte for en flaske, ser det også når og hvor du kjøpte den. Det sto ikke i personvernerklæringen før.",
+    "addOns": "En ny del om tillegg: apper fra andre som du kan koble til kontoen din, hva de kan se og gjøre, og hvem som er ansvarlig for dataene de får.",
+    "wineCount": "I 14 dager lagrer vi hvilke viner fra det felles registeret som er vist til deg, for å finne den som eventuelt kopierer registeret.",
+    "tastings": "En ny del om vinsmakinger: hva verten, gruppen og gjestene ser, og hva vi lagrer.",
+    "wineLists": "Hva en publisert vinliste viser.",
+    "curatorQuestion": "Hva vi lagrer når en kurator spør deg om en vin du eier.",
+    "controller": "Hvem som er ansvarlig for dataene dine, med navn.",
+    "scaleway": "E-postene våre sendes av Scaleway i Frankrike i stedet for Mailgun.",
+    "barcodes": "En strekkode du skanner, lagres også på vinen i det felles registeret, uten noen kobling til deg."
+  },
+  "wineTexts": {
+    "isTranslated": "Oversatt fra engelsk med KI.",
+    "isOriginal": "Den engelske originalen.",
+    "showOriginal": "Vis originalen",
+    "showTranslation": "Vis oversettelsen"
   }
 }
