@@ -10,6 +10,7 @@ jest.mock('../models/Bottle', () => ({ countDocuments: jest.fn() }));
 jest.mock('../models/DeletedBottle', () => ({ countDocuments: jest.fn() }));
 jest.mock('../models/BottleImage', () => ({ countDocuments: jest.fn(), find: jest.fn(), deleteMany: jest.fn().mockResolvedValue({}) }));
 jest.mock('../models/WineEmbedding', () => ({ find: jest.fn(), deleteMany: jest.fn().mockResolvedValue({}) }));
+jest.mock('../models/WineTextTranslation', () => ({ deleteMany: jest.fn().mockResolvedValue({}) }));
 jest.mock('./search', () => ({ removeWine: jest.fn() }));
 // What members attached to the wine besides bottles (its own unit is the
 // real-database test services/uncheckedWines.mongo.test.js).
@@ -23,6 +24,7 @@ const Bottle = require('../models/Bottle');
 const DeletedBottle = require('../models/DeletedBottle');
 const BottleImage = require('../models/BottleImage');
 const WineEmbedding = require('../models/WineEmbedding');
+const WineTextTranslation = require('../models/WineTextTranslation');
 const searchService = require('./search');
 const { logAudit } = require('./audit');
 const { firstMemberReference } = require('./wineReferences');
@@ -170,6 +172,7 @@ describe('gcOrphanMintedWine happy path', () => {
     expect(res.removed).toBe(true);
     expect(WineVintageProfile.deleteMany).toHaveBeenCalledWith({ wineDefinition: WINE_ID, status: 'pending' });
     expect(WineEmbedding.deleteMany).toHaveBeenCalledWith({ wineDefinition: WINE_ID });
+    expect(WineTextTranslation.deleteMany).toHaveBeenCalledWith({ wineDefinition: WINE_ID });
     expect(searchService.removeWine).toHaveBeenCalledWith(WINE_ID);
     expect(WineDefinition.deleteOne).toHaveBeenCalledWith({ _id: WINE_ID });
     expect(logAudit).toHaveBeenCalledWith(REQ, 'wine.undo_create',

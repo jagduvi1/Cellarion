@@ -1,0 +1,15 @@
+.translated-line {
+  margin: 0.35rem 0 0;
+  font: var(--text-caption);
+  color: var(--color-text-muted);
+}
+
+.translated-line__button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--color-primary);
+  text-decoration: underline;
+  cursor: pointer;
+}

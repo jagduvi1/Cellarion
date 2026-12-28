@@ -7,7 +7,7 @@ import { getBottle, consumeBottle, setBottleDefaultImage, undoBottle, openBottle
 import { TRASH_DAYS } from '../utils/trash';
 import { withinRestoreWindow } from '../utils/restoreWindow';
 import { bottleNoticeName } from '../components/BottleUndoNotice';
-import { lookupPriceHistory } from '../api/somm';
+import { lookupMaturityProfile, lookupPriceHistory } from '../api/somm';
 import { isOnOrder, formatArrivalMonth, isArrivalLate } from '../utils/onOrder';
 import { isReserved, reservationSummary } from '../utils/reservation';
 import { slotLabel } from '../utils/slotLabel';
@@ -253,9 +253,7 @@ function BottleDetail() {
 
   const fetchVintageProfile = async (wineId, vintage) => {
     try {
-      const res = await apiFetch(
-        `/api/somm/maturity/lookup?wine=${wineId}&vintage=${vintage}`
-      );
+      const res = await lookupMaturityProfile(apiFetch, wineId, vintage);
       const data = await res.json();
       if (res.ok) setVintageProfile(data.profile);
     } catch {

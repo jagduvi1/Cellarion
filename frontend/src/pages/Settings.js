@@ -67,6 +67,7 @@ function Settings() {
   const [rackNavigation, setRackNavigation] = useState(user?.preferences?.rackNavigation || 'auto');
   const [cardImage, setCardImage] = useState(user?.preferences?.cardImage === 'label' ? 'label' : 'bottle');
   const [restockScope, setRestockScope] = useState(user?.preferences?.restockScope || 'all');
+  const [wineTexts, setWineTexts] = useState(user?.preferences?.wineTexts === 'original' ? 'original' : 'translated');
   // Device-local (localStorage) — applies immediately, no save button needed.
   const [journalPromptEnabled, setJournalPromptEnabled] = useState(() => !journalPromptOptedOut());
   const [saving, setSaving] = useState(false);
@@ -317,7 +318,7 @@ function Settings() {
     setError(null);
     setSaved(false);
     const themeChanged = theme !== initialTheme || !!user?.preferences?.theme;
-    const result = await updatePreferences({ currency, language, ratingScale, rackNavigation, cardImage, restockScope, temperatureUnit, ...(themeChanged ? { theme } : {}) });
+    const result = await updatePreferences({ currency, language, ratingScale, rackNavigation, cardImage, restockScope, temperatureUnit, wineTexts, ...(themeChanged ? { theme } : {}) });
     setSaving(false);
     if (result.success) {
       chooseLanguage(language);
@@ -811,6 +812,25 @@ function Settings() {
             </p>
             <LanguagePicker value={language} onChange={setLanguage} />
           </div>
+
+          {/* The texts are written in English, so there is nothing to choose there. */}
+          {language !== 'en' && (
+            <div className="form-group">
+              <label htmlFor="wine-texts-select">{t('settings.wineTexts', 'Texts about wines')}</label>
+              <p className="settings-hint">
+                {t('settings.wineTextsHint', 'Tasting notes and notes on drink windows are written in English. Some have been translated with AI. You can always switch on the page.')}
+              </p>
+              <select
+                id="wine-texts-select"
+                className="input settings-select"
+                value={wineTexts}
+                onChange={e => setWineTexts(e.target.value)}
+              >
+                <option value="translated">{t('settings.wineTextsTranslated', 'In my language, where translated')}</option>
+                <option value="original">{t('settings.wineTextsOriginal', 'In the original English')}</option>
+              </select>
+            </div>
+          )}
 
           <div className="form-group">
             <label htmlFor="rating-scale-select">{t('settings.defaultRatingScale', 'Default Rating Scale')}</label>

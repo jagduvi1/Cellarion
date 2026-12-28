@@ -127,11 +127,12 @@ function withoutLocalized(ap) {
  *   (the anonymous tier sends a summary that carries no copy of its own)
  * @param {boolean} [opts.token=false]  the reader is an API token
  * @param {boolean} [opts.proseOnly=false]  the anonymous tier: the description only
+ * @param {string} [opts.lang]  the reader's language; left out, the one set now
  * @returns {object|null}
  */
-function displayProfile(shown, { stored = shown, token = false, proseOnly = false } = {}) {
+function displayProfile(shown, { stored = shown, token = false, proseOnly = false, lang } = {}) {
   if (!shown || typeof shown !== 'object') return shown;
-  const copy = token ? null : freshLocalized(stored);
+  const copy = token ? null : freshLocalized(stored, lang);
   if (!copy) return withoutLocalized(shown);
   const localized = proseOnly
     ? { lang: copy.lang, description: copy.description }

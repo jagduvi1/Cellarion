@@ -976,7 +976,11 @@
       "ledsOnStrips_one": "{{leds}} LED sur {{count}} ruban",
       "ledsOnStrips_other": "{{leds}} LED sur {{count}} rubans",
       "ledsOnStrips_many": "{{leds}} LED sur {{count}} rubans"
-    }
+    },
+    "wineTexts": "Textes sur les vins",
+    "wineTextsHint": "Les notes de dégustation et les notes sur les fenêtres de consommation sont écrites en anglais. Certaines ont été traduites par IA. Vous pouvez toujours changer sur la page.",
+    "wineTextsTranslated": "Dans ma langue, si une traduction existe",
+    "wineTextsOriginal": "Dans l'anglais d'origine"
   },
   "climate": {
     "title": "Climat",
@@ -7586,5 +7590,11 @@
     "leftOut_one": "{{count}} emplacement d'une couche supérieure ou d'une rangée arrière n'est pas encore éclairé.",
     "leftOut_other": "{{count}} emplacements de couches supérieures ou de rangées arrière ne sont pas encore éclairés.",
     "leftOut_many": "{{count}} emplacements de couches supérieures ou de rangées arrière ne sont pas encore éclairés."
+  },
+  "wineTexts": {
+    "isTranslated": "Traduit de l'anglais par IA.",
+    "isOriginal": "Le texte original en anglais.",
+    "showOriginal": "Afficher l'original",
+    "showTranslation": "Afficher la traduction"
   }
 }

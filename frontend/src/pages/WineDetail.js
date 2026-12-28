@@ -37,6 +37,8 @@ import { getWineImageUrl } from '../utils/wineImageUrl';
 import { API_URL } from '../api/apiConstants';
 import { swatchType, wineTypeLabel } from '../utils/wineColour';
 import { profileText } from '../utils/profileText';
+import { textLanguageQuery } from '../utils/textLanguage';
+import TranslatedLine, { useOriginalText } from '../components/bottle/TranslatedText';
 import { structureLabels } from '../utils/structureLabels';
 import useTaxonomyNames from '../hooks/useTaxonomyNames';
 import { taxonomyName } from '../utils/taxonomyName';
@@ -59,6 +61,7 @@ export default function WineDetail() {
   // Links, region and grape notes, related wines and drink windows around the
   // wine (backend services/winePageContext); null when the server sent none.
   const [context, setContext] = useState(null);
+  const [original, toggleOriginal] = useOriginalText();
   const [showReport, setShowReport] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -72,7 +75,7 @@ export default function WineDetail() {
       try {
         // Signed in: send the session along so the same endpoint returns the
         // full profile; anonymous visitors get the prose-only tier.
-        const url = `${API_URL}/api/wines/${encodeURIComponent(idOrSlug)}/public`;
+        const url = `${API_URL}/api/wines/${encodeURIComponent(idOrSlug)}/public${textLanguageQuery()}`;
         const res = user ? await apiFetch(url) : await fetch(url);
         if (ignore) return;
         if (res.ok) {
@@ -148,7 +151,8 @@ export default function WineDetail() {
 
   // The card's prose: the translated copy while the server sent a fresh one
   // (SuperAdmin → AI), else the English (utils/profileText).
-  const proseText = profileText(wine.aiProfile);
+  const proseText = profileText(wine.aiProfile, { original });
+  const hasTranslation = profileText(wine.aiProfile).lang !== null;
   const proseLang = proseText.lang || undefined;
 
   const ratingScale = user?.preferences?.ratingScale || '5';
@@ -321,6 +325,7 @@ export default function WineDetail() {
 
           <div className="bd-ai-prose" lang={proseLang}>
             <ReactMarkdown rehypePlugins={[rehypeSanitize]} disallowedElements={['img']} unwrapDisallowed>{proseText.description}</ReactMarkdown>
+            {hasTranslation && <TranslatedLine original={original} onToggle={toggleOriginal} />}
           </div>
 
           {proseText.foodPairings.length > 0 && (

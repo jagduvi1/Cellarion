@@ -893,7 +893,11 @@
     "themeHint": "Synkroniseras med ditt konto och följer dig på alla enheter. System följer operativsystemets inställning.",
     "themeLight": "Ljus",
     "themeDark": "Mörk",
-    "themeSystem": "Systemet"
+    "themeSystem": "Systemet",
+    "wineTexts": "Texter om viner",
+    "wineTextsHint": "Smaknoteringar och anteckningar om drickfönster är skrivna på engelska. En del har översatts med AI. Du kan alltid byta på sidan.",
+    "wineTextsTranslated": "På mitt språk, där det finns en översättning",
+    "wineTextsOriginal": "På engelska, som de skrevs"
   },
   "climate": {
     "title": "Klimat",
@@ -7490,5 +7494,11 @@
     "cancel": "Avbryt",
     "failed": "Det gick inte att spara närbilden av etiketten.",
     "saved": "Närbilden av etiketten sparades."
+  },
+  "wineTexts": {
+    "isTranslated": "Översatt från engelska med AI.",
+    "isOriginal": "Originalet på engelska.",
+    "showOriginal": "Visa originalet",
+    "showTranslation": "Visa översättningen"
   }
 }

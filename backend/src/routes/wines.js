@@ -33,7 +33,7 @@ const { MEMBER_WINE_HIDDEN_FIELDS, MEMBER_WINE_EXCLUDE_KEEP_CREATOR } = require(
 // while `name` stays canonical. Storage/filters/stats are untouched.
 const { decorateGrapes } = require('../utils/grapeDisplay');
 const { attachSweetnessCategoriesIfReadable } = require('../services/sweetnessCategory');
-const { displayProfile } = require('../utils/profileLanguage');
+const { askedLanguage, profileForReader } = require('../services/wineTexts');
 const { wineVisibilityFilter, isCurator: isCuratorRole } = require('../services/wineVisibility');
 const { normalizeBarcode } = require('../utils/barcode');
 const { lookupBarcode } = require('../services/barcodeLookup');
@@ -1170,11 +1170,13 @@ router.get('/:idOrSlug/public', publicWineLimiter, optionalAuth, async (req, res
     const decorated = decorateGrapes(wine);
     const payload = tierWinePayload(decorated, { full: member });
     delete payload.canary;
-    // The translated prose while it is fresh (utils/profileLanguage): the
-    // description for everyone, the lists only on the member tier that has
-    // them. The page's meta description stays the English one, as on the
+    // The tasting note in the reader's language (?lang=, services/wineTexts)
+    // beside the English: the description for everyone, the lists only on the
+    // member tier that has them. The page's meta description stays the English one, as on the
     // crawler page (og/wine.js).
-    payload.aiProfile = displayProfile(payload.aiProfile, { stored: decorated.aiProfile, proseOnly: !member, token: !!req.apiToken });
+    payload.aiProfile = await profileForReader(payload.aiProfile, {
+      wineId: wine._id, lang: askedLanguage(req), stored: decorated.aiProfile, proseOnly: !member,
+    });
     // Wine-level serving advice for everyone: the temperature (the
     // sommelier's or the style's) and the air trait. Not tiered — it is not
     // the drink-window data members pay attention for — and composed from the

@@ -30,6 +30,7 @@ jest.mock('../models/WineDefinition', () => ({
   find: jest.fn(), findOne: jest.fn(), findById: jest.fn(), countDocuments: jest.fn(),
   slugFilter: jest.fn((slug) => ({ $or: [{ slug: String(slug).toLowerCase() }] })),
 }));
+jest.mock('../models/WineTextTranslation', () => ({ findOne: jest.fn(() => ({ select: () => ({ lean: async () => null }) })) }));
 const mockGate = jest.fn();
 jest.mock('../services/registryReadTracker', () => ({
   gateAnonymousRead: (...a) => mockGate(...a),
@@ -56,8 +57,8 @@ beforeAll((done) => {
 });
 afterAll((done) => { server.closeAllConnections(); server.close(done); });
 
-const get = async (headers = {}) => {
-  const res = await fetch(`${base}/api/wines/barolo/public`, { headers });
+const get = async (headers = {}, lang = '') => {
+  const res = await fetch(`${base}/api/wines/barolo/public${lang && `?lang=${lang}`}`, { headers });
   return { status: res.status, robots: res.headers.get('x-robots-tag'), body: await res.json() };
 };
 const memberToken = () => jwt.sign({ id: 'a'.repeat(24), roles: ['user'], plan: 'free' }, process.env.JWT_SECRET, { expiresIn: '5m' });
@@ -134,7 +135,7 @@ describe('the translated copy of the prose', () => {
   test('a member gets the fresh copy beside the English, which stays as it is', async () => {
     aiConfig.set({ aiTextLanguage: 'de' });
     serve({ ...PROFILE, generatedAt: AT, localized: COPY });
-    const { body } = await get({ authorization: `Bearer ${memberToken()}` });
+    const { body } = await get({ authorization: `Bearer ${memberToken()}` }, 'de');
     expect(body.wine.aiProfile.description).toBe(PROFILE.description);
     expect(body.wine.aiProfile.flavors).toEqual(PROFILE.flavors);
     expect(body.wine.aiProfile.localized).toEqual({ ...COPY, generatedAt: AT.toISOString() });
@@ -143,20 +144,19 @@ describe('the translated copy of the prose', () => {
   test('a visitor gets the translated description only, as the tier gives the English', async () => {
     aiConfig.set({ aiTextLanguage: 'de' });
     serve({ ...PROFILE, generatedAt: AT, localized: COPY });
-    const { body } = await get();
+    const { body } = await get({}, 'de');
     expect(body.wine.aiProfile).toEqual({
       description: PROFILE.description, style: 'full-bodied, firm tannin, high acidity, dry', source: 'curator',
       localized: { lang: 'de', description: COPY.description },
     });
   });
 
-  test('stale by language: the setting changed (or is off) since the copy was written', async () => {
+  test('a reader in another language, or in English, gets no copy that is not in theirs', async () => {
     serve({ ...PROFILE, generatedAt: AT, localized: COPY });
-    for (const setting of [{ aiTextLanguage: 'fr' }, {}]) {
-      aiConfig.set(setting);
-      const member = await get({ authorization: `Bearer ${memberToken()}` });
+    for (const lang of ['fr', '']) {
+      const member = await get({ authorization: `Bearer ${memberToken()}` }, lang);
       expect(member.body.wine.aiProfile).toEqual({ ...PROFILE, generatedAt: AT.toISOString() });
-      const visitor = await get();
+      const visitor = await get({}, lang);
       expect(visitor.body.wine.aiProfile).not.toHaveProperty('localized');
     }
   });
@@ -164,7 +164,7 @@ describe('the translated copy of the prose', () => {
   test('stale by a newer English text: the profile was written again after the copy', async () => {
     aiConfig.set({ aiTextLanguage: 'de' });
     serve({ ...PROFILE, generatedAt: new Date('2026-11-14T08:00:00Z'), localized: COPY });
-    const { body } = await get({ authorization: `Bearer ${memberToken()}` });
+    const { body } = await get({ authorization: `Bearer ${memberToken()}` }, 'de');
     expect(body.wine.aiProfile).not.toHaveProperty('localized');
     expect(body.wine.aiProfile.description).toBe(PROFILE.description);
   });

@@ -6,6 +6,7 @@ import { render, screen } from '@testing-library/react';
 // with its language. A stale copy — made of an older English text — and a wine
 // without one show the English, exactly as before.
 
+vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k, d) => (typeof d === 'string' ? d : k) }) }));
 
 const { default: TastingProfileCard } = await import('./TastingProfileCard');

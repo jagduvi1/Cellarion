@@ -47,6 +47,7 @@ jest.mock('../models/PendingShare', () => ({}));
 jest.mock('../models/ClimateDevice', () => ({}));
 jest.mock('../models/LightController', () => ({}));
 jest.mock('../models/WineRequest', () => ({}));
+jest.mock('../models/WineTextTranslation', () => ({ findOne: jest.fn(() => ({ select: () => ({ lean: async () => null }) })) }));
 jest.mock('../models/Country', () => ({}));
 jest.mock('../models/Region', () => ({}));
 jest.mock('../models/Grape', () => ({}));
@@ -279,30 +280,29 @@ describe('the vintage page and the translated copy of the prose', () => {
   };
   afterEach(() => aiConfig.set({}));
 
-  test('off: the select is the display fields only, as before, and no copy is sent', async () => {
+  test('for a reader in English the select is the display fields only, and no copy is sent', async () => {
     serve({ ...ENGLISH, localized: COPY });
     const { body } = await request(url());
     expect(profileSelect.mock.calls[0][0]).toBe('aiProfile.description aiProfile.body aiProfile.tannin aiProfile.acidity aiProfile.sweetness aiProfile.bodyLevel aiProfile.tanninLevel aiProfile.acidityLevel aiProfile.sweetnessLevel aiProfile.flavors aiProfile.foodPairings aiProfile.source');
     expect(body.wine.aiProfile).not.toHaveProperty('localized');
   });
 
-  test('on: the copy and its generatedAt are read, and a fresh copy is sent beside the English', async () => {
+  test('for a reader in its language the copy and its generatedAt are read, and a fresh copy is sent beside the English', async () => {
     aiConfig.set({ aiTextLanguage: 'fr' });
     serve({ ...ENGLISH, localized: COPY });
-    const { body } = await request(url());
+    const { body } = await request(`${url()}?lang=fr`);
     expect(profileSelect.mock.calls[0][0].split(' ')).toEqual(expect.arrayContaining(['aiProfile.generatedAt', 'aiProfile.localized']));
     expect(body.wine.aiProfile.description).toBe('Cassis and cedar.');
     expect(body.wine.aiProfile.localized).toEqual({ ...COPY, generatedAt: AT.toISOString() });
   });
 
-  test('on: a stale copy (another language, or older than the English) is not sent', async () => {
-    aiConfig.set({ aiTextLanguage: 'de' });
+  test('a copy in another language than the reader\'s, or older than the English, is not sent', async () => {
     serve({ ...ENGLISH, localized: COPY });
-    let { body } = await request(url());
+    let { body } = await request(`${url()}?lang=de`);
     expect(body.wine.aiProfile).not.toHaveProperty('localized');
     aiConfig.set({ aiTextLanguage: 'fr' });
     serve({ ...ENGLISH, generatedAt: new Date('2026-11-14T08:00:00Z'), localized: COPY });
-    ({ body } = await request(url()));
+    ({ body } = await request(`${url()}?lang=fr`));
     expect(body.wine.aiProfile).not.toHaveProperty('localized');
   });
 });

@@ -21,6 +21,7 @@ const Review = require('../../models/Review');
 const Discussion = require('../../models/Discussion');
 const DiscussionReply = require('../../models/DiscussionReply');
 const { forgetWine } = require('../../services/notDuplicateStore');
+const { forgetTextsOf } = require('../../services/wineTexts');
 const { ensurePendingVintageProfile } = require('../../utils/vintageProfile');
 // Pending correction proposals close with their wine THROUGH this service, so
 // a user who filed one is told what happened (it owns the model access).
@@ -966,6 +967,7 @@ router.delete('/:id', async (req, res) => {
       moveTargetsForgetWine(id),
       // WineEmbedding rows, which hold the vectors (same helper as merge).
       purgeSourceVectors(id),
+      forgetTextsOf(id),
     ]);
 
     // Registry images assigned to this wine. With zero bottles referencing the

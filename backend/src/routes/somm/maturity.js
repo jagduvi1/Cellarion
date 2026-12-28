@@ -8,6 +8,7 @@ const { parsePagination } = require('../../utils/pagination');
 // the remove, each with its owners' data-version bump and its audit row.
 // This route parses input and words the answers.
 const maturityOps = require('../../services/maturityOps');
+const { askedLanguage, windowForReader } = require('../../services/wineTexts');
 
 const aiConfig = require('../../config/aiConfig');
 const { suggestDrinkWindow } = require('../../services/labelScan');
@@ -103,7 +104,8 @@ router.get('/', requireSommOrAdmin, async (req, res) => {
  * Look up the profile for a specific wine+vintage. Any authenticated user.
  * Used by BottleDetail and CellarVintage to display maturity status. Who set
  * the window (setBy) goes to sommeliers and admins only: the registry never
- * shows members who contributed its data.
+ * shows members who contributed its data. `?lang=` adds the note in the
+ * reader's language as `localized` (services/wineTexts).
  */
 router.get('/lookup', async (req, res) => {
   try {
@@ -129,7 +131,7 @@ router.get('/lookup', async (req, res) => {
       return res.json({ profile: null });
     }
 
-    res.json({ profile });
+    res.json({ profile: await windowForReader(profile, { lang: askedLanguage(req) }) });
   } catch (error) {
     console.error('Lookup maturity profile error:', error);
     res.status(500).json({ error: 'Failed to load profile' });

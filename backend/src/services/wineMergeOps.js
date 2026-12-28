@@ -52,6 +52,7 @@ const searchService = require('./search');
 const { logAudit } = require('./audit');
 const { moveBarcodes, learnWineBarcodesSoon } = require('./barcodeRegistry');
 const { settleTips } = require('./wineTips');
+const { forgetTextsOf } = require('./wineTexts');
 
 // The single-pair merge body, so the correction-proposal approve
 // (routes/admin/wineProposals.js) runs EXACTLY the machinery
@@ -396,6 +397,8 @@ async function reassignWineRefs(sourceId, keeperId) {
     DiscussionReply.updateMany({ wineDefinition: sourceId }, { $set: { wineDefinition: keeperId } }),
     // Delete the source's vectors (its WineEmbedding rows).
     purgeSourceVectors(sourceId),
+    // The keeper's texts are the ones shown from here.
+    forgetTextsOf(sourceId),
     // The source's barcodes name the same product: they move to the keeper.
     moveBarcodes(sourceId, keeperId),
     // Drop any "not duplicate" decisions referencing the disappearing source.
