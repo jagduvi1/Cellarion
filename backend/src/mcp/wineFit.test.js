@@ -1,6 +1,6 @@
 /**
- * MCP wine_fit, the twin of POST /api/wines/check: what it takes, what it
- * hands to services/wineCheck, and what it says back.
+ * MCP wine_fit and menu_fit, the twins of POST /api/wines/check and /check-list:
+ * what they take, what they hand to services/wineCheck, and what they say back.
  *
  * WHY THIS TEST EXISTS:
  * An assistant reads the answer aloud. A rank that comes out as a rating, a
@@ -9,10 +9,10 @@
  * once assistants use it. The facts themselves are in
  * services/wineCheck.mongo.test.js.
  */
-jest.mock('../services/wineCheck', () => ({ checkWine: jest.fn() }));
+jest.mock('../services/wineCheck', () => ({ checkWine: jest.fn(), checkWines: jest.fn() }));
 
 const z = require('zod');
-const { checkWine } = require('../services/wineCheck');
+const { checkWine, checkWines } = require('../services/wineCheck');
 const { allTools, toolsForScopes } = require('./registry');
 const { INSTRUCTIONS } = require('./instructions');
 require('./tools/wineFit');
@@ -163,4 +163,62 @@ test('its input is what the schema takes', () => {
   const schema = z.object(tool.inputSchema);
   expect(schema.safeParse({ name: 'Bandol', country: 'France', type: 'red', grapes: ['Mourvèdre'], none_of_candidates: true }).success).toBe(true);
   expect(schema.safeParse({ name: 'Bandol', type: 'orange' }).success).toBe(false);
+});
+
+test('a wine found by its short name is told as a probable one, with the way to say that it is another', async () => {
+  answers({ ...KNOWN, likely: true });
+  const { summary, data } = await ask({ name: 'Bandol', producer: 'Tempier', country: 'France' });
+  expect(summary).toMatch(/^Probably Bandol Rouge — Domaine Tempier: 3 bottle/);
+  expect(data).toMatchObject({ wine: TOLD, likely: true, guidance: expect.stringMatching(/say its whole name.*none_of_candidates:true/) });
+});
+
+describe('menu_fit', () => {
+  const menu = allTools().find((t) => t.name === 'menu_fit');
+  const read = async (args) => JSON.parse((await menu.handler(args, CTX)).content[0].text);
+  const M = (name, producer) => ({ name, producer, country: 'France' });
+
+  test('is a read tool, and is named in the instructions beside the one for one wine', () => {
+    expect(menu.scope).toBe('read');
+    expect(menu.annotations.readOnlyHint).toBe(true);
+    expect(toolsForScopes([]).map((t) => t.name)).not.toContain('menu_fit');
+    expect(INSTRUCTIONS).toMatch(/menu_fit = the same for a whole wine list/);
+  });
+
+  test('hands the whole list over in one call and answers in its order, each wine short', async () => {
+    const similar = [{ wine: { ...IDENTITY, name: 'La Migoua' } }];
+    checkWines.mockResolvedValue([
+      { ok: true, data: { ...KNOWN, similar } },
+      { ok: true, data: { ...KNOWN, likely: true, wished: { onWishlist: false, vintages: [] } } },
+      { ok: true, data: { ...UNKNOWN, candidates: [{ wine: IDENTITY, score: 0.8 }] } },
+      { ok: true, data: { ...UNKNOWN, fit: { percentile: null, missing: 'type_needed' } } },
+      { ok: false, status: 400, body: { error: 'country is required' } },
+    ]);
+    const wines = [M('Bandol Rouge', 'Domaine Tempier'), M('Bandol', 'Tempier'), M('Bandol', 'T.'), M('Cuvée X'), { name: 'Y' }];
+    const { summary, data } = await read({ wines });
+    expect(checkWines).toHaveBeenCalledWith({ req: REQ, userId: oid('a'), via: 'mcp' }, wines.map((newWine) => ({ newWine })));
+    expect(summary).toBe('2 of 5 wine(s) in the registry, 1 unsure, see candidates, 1 not known, 1 could not be read, see error');
+    expect(data.wines).toEqual([
+      {
+        n: 1, asked: 'Domaine Tempier — Bandol Rouge', match: 'sure', wine: TOLD, on_wishlist: true, closeness: 85, similar_at_home: ['Domaine Tempier — La Migoua'],
+        owned: { bottles: 3, on_order: 6, vintages: [{ vintage: '2015', bottles: 3, on_order: 0 }, { vintage: '2020', bottles: 0, on_order: 6 }] },
+        rated: { rating_scale: '100', vintages: [{ vintage: '2012', average: 91, count: 2 }] },
+      },
+      expect.objectContaining({ n: 2, match: 'likely', wine: TOLD, on_wishlist: false }),
+      { n: 3, asked: 'T. — Bandol', match: 'unsure', candidates: [{ wine_id: oid('f'), name: 'Domaine Tempier — Bandol Rouge' }], closeness: 40, similar_at_home: [] },
+      { n: 4, asked: 'Cuvée X', match: 'unknown', closeness: null, similar_at_home: [] },
+      { n: 5, asked: 'Y', error: 'country is required' },
+    ]);
+  });
+
+  test('takes a list of one to fifty wines', () => {
+    const schema = z.object(menu.inputSchema);
+    const of = (n) => schema.safeParse({ wines: Array.from({ length: n }, () => M('Bandol')) }).success;
+    expect([0, 1, 50, 51].map(of)).toEqual([false, true, true, false]);
+  });
+
+  test('its description keeps a closeness from being read out as a rating, and a guess from being told as a fact', () => {
+    expect(menu.description).toMatch(/closeness is how near[^.]+NOT a rating/);
+    expect(menu.description).toMatch(/never as points/);
+    expect(menu.description).toMatch(/likely: the registry wine a short name most probably means, so say its whole name/);
+  });
 });

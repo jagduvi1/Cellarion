@@ -3,13 +3,18 @@
  * their wishlist, and how well does it fit them. The body behind POST
  * /api/wines/check and, for a whole list of wines such as a restaurant's, POST
  * /api/wines/check-list, which an add-on with the right wine_match calls, and
- * behind the MCP tool wine_fit, so that an add-on and an assistant are told the
+ * behind the MCP tools wine_fit and menu_fit, so that an add-on and an assistant are told the
  * same facts.
  *
  * An add-on can name one wine in a third way, by what a phone read off its label
- * (services/labelWineMatch). The MCP tool has no such way, because an assistant
- * reads a label itself, and neither has a list: reading a restaurant's menu and
- * finding the wines on it is the add-on's own work.
+ * (services/labelWineMatch). The MCP tools have no such way, because an assistant
+ * reads a label or a menu itself: it describes the wine, or a whole list of them
+ * (menu_fit). Finding the wines on a menu is the caller's own work for both.
+ *
+ * A menu names wines shortly, so for an assistant a wine that is not found as it
+ * was described is looked for once more by its short name
+ * (services/shortNameMatch), and told as a likely one. An add-on is told only
+ * what the add that follows would find.
  *
  * It only reads: a description is matched against the registry and never
  * creates a wine, and nothing about the member is stored or audited. What a
@@ -53,6 +58,7 @@ const {
   apiNewWine, apiWineIdentity, apiCandidates, publicWineUrl, apiWinesWaitForCheck, registryWineIds,
 } = require('./apiNewWines');
 const { wineOfLabel, WINE_POPULATE } = require('./labelWineMatch');
+const { wineByShortName } = require('./shortNameMatch');
 const { recordRead, readerFor } = require('./registryReadTracker');
 const { resolveOrMintWine } = require('./wineCommit');
 const { fitFor } = require('./wineFit');
@@ -123,9 +129,10 @@ function labelProblem(label) {
  * The wine that was asked about: { wine } the registry's row, { candidates }
  * when several come close, { described } when the registry does not know the
  * wine that was described, what wineOfLabel answers for a label ({ wine,
- * candidates, read }), or { refusal: { status, body } }.
+ * candidates, read }), or { refusal: { status, body } }. For an assistant also
+ * { wine, likely } or { candidates, described }, by the wine's short name.
  */
-async function findWine(asked, req, userId) {
+async function findWine(asked, req, userId, via) {
   const { wineDefinition, newWine, label } = asked && typeof asked === 'object' ? asked : {};
   const ways = [wineDefinition, newWine, label].filter(Boolean).length;
   if (ways === 0) return refuse(400, { error: 'A wine (wineDefinition, newWine or label) is required' });
@@ -147,9 +154,14 @@ async function findWine(asked, req, userId) {
   // confirmCreate then means "none of the candidates is this wine".
   const found = await resolveOrMintWine(described, req, { via: 'api', unchecked: apiWinesWaitForCheck(), matchOnly: true });
   if (found.error) return refuse(found.error.status, { error: found.error.message });
+  if (found.wine) return found;
+  const problem = found.noMatch ? await countryRefusal(described.country) : null;
+  if (problem) return refuse(400, { error: problem });
+  // Not after "none of the candidates": then the likely one was among them.
+  const meant = via === 'mcp' && !described.confirmCreate ? await wineByShortName(described, userId) : { wine: null, candidates: [] };
+  if (meant.wine) return { wine: meant.wine, likely: true };
   if (!found.noMatch) return found;
-  const problem = await countryRefusal(described.country);
-  return problem ? refuse(400, { error: problem }) : { described: describedWine(described) };
+  return { described: describedWine(described), ...(meant.candidates.length ? { candidates: meant.candidates } : {}) };
 }
 
 /** `bottles` by vintage, as [[vintage, bottles]] in order: the years, then NV, then Unknown. */
@@ -240,11 +252,12 @@ async function similarOf(userId, wines, thatCount) {
 const fitOf = (userId, wine, thatCount) => (wine.nonWine === true ? { percentile: null, missing: 'not_available' } : fitFor(userId, wine, thatCount));
 
 /**
- * Check these wines for one member. REST: POST /api/wines/check-list.
+ * Check these wines for one member. REST: POST /api/wines/check-list; MCP: menu_fit.
  *
  * @param {{ req: object, userId: string }} caller – `req` says who reads the
  *   registry. The callers also pass `via`: an assistant (`mcp`) reads the whole cellar
- *   anyway and is always told `similar`, everything else is the same for both
+ *   anyway and is always told `similar`, and a wine it names shortly is looked for
+ *   once more; everything else is the same for both
  * @param {{ wineDefinition?: string, newWine?: object, label?: object }[]} list –
  *   of each exactly one: an id, the documented NewWine, or what a phone read off
  *   a label ({ lines?: string[], barcode?: string }), which the route of a list
@@ -256,10 +269,12 @@ const fitOf = (userId, wine, thatCount) => (wine.nonWine === true ? { percentile
  *   under another spelling), and fit. With the right for it, `similar` too. For a
  *   label it has `read` too, candidates can stand beside a wine, as the others it
  *   could have been, and a wine that is not known has no fit: which line is its
- *   name and which its producer is not told.
+ *   name and which its producer is not told. For an assistant, `likely: true` says
+ *   that the wine was found by its short name, and candidates found that way have
+ *   the fit of the wine as it was described.
  */
 async function checkWines({ req, userId, via }, list) {
-  const found = await onEach(list, (asked) => findWine(asked, req, userId));
+  const found = await onEach(list, (asked) => findWine(asked, req, userId, via));
   const thatCount = req.apiToken?.addOn ? addOnCellars(userId) : editableCellars(userId);
   const shown = found.flatMap(({ wine, candidates = [] }) => [...(wine ? [wine] : []), ...candidates.map((c) => c.wine)]);
   if (shown.length) await recordRead(readerFor(req), registryWineIds(shown));
@@ -275,9 +290,9 @@ async function checkWines({ req, userId, via }, list) {
 
   const told = (wine) => ({ ...apiWineIdentity(wine), url: publicWineUrl(wine) });
   const nothing = { wine: null, candidates: [], owned: null, rated: null, wished: null, fit: null };
-  return found.map(({ refusal, wine, candidates = [], read }, i) => {
+  return found.map(({ refusal, wine, candidates = [], read, likely }, i) => {
     if (refusal) return { ok: false, ...refusal };
-    const data = { ...nothing, candidates: apiCandidates(candidates), fit: fits[i], ...(read ? { read } : {}) };
+    const data = { ...nothing, candidates: apiCandidates(candidates), fit: fits[i], ...(read ? { read } : {}), ...(likely ? { likely } : {}) };
     if (similar) data.similar = similar[i] && similar[i].map((one) => ({ wine: told(one), ...facts(one._id) }));
     if (!wine) return { ok: true, data };
     return { ok: true, data: { ...data, wine: told(wine), ...facts(wine._id), wished: wishes(wine._id) } };

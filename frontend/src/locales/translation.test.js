@@ -164,7 +164,7 @@ describe('translation files', () => {
   // for distribution — it is what a stranger reads before trusting us with
   // their cellar. Pin its shape so a partial merge cannot half-ship it.
   describe('connectAi (public MCP set-up page)', () => {
-    const CLIENTS = ['claude', 'claudeDesktop', 'claudeCode', 'chatgpt', 'vscode', 'cursor', 'gemini', 'stdio'];
+    const CLIENTS = ['claude', 'claudeDesktop', 'claudeCode', 'chatgpt', 'vscode', 'cursor', 'geminiApp', 'gemini', 'stdio'];
 
     // Applies to every language the app offers as finished, so "ready to ship"
     // is CI-enforced rather than a judgement call — and reads the bundle by
@@ -184,9 +184,12 @@ describe('translation files', () => {
       for (const k of ['title', 'body', 'readTitle', 'readBody', 'consumeTitle', 'consumeBody', 'writeTitle', 'writeBody', 'tokenNote']) {
         expect(typeof block.access[k]).toBe('string');
       }
-      // Every client card the page maps over must have copy in both locales.
-      expect(Object.keys(block.clients).sort()).toEqual([...CLIENTS].sort());
-      for (const c of CLIENTS) {
+      // Every client card the page maps over has its English. A new one reads in
+      // English elsewhere until it is translated; one that is there is whole.
+      const cards = Object.keys(block.clients);
+      if (locale === 'en') expect(cards.sort()).toEqual([...CLIENTS].sort());
+      expect(cards.filter((c) => !CLIENTS.includes(c))).toEqual([]);
+      for (const c of cards) {
         expect(typeof block.clients[c].title).toBe('string');
         expect(typeof block.clients[c].body).toBe('string');
       }

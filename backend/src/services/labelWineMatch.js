@@ -1,7 +1,9 @@
 /**
  * Which registry wine a label is, from the text and the barcode a phone read.
  * REST: POST /api/wines/check with `label` (services/wineCheck). There is no
- * MCP twin: an assistant reads the label itself and describes the wine.
+ * MCP twin: an assistant reads the label itself and describes the wine. What it
+ * describes is looked at here too when nothing else finds it
+ * (services/shortNameMatch).
  *
  * No AI is asked. A barcode the registry knows answers first; otherwise every
  * line of the label becomes a query of its own, and the wines that are found
@@ -66,11 +68,11 @@ const asHit = (wine) => ({
 });
 
 /** The wines near these lines: Meilisearch, or MongoDB's text index while it is away, which reads misspelled labels less well. */
-async function nearLines({ queries, naming }) {
+async function nearLines({ queries, naming }, limit = LIMITS.hitsPerQuery) {
   if (!queries.length) return [];
   if (searchService.getIsAvailable()) {
     try {
-      return await searchService.searchLines(queries, { limit: LIMITS.hitsPerQuery, max: LIMITS.ranked });
+      return await searchService.searchLines(queries, { limit, max: LIMITS.ranked });
     } catch (err) {
       // Its code alone: the message of a refused search can quote the query.
       logger.warn({ code: err.cause?.code || err.code || err.name }, 'A label was matched without Meilisearch');
@@ -97,6 +99,13 @@ async function ownWaiting(label, userId) {
 async function loadWines(ids, viewer) {
   const wines = await WineDefinition.find({ _id: { $in: ids }, ...SEARCHABLE, ...wineVisibilityFilter(viewer) }).populate(WINE_POPULATE).lean();
   return new Map(wines.map((wine) => [String(wine._id), wine]));
+}
+
+/** The registry wines one line of text finds, whole and best first, that the member can see. For services/shortNameMatch. */
+async function wineRowsNear(line, userId, limit) {
+  const hits = await nearLines({ queries: [line], naming: [line.split(' ')] }, limit);
+  const rows = await loadWines(hits.map((hit) => hit.id), { userId, roles: [] });
+  return hits.map((hit) => rows.get(String(hit.id))).filter((wine) => wine && wine.pendingIdentity !== true);
 }
 
 async function wineOfBarcode(barcode, viewer) {
@@ -146,4 +155,4 @@ async function wineOfLabel({ lines = [], barcode }, userId) {
     : answer(coded, others(coded), 'barcode');
 }
 
-module.exports = { wineOfLabel, WINE_POPULATE };
+module.exports = { wineOfLabel, wineRowsNear, WINE_POPULATE };
