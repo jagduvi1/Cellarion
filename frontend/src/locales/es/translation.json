@@ -43,6 +43,24 @@
     "deletedUser": "[Usuario borrado]",
     "skipToContent": "Ir al contenido principal",
     "unknownWine": "Vino desconocido",
-    "vintage": "Añada"
+    "vintage": "Añada",
+    "source": "Origen",
+    "status": "Estado",
+    "notes": "Notas",
+    "date": "Fecha",
+    "price": "Precio",
+    "currency": "Divisa",
+    "optional": "opcional",
+    "or": "o"
+  },
+  "serving": {
+    "air": {
+      "decant_long": "decantar una o dos horas antes de servir"
+    }
+  },
+  "nav": {
+    "search": "Buscar",
+    "myRequests": "Mis peticiones",
+    "myDrafts": "Mis borradores"
   }
 }
