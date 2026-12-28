@@ -145,9 +145,11 @@ when the key is used, because the address follows `FRONTEND_URL`.
 parameters the AI page gets. Neither address holds a name: the page asks the server
 who is asking (`GET /api/add-ons/consent`, for an assistant `GET
 /api/mcp/oauth/consent`). It shows what the builder says about the add-on, whether Cellarion
-has checked it and when (or, for our own app, that it is ours), and a tick box for each
-right. `/approve` takes the ticked
-rights and the `version` of what the page showed. If the add-on was edited
+has checked it and when (or, for our own app, that it is ours), and the list of what the
+add-on gets. The member allows the whole list or cancels. Only a right the builder marked as
+optional has a box, and it is not ticked beforehand. (The add-on's `needs` holds the
+others.) `/approve` takes the rights the member allowed and the `version` of what the page
+showed, and answers `400 addon_rights_required` when one that is not optional is missing. If the add-on was edited
 meanwhile it answers `409 addon_changed`, and the page shows the add-on again.
 Cancel works whatever else is refused, as long as the add-on and its return
 address are still there. When one of them is gone, both answers get `400
@@ -197,15 +199,16 @@ made at the same moment can go a little past those. The daily ones are
 counted by the add-on and not by its key (`services/addOnUsage.js`): connecting
 again gives no new allowance.
 
-**Taking a right back.** A right that is asked for and not ticked is taken off
+**Taking a right back.** An optional right that is asked for and not ticked is taken off
 every key the member has for the add-on, on all their devices. A right that is
-not asked for this time stays as it is.
+not asked for this time stays as it is. To take back one that is not optional, the member
+removes the add-on. Keys from before a builder made a right required keep what was allowed then.
 
 **The receipt.** The code, and then the key, keeps what the member agreed to
 (`consent`): when, the rights, the add-on's name, who runs it, its website and
 privacy policy, what it said it costs, and whether Cellarion had checked it. The
 server takes the facts from its own rows, never from the request; the rights are
-the ones the member ticked, checked against the add-on's row. It does not change when
+the ones the member allowed, checked against the add-on's row. It does not change when
 the builder edits the add-on or a right is taken away, it stays on an ended key,
 and it is in the member's data export.
 
