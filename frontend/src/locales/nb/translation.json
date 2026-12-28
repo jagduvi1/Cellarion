@@ -954,7 +954,6 @@
       "rightsLabel": "Hva det får gjøre",
       "rightsHint": "Medlemmene leser disse ordene før de kobler til. Velg bare det tillegget ditt trenger.",
       "rightsEditHint": "Det du tar bort, stopper med en gang for alle som har koblet til. Det du legger til, gjelder for hvert medlem når de kobler til på nytt.",
-      "needs": "Tillegget virker ikke uten dette",
       "redirectLabel": "Returadresser",
       "redirectHint": "Hvor medlemmene sendes når de har koblet til tillegget ditt. Skriv hver adresse på en egen linje.",
       "acceptRules": "Jeg godtar reglene for tillegg",
@@ -6319,12 +6318,7 @@
       "sentTo": "Etterpå blir du sendt til {{host}}.",
       "sentToDevice": "Etterpå blir du sendt til et program på denne enheten. Tillat det bare hvis du nettopp startet dette der.",
       "demo": "Du kan ikke koble til et tillegg i demoen. Opprett en gratis konto for å bruke et.",
-      "nothingMore": "Dette er alt tillegget ber om, og du kan ikke gi det mer.",
-      "needed": "Nødvendig",
-      "needs": "Tillegget krever det som er merket «Nødvendig». Hvis du ikke tillater det, virker tillegget kanskje ikke.",
-      "needsSays": "Utvikleren sier at tillegget krever det som er merket «Nødvendig». Hvis du ikke tillater det, virker tillegget kanskje ikke.",
-      "tickNeeded": "Kryss av for alt det krever",
-      "needsLeftOut": "Du har ikke krysset av for alt tillegget krever, så det virker kanskje ikke."
+      "nothingMore": "Dette er alt tillegget ber om, og du kan ikke gi det mer."
     },
     "platforms": {
       "android": "Android",
@@ -6367,8 +6361,7 @@
       "never": "Det får det aldri",
       "neverAccount": "E-postadressen eller passordet ditt",
       "neverList": "En liste over vinene dine",
-      "wrong": "Er noe galt med dette tillegget?",
-      "needed": "nødvendig"
+      "wrong": "Er noe galt med dette tillegget?"
     },
     "build": {
       "step1": "Registrert",
