@@ -918,4 +918,4 @@ async function suggestProfile({ name, producer, vintage, country, region, appell
   });
 }
 
-module.exports = { scanLabelFull, scanLabelBack, mergeBackScan, identifyWineFromText, identifyWineFromQuery, suggestDrinkWindow, suggestPrice, suggestProfile };
+module.exports = { callClaudeJson, getClient, scanLabelFull, scanLabelBack, mergeBackScan, identifyWineFromText, identifyWineFromQuery, suggestDrinkWindow, suggestPrice, suggestProfile };

@@ -19,13 +19,16 @@ test('off by default: "Off (English)" is chosen and Save waits for a change', ()
   expect(screen.getByRole('option', { name: 'Off (English)' })).toBeInTheDocument();
   expect([...select.options].map((o) => o.value)).toEqual(['', ...LANGUAGES]);
   expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
-  expect(screen.getByText(/keep their English text until their profile is written again/)).toBeInTheDocument();
+  expect(screen.getByText(/The ones you have already, also from the Registry Bridge, are translated when you start it below/)).toBeInTheDocument();
 });
 
-test('the help says Registry Bridge copies and curator profiles stay in English', () => {
-  // No local enrichment path writes either (registryId / source 'curator'), so a translation can never come.
-  render(<AiTextLanguagePanel current="" languages={LANGUAGES} apiFetch={vi.fn()} />);
-  expect(screen.getByText(/Registry Bridge and profiles written by a curator always stay in English/)).toBeInTheDocument();
+test('the texts there are already are offered once a language is saved, not before', async () => {
+  const apiFetch = vi.fn(async () => okJson({ job: { status: 'idle' }, missing: 3 }));
+  const { unmount } = render(<AiTextLanguagePanel current="" languages={LANGUAGES} apiFetch={apiFetch} />);
+  expect(apiFetch).not.toHaveBeenCalled();
+  unmount();
+  render(<AiTextLanguagePanel current="de" languages={LANGUAGES} apiFetch={apiFetch} />);
+  expect(await screen.findByRole('button', { name: 'Translate the texts you have already' })).toBeInTheDocument();
 });
 
 test('choosing a language sends its code', async () => {
@@ -33,7 +36,7 @@ test('choosing a language sends its code', async () => {
   render(<AiTextLanguagePanel current="" languages={LANGUAGES} apiFetch={apiFetch} />);
   fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'de' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-  await screen.findByText('Saved. New wine profiles are also written in this language.');
+  await screen.findByText('Saved. New texts about wines are also written in this language.');
   expect(apiFetch).toHaveBeenCalledWith('/api/superadmin/ai/text-language', expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ language: 'de' }) }));
   expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
 });
@@ -44,8 +47,9 @@ test('turning it off sends an empty code', async () => {
   expect(screen.getByLabelText('Language')).toHaveValue('sv');
   fireEvent.change(screen.getByLabelText('Language'), { target: { value: '' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-  await screen.findByText('Saved. New wine profiles are written in English only.');
-  expect(JSON.parse(apiFetch.mock.calls[0][1].body)).toEqual({ language: '' });
+  await screen.findByText('Saved. New texts about wines are written in English only.');
+  const [, saved] = apiFetch.mock.calls.find(([, options]) => options?.method === 'PATCH');
+  expect(JSON.parse(saved.body)).toEqual({ language: '' });
 });
 
 test('a refusal shows the server\'s reason and keeps the choice', async () => {

@@ -19,6 +19,7 @@ jest.mock('../middleware/superAdmin', () => ({ requireSuperAdmin: (req, res, nex
 jest.mock('../services/search', () => ({ getIsAvailable: () => false, search: async () => ({ ids: [] }) }));
 jest.mock('../services/embeddingJob', () => ({ getStatus: () => ({ status: 'idle' }) }));
 jest.mock('../services/enrichmentJob', () => ({ getStatus: () => ({ status: 'idle' }) }));
+jest.mock('../services/wineTextJob', () => ({ getStatus: jest.fn(() => ({ status: 'idle' })), missing: jest.fn(async () => 7), start: jest.fn(), requestStop: jest.fn() }));
 jest.mock('../services/vectorStore', () => ({ stats: async () => ({ rows: 0, dims: [], bytes: 0, memory: null }) }));
 jest.mock('../services/aiChat', () => ({ getEventLog: () => [] }));
 jest.mock('../services/audit', () => ({ logAudit: jest.fn() }));
@@ -137,4 +138,33 @@ test('GET /api/superadmin/ai offers the shipped languages and shows the stored o
   expect(res.status).toBe(200);
   expect(res.body.aiTextLanguages).toEqual(['de', 'et', 'fr', 'nb', 'nl', 'sv']);
   expect(res.body.config.aiTextLanguage).toBe('nl');
+});
+
+describe('the texts there are already (/ai/text-translation)', () => {
+  const wineTextJob = require('../services/wineTextJob');
+  const JOB = '/api/superadmin/ai/text-translation';
+
+  test('says how many are left and how far the job is', async () => {
+    expect(await call('GET', JOB)).toEqual({ status: 200, body: { job: { status: 'idle' }, missing: 7 } });
+  });
+
+  test('a start is answered at once and audited with its language', async () => {
+    wineTextJob.start.mockReturnValue({ started: true });
+    wineTextJob.getStatus.mockReturnValueOnce({ status: 'running', language: 'de' });
+    expect(await call('POST', `${JOB}/start`)).toEqual({ status: 202, body: { job: { status: 'running', language: 'de' } } });
+    expect(logAudit).toHaveBeenCalledWith(expect.anything(), 'superadmin.ai_text_translation', { type: 'aiConfig' }, { language: 'de' });
+  });
+
+  test.each(['no_language', 'running', 'no_ai'])('a start that is refused (%s) says why and is not audited', async (refused) => {
+    wineTextJob.start.mockReturnValue({ refused });
+    const { status, body } = await call('POST', `${JOB}/start`);
+    expect([status, body.code]).toEqual([409, `text_translation_${refused}`]);
+    expect(body.error).toMatch(/\w/);
+    expect(logAudit).not.toHaveBeenCalled();
+  });
+
+  test('a stop asks the job to stop', async () => {
+    expect((await call('POST', `${JOB}/stop`)).status).toBe(200);
+    expect(wineTextJob.requestStop).toHaveBeenCalledTimes(1);
+  });
 });

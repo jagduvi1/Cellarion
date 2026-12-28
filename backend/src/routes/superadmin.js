@@ -14,6 +14,7 @@ const ChatUsage = require('../models/ChatUsage');
 const BackupStatus = require('../models/BackupStatus');
 const embeddingJob = require('../services/embeddingJob');
 const enrichmentJob = require('../services/enrichmentJob');
+const wineTextJob = require('../services/wineTextJob');
 const vectorStore = require('../services/vectorStore');
 const aiConfig = require('../config/aiConfig');
 const announcementConfig = require('../config/announcement');
@@ -570,10 +571,11 @@ router.patch('/ai/prompt-caching', async (req, res) => {
 // PATCH /api/superadmin/ai/text-language  { language: '' | 'de' | … }
 // The language for the AI-written wine texts (utils/profileLanguage): a
 // shipped language code, or ''/'en' for off. Off is stored as NO key, so the
-// document is the one it was before the setting existed. Only the tasting
-// profile's prose is translated, into a copy beside the English; existing
-// wines keep English until their profile is written again. Audit-logged like
-// the feature flags: it changes what the AI writes into every new profile.
+// document is the one it was before the setting existed. The tasting profile's
+// prose and the note under a drink window are translated, beside the English, as
+// they are written; the ones there already by the text translation job below.
+// Audit-logged like the feature flags: it changes what the AI writes into every
+// new profile.
 // ---------------------------------------------------------------------------
 router.patch('/ai/text-language', asyncHandler(async (req, res) => {
   const raw = req.body ? req.body.language : undefined;
@@ -590,6 +592,33 @@ router.patch('/ai/text-language', asyncHandler(async (req, res) => {
   aiConfig.set(updated);
   logAudit(req, 'superadmin.ai_text_language', { type: 'aiConfig' }, { from: before || null, to: language || null });
   res.json({ aiTextLanguage: language });
+}));
+
+// ---------------------------------------------------------------------------
+// The texts there are already, translated by this install's own AI into the
+// language set above (services/wineTextJob).
+//   GET  /api/superadmin/ai/text-translation         { job, missing }
+//   POST /api/superadmin/ai/text-translation/start   202 { job }
+//   POST /api/superadmin/ai/text-translation/stop    { job }
+// ---------------------------------------------------------------------------
+const TEXT_JOB_REFUSED = {
+  no_language: { error: 'Choose a language first', code: 'text_translation_no_language' },
+  running: { error: 'The texts are being translated already', code: 'text_translation_running' },
+  no_ai: { error: 'No AI provider is set up on this server', code: 'text_translation_no_ai' },
+};
+router.get('/ai/text-translation', asyncHandler(async (req, res) => {
+  res.json({ job: wineTextJob.getStatus(), missing: await wineTextJob.missing() });
+}));
+router.post('/ai/text-translation/start', asyncHandler(async (req, res) => {
+  const { refused } = wineTextJob.start();
+  if (refused) return res.status(409).json(TEXT_JOB_REFUSED[refused]);
+  const job = wineTextJob.getStatus();
+  logAudit(req, 'superadmin.ai_text_translation', { type: 'aiConfig' }, { language: job.language });
+  res.status(202).json({ job });
+}));
+router.post('/ai/text-translation/stop', asyncHandler(async (req, res) => {
+  wineTextJob.requestStop();
+  res.json({ job: wineTextJob.getStatus() });
 }));
 
 // ---------------------------------------------------------------------------

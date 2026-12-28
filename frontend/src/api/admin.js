@@ -438,6 +438,12 @@ export const superadminSetAiTextLanguage = (apiFetch, language) =>
     body: JSON.stringify({ language }),
   });
 
+// The texts there are already, translated by the server's own AI into that
+// language: { job, missing }, and the start and stop of the job.
+export const superadminGetTextTranslation = (apiFetch) => apiFetch('/api/superadmin/ai/text-translation');
+export const superadminStartTextTranslation = (apiFetch) => apiFetch('/api/superadmin/ai/text-translation/start', { method: 'POST' });
+export const superadminStopTextTranslation = (apiFetch) => apiFetch('/api/superadmin/ai/text-translation/stop', { method: 'POST' });
+
 // ── MCP (usage overview + kill switches) ─────────────────────────────────────
 export const adminGetMcpUsage = (apiFetch, days = 30) =>
   apiFetch(`/api/admin/mcp/usage?days=${days}`);

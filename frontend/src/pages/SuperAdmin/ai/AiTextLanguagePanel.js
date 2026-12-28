@@ -1,13 +1,15 @@
 // SuperAdmin → AI: the language for the AI-written wine texts (backend
 // utils/profileLanguage, PATCH /api/superadmin/ai/text-language). Off by
-// default: the tasting profile is English only. With a language chosen, each
-// new profile also carries its prose in that language, beside the English
-// the registry keeps reading; the wine, bottle and vintage pages show it.
+// default: the texts are English only. With a language chosen, each new text is
+// also written in that language, beside the English the registry keeps reading;
+// the wine, bottle and vintage pages show it to readers of that language. The
+// texts there are already are translated on demand (TextTranslationJob).
 
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { superadminSetAiTextLanguage } from '../../../api/admin';
 import { messageForResponse, friendlyError } from '../../../utils/friendlyError';
+import TextTranslationJob from './TextTranslationJob';
 
 // A language under its own name, as the language menu lists it ("Deutsch"),
 // with the code beside it; the code alone where the platform has no name.
@@ -42,8 +44,8 @@ export default function AiTextLanguagePanel({ current, languages, apiFetch }) {
         setMsg({
           ok: true,
           text: language
-            ? t('adminAiLanguage.saved', 'Saved. New wine profiles are also written in this language.')
-            : t('adminAiLanguage.savedOff', 'Saved. New wine profiles are written in English only.'),
+            ? t('adminAiLanguage.saved', 'Saved. New texts about wines are also written in this language.')
+            : t('adminAiLanguage.savedOff', 'Saved. New texts about wines are written in English only.'),
         });
       }
     } catch (err) {
@@ -63,10 +65,10 @@ export default function AiTextLanguagePanel({ current, languages, apiFetch }) {
       </div>
       <div className="sa-panel-body">
         <div style={{ fontSize: 11, color: 'var(--sa-text-dim)', marginBottom: 8 }}>
-          {t('adminAiLanguage.intro', 'The AI can also write each wine\'s tasting note, flavours and food pairings in one of the app\'s languages. The English text stays as it is: search, matching and similar wines read it, and the Registry Bridge shares it. The wine, bottle and vintage pages show the translation.')}
+          {t('adminAiLanguage.intro', 'The AI can also write the tasting note of a wine and the note under a drink window in one of the app\'s languages. The English text stays as it is: search, matching and similar wines read it, and the Registry Bridge shares it. The wine, bottle and vintage pages show the translation to readers whose app is in that language.')}
         </div>
         <div style={{ fontSize: 11, color: 'var(--sa-text-dim)', marginBottom: 12 }}>
-          {t('adminAiLanguage.help', 'Only new AI texts are written in this language. Existing wines keep their English text until their profile is written again. Wines from the Registry Bridge and profiles written by a curator always stay in English: this install never rewrites them.')}
+          {t('adminAiLanguage.help', 'New texts are translated as they are written. The ones you have already, also from the Registry Bridge, are translated when you start it below.')}
         </div>
         <div className="sa-kv">
           <div className="sa-kv-row">
@@ -77,6 +79,7 @@ export default function AiTextLanguagePanel({ current, languages, apiFetch }) {
             </select>
           </div>
         </div>
+        {saved && <TextTranslationJob key={saved} apiFetch={apiFetch} />}
         {msg && <div style={{ fontSize: 11, marginTop: 8, color: msg.ok ? 'var(--sa-green)' : 'var(--sa-red)' }}>{msg.text}</div>}
       </div>
     </div>
