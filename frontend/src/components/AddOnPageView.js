@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Hourglass, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import Icon from './Icon';
-import { addOnRightText, hostOf } from '../config/addOnRights';
+import { BASE_RIGHT, addOnRightText, hostOf } from '../config/addOnRights';
 import { wordsFor } from '../config/addOnLanguages';
 import { checkedLabel, getItLabel, platformLabel } from '../config/addOnPlatforms';
 import { API_URL } from '../api/apiConstants';
@@ -72,6 +72,8 @@ export default function AddOnPageView({ addOn, connected = false, allTexts = fal
     (addOn.languages || []).map((language) => languageName(language, i18n.language)).join(', '),
     addOn.cost,
   ].filter(Boolean);
+  const optional = addOn.rights.filter((right) => right !== BASE_RIGHT && !addOn.needs?.includes(right));
+  const hasRequired = !!addOn.needs?.length;
   const outside = { target: '_blank', rel: 'noopener noreferrer nofollow ugc' };
 
   return (
@@ -132,11 +134,16 @@ export default function AddOnPageView({ addOn, connected = false, allTexts = fal
               {addOn.rights.map((right) => (
                 <li key={right}>
                   {addOnRightText(t, right).label}
-                  {addOn.needs?.includes(right) && <> (<em>{t('addOns.page.needed', 'needed')}</em>)</>}
+                  {hasRequired && optional.includes(right) && <> (<em>{t('addOns.page.optional', 'optional')}</em>)</>}
                 </li>
               ))}
             </ul>
-            <p className="add-on-page-quiet">{t('addOns.page.tick', 'You tick what you allow when you connect it.')}</p>
+            <p className="add-on-page-quiet">
+              {optional.length > 0
+                ? t('addOns.page.tick', 'You tick what you allow when you connect it.')
+                : t('addOns.page.allOrNothing', 'When you connect it, you allow all of this or nothing.')}
+              {hasRequired && optional.length > 0 && ` ${t('addOns.page.onlyOptional', 'You can leave out only what is optional.')}`}
+            </p>
           </section>
           <section className="card add-on-page-card">
             <Section>{t('addOns.page.never', 'What it never gets')}</Section>

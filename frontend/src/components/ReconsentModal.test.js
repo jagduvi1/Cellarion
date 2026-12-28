@@ -7,6 +7,7 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import ReconsentModal from './ReconsentModal';
+import { policyChanges } from '../config/policyChanges';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key, fallback) => (typeof fallback === 'string' ? fallback : key) }),
@@ -37,6 +38,27 @@ test('a member who accepted an older version is told about the update', () => {
   expect(screen.getByText('reconsent.title')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'reconsent.acknowledge' })).toBeInTheDocument();
   expect(screen.queryByText('Welcome to Cellarion')).not.toBeInTheDocument();
+});
+
+test('it says in a few lines what has changed since the version they accepted, and to a new account nothing of that', () => {
+  const [latest, before] = policyChanges((key, fallback) => fallback);
+  const accepted = (version) => ({ requiresPolicyReconsent: true, gdprConsent: { privacyPolicy: { accepted: true, version } } });
+  const lines = () => screen.queryAllByRole('listitem').map((item) => item.textContent);
+  user = accepted(before.version);
+  let view = show();
+  expect(lines()).toEqual(latest.items);
+  expect(screen.queryByText(/You accepted an older version/)).toBeNull();
+  view.unmount();
+
+  user = accepted('2026-01-01');
+  view = show();
+  expect(lines()).toEqual(expect.arrayContaining([...latest.items, ...before.items]));
+  expect(screen.getByText(/You accepted an older version/)).toBeInTheDocument();
+  view.unmount();
+
+  user = { requiresPolicyReconsent: true, gdprConsent: { privacyPolicy: { accepted: false, version: null } } };
+  show();
+  expect(lines()).toEqual([]);
 });
 
 test('nothing is shown to a member who is up to date', () => {

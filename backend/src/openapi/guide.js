@@ -40,7 +40,7 @@ ${early ? 'Add-ons are in early access: to register one, turn on *Settings → E
 
 - **Where it runs.** An add-on on a server gets a client id and a secret. A phone or desktop app gets only a client id. You cannot change this later. A web page without a server cannot connect: the browser stops its calls to Cellarion.
 - **Return addresses:** where a member comes back after connecting. The address in your request must be the same as a registered one, character by character. Use \`https://\`, or an address such as \`http://localhost:8080/callback\` while you try it on your own computer. A phone app uses an \`https://\` address that it has claimed (an Android App Link, an iOS Universal Link), because \`myapp://\` is refused.
-- **What it may do.** Each right opens these calls. Every add-on has \`identity\`. The form shows the name of each right as your code writes it. Mark the ones your add-on does not work without: the page where a member connects says which they are, and one button there ticks them.
+- **What it may do.** Each right opens these calls. Every add-on has \`identity\`. The form shows the name of each right as your code writes it. A member allows all of them or connects nothing, so your code can count on them. Mark a right as optional when your add-on works without it: only such a right can be left out.
 
 The form also asks for a website and a privacy policy, both on \`https://\`, for a first try on your own computer too. Any page of yours will do until others use the add-on, and you can change both later.
 
@@ -93,7 +93,7 @@ These steps are OAuth 2 with an authorization code and PKCE, so an OAuth library
 
 The answer has \`access_token\`, \`refresh_token\`, \`expires_in\` (3600 seconds) and \`scope\`. Send the access token with every call: \`Authorization: Bearer cel_…\`.
 
-**A member can allow less than you asked for:** \`scope\` says what you got. A call without its right answers \`403\` with \`code: addon_right_missing\`. To ask again, send the member to the same page with **all** the rights you need, because the new keys get only what that request names and the member ticks. The page offers only the rights you have ticked in *Add-ons → Build your own*, and leaves any other out without an error.
+**A member can leave out what you marked as optional:** \`scope\` says what you got. Whoever connected before you asked for more, or before you made a right required, keeps what they allowed then. A call without its right answers \`403\` with \`code: addon_right_missing\`. To ask again, send the member to the same page with **all** the rights you need, because the new keys get only what that request names and the member allows. The page offers only the rights you have ticked in *Add-ons → Build your own*, and leaves any other out without an error.
 
 ### Keep the connection
 
