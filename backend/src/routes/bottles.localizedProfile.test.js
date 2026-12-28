@@ -46,6 +46,8 @@ jest.mock('../services/sweetnessCategory', () => ({
   attachSweetnessCategoriesIfReadable: jest.fn(async (wines) => wines),
 }));
 jest.mock('../models/Rack', () => ({ updateMany: jest.fn() }));
+// No translation of its own is stored here: services/wineTexts.mongo.test.js has those.
+jest.mock('../models/WineTextTranslation', () => ({ findOne: jest.fn(() => ({ select: () => ({ lean: async () => null }) })) }));
 jest.mock('../models/Country', () => ({}));
 jest.mock('../models/Region', () => ({}));
 jest.mock('../models/Grape', () => ({}));
@@ -75,7 +77,7 @@ const ENGLISH = {
 const COPY = { lang: 'de', description: 'Fest und duftig.', flavors: ['Teer', 'Rose'], foodPairings: ['Schmorbraten'], generatedAt: AT };
 const json = (v) => JSON.parse(JSON.stringify(v));
 
-function get({ token = false } = {}) {
+function get({ token = false, lang = 'de' } = {}) {
   const app = express();
   app.use(express.json());
   app.use('/api/bottles', bottlesRouter);
@@ -83,7 +85,7 @@ function get({ token = false } = {}) {
     const server = http.createServer(app);
     server.listen(0, () => {
       const req = http.request({
-        port: server.address().port, path: `/api/bottles/${BOTTLE_ID}`, method: 'GET',
+        port: server.address().port, path: `/api/bottles/${BOTTLE_ID}${lang ? `?lang=${lang}` : ''}`, method: 'GET',
         headers: token ? { 'x-token': '1' } : {},
       }, (res) => {
         const chunks = [];
@@ -136,11 +138,11 @@ test('an API token gets the English profile only, even with the copy fresh', asy
   expect(body.bottle.wineDefinition.aiProfile).toEqual(json(ENGLISH));
 });
 
-test('stale by language: another language set, or none', async () => {
-  for (const setting of [{ aiTextLanguage: 'fr' }, {}]) {
-    aiConfig.set(setting);
+test('a reader in another language, or in English, gets no copy that is not in theirs', async () => {
+  aiConfig.set({ aiTextLanguage: 'de' });
+  for (const lang of ['fr', 'en', '']) {
     serveBottleWith({ ...ENGLISH, localized: COPY });
-    const { body } = await get();
+    const { body } = await get({ lang });
     expect(body.bottle.wineDefinition.aiProfile).toEqual(json(ENGLISH));
   }
 });

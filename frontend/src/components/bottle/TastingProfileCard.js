@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import ReactMarkdown from 'react-markdown';
 import rehypeSanitize from 'rehype-sanitize';
 import { profileText } from '../../utils/profileText';
+import TranslatedLine, { useOriginalText } from './TranslatedText';
 import { structureLabels } from '../../utils/structureLabels';
 
 /**
@@ -13,6 +14,7 @@ import { structureLabels } from '../../utils/structureLabels';
  */
 export default function TastingProfileCard({ wine, onReport }) {
   const { t } = useTranslation();
+  const [original, toggleOriginal] = useOriginalText();
   if (!wine) return null;
   // A drink that is not wine (the Other category) is never assessed: no card.
   if (wine.nonWine === true) return null;
@@ -38,9 +40,10 @@ export default function TastingProfileCard({ wine, onReport }) {
   }
 
   const ap = wine.aiProfile;
-  // The prose in the language set in SuperAdmin → AI while the server sent a
-  // fresh copy, else the English (utils/profileText); `lang` marks it.
-  const text = profileText(ap);
+  // The prose in the reader's language where there is a translation, else the
+  // English (utils/profileText); `lang` marks it.
+  const text = profileText(ap, { original });
+  const hasTranslation = profileText(ap).lang !== null;
   const lang = text.lang || undefined;
   const structure = structureLabels(ap, t);
   const flavours = text.flavors;
@@ -81,6 +84,7 @@ export default function TastingProfileCard({ wine, onReport }) {
 
       <div className="bd-ai-prose" lang={lang}>
         <ReactMarkdown rehypePlugins={[rehypeSanitize]} disallowedElements={['img']} unwrapDisallowed>{text.description}</ReactMarkdown>
+        {hasTranslation && <TranslatedLine original={original} onToggle={toggleOriginal} />}
       </div>
 
       {text.foodPairings.length > 0 && (

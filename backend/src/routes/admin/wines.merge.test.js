@@ -32,6 +32,7 @@ jest.mock('../../models/Review', () => mockModel('updateMany', 'countDocuments')
 jest.mock('../../models/Discussion', () => mockModel('updateMany', 'countDocuments'));
 jest.mock('../../models/DiscussionReply', () => mockModel('updateMany', 'countDocuments'));
 jest.mock('../../models/WineEmbedding', () => mockModel('deleteMany'));
+jest.mock('../../models/WineTextTranslation', () => mockModel('deleteMany'));
 jest.mock('../../models/WineNotDuplicate', () => mockModel('deleteMany', 'find'));
 jest.mock('../../models/WineList', () => mockModel('updateMany', 'countDocuments'));
 jest.mock('../../models/WishlistItem', () => mockModel('updateMany', 'countDocuments'));
@@ -80,7 +81,7 @@ const MODELS = {
   Review: require('../../models/Review'),
   Discussion: require('../../models/Discussion'),
   DiscussionReply: require('../../models/DiscussionReply'),
-  WineEmbedding: require('../../models/WineEmbedding'),
+  WineEmbedding: require('../../models/WineEmbedding'), WineTextTranslation: require('../../models/WineTextTranslation'),
   WineNotDuplicate: require('../../models/WineNotDuplicate'),
   WineList: require('../../models/WineList'),
   WishlistItem: require('../../models/WishlistItem'),
@@ -98,7 +99,7 @@ const MODELS = {
 };
 const {
   WineDefinition, Bottle, DeletedBottle, BottleImage, WineVintageProfile, WineVintagePrice, WineReport,
-  Review, Discussion, DiscussionReply, WineEmbedding, WineNotDuplicate, WineList, WishlistItem,
+  Review, Discussion, DiscussionReply, WineEmbedding, WineTextTranslation, WineNotDuplicate, WineList, WishlistItem,
   PriceTrackingRequest, PriceTrackingSkip, CommunityWinePrice, JournalEntry, Recommendation, RestockAlert, WineRequest,
   PersonalDataEntry, RegistryDataValue, Tasting, WineTip,
 } = MODELS;
@@ -194,7 +195,7 @@ const plain = (v) => JSON.parse(JSON.stringify(v));
 // Every write reassignWineRefs makes (deletes of the source's derived rows included).
 const REASSIGN_WRITES = [
   'Bottle.updateMany', 'DeletedBottle.updateMany', 'BottleImage.updateMany', 'WineVintagePrice.updateMany',
-  'WineReport.updateMany', 'Discussion.updateMany', 'DiscussionReply.updateMany', 'WineEmbedding.deleteMany',
+  'WineReport.updateMany', 'Discussion.updateMany', 'DiscussionReply.updateMany', 'WineEmbedding.deleteMany', 'WineTextTranslation.deleteMany',
   'WineNotDuplicate.deleteMany', 'Review.updateMany', 'WishlistItem.updateMany', 'CommunityWinePrice.deleteMany',
   'JournalEntry.updateMany', 'Recommendation.updateMany', 'RestockAlert.updateMany', 'WineRequest.updateMany',
   'WineList.updateMany', 'Tasting.updateMany',
@@ -273,6 +274,7 @@ describe('reassignWineRefs', () => {
 
     // The source's derived rows are dropped, not moved.
     expect(WineEmbedding.deleteMany).toHaveBeenCalledWith({ wineDefinition: S });
+    expect(WineTextTranslation.deleteMany).toHaveBeenCalledWith({ wineDefinition: S });
     expect(WineNotDuplicate.deleteMany).toHaveBeenCalledWith({ $or: [{ wineA: S }, { wineB: S }] });
     expect(CommunityWinePrice.deleteMany).toHaveBeenCalledWith({ wineDefinition: S });
   });
@@ -619,7 +621,7 @@ describe('DELETE /api/admin/wines/:id', () => {
 
     expect(res).toEqual({ status: 200, body: { message: 'Wine deleted successfully' } });
     const byWine = { wineDefinition: S };
-    for (const Model of [WineVintageProfile, WineVintagePrice, PriceTrackingRequest, PriceTrackingSkip, CommunityWinePrice, WineReport, WineEmbedding]) {
+    for (const Model of [WineVintageProfile, WineVintagePrice, PriceTrackingRequest, PriceTrackingSkip, CommunityWinePrice, WineReport, WineEmbedding, WineTextTranslation]) {
       expect(Model.deleteMany).toHaveBeenCalledWith(byWine);
     }
     expect(RestockAlert.deleteMany).toHaveBeenCalledWith({ wine: S });

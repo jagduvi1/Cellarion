@@ -991,7 +991,11 @@
       "errorLoad": "Failed to read the wines offered to the shared registry.",
       "errorOffer": "The wines could not be offered right now. Please try again.",
       "nothingQueued": "Nothing was offered: every wine made here has been offered already."
-    }
+    },
+    "wineTexts": "Texts about wines",
+    "wineTextsHint": "Tasting notes and notes on drink windows are written in English. Some have been translated with AI. You can always switch on the page.",
+    "wineTextsTranslated": "In my language, where translated",
+    "wineTextsOriginal": "In the original English"
   },
   "climate": {
     "title": "Climate",
@@ -8278,5 +8282,11 @@
       "membersLabel": "Members",
       "toList": "Change them with Edit in your list"
     }
+  },
+  "wineTexts": {
+    "isTranslated": "Translated from English with AI.",
+    "isOriginal": "The original English.",
+    "showOriginal": "Show original",
+    "showTranslation": "Show translation"
   }
 }

@@ -26,6 +26,7 @@
  * For genuinely unused wines, also cascades (WINE_CASCADE_MODELS):
  *   - WineVintageProfile / WineVintagePrice records
  *   - WineEmbedding rows (they hold the vectors for similarity search)
+ *   - WineTextTranslation rows (its texts in other languages)
  *   - CommunityWinePrice rows
  *   - WineNotDuplicate pairs involving the wine
  *   - RegistryDataValue rows (the wine's registry data)
@@ -76,6 +77,7 @@ const WINE_CASCADE_MODELS = {
   WineVintageProfile: 'vintage profiles',
   WineVintagePrice: 'vintage prices',
   WineEmbedding: 'embeddings',
+  WineTextTranslation: 'text translations',
   CommunityWinePrice: 'community prices',
   WineNotDuplicate: 'not-duplicate pairs',
   RegistryDataValue: 'registry data values',

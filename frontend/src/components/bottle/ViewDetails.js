@@ -23,6 +23,7 @@ import Icon from '../Icon';
 import PersonalWindowTimeline from './PersonalWindowTimeline';
 import PriceHistoryTimeline from './PriceHistoryTimeline';
 import PriceTrackingToggle from './PriceTrackingToggle';
+import WindowNote from './WindowNote';
 import { formatVintage } from '../../utils/vintage';
 import { wallWords } from '../../utils/slotLabel';
 import { useContributionReviewed } from '../../utils/contributionReview';
@@ -280,7 +281,7 @@ function ViewDetails({ bottle, rackInfo, cellarHasRacks = false, cellarId, vinta
                     <span className={`bd-somm-notes-chevron${showSommNotes ? ' bd-somm-notes-chevron--open' : ''}`} aria-hidden="true">&rsaquo;</span>
                   </button>
                   {showSommNotes && (
-                    <p className="bd-maturity-notes">{vintageProfile.sommNotes}</p>
+                    <WindowNote profile={vintageProfile} />
                   )}
                 </div>
               )}

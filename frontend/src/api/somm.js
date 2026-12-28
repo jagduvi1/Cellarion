@@ -1,5 +1,6 @@
 // Sommelier curation endpoints. Project convention: pages import typed
 // functions from here rather than writing raw URL strings (see CLAUDE.md).
+import { textLanguageQuery } from '../utils/textLanguage';
 
 /** The allowed enum values / list limits the backend validator enforces. */
 export const getSommWineProfileSchema = (apiFetch) =>
@@ -74,7 +75,7 @@ export const declinePriceTrackingRequest = (apiFetch, requestId, reason) =>
 
 // The sommelier drink window for one wine and vintage (read by any user).
 export const lookupMaturityProfile = (apiFetch, wineId, vintage) =>
-  apiFetch(`/api/somm/maturity/lookup?wine=${wineId}&vintage=${encodeURIComponent(vintage)}`);
+  apiFetch(`/api/somm/maturity/lookup?wine=${wineId}&vintage=${encodeURIComponent(vintage)}${textLanguageQuery('&')}`);
 
 // What one wine and vintage has been worth over time (read by any user).
 export const lookupPriceHistory = (apiFetch, wineId, vintage) =>

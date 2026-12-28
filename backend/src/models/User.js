@@ -275,6 +275,14 @@ const userSchema = new mongoose.Schema({
     earlyAccess: {
       type: Boolean,
       default: false
+    },
+    // How the registry's texts about a wine open where they exist in this
+    // member's language: the translation, or the English it was made from. The
+    // other one is always a tap away (services/wineTexts).
+    wineTexts: {
+      type: String,
+      enum: ['translated', 'original'],
+      default: 'translated'
     }
   },
   // One entry per signed-in device/browser: `hash` is sha256 of the opaque

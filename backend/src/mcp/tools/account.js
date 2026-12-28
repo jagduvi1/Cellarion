@@ -50,6 +50,9 @@ function prefsView(user) {
     rack_navigation: p.rackNavigation || 'auto',
     card_image: p.cardImage === 'label' ? 'label' : 'bottle',
     restock_scope: p.restockScope || 'all',
+    // Whether a wine's tasting note and drink-window note open in the user's
+    // language in the app; the tools here answer them in English either way.
+    wine_texts: p.wineTexts === 'original' ? 'original' : 'translated',
     cellar_sort: ALLOWED_CELLAR_SORTS.includes(p.cellarSort) ? p.cellarSort : '-createdAt',
     default_cellar_id: p.defaultCellarId || null,
     notifications: {
@@ -138,6 +141,8 @@ registerTool({
     rack_navigation: z.enum(['auto', 'room', 'rack']).optional(),
     card_image: z.enum(['bottle', 'label']).optional(),
     restock_scope: z.enum(['all', 'cellar']).optional(),
+    wine_texts: z.enum(['translated', 'original']).optional()
+      .describe('How the app opens a wine\'s texts where a translation exists: in the user\'s language, or in the original English.'),
     cellar_sort: z.enum(ALLOWED_CELLAR_SORTS).optional(),
     default_cellar_id: z.string().regex(/^[a-f0-9]{24}$/i).nullable().optional(),
     notifications: NOTIFICATION_SHAPE,
@@ -154,6 +159,7 @@ registerTool({
     if (args.rack_navigation !== undefined) body.rackNavigation = args.rack_navigation;
     if (args.card_image !== undefined) body.cardImage = args.card_image;
     if (args.restock_scope !== undefined) body.restockScope = args.restock_scope;
+    if (args.wine_texts !== undefined) body.wineTexts = args.wine_texts;
     if (args.cellar_sort !== undefined) body.cellarSort = args.cellar_sort;
     if (args.default_cellar_id !== undefined) body.defaultCellarId = args.default_cellar_id;
     if (args.notifications !== undefined) body.notifications = args.notifications;

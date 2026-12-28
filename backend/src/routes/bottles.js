@@ -26,7 +26,7 @@ const personalData = require('../services/personalData');
 // regionally correct label for the bottle's wine (Tinta Roriz on a Douro
 // Port) — while `name` stays canonical for storage/filters/stats.
 const { decorateGrapes } = require('../utils/grapeDisplay');
-const { displayProfile } = require('../utils/profileLanguage');
+const { askedLanguage, profileForReader } = require('../services/wineTexts');
 const mongoose = require('mongoose');
 const { isValidId } = require('../utils/validation');
 const { slotPlace, RACK_PLACE_FIELDS } = require('../utils/rackGeometry');
@@ -409,9 +409,11 @@ router.get('/:id', requireBottleAccess('viewer'), async (req, res) => {
       }
       // Loaded for the line above only; who contributed a wine is not sent.
       delete bottleObj.wineDefinition.createdBy;
-      // The bottle page shows the translated prose while it is fresh; an API
-      // token reads the English profile only (utils/profileLanguage).
-      bottleObj.wineDefinition.aiProfile = displayProfile(bottleObj.wineDefinition.aiProfile, { token: !!req.apiToken });
+      // The tasting note in the reader's language (?lang=) beside the English;
+      // an API token reads the English only (services/wineTexts).
+      bottleObj.wineDefinition.aiProfile = await profileForReader(bottleObj.wineDefinition.aiProfile, {
+        wineId: bottleObj.wineDefinition._id, lang: askedLanguage(req),
+      });
       // The wine record's Sweetness row shows the category the wine reads as.
       await attachSweetnessCategoriesIfReadable(bottleObj.wineDefinition, 'bottle');
     }

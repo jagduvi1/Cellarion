@@ -1,4 +1,5 @@
 import { JSON_HEADERS } from './apiConstants';
+import { textLanguageQuery } from '../utils/textLanguage';
 
 /**
  * Cross-cellar bottle list for the authenticated user.
@@ -16,7 +17,7 @@ export const listBottles = (apiFetch, params = {}) => {
 };
 
 export const getBottle = (apiFetch, id) =>
-  apiFetch(`/api/bottles/${id}`);
+  apiFetch(`/api/bottles/${id}${textLanguageQuery()}`);
 
 /**
  * The viewer's own story with this bottle's wine: their other bottles of it,

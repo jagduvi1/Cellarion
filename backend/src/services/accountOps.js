@@ -56,7 +56,7 @@ const err = (status, message) => ({ status, message });
  * the user. Returns { update } or { error }.
  */
 async function buildPreferencesUpdate(userId, body = {}) {
-  const { currency, language, ratingScale, rackNavigation, cardImage, restockScope, cellarSort, defaultCellarId, notifications, earlyAccess, collapsedBlocks, temperatureUnit, theme } = body;
+  const { currency, language, ratingScale, rackNavigation, cardImage, restockScope, cellarSort, defaultCellarId, notifications, earlyAccess, collapsedBlocks, temperatureUnit, theme, wineTexts } = body;
   const update = {};
   const unset = [];
 
@@ -188,6 +188,15 @@ async function buildPreferencesUpdate(userId, body = {}) {
       return { error: err(400, 'earlyAccess must be true or false') };
     }
     update['preferences.earlyAccess'] = earlyAccess;
+  }
+
+  // The registry's texts about a wine: translated where they can be, or in
+  // the original English.
+  if (wineTexts !== undefined) {
+    if (!['translated', 'original'].includes(wineTexts)) {
+      return { error: err(400, "wineTexts must be 'translated' or 'original'") };
+    }
+    update['preferences.wineTexts'] = wineTexts;
   }
 
   if (defaultCellarId !== undefined) {

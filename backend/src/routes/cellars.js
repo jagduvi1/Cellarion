@@ -15,7 +15,7 @@ const { tFor } = require('../utils/serverI18n');
 const { transferCellarOwnership } = require('../services/cellarTransfer');
 const { filterByRating } = require('../utils/ratingUtils');
 const { drunkRatingsFor, drunkRatingForNewBottle, drunkRatingsForDisplay, ratingWithDrunk, attachDrunkRatings, sortByRating } = require('../services/drunkRatings');
-const { activeAiTextLanguage, displayProfile } = require('../utils/profileLanguage');
+const { askedLanguage, profileForReader } = require('../services/wineTexts');
 const {
   classifyMaturity, buildProfileMap, parseMaturityFilter, matchesMaturityFilter,
   buildMaturitySortKeys, compareMaturitySortKeys,
@@ -511,15 +511,17 @@ router.get('/:id/vintages/:wineId/:vintage', async (req, res) => {
     // prose out (WINE_LIST_SELECT), so it is read once here: the display
     // fields only, as the bottle page shows them. A held profile stores no
     // description and no descriptors, so it stays silent here too.
-    // While a language is set (utils/profileLanguage) the translated prose
-    // and what decides its freshness are read too; the page shows the copy
-    // while it is fresh, an API token never receives it.
+    // For a reader in another language (?lang=) the copy the server's own AI
+    // may have written, and what decides its freshness, are read too
+    // (services/wineTexts).
     try {
-      const select = activeAiTextLanguage()
+      const lang = askedLanguage(req);
+      const select = lang
         ? `${VINTAGE_PROFILE_SELECT} aiProfile.generatedAt aiProfile.localized`
         : VINTAGE_PROFILE_SELECT;
       const profiled = await WineDefinition.findById(wine._id).select(select).lean();
-      wine = { ...wine, aiProfile: displayProfile(profiled?.aiProfile || null, { token: !!req.apiToken }) };
+      const aiProfile = await profileForReader(profiled?.aiProfile || null, { wineId: wine._id, lang });
+      wine = { ...wine, aiProfile };
     } catch (err) {
       // Auxiliary, like the rack slots below: never 500 the page over it.
       console.error('Vintage page profile lookup failed:', err.message);

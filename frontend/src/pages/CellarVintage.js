@@ -23,6 +23,7 @@ import LotHistory from '../components/bottle/LotHistory';
 import VintageBottleTable from '../components/bottle/VintageBottleTable';
 import PersonalDataCard from '../components/bottle/PersonalDataCard';
 import TastingProfileCard from '../components/bottle/TastingProfileCard';
+import WindowNote from '../components/bottle/WindowNote';
 import WineRecordSection from '../components/bottle/WineRecordSection';
 import WineReviewsCard from '../components/bottle/WineReviewsCard';
 import OwnerInquiryCard from '../components/bottle/OwnerInquiryCard';
@@ -585,7 +586,7 @@ function CellarVintage() {
                     details={<MaturityPhaseTable profile={profile} anchorYear={anchorYear} />}
                   />
                 )}
-                {profile.sommNotes && <p className="bd-maturity-notes">{profile.sommNotes}</p>}
+                <WindowNote profile={profile} />
               </div>
             )}
           </div>

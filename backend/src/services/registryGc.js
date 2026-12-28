@@ -43,6 +43,7 @@ const BottleImage = require('../models/BottleImage');
 const DeletedBottle = require('../models/DeletedBottle');
 const { logAudit } = require('./audit');
 const { REGISTRY_PHOTO } = require('./photoRetention');
+const { forgetTextsOf } = require('./wineTexts');
 
 /**
  * Everything the mint created with a wine, once the wine itself is gone and not
@@ -57,6 +58,7 @@ async function cleanUpAfter(wineId) {
     const WineEmbedding = require('../models/WineEmbedding');
     await WineEmbedding.deleteMany({ wineDefinition: wineId });
   } catch { /* embedding cleanup is best-effort */ }
+  await forgetTextsOf(wineId);
 
   // The images left are the uploader's own (rows + files). unlinkImageFiles
   // is best-effort.
