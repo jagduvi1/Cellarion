@@ -43,7 +43,7 @@ Cellarion lives on voluntary support: [Supporter, Patron and Benefactor](https:/
 
 **Your data**
 - **Privacy:** export everything, delete your account, no advertising, and visitor statistics without cookies. The [Privacy Policy](https://cellarion.app/privacy) says what has changed each time it does
-- **Your language:** translated by the community: [help translate](#translations)
+- **Your language:** translated by the community: [help translate](#translations). More and more notes about wines are translated too, with the English one tap away
 
 ---
 
