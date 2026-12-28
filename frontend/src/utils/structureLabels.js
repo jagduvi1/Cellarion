@@ -31,6 +31,7 @@ const FALLBACK = {
 const SWEETNESS = ['dry', 'off-dry', 'sweet'];
 
 const code = (v) => String(v).trim().toLowerCase();
+const firstUpper = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
  * @param {object|null|undefined} ap  the wine's aiProfile
@@ -56,4 +57,28 @@ export function structureLabels(ap, t) {
       : String(ap.sweetness));
   }
   return labels;
+}
+
+/**
+ * The one line a visitor who is not signed in gets in place of the fields
+ * ("full-bodied, high tannin, high acidity, dry"; styleSentence in the
+ * backend's services/registryTiering), in the reader's language. Still one
+ * label. A line with a part that is not known stays the English it is.
+ *
+ * @param {string} style
+ * @param {Function} t  i18next's t
+ * @returns {string}
+ */
+export function styleLabel(style, t) {
+  const fields = {};
+  for (const part of style.split(', ')) {
+    const [, body, level, axis] = part.match(/^(?:(.+)-bodied|(.+) (tannin|acidity))$/) || [];
+    const field = body ? 'body' : axis || 'sweetness';
+    const value = body || level || part;
+    const known = field === 'sweetness' ? SWEETNESS : LEVELS[field];
+    if (fields[field] || !known.includes(value)) return firstUpper(style);
+    fields[field] = value;
+  }
+  // Words after the first go on inside the line.
+  return structureLabels(fields, t).map((label, i) => (i ? label.charAt(0).toLowerCase() + label.slice(1) : firstUpper(label))).join(', ');
 }

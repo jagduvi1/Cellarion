@@ -39,7 +39,7 @@ import { swatchType, wineTypeLabel } from '../utils/wineColour';
 import { profileText } from '../utils/profileText';
 import { textLanguageQuery } from '../utils/textLanguage';
 import TranslatedLine, { useOriginalText } from '../components/bottle/TranslatedText';
-import { structureLabels } from '../utils/structureLabels';
+import { structureLabels, styleLabel } from '../utils/structureLabels';
 import useTaxonomyNames from '../hooks/useTaxonomyNames';
 import { taxonomyName } from '../utils/taxonomyName';
 import './WineDetail.css';
@@ -295,10 +295,10 @@ export default function WineDetail() {
 
           {(() => {
             const ap = wine.aiProfile;
-            // Anonymous visitors receive the structure as one English `style`
-            // line instead of the fields; members get the fields, translated.
+            // Anonymous visitors receive the structure as one `style` line
+            // instead of the fields; both read in the reader's language.
             const structure = ap.style
-              ? [ap.style.charAt(0).toUpperCase() + ap.style.slice(1)]
+              ? [styleLabel(ap.style, t)]
               : structureLabels(ap, t);
             const flavours = proseText.flavors;
             return (
