@@ -17,3 +17,5 @@ jrthwlate@users.noreply.hosted.weblate.org         # Priit Jõerüüt (et)
 vetlerb@users.noreply.hosted.weblate.org           # Vetle Ruud Bråten (nb)
 tx2@users.noreply.hosted.weblate.org               # Jorge (pt)
 chris-nbg25@users.noreply.hosted.weblate.org       # Christian Mies (de)
+a___@users.noreply.hosted.weblate.org              # Adrian (es)
+hosted@weblate.org                                 # Weblate itself: its "Cleanup translation files" add-on
