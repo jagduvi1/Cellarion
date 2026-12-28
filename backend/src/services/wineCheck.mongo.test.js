@@ -100,6 +100,7 @@ describeWithMongo('the wine check (real MongoDB)', () => {
     wines.crais = await make({ name: 'Les Crais', appellation: 'Fixin', image: '/api/uploads/processed/crais-1.webp', aiProfile: { body: 'full', flavors: ['cherry'] } });
     wines.herWaiting = await make({ name: 'Cuvée Lune', producer: 'Domaine Lune', uncheckedIdentity: true, pendingIdentity: true, createdBy: ANNA });
     wines.hisWaiting = await make({ name: 'Cuvée Soleil', producer: 'Domaine Soleil', uncheckedIdentity: true, pendingIdentity: true, createdBy: BEN });
+    wines.short = await make({ name: 'Fixin Clos du Couchant', producer: 'J.F. Exemplaire', appellation: 'Fixin' });
     wines.cider = await make({ name: 'Cidre Brut', producer: 'Ferme Exemple', nonWine: true, type: undefined });
     const others = await Promise.all(Array.from({ length: 6 }, (_, i) => make({ name: `Climat ${'ABCDEF'[i]}`, producer: `Domaine ${'ABCDEF'[i]}` })));
     [wines.climat] = others;
@@ -411,6 +412,44 @@ describeWithMongo('the wine check (real MongoDB)', () => {
 
     const none = await check({ newWine: { ...ELSEWHERE, confirmCreate: true } });
     expect(none.data).toEqual({ wine: null, candidates: [], owned: null, rated: null, wished: null, fit: RANK });
+  });
+
+  describe('a wine named shortly, as a menu does', () => {
+    const SHORT = { name: 'Clos du Couchant', producer: 'Exemplaire', country: 'France', type: 'red' };
+    const assistant = () => ({ ...caller(), via: 'mcp' });
+
+    test('an assistant is told the likely wine with all its facts; an add-on only what the add after it would find', async () => {
+      const { data } = await checkWine(assistant(), { newWine: SHORT });
+      expect(data).toMatchObject({
+        likely: true, candidates: [], wine: { _id: wines.short._id, name: 'Fixin Clos du Couchant', producer: 'J.F. Exemplaire' },
+        owned: { bottles: 0 }, wished: { onWishlist: false },
+      });
+      const told = (await check({ newWine: SHORT })).data;
+      expect(told.wine).toBeNull();
+      expect(told).not.toHaveProperty('likely');
+    });
+
+    test('a wine that is found as it is described is not called likely', async () => {
+      const { data } = await checkWine(assistant(), { newWine: { ...SHORT, name: 'Fixin Clos du Couchant', producer: 'J.F. Exemplaire', appellation: 'Fixin' } });
+      expect(String(data.wine._id)).toBe(String(wines.short._id));
+      expect(data).not.toHaveProperty('likely');
+    });
+
+    test('one that says more than was said is a candidate, with the fit of the wine as described', async () => {
+      const { data } = await checkWine(assistant(), { newWine: { ...SHORT, name: 'Fixin' } });
+      expect(data).toMatchObject({ wine: null, owned: null, wished: null, fit: { percentile: expect.any(Number) } });
+      expect(data.candidates.map((c) => String(c.wine._id))).toEqual([String(wines.short._id)]);
+    });
+
+    test('none of the candidates: not looked for again, and another colour is another wine', async () => {
+      for (const newWine of [{ ...SHORT, confirmCreate: true }, { ...SHORT, type: 'white' }]) {
+        expect((await checkWine(assistant(), { newWine })).data).toMatchObject({ wine: null, candidates: [] });
+      }
+    });
+
+    test("somebody else's waiting wine is not named", async () => {
+      expect((await checkWine(assistant(), { newWine: { ...SHORT, name: 'Soleil', producer: 'Soleil' } })).data).toMatchObject({ wine: null, candidates: [] });
+    });
   });
 
   test('a label is compared in the words of the registry', async () => {

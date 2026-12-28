@@ -88,6 +88,15 @@ function ConnectAi() {
         snippet: JSON.stringify({ mcpServers: { cellarion: { url: mcpUrl } } }, null, 2),
       },
       {
+        id: 'geminiApp',
+        title: t('connectAi.clients.geminiApp.title', 'Gemini (web and phone app)'),
+        body: t(
+          'connectAi.clients.geminiApp.body',
+          'On a computer, open gemini.google.com → Settings → Connected Apps → Add a custom app, and paste the URL below. You sign in with your Cellarion account and choose what the assistant may do. After that it works in the phone app too: type @ and pick Cellarion. For now, Google offers this only to adults in the US with a personal Google account, and only in English.',
+        ),
+        snippet: mcpUrl,
+      },
+      {
         id: 'gemini',
         title: t('connectAi.clients.gemini.title', 'Gemini CLI'),
         body: t('connectAi.clients.gemini.body', 'Add to ~/.gemini/settings.json.'),

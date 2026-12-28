@@ -413,6 +413,10 @@
         "title": "Cursor and Windsurf",
         "body": "Add to ~/.cursor/mcp.json (Cursor) or the equivalent Windsurf config."
       },
+      "geminiApp": {
+        "title": "Gemini (web and phone app)",
+        "body": "On a computer, open gemini.google.com → Settings → Connected Apps → Add a custom app, and paste the URL below. You sign in with your Cellarion account and choose what the assistant may do. After that it works in the phone app too: type @ and pick Cellarion. For now, Google offers this only to adults in the US with a personal Google account, and only in English."
+      },
       "gemini": {
         "title": "Gemini CLI",
         "body": "Add to ~/.gemini/settings.json."

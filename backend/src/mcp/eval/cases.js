@@ -55,6 +55,12 @@ const CASES = [
     expect: { tool: 'wine_fit' },
     args: (a) => a.wine_id !== undefined || /bandol|tempier/i.test(`${a.name} ${a.producer}`),
   },
+  {
+    id: 'pick-off-a-menu',
+    prompt: 'The wine list here has: Vajra Barolo Albe 2019, Ridge Geyserville 2021, Domaine Tempier Bandol 2020, Cloudy Bay Sauvignon Blanc 2023. I am having short ribs. Which one is for me?',
+    expect: { tool: 'menu_fit' },
+    args: (a) => Array.isArray(a.wines) && a.wines.length === 4,
+  },
   { id: 'wishlist', prompt: "What's on my wine wishlist?", expect: { tool: 'list_wishlist' } },
   { id: 'journal', prompt: 'Read me my latest tasting journal entries.', expect: { tool: 'list_journal' } },
   {
