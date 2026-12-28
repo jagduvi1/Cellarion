@@ -2,7 +2,7 @@
 
 Deep-dive writeups of features that have non-obvious internals. Aimed at a developer who's reading the code and wants the *why* and the *shape* before drilling into specific files.
 
-For top-level project orientation (setup, stack, ports, demo data, GDPR), see [`../CLAUDE.md`](../CLAUDE.md).
+To install and run Cellarion, see the [README](../README.md); to change the code, [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Docs
 
@@ -13,6 +13,16 @@ For top-level project orientation (setup, stack, ports, demo data, GDPR), see [`
 - **[Data Quality Guards](./data-quality-guards.md)** — The two boundary defences against bad data entry: `parseLocaleNumber` (locale-aware replacement for `parseFloat`, fixes EU/Swedish CSV imports) and the four price-sanity rules (absolute cap, user-median outlier, market-median outlier, possibly-cents heuristic).
 - **[Typography](./typography.md)** — The six-step type scale and the nine text roles in `index.css`, which a stylesheet uses as `font: var(--text-meta)` instead of its own font-size. Covers the one phone override, the 16px form-field rule, the `font:` shorthand pitfalls and the per-file check that keeps raw values from coming back.
 - **[Wine Identity Fields](./wine-fields.md)** — Which label text goes in `name`, `appellation`, `classification` and `labelSweetness`: regulatory marks follow from the appellation, Premier Cru and Grand Cru can be part of it, a production method is no appellation, classification names tiers from the curated taxonomy, tier words printed in the name go in both name and classification, and the sweetness word the label states has a field of its own. Worked examples, the classification write rule, and where each rule is enforced.
+
+### Running your own server
+
+- **[Self-hosting](./self-hosting.md)** — What some servers need on top of the README: checked images, Traefik, email, your own AI, staff that sign in with a provider.
+- **[Backups](./backup.md)** — What must be saved, how, and how to restore it.
+- **[Registry Bridge](./registry-bridge.md)** — How a server of your own copies wines from the shared registry, one at a time, and the limits.
+
+### For people who bring data in
+
+- **[Import Format](./import-format.md)** — Bottles as JSON, for *Import Bottles*.
 
 ## Conventions
 
