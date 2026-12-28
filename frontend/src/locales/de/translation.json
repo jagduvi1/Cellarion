@@ -960,7 +960,11 @@
     "cardImage": "Flaschenbilder",
     "cardImageHint": "Karten und Listen können den Labelausschnitt statt der ganzen Flasche zeigen, damit die Weine leichter unterscheidbar sind. Wenn kein Label gefunden wurde wird die ganze Flasche angezeigt.",
     "cardImageBottle": "Ganze Flasche",
-    "cardImageLabel": "Labelausschnitt"
+    "cardImageLabel": "Labelausschnitt",
+    "wineTexts": "Texte über Weine",
+    "wineTextsHint": "Verkostungsnotizen und Notizen zu Trinkfenstern sind auf Englisch geschrieben. Einige wurden mit KI übersetzt. Auf der Seite kannst du jederzeit wechseln.",
+    "wineTextsTranslated": "In meiner Sprache, wenn übersetzt",
+    "wineTextsOriginal": "Im englischen Original"
   },
   "climate": {
     "title": "Klima",
@@ -7299,5 +7303,11 @@
     "removed": "Die Lichtzuordnung dieses Regals ist entfernt.",
     "leftOut_one": "{{count}} Platz in einer oberen Lage oder einer hinteren Reihe leuchtet noch nicht.",
     "leftOut_other": "{{count}} Plätze in oberen Lagen oder hinteren Reihen leuchten noch nicht."
+  },
+  "wineTexts": {
+    "isTranslated": "Mit KI aus dem Englischen übersetzt.",
+    "isOriginal": "Das englische Original.",
+    "showOriginal": "Original anzeigen",
+    "showTranslation": "Übersetzung anzeigen"
   }
 }
