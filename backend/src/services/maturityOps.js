@@ -201,6 +201,8 @@ async function applyWindow(profile, next, { sommNotes, actorId, req, via }) {
   logAudit(req, 'somm.maturity.review',
     { type: 'wine', id: wineIdOf(profile) },
     { vintage: profile.vintage, relative, ...(via ? { via } : {}) });
+  // Only where the install translates with its own AI (services/wineTextJob).
+  if (sommNotes) require('./wineTextJob').translateSoon({ wineId: wineIdOf(profile), kind: 'window', vintage: profile.vintage, english: sommNotes });
   return relative;
 }
 

@@ -110,6 +110,8 @@ router.put('/:wineId', requireSommOrAdmin, async (req, res) => {
     // post-write re-embed.
     searchService.indexWine(wine._id).catch(() => {});
     require('../../services/embeddingJob').reembedActiveVintages(wine._id).catch(() => {});
+    // Only where the install translates with its own AI (services/wineTextJob).
+    if (check.clean.description) require('../../services/wineTextJob').translateSoon({ wineId: wine._id, kind: 'profile', english: check.clean.description });
 
     logAudit(req, 'somm.wineProfile.update', { type: 'wine', id: wine._id }, {
       wine: `${wine.producer} — ${wine.name}`,

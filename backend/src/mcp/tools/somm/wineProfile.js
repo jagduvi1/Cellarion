@@ -149,6 +149,7 @@ registerTool({
     // Same follow-through as the REST route: the corrected profile must reach
     // the vectors now, not at the next manual batch run (none is scheduled).
     require('../../../services/embeddingJob').reembedActiveVintages(wine._id).catch(() => {});
+    if (check.clean.description) require('../../../services/wineTextJob').translateSoon({ wineId: wine._id, kind: 'profile', english: check.clean.description });
 
     // Same audit action string as the REST route — REST and MCP curation must
     // audit identically (see this file's header).
