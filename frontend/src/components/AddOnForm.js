@@ -46,8 +46,11 @@ export default function AddOnForm({ values, onChange, registering = false, rules
   const set = (field, value) => onChange({ ...values, [field]: value });
 
   const flip = (list, right) => (list.includes(right) ? list.filter((r) => r !== right) : [...list, right]);
-  // What it may not do it cannot need.
-  const toggleRight = (right) => onChange({ ...values, rights: flip(values.rights, right), needs: values.needs.filter((r) => r !== right) });
+  // A right that is ticked cannot be left out by a member, unless the builder says so below it.
+  const toggleRight = (right) => {
+    const others = values.needs.filter((r) => r !== right);
+    onChange({ ...values, rights: flip(values.rights, right), needs: values.rights.includes(right) ? others : [...others, right] });
+  };
 
   // One labelled field; `input` holds what differs between them.
   const field = (name, { hint, as: Tag = 'input', ...input }) => (
@@ -116,6 +119,7 @@ export default function AddOnForm({ values, onChange, registering = false, rules
           {registering
             ? t('settings.addOns.rightsHint', 'Members read these words before they connect. Choose only what your add-on needs.')
             : t('settings.addOns.rightsEditHint', 'What you take away ends at once for everyone who has connected. What you add starts for each member when they connect again.')}
+          {' '}{t('settings.addOns.allOrNothing', 'A member allows all of it or nothing, except what you mark as optional.')}
         </p>
         {ADD_ON_RIGHTS.map((right) => {
           const { label, hint } = addOnRightText(t, right);
@@ -136,11 +140,11 @@ export default function AddOnForm({ values, onChange, registering = false, rules
                 <label className="add-on-option add-on-needs">
                   <input
                     type="checkbox"
-                    checked={values.needs.includes(right)}
+                    checked={!values.needs.includes(right)}
                     onChange={() => set('needs', flip(values.needs, right))}
                     aria-describedby={id(right)}
                   />
-                  {' '}{t('settings.addOns.needs', 'The add-on does not work without this')}
+                  {' '}{t('settings.addOns.optional', 'Optional: a member can leave this out')}
                 </label>
               )}
             </div>

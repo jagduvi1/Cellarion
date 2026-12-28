@@ -102,6 +102,8 @@ const boxes = () => Object.fromEntries(screen.getAllByRole('checkbox').map((inpu
   input.getAttribute('aria-labelledby') ? document.getElementById(input.getAttribute('aria-labelledby')).textContent : input.closest('label').textContent.trim(),
   `${input.checked ? 'ticked' : 'open'}${input.disabled ? ', fixed' : ''}`,
 ]));
+/** What comes with an Allow, in the order it is listed. */
+const included = () => within(screen.getByRole('region', { name: 'What it may do' })).getAllByRole('listitem').map((item) => item.querySelector('strong').textContent);
 const IDENTITY = en.addOns.rights.identity.label;
 const WISHLIST = en.addOns.rights.wishlist_add.label;
 const BOTTLES = en.addOns.rights.bottles_add.label;
@@ -158,16 +160,19 @@ describe('what the member reads', () => {
       expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     }
 
-    const rights = screen.getByRole('group', { name: 'What it may do' });
-    expect(rights).toHaveAccessibleDescription(`${words.tick} ${words.nothingMore}`);
+    expect(included()).toEqual([IDENTITY]);
+    const rights = screen.getByRole('group', { name: words.optional });
+    expect(rights).toHaveAccessibleDescription(`${words.tick} ${words.worksWithout} ${words.nothingMore}`);
     expect(within(rights).getByText(en.addOns.rights.bottles_add.hint)).toBeInTheDocument();
     expect(box(BOTTLES)).toHaveAccessibleDescription(en.addOns.rights.bottles_add.hint);
 
     // The parts stand in this order.
     const order = [
-      'Signed in as', words.title, words.notChecked, words.builderSays, 'What it may do', words.tick, words.selectAll, IDENTITY,
-      words.responsible, words.payment, 'Afterwards you are sent to labels.example.', 'Cancel', 'Allow',
+      'Signed in as', words.title, words.notChecked, words.builderSays, 'What it may do', words.allOfIt, IDENTITY, words.optional, words.tick, words.selectAll, WISHLIST,
+      words.responsible, words.payment, 'Afterwards you are sent to labels.example.',
     ].map((text) => main.textContent.indexOf(text));
+    // The sentence above the list names both buttons, so theirs is the last place.
+    order.push(...['Cancel', 'Allow'].map((text) => main.textContent.lastIndexOf(text)));
     expect(order).not.toContain(-1);
     expect(order).toEqual([...order].sort((a, b) => a - b));
 
@@ -232,106 +237,76 @@ describe('what the member reads', () => {
   });
 });
 
-describe('the ticks', () => {
-  test('at first only identity is ticked, and it cannot be unticked', async () => {
-    const { apiFetch } = await open(consentOf(), { [APPROVE]: () => answer(200, { redirect: SERVER_ADDRESS }) });
-    expect(boxes()).toEqual({ 'Select all': 'open', [IDENTITY]: 'ticked, fixed', [WISHLIST]: 'open', [BOTTLES]: 'open' });
-    expect(screen.queryByText(words.before)).toBeNull();
+describe('what the member allows', () => {
+  const allowing = () => ({ [APPROVE]: () => answer(200, { redirect: SERVER_ADDRESS }) });
+
+  test('an add-on whose rights are all required: a list and no box, and Allow gives all of it', async () => {
+    const { apiFetch } = await open(consentOf({ needs: ['wishlist_add', 'bottles_add'] }), allowing());
+    expect(included()).toEqual([IDENTITY, WISHLIST, BOTTLES]);
+    expect(screen.queryAllByRole('checkbox')).toEqual([]);
+    expect(screen.getByText(`${words.allOfIt} ${words.nothingMore}`)).toBeInTheDocument();
+    for (const text of [words.optional, words.tick, words.selectAll]) expect(screen.queryByText(text)).toBeNull();
     await press('Allow');
-    expect(sent(apiFetch)[0].scopes).toEqual(['identity']);
+    expect(sent(apiFetch)[0].scopes).toEqual(['identity', 'wishlist_add', 'bottles_add']);
   });
 
-  test('connected before: the page says so and what the add-on may do already is ticked; unticked, it is left out of the answer', async () => {
-    const { apiFetch } = await open(consentOf({ held: ['identity', 'bottles_add'] }), { [APPROVE]: () => answer(200, { redirect: SERVER_ADDRESS }) });
+  test('what is optional stands below with a box, not ticked, and is left out unless it is', async () => {
+    const { apiFetch } = await open(consentOf({ rights: ['identity', 'wishlist_add', 'bottles_add', 'wine_match'], needs: ['bottles_add'] }), allowing());
+    expect(included()).toEqual([IDENTITY, BOTTLES]);
+    expect(boxes()).toEqual({ 'Select all': 'open', [WISHLIST]: 'open', [en.addOns.rights.wine_match.label]: 'open' });
+    fireEvent.click(box(WISHLIST));
+    await press('Allow');
+    expect(sent(apiFetch)[0].scopes).toEqual(['identity', 'wishlist_add', 'bottles_add']);
+  });
+
+  test('without a word on what is required everything but identity is optional, also when the server is older and does not say', async () => {
+    const { needs: _needs, ...older } = consentOf();
+    for (const consent of [consentOf(), older]) {
+      const { apiFetch, unmount } = await open(consent, allowing());
+      expect(included()).toEqual([IDENTITY]);
+      expect(boxes()).toEqual({ 'Select all': 'open', [WISHLIST]: 'open', [BOTTLES]: 'open' });
+      expect(screen.queryByText(words.before)).toBeNull();
+      await press('Allow');
+      expect(sent(apiFetch)[0].scopes).toEqual(['identity']);
+      unmount();
+    }
+  });
+
+  test('connected before: what is optional and allowed already is ticked, and the page says so; unticked, it is left out of the answer', async () => {
+    const { apiFetch } = await open(consentOf({ held: ['identity', 'bottles_add'] }), allowing());
     expect(screen.getByText(`${words.before} ${words.untick}`)).toBeInTheDocument();
-    expect(boxes()).toEqual({ 'Select all': 'open', [IDENTITY]: 'ticked, fixed', [WISHLIST]: 'open', [BOTTLES]: 'ticked' });
+    expect(boxes()).toEqual({ 'Select all': 'open', [WISHLIST]: 'open', [BOTTLES]: 'ticked' });
     fireEvent.click(box(BOTTLES));
     fireEvent.click(box(WISHLIST));
     await press('Allow');
     expect(sent(apiFetch)[0].scopes).toEqual(['identity', 'wishlist_add']);
   });
 
-  test('a right it has already but did not ask for this time is shown, fixed, and not in the answer, which the server would refuse', async () => {
-    const { apiFetch } = await open(
-      consentOf({ rights: ['identity', 'wishlist_add'], held: ['identity', 'bottles_add'] }),
-      { [APPROVE]: () => answer(200, { redirect: SERVER_ADDRESS }) },
-    );
-    expect(boxes()).toEqual({ [IDENTITY]: 'ticked, fixed', [WISHLIST]: 'open', [BOTTLES]: 'ticked, fixed' });
-    // Nothing that is ticked can be unticked here, so the page does not say so.
-    expect(screen.getByText(words.before)).toBeInTheDocument();
+  test('a right it has already but did not ask for this time stands in the list, and not in the answer, which the server would refuse', async () => {
+    const { apiFetch } = await open(consentOf({ rights: ['identity', 'wishlist_add'], needs: ['wishlist_add'], held: ['identity', 'bottles_add'] }), allowing());
+    expect(included()).toEqual([IDENTITY, WISHLIST, BOTTLES]);
+    // It has more than it asks for now, so the page does not say that this is all.
+    expect(screen.getByText(words.allOfIt)).toBeInTheDocument();
     await press('Allow');
-    expect(sent(apiFetch)[0].scopes).toEqual(['identity']);
+    expect(sent(apiFetch)[0].scopes).toEqual(['identity', 'wishlist_add']);
   });
 
-  test('Select all ticks every right it has words for and unticks them again; one it does not know shows its bare name and is ticked by hand only', async () => {
-    const { apiFetch } = await open(
-      consentOf({ rights: ['identity', 'wishlist_add', 'bottles_add', 'a_later_right'] }),
-      { [APPROVE]: () => answer(200, { redirect: SERVER_ADDRESS }) },
-    );
+  test('Select all ticks every optional right it has words for and unticks them again; one it does not know shows its bare name and is ticked by hand only', async () => {
+    const { apiFetch } = await open(consentOf({ rights: ['identity', 'wishlist_add', 'bottles_add', 'a_later_right'] }), allowing());
     fireEvent.click(box('Select all'));
-    expect(boxes()).toEqual({ 'Select all': 'ticked', [IDENTITY]: 'ticked, fixed', [WISHLIST]: 'ticked', [BOTTLES]: 'ticked', a_later_right: 'open' });
+    expect(boxes()).toEqual({ 'Select all': 'ticked', [WISHLIST]: 'ticked', [BOTTLES]: 'ticked', a_later_right: 'open' });
 
     fireEvent.click(box('a_later_right'));
     fireEvent.click(box('Select all'));
-    expect(boxes()).toEqual({ 'Select all': 'open', [IDENTITY]: 'ticked, fixed', [WISHLIST]: 'open', [BOTTLES]: 'open', a_later_right: 'ticked' });
+    expect(boxes()).toEqual({ 'Select all': 'open', [WISHLIST]: 'open', [BOTTLES]: 'open', a_later_right: 'ticked' });
     await press('Allow');
     expect(sent(apiFetch)[0].scopes).toEqual(['identity', 'a_later_right']);
   });
 
-  test('what the add-on requires stands first and is marked, and nothing of it is ticked until the member presses the button for it', async () => {
-    const { apiFetch } = await open(consentOf({ needs: ['bottles_add'] }), { [APPROVE]: () => answer(200, { redirect: SERVER_ADDRESS }) });
-    expect(boxes()).toEqual({ [words.selectAll]: 'open', [IDENTITY]: 'ticked, fixed', [BOTTLES]: 'open', [WISHLIST]: 'open' });
-    expect(Object.keys(boxes())).toEqual([words.selectAll, IDENTITY, BOTTLES, WISHLIST]);
-    expect(box(BOTTLES)).toHaveAccessibleDescription(`${words.needed} ${en.addOns.rights.bottles_add.hint}`);
-    expect(box(WISHLIST)).toHaveAccessibleDescription(en.addOns.rights.wishlist_add.hint);
-    expect(screen.getAllByText(words.needed)).toHaveLength(1);
-    expect(screen.getByRole('status')).toHaveTextContent(words.needsLeftOut);
-
-    await press(words.tickNeeded);
-    expect(boxes()).toEqual({ [words.selectAll]: 'open', [IDENTITY]: 'ticked, fixed', [BOTTLES]: 'ticked', [WISHLIST]: 'open' });
-    expect(screen.getByRole('status')).toBeEmptyDOMElement();
-    await press(words.allow);
-    expect(sent(apiFetch)[0].scopes).toEqual(['identity', 'bottles_add']);
-  });
-
-  test('the button for what is required keeps the other ticks, and a member may still allow less', async () => {
-    const { apiFetch } = await open(consentOf({ needs: ['bottles_add'] }), { [APPROVE]: () => answer(200, { redirect: SERVER_ADDRESS }) });
-    fireEvent.click(box(WISHLIST));
-    await press(words.tickNeeded);
-    expect(boxes()).toMatchObject({ [BOTTLES]: 'ticked', [WISHLIST]: 'ticked' });
-    fireEvent.click(box(BOTTLES));
-    expect(screen.getByRole('status')).toHaveTextContent(words.needsLeftOut);
-    await press(words.allow);
-    expect(sent(apiFetch)[0].scopes).toEqual(['identity', 'wishlist_add']);
-  });
-
-  test('the page says that there is nothing more to give, but not of an add-on that has more already than it asks for now', async () => {
-    const first = await open(consentOf());
-    expect(screen.getByText(`${words.tick} ${words.nothingMore}`)).toBeInTheDocument();
-    first.unmount();
-    await open(consentOf({ held: ['identity', 'wine_match'] }));
-    expect(screen.getByText(words.tick)).toBeInTheDocument();
-  });
-
-  test('that something is required is called the builder\'s word unless Cellarion has checked the add-on; without it there is no such sentence and no button', async () => {
-    const first = await open(consentOf({ needs: ['bottles_add'] }));
-    expect(screen.getByText(words.needsSays)).toBeInTheDocument();
-    expect(screen.queryByText(words.needs)).toBeNull();
-    first.unmount();
-    const second = await open(consentOf({ needs: ['bottles_add'], addOn: { checked: true, checkedAt: '2026-12-25T00:00:00.000Z' } }));
-    expect(screen.getByText(words.needs)).toBeInTheDocument();
-    expect(screen.queryByText(words.needsSays)).toBeNull();
-    second.unmount();
-    await open(consentOf());
-    expect(screen.queryByRole('button', { name: words.tickNeeded })).toBeNull();
-    expect(screen.queryByText(words.needed)).toBeNull();
-    expect(screen.getByRole('status')).toBeEmptyDOMElement();
-  });
-
   test('an add-on that asks for identity alone leaves nothing to tick', async () => {
     await open(consentOf({ rights: ['identity'] }));
-    expect(boxes()).toEqual({ [IDENTITY]: 'ticked, fixed' });
-    expect(screen.queryByText(words.tick)).toBeNull();
+    expect(included()).toEqual([IDENTITY]);
+    expect(screen.queryAllByRole('checkbox')).toEqual([]);
   });
 
   test('accepting a new privacy policy or changing the language reads nothing again and keeps the ticks', async () => {

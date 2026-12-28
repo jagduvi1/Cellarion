@@ -382,6 +382,8 @@ async function allowAddOn(userId, client, { offered, choice, version }) {
   if (record.error === 'unknown') return refused(400, errorBody('addon_link_invalid'));
   if (record.error) return refused(409, errorBody('addon_changed'));
   if (choice.error) return refused(400, { error: choice.error });
+  // The page shows these without a box to tick, so an answer that lacks one is not the page's.
+  if (offered.some((right) => record.needs.includes(right) && !choice.scopes.includes(right))) return refused(400, errorBody('addon_rights_required'));
 
   const blocked = await whyBlocked(userId, client);
   if (blocked) return refused(409, blocked);

@@ -23,6 +23,22 @@
   margin-bottom: 1.5rem;
 }
 
+.privacy-changes {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
+.privacy-container .privacy-changes h2 {
+  margin-top: 0;
+}
+
+.privacy-changes summary {
+  cursor: pointer;
+}
+
 .privacy-container h2 {
   margin-top: 2rem;
   margin-bottom: 0.5rem;

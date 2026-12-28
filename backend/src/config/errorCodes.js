@@ -94,6 +94,7 @@ const ERROR_CODES = {
   addon_check_reason: 'Give a reason of {{min}} to {{max}} characters. The builder reads it.',
   // Add-ons: the calls an add-on makes with its own key (middleware/apiTokenAuth.js, middleware/addOnKey.js, services/apiBottleAdd.js, services/addOnUsage.js, services/apiWineTell.js)
   addon_key_required: "This call is for an add-on: send the add-on's own key.",
+  addon_rights_required: 'This add-on gets everything on its list that is not optional, or nothing. Allow all of it, or cancel.',
   addon_right_missing: 'The member has not allowed this: {{right}}',
   addon_field_refused: 'An add-on cannot send this field: {{field}}',
   addon_name_while_stopped: 'While Cellarion has stopped one of your add-ons, you cannot change the name of any of them.',

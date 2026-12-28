@@ -17,7 +17,7 @@ import './ConnectAddOn.css';
 
 // The approve screen of an add-on. GET /api/mcp/oauth/authorize sends the
 // browser here with the add-on's request in the address; the member reads who
-// asks and for what, ticks what they allow, and the answer goes to POST
+// asks and for what, allows it or not, and the answer goes to POST
 // /api/mcp/oauth/approve. Everything is checked again there: this page is for
 // the member to decide on, not a trust boundary. The AI assistants' screen is
 // ConnectAiAuthorize.
@@ -47,6 +47,9 @@ function requestIn(search) {
   const complete = request.client_id && request.redirect_uri && request.code_challenge && request.code_challenge_method === 'S256';
   return { request, invalid: complete ? null : 'invalid_request' };
 }
+
+/** What cannot be left out. A server of an older version does not say it: then all of it is optional. */
+const needsOf = (consent) => consent.needs || [];
 
 /** What the server says about a refusal, or null when it gives no reason of its own. */
 const reasonOf = (body, t) => (body?.code ? messageForCode(body, t) || body.error : null);
@@ -93,22 +96,21 @@ function BuilderWords({ addOn }) {
   );
 }
 
-function RightBox({ right, checked, fixed, needed, disabled, onToggle }) {
+function RightBox({ right, checked, disabled, onToggle }) {
   const { t } = useTranslation();
   const id = useId();
   const { label, hint } = addOnRightText(t, right);
   return (
-    <label className={`oauth-consent-level ${checked ? 'selected' : ''} ${fixed ? 'connect-add-on-fixed' : ''}`}>
+    <label className={`oauth-consent-level ${checked ? 'selected' : ''}`}>
       <input
         type="checkbox"
         checked={checked}
-        disabled={fixed || disabled}
+        disabled={disabled}
         onChange={onToggle}
         aria-labelledby={`${id}-label`}
-        aria-describedby={[needed && `${id}-needed`, hint && `${id}-hint`].filter(Boolean).join(' ') || undefined}
+        aria-describedby={hint ? `${id}-hint` : undefined}
       />
       <span className="oauth-consent-level-text">
-        {needed && <span id={`${id}-needed`} className="connect-add-on-needed">{t('addOns.consent.needed', 'Needed')}</span>}
         <strong id={`${id}-label`}>{label}</strong>
         {hint && <small id={`${id}-hint`}>{hint}</small>}
       </span>
@@ -117,72 +119,51 @@ function RightBox({ right, checked, fixed, needed, disabled, onToggle }) {
 }
 
 /**
- * The rights to tick. `identity` is part of every connection. A right the
- * add-on has already but did not ask for this time stays with it whatever is
- * answered here, so it is shown the same way: ticked, and not to be changed.
- * What the add-on does not work without stands first and is marked. It is not
- * ticked either: a yes is only one when the member gives it, so a button does it.
+ * What the add-on gets with an Allow, as a list without boxes: `identity`, which
+ * is part of every connection, and what its builder says cannot be left out. The
+ * member allows all of it or cancels. A right the add-on has already but did not
+ * ask for this time stays with it whatever is answered here, so it stands there too.
  */
-function Rights({ rights, needs, held, isChecked, ticked, onChange, disabled }) {
+function Included({ rights, isAll }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <p>
+        {t('addOns.consent.allOfIt', 'If you press Allow, the add-on gets everything on this list. You cannot leave anything out, so press Cancel if you do not want that.')}
+        {isAll && ` ${t('addOns.consent.nothingMore', 'This is all the add-on asks for, and you cannot give it more.')}`}
+      </p>
+      <ul className="connect-add-on-included">
+        {rights.map((right) => {
+          const { label, hint } = addOnRightText(t, right);
+          return <li key={right}><strong>{label}</strong>{hint && <small>{hint}</small>}</li>;
+        })}
+      </ul>
+    </>
+  );
+}
+
+/** The rights a member can leave out. None is ticked before they do it, except what the add-on may do already. */
+function Optional({ choices, held, ticked, onChange, disabled, isAll }) {
   const { t } = useTranslation();
   const id = useId();
-  const kept = held.filter((right) => !rights.includes(right));
-  const choices = rights.filter((right) => right !== BASE_RIGHT);
   // A right this build has no words for is not ticked together with the others.
   const known = choices.filter((right) => ADD_ON_RIGHTS.includes(right));
   const allTicked = known.every((right) => ticked.includes(right));
-
-  const box = (right) => {
-    const fixed = !choices.includes(right);
-    return (
-      <RightBox
-        key={right}
-        right={right}
-        checked={fixed || ticked.includes(right)}
-        fixed={fixed}
-        needed={needs.includes(right)}
-        disabled={disabled}
-        onToggle={() => onChange(ticked.includes(right) ? ticked.filter((r) => r !== right) : [...ticked, right])}
-      />
-    );
-  };
-
   return (
-    <div className="connect-add-on-rights" role="group" aria-labelledby={`${id}-title`} aria-describedby={`${id}-hint`}>
-      <h2 id={`${id}-title`}>{addOnFieldLabel(t, 'rights')}</h2>
+    <div role="group" aria-labelledby={`${id}-title`} aria-describedby={`${id}-hint`}>
+      <h3 id={`${id}-title`}>{t('addOns.consent.optional', 'Optional')}</h3>
       <div id={`${id}-hint`}>
-        {held.length > 0 && (
+        <p>
+          {t('addOns.consent.tick', 'Tick what you want to allow.')} {t('addOns.consent.worksWithout', 'The add-on works without it too.')}
+          {isAll && ` ${t('addOns.consent.nothingMore', 'This is all the add-on asks for, and you cannot give it more.')}`}
+        </p>
+        {held.some((right) => choices.includes(right)) && (
           <p>
             {t('addOns.consent.before', 'You have connected this add-on before. What it may do already is ticked.')}
-            {held.some((right) => choices.includes(right)) && ` ${t('addOns.consent.untick', 'Untick what you want to take back.')}`}
-          </p>
-        )}
-        {choices.length > 0 && (
-          <p>
-            {t('addOns.consent.tick', 'Tick what you want to allow.')}
-            {/* Not true of one that has more already than it asks for now. */}
-            {kept.length === 0 && ` ${t('addOns.consent.nothingMore', 'This is all the add-on asks for, and you cannot give it more.')}`}
-          </p>
-        )}
-        {needs.length > 0 && (
-          <p>
-            {/* Of one we have not checked it is only what its builder says. */}
-            {isChecked
-              ? t('addOns.consent.needs', 'This add-on requires what is marked “Needed”. If you do not allow it, the add-on may not work.')
-              : t('addOns.consent.needsSays', 'Its builder says that the add-on requires what is marked “Needed”. If you do not allow it, the add-on may not work.')}
+            {` ${t('addOns.consent.untick', 'Untick what you want to take back.')}`}
           </p>
         )}
       </div>
-      {needs.length > 0 && (
-        <button
-          type="button"
-          className="btn btn-secondary connect-add-on-tick-needed"
-          disabled={disabled}
-          onClick={() => onChange([...ticked, ...needs.filter((right) => !ticked.includes(right))])}
-        >
-          {t('addOns.consent.tickNeeded', 'Tick everything it requires')}
-        </button>
-      )}
       {known.length > 1 && (
         <label className="connect-add-on-all">
           <input
@@ -195,9 +176,33 @@ function Rights({ rights, needs, held, isChecked, ticked, onChange, disabled }) 
         </label>
       )}
       <div className="oauth-consent-levels">
-        {[...rights.filter((right) => right === BASE_RIGHT), ...needs, ...choices.filter((right) => !needs.includes(right)), ...kept].map(box)}
+        {choices.map((right) => (
+          <RightBox
+            key={right}
+            right={right}
+            checked={ticked.includes(right)}
+            disabled={disabled}
+            onToggle={() => onChange(ticked.includes(right) ? ticked.filter((r) => r !== right) : [...ticked, right])}
+          />
+        ))}
       </div>
     </div>
+  );
+}
+
+function Rights({ rights, needs, held, ticked, onChange, disabled }) {
+  const { t } = useTranslation();
+  const id = useId();
+  const kept = held.filter((right) => !rights.includes(right));
+  const choices = rights.filter((right) => right !== BASE_RIGHT && !needs.includes(right));
+  // Not true of one that has more already than it asks for now.
+  const isAll = kept.length === 0;
+  return (
+    <section className="connect-add-on-rights" aria-labelledby={id}>
+      <h2 id={id}>{addOnFieldLabel(t, 'rights')}</h2>
+      <Included rights={[...rights.filter((right) => !choices.includes(right)), ...kept]} isAll={isAll && choices.length === 0} />
+      {choices.length > 0 && <Optional choices={choices} held={held} ticked={ticked} onChange={onChange} disabled={disabled} isAll={isAll} />}
+    </section>
   );
 }
 
@@ -257,7 +262,7 @@ function Consent({ request }) {
         ...request,
         approved,
         ...(approved && {
-          scopes: consent.rights.filter((right) => right === BASE_RIGHT || ticked.includes(right)),
+          scopes: consent.rights.filter((right) => right === BASE_RIGHT || needsOf(consent).includes(right) || ticked.includes(right)),
           version: consent.version,
         }),
       });
@@ -305,8 +310,7 @@ function Consent({ request }) {
 
   // The one refusal that is about what is written above the buttons.
   const changed = refused?.code === 'addon_changed';
-  const { addOn, rights, needs = [], held, returnTo } = consent;
-  const isShort = needs.some((right) => !ticked.includes(right));
+  const { addOn, rights, held, returnTo } = consent;
   return (
     <>
       {changed && refusal}
@@ -323,7 +327,7 @@ function Consent({ request }) {
         </p>
       )}
       <BuilderWords addOn={addOn} />
-      <Rights rights={rights} needs={needs} held={held} isChecked={addOn.checked} ticked={ticked} onChange={setTicked} disabled={busy !== null} />
+      <Rights rights={rights} needs={needsOf(consent)} held={held} ticked={ticked} onChange={setTicked} disabled={busy !== null} />
       <p>
         {t('addOns.consent.responsible', 'Whoever runs this add-on is responsible for what it receives. You can remove it at any time in Settings, but what it already has stays with them: ask them to delete it.')}
       </p>
@@ -333,10 +337,6 @@ function Consent({ request }) {
         {returnTo.thisDevice
           ? t('addOns.consent.sentToDevice', 'Afterwards you are sent to a program on this device. Allow it only if you just started this there.')
           : t('addOns.consent.sentTo', 'Afterwards you are sent to {{host}}.', { host: returnTo.host })}
-      </p>
-      {/* Said once more beside the button: on a phone the list above is long. */}
-      <p className="connect-add-on-short" role="status">
-        {isShort && t('addOns.consent.needsLeftOut', 'You have not ticked everything this add-on requires, so it may not work.')}
       </p>
       {!changed && refusal}
       <div className="oauth-consent-actions">

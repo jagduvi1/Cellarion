@@ -80,30 +80,38 @@
   cursor: pointer;
 }
 
-/* What the add-on does not work without. */
-.connect-add-on .connect-add-on-needed {
-  align-self: flex-start;
-  font: var(--text-meta);
-  color: var(--color-primary);
-  border: 1px solid currentColor;
-  border-radius: var(--radius-sm);
-  padding: 0.05rem 0.4rem;
-  margin-bottom: 0.25rem;
+/* What comes with an Allow: a list to read, with nothing to tick. */
+.connect-add-on-included {
+  list-style: none;
+  margin: 0 0 1.25rem;
+  padding: 0 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
 }
 
-.connect-add-on-tick-needed {
-  margin: 0 0 0.6rem;
+.connect-add-on-included li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.7rem 0;
 }
 
-.connect-add-on-short:empty {
-  display: none;
+.connect-add-on-included li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.connect-add-on-included small {
+  color: var(--color-text-secondary);
+  line-height: 1.35;
+}
+
+.connect-add-on h3 {
+  font: var(--text-title);
+  color: var(--color-text);
+  margin: 0 0 0.5rem;
 }
 
 /* A right this build does not know shows its bare name, one long word. */
 .connect-add-on .oauth-consent-level-text {
   min-width: 0;
-}
-
-.connect-add-on .connect-add-on-fixed {
-  cursor: default;
 }

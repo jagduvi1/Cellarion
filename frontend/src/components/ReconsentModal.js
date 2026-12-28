@@ -3,12 +3,14 @@ import { Link, useLocation } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import Modal from './Modal';
 import { useAuth } from '../contexts/AuthContext';
+import { changesSince } from '../config/policyChanges';
 import useSignOut from '../hooks/useSignOut';
 
 /**
  * Shown when the signed-in user accepted an older privacy-policy version than the
  * current one (User.requiresPolicyReconsent === true, derived server-side). It
- * surfaces the updated terms and asks the user to review and acknowledge the
+ * surfaces the updated terms, with what has changed since the version the member
+ * accepted (config/policyChanges), and asks the user to review and acknowledge the
  * update — a transparency prompt, not consent to any optional feature. An account
  * that never accepted one (made through a sign-in provider, which skips the
  * registration form) is new: it gets a welcome and the consent sentence of that
@@ -44,7 +46,9 @@ export default function ReconsentModal() {
     // this component unmounts — no further state changes needed.
   };
 
-  const isNew = !user.gdprConsent?.privacyPolicy?.accepted;
+  const { accepted, version } = user.gdprConsent?.privacyPolicy || {};
+  const isNew = !accepted;
+  const news = isNew ? null : changesSince(t, version);
 
   return (
     <Modal title={isNew ? t('reconsent.welcomeTitle', 'Welcome to Cellarion') : t('reconsent.title')} onClose={() => {}} trapFocus>
@@ -62,10 +66,18 @@ export default function ReconsentModal() {
           <p>
             {t('reconsent.body')}
           </p>
+          {/* Above the list: it takes the focus, and a long list would open at its end. */}
           <p>
             {t('reconsent.readPolicy')}{' '}
             <Link to="/privacy" target="_blank" rel="noopener noreferrer">{t('reconsent.policyLink')}</Link>.
           </p>
+          {news.items.length > 0 && (
+            <>
+              <h3 className="reconsent-news-title">{t('reconsent.whatChanged', 'What has changed since you last accepted it')}</h3>
+              <ul className="reconsent-news">{news.items.map((item) => <li key={item}>{item}</li>)}</ul>
+              {news.hasOlder && <p className="form-hint">{t('reconsent.olderChanges', 'You accepted an older version than this list goes back to, so there are earlier changes too.')}</p>}
+            </>
+          )}
         </>
       )}
       {error && <p className="error-message" role="alert">{error}</p>}

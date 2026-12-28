@@ -295,7 +295,7 @@ const definedOf = (body) => Object.fromEntries(Object.entries(body).filter(([, v
 
 /**
  * Register an add-on. `rights` may be left out: then it gets `identity` alone. `needs`,
- * those of them it does not work without, may be left out too.
+ * those of them a member cannot leave out, may be left out too: then all are optional.
  * REST: POST /api/add-ons. Returns { addOn, clientSecret? }: the secret only
  * for one that runs on a server, and never readable again.
  */

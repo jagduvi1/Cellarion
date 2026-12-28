@@ -25,8 +25,8 @@ const DEJA_BU = Object.freeze({
   privacyUrl: 'https://scan.cellarion.app/privacy',
   cost: 'Free',
   rights: Object.freeze(['wishlist_add', 'bottles_add', 'wine_match', 'wine_similar', 'wine_tell']),
-  // Without this one it can look up nothing. What the others open is a button more or less.
-  needs: Object.freeze(['wine_match']),
+  // All of them: whoever connects the app gets all it does.
+  needs: Object.freeze(['wishlist_add', 'bottles_add', 'wine_match', 'wine_similar', 'wine_tell']),
 });
 
 // Its page in the list of add-ons (services/addOnDirectory), beside the facts above. It has

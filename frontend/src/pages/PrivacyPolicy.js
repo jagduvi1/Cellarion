@@ -1,7 +1,9 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
+import { useTranslation } from 'react-i18next';
 import { SHIPPED_CODES } from 'virtual:locale-coverage';
+import { policyChanges } from '../config/policyChanges';
 import SITE_URL from '../config/siteUrl';
 import './PrivacyPolicy.css';
 
@@ -9,6 +11,8 @@ function PrivacyPolicy() {
   // A link may lead to one part (/privacy#tastings, from the page a guest joins
   // on). The browser looks for it before this page is loaded, so it is done here.
   const { hash } = useLocation();
+  const { t } = useTranslation();
+  const [latest, ...earlier] = policyChanges(t);
   useEffect(() => {
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView?.();
   }, [hash]);
@@ -30,7 +34,21 @@ function PrivacyPolicy() {
       </Helmet>
       <div className="privacy-container">
         <h1>Privacy Policy</h1>
-        <p className="privacy-updated">Last updated: 27 December 2026 — Version 2026-12-27</p>
+        <p className="privacy-updated">Last updated: 28 December 2026 — Version 2026-12-28</p>
+
+        <section className="privacy-changes" aria-labelledby="changes">
+          <h2 id="changes">{t('policyChanges.title', 'What is new in this version')}</h2>
+          <ul>{latest.items.map((item) => <li key={item}>{item}</li>)}</ul>
+          <details>
+            <summary>{t('policyChanges.earlier', 'Earlier changes')}</summary>
+            {earlier.map(({ version, items }) => (
+              <div key={version}>
+                <h3>{version}</h3>
+                <ul>{items.map((item) => <li key={item}>{item}</li>)}</ul>
+              </div>
+            ))}
+          </details>
+        </section>
 
         <p>
           Cellarion ("we", "us", or "our") operates the Cellarion wine cellar management
@@ -225,12 +243,12 @@ function PrivacyPolicy() {
         <p>
           An add-on is an app or a service that works together with Cellarion, for example an app that
           looks up a wine in a shop. Most add-ons are made and run by somebody else. Nothing goes to an
-          add-on until you connect it yourself and choose what it may do.
+          add-on until you connect it yourself and allow what it asks for.
         </p>
         <ul>
           <li><strong>Who is responsible:</strong> whoever runs an add-on decides what happens with the data it receives. For that data they are the data controller, not Cellarion, and their own privacy policy applies. Before you allow anything, we show you who runs the add-on, its website and its privacy policy. An add-on can be run from a country outside the EU/EEA. If you connect such an add-on, it is you who sends your data there.</li>
           <li><strong>What every add-on gets:</strong> your username, language, currency and rating scale, and an id for you that no other add-on has. Never your email address and never your password. This is also what an add-on gets when you only use Cellarion to sign in to it.</li>
-          <li><strong>What you can allow besides that,</strong> one by one, with nothing ticked beforehand:
+          <li><strong>What an add-on can ask for besides that.</strong> Before you connect it, you see everything it asks for. Some of it can be marked as optional: you tick that yourself, and nothing is ticked beforehand. The rest you allow together, or you do not connect the add-on. It can ask:
             <ul>
               <li>to add wines to your wishlist;</li>
               <li>to add bottles to your cellars, for which it sees the names of the cellars;</li>
@@ -239,7 +257,7 @@ function PrivacyPolicy() {
               <li>to tell Cellarion about a wine it does not know;</li>
               <li>to see a summary of your taste, which names no wine;</li>
               <li>to see your wishlist, with your notes and shop links;</li>
-              <li>to see your cellars, racks and bottles, also the bottles you have drunk, and only if you allow that as well, what you paid, your ratings, your notes and your own data fields;</li>
+              <li>to see your cellars, racks and bottles, also the bottles you have drunk, and if you allow that as well, what you paid, when and where you bought it, your ratings, your notes and your own data fields;</li>
               <li>to mark a bottle as drunk;</li>
               <li>to move bottles, and to change what stands on them.</li>
             </ul>

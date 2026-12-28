@@ -47,8 +47,8 @@ const addOnSchema = new mongoose.Schema({
   // What it costs, in the builder's own words: "Free" is an answer. Cellarion
   // handles no payment.
   cost: text(LIMITS.cost),
-  // Those of its rights it does not work without, as the builder says. The approve screen
-  // marks them; it never ticks one by itself. One it has no right to counts for nothing.
+  // Those of its rights a member allows together or not at all: whoever connects the add-on
+  // cannot leave one out. The others are optional. One it has no right to counts for nothing.
   needs: { type: [{ type: String, enum: REGISTRABLE_SCOPES }], default: undefined },
   // The public id of its OAuthClient row.
   clientId: { type: String, required: true, unique: true, immutable: true },

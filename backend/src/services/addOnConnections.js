@@ -61,8 +61,8 @@ const checkedAtOf = (addOn, client) => {
 /**
  * What the approve screen shows a member about the add-on that sent them there.
  * REST: GET /api/add-ons/consent. Returns { addOn, version, rights, needs, held,
- * returnTo, blocked } or a refusal. `needs`: those of `rights` the add-on does not
- * work without, as its builder says. The page sends `version` to /approve, which
+ * returnTo, blocked } or a refusal. `needs`: those of `rights` the member allows
+ * together or not at all; the others are optional. The page sends `version` to /approve, which
  * holds it against the add-on's row (consentRecord). `addOn.builtIn` is there
  * for our own app only: the page then says whose it is. Never in the answer: the
  * contact address, the owner, the other return addresses, how many members the
@@ -159,6 +159,7 @@ async function placesTaken(clientIds) {
  * the key (`consent`), because the builder can rewrite the add-on's own row.
  * `version` is the one consentView answered with. Any other means that the row
  * is not what the member read: { error: 'changed' }. Without a row, 'unknown'.
+ * `needs` beside it: what the add-on's row says cannot be left out.
  */
 async function consentRecord(client, rights, version) {
   const addOn = await factsOf(client.clientId);
@@ -168,7 +169,7 @@ async function consentRecord(client, rights, version) {
   const checked = !!checkedAtOf(addOn, client);
   // The price the member read (consentView).
   const { cost } = (checked && addOn.shown) || addOn;
-  return { consent: { at: new Date(), rights, name, operator, website, privacyUrl, cost, checked } };
+  return { consent: { at: new Date(), rights, name, operator, website, privacyUrl, cost, checked }, needs: addOn.needs || [] };
 }
 
 /**

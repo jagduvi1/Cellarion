@@ -54,7 +54,9 @@ const VERIFIER = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
 const CHALLENGE = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
 const HOSTED = { site: 'https://cellarion.app', returnTo: 'https://scan.cellarion.app/connected' };
 const OWN = { site: 'https://wine.example.com', returnTo: 'https://scan.cellarion.app/connected/own' };
-const RIGHTS = ['identity', 'wishlist_add', 'bottles_add', 'wine_match', 'wine_tell'];
+// An app from before wine_similar: what it does not ask for is not required of the member either.
+const ASKED = ['wishlist_add', 'bottles_add', 'wine_match', 'wine_tell'];
+const RIGHTS = ['identity', ...ASKED];
 const SUPER_ADMIN = 'root@contract.test';
 
 describeWithMongo('the add-on every server has (real app, real MongoDB)', () => {
@@ -174,9 +176,15 @@ describeWithMongo('the add-on every server has (real app, real MongoDB)', () => 
     const { clientId, rights, needs, ...told } = DEJA_BU;
     expect(answer(page)).toEqual([200, {
       addOn: { ...told, texts: DEJA_BU_PAGE.texts.map(({ language, purpose }) => ({ language, purpose })), checked: true, checkedAt: DEJA_BU_PAGE.checkedAt, builtIn: true },
-      version: expect.any(String), rights: RIGHTS, needs: ['wine_match'], held: [], returnTo: { host: 'scan.cellarion.app', thisDevice: false }, blocked: null,
+      version: expect.any(String), rights: RIGHTS, needs: ASKED, held: [], returnTo: { host: 'scan.cellarion.app', thisDevice: false }, blocked: null,
     }]);
     expect(answer(await approve(member, here, 'another version'))).toEqual([409, { error: expect.any(String), code: 'addon_changed' }]);
+    // All of it or nothing: an answer that leaves one right out stores no code.
+    for (const left of ASKED) {
+      const fewer = await approve(member, here, page.body.version, { scopes: RIGHTS.filter((right) => right !== left) });
+      expect([left, ...answer(fewer)]).toEqual([left, 400, { error: expect.any(String), code: 'addon_rights_required' }]);
+    }
+    expect(await models.OAuthAuthCode.countDocuments({ user: member._id })).toBe(0);
 
     const { key, refreshToken } = await connect(member, here);
     const me = await call('GET', '/api/add-ons/me', { key });

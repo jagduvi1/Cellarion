@@ -384,8 +384,11 @@ describe('the organiser', () => {
     expect(await screen.findByText(/^Kept on this phone/)).toBeTruthy();
     expect(field.value).toBe('Wednesday Club');
     connected = true;
-    await act(async () => { window.dispatchEvent(new Event('online')); });
-    await waitFor(() => expect(screen.queryByText(/^Kept on this phone/)).toBeNull());
+    // Said again until it is heard: the page starts to listen just after the text is there.
+    await waitFor(() => {
+      window.dispatchEvent(new Event('online'));
+      expect(screen.queryByText(/^Kept on this phone/)).toBeNull();
+    });
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Wednesday Club');
     expect(field.value).toBe('Wednesday Club');
   });
