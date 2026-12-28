@@ -229,7 +229,30 @@
       "tasting_group_organiser_full": "Dette medlemmet er allerede arrangør for {{max}} grupper, og det er det høyeste antallet. Velg en annen.",
       "tasting_group_sends": "Denne gruppen er invitert til {{max}} smakinger i dag. Prøv igjen i morgen.",
       "tasting_group_invites_spent": "Du har sendt {{max}} invitasjoner det siste døgnet. Prøv igjen i morgen.",
-      "tasting_group_changed": "Gruppen ble endret mens du holdt på. Se over på nytt, og prøv igjen."
+      "tasting_group_changed": "Gruppen ble endret mens du holdt på. Se over på nytt, og prøv igjen.",
+      "addon_not_found": "Fant ikke tillegget",
+      "addon_limit": "En konto kan ha {{max}} tillegg. Fjern ett for å legge til et nytt.",
+      "addon_rules_required": "Godta reglene for tillegg først.",
+      "addon_name_invalid": "Gi tillegget et navn på {{min}} til {{max}} tegn.",
+      "addon_name_reserved": "Navnet på tillegget og på den som driver det, kan ikke inneholde «Cellarion» eller «Déjà Bu».",
+      "addon_name_characters": "Navnet på tillegget eller på den som driver det, har en emoji eller et skjult tegn, eller blander to alfabeter. Bruk bokstavene i ett alfabet.",
+      "addon_name_taken": "Et annet tillegg har allerede dette navnet, eller et som ser likt ut.",
+      "addon_field_invalid": "Et felt er tomt, for kort, for langt eller har et skjult tegn (noen emojier har det): {{field}}",
+      "addon_https_required": "Nettstedet og personvernerklæringen må ha adresser som begynner med https://",
+      "addon_email_invalid": "Skriv inn en gyldig e-postadresse for kontakt.",
+      "addon_return_addresses_invalid": "Oppgi 1 til {{max}} returadresser som begynner med https:// (http:// bare for localhost), uten # eller brukernavn.",
+      "addon_incomplete": "Tillegget ble ikke fjernet helt. Fjern det på nytt.",
+      "addon_name_while_stopped": "Så lenge Cellarion har stoppet et av tilleggene dine, kan du ikke endre navnet på noen av dem.",
+      "addon_owner_stopped": "Cellarion har stoppet et av tilleggene dine. Til det er ordnet, kan du ikke legge til et nytt eller fjerne det som er stoppet. Skriv til oss på siden for brukerstøtte.",
+      "addon_stopped": "Cellarion har stoppet dette tillegget, så det virker ikke nå.",
+      "addon_picture_invalid": "Velg et JPEG-, PNG- eller WebP-bilde på maks {{max}} MB.",
+      "addon_pictures_full": "En side kan ha {{max}} bilder. Fjern ett for å legge til et nytt.",
+      "addon_page_incomplete": "Fyll ut siden først. Dette mangler eller er for kort:",
+      "addon_check_waiting": "Du har allerede bedt om sjekken. Du får svar her.",
+      "addon_link_invalid": "Lenken er ikke fullstendig, eller tillegget finnes ikke lenger. Gå tilbake til tillegget og koble til på nytt.",
+      "addon_full": "Du kan ikke koble til dette tillegget nå. Det kan ha {{max}} medlemmer til Cellarion har sjekket det, og det har så mange.",
+      "addon_connections_full": "Du har koblet til {{max}} tillegg, og det er det meste en konto kan ha. Fjern ett under Innstillinger først.",
+      "addon_changed": "Tillegget ble endret mens siden var åpen, så svaret ditt ble ikke lagret. Les gjennom på nytt, og velg igjen."
     }
   },
   "auth": {
@@ -905,7 +928,43 @@
     },
     "addOns": {
       "websiteLabel": "Nettsted",
-      "privacyLabel": "Personvernerklæring"
+      "privacyLabel": "Personvernerklæring",
+      "title": "Lag et tillegg",
+      "hint": "Lager du en app eller en tjeneste som gjør noe ekstra med Cellarion? Registrer den her som et tillegg. Medlemmene ser hva tillegget får gjøre, og velger selv om de vil koble det til.",
+      "guideLink": "Les hvordan du lager et tillegg",
+      "empty": "Du har ingen tillegg ennå.",
+      "registerBtn": "Registrer tillegget",
+      "registering": "Registrerer …",
+      "registered": "Tillegget ditt er registrert. Det kobler seg til Cellarion med denne klient-ID-en.",
+      "clientId": "Klient-ID",
+      "clientSecret": "Klienthemmelighet",
+      "secretOnce": "Kopier hemmeligheten nå. Den vises ikke igjen. Oppbevar den på serveren din, aldri i en app eller på en nettside.",
+      "whoSees": "Medlemmene kan se det du fyller inn her, bortsett fra e-postadressen for kontakt. Den ser bare Cellarion.",
+      "purposeLabel": "Hva det tilfører",
+      "purposeHint": "Én setning som sier hva et medlem får ut av det.",
+      "operatorLabel": "Hvem som driver det",
+      "operatorHint": "Ditt eget navn eller navnet på firmaet ditt.",
+      "emailLabel": "E-postadresse for kontakt",
+      "costLabel": "Hva det koster",
+      "costHint": "Med dine egne ord. «Gratis» er også et svar.",
+      "runsOnLabel": "Hvor det kjører",
+      "runsOnServer": "På en server",
+      "runsOnDevice": "I en app på telefon eller datamaskin, uten egen server",
+      "runsOnHint": "Dette kan ikke endres senere. Et tillegg på en server får også en hemmelighet. En nettside uten server kan ikke koble seg til.",
+      "rightsLabel": "Hva det får gjøre",
+      "rightsHint": "Medlemmene leser disse ordene før de kobler til. Velg bare det tillegget ditt trenger.",
+      "rightsEditHint": "Det du tar bort, stopper med en gang for alle som har koblet til. Det du legger til, gjelder for hvert medlem når de kobler til på nytt.",
+      "needs": "Tillegget virker ikke uten dette",
+      "redirectLabel": "Returadresser",
+      "redirectHint": "Hvor medlemmene sendes når de har koblet til tillegget ditt. Skriv hver adresse på en egen linje.",
+      "acceptRules": "Jeg godtar reglene for tillegg",
+      "editTitle": "Rediger tillegget",
+      "newSecretBtn": "Ny hemmelighet",
+      "secretConfirm": "Lage en ny hemmelighet for «{{name}}»? Den gamle slutter å virke med en gang, så legg inn den nye på serveren din med det samme. Medlemmene forblir tilkoblet.",
+      "removeTitle": "Fjern tillegget",
+      "removeConfirm": "Fjerne «{{name}}»? Alle som har koblet det til, mister tilkoblingen med en gang. Dette kan ikke angres.",
+      "stopped": "Cellarion har stoppet dette tillegget. Årsak: {{reason}} Rett det opp, og skriv til oss på siden for brukerstøtte.",
+      "moved": "Du lager dine egne tillegg, med nøklene og siden deres, der alle tilleggene ligger."
     },
     "theme": "Tema",
     "themeHint": "Lagres på kontoen din, så det følger deg på alle enheter. «System» følger innstillingen i operativsystemet.",
@@ -3292,7 +3351,8 @@
       "consumedNote": "notat da den ble drukket"
     },
     "bulkDeleteDetail_one": "{{done}} av {{count}} flaske slettet",
-    "bulkDeleteDetail_other": "{{done}} av {{count}} flasker slettet"
+    "bulkDeleteDetail_other": "{{done}} av {{count}} flasker slettet",
+    "withAddOn": "(med tillegget {{name}})"
   },
   "bulk": {
     "moveAction": "Flytt",
@@ -5031,7 +5091,9 @@
         "where": "På årgangssiden: trykk på en vin i kjelleren din."
       },
       "addOns": {
-        "name": "Tillegg"
+        "name": "Tillegg",
+        "description": "Lager du en app eller en tjeneste for folk som liker vin? Registrer den som et tillegg, så medlemmer kan koble den til kontoen sin. Den kan legge til noe i Cellarion, men aldri slette noe et medlem har.",
+        "where": "I menyen, under Tillegg: Lag ditt eget."
       },
       "regionMap": {
         "name": "Vinene dine på kartet",
@@ -6244,7 +6306,25 @@
   "addOns": {
     "consent": {
       "selectAll": "Velg alle",
-      "allow": "Tillat"
+      "allow": "Tillat",
+      "title": "Koble til et tillegg",
+      "notChecked": "Cellarion har ikke sjekket dette tillegget. Koble det bare til hvis du vet hvem som driver det, og stoler på dem.",
+      "builtIn": "Dette er Cellarions egen app. Folkene bak cellarion.app lager og driver den. Tillat den bare hvis du nettopp trykket på «Koble til» i appen.",
+      "builderSays": "Det utvikleren sier",
+      "tick": "Kryss av for det du vil tillate.",
+      "before": "Du har koblet til dette tillegget før. Det det allerede har lov til, er krysset av.",
+      "untick": "Fjern krysset for det du vil trekke tilbake.",
+      "responsible": "Den som driver tillegget, er ansvarlig for det tillegget mottar. Du kan når som helst fjerne det under Innstillinger, men det tillegget allerede har fått, blir liggende hos dem: be dem slette det.",
+      "payment": "Eventuell betaling er mellom deg og dem. Cellarion er ikke involvert.",
+      "sentTo": "Etterpå blir du sendt til {{host}}.",
+      "sentToDevice": "Etterpå blir du sendt til et program på denne enheten. Tillat det bare hvis du nettopp startet dette der.",
+      "demo": "Du kan ikke koble til et tillegg i demoen. Opprett en gratis konto for å bruke et.",
+      "nothingMore": "Dette er alt tillegget ber om, og du kan ikke gi det mer.",
+      "needed": "Nødvendig",
+      "needs": "Tillegget krever det som er merket «Nødvendig». Hvis du ikke tillater det, virker tillegget kanskje ikke.",
+      "needsSays": "Utvikleren sier at tillegget krever det som er merket «Nødvendig». Hvis du ikke tillater det, virker tillegget kanskje ikke.",
+      "tickNeeded": "Kryss av for alt det krever",
+      "needsLeftOut": "Du har ikke krysset av for alt tillegget krever, så det virker kanskje ikke."
     },
     "platforms": {
       "android": "Android",
@@ -6258,7 +6338,14 @@
       "all": "Alle",
       "free": "Gratis",
       "connected": "Tilkoblet",
-      "filter": "Vis bare"
+      "filter": "Vis bare",
+      "seoTitle": "Tillegg til vinkjelleren din | Cellarion",
+      "intro": "Apper og tjenester som gjør noe ekstra med kjelleren din. De fleste er laget av andre. Du velger hva hvert av dem får gjøre, og du kan fjerne dem når som helst.",
+      "empty": "Det finnes ingen tillegg ennå.",
+      "none": "Ingen tillegg passer med alt dette.",
+      "buildTitle": "Lager du noe?",
+      "buildText": "Registrer tillegget ditt, prøv det med opptil 25 medlemmer, og be oss sjekke det. Da vises det her.",
+      "buildSoon": "Det kan vises som «Kommer snart» mens du fortsatt jobber med det."
     },
     "page": {
       "all": "Alle tillegg",
@@ -6267,7 +6354,21 @@
       "tellUs": "Si fra",
       "googlePlay": "Hent på Google Play",
       "appStore": "Hent i App Store",
-      "by": "av {{operator}}"
+      "by": "av {{operator}}",
+      "gone": "Dette tillegget finnes ikke, eller ikke lenger.",
+      "seoTitle": "{{name}}: et tillegg til Cellarion",
+      "checked": "Virker med Cellarion, sjekket {{month}}",
+      "checkedMeans": "Vi har prøvd dette tillegget, men vi har ikke lest koden. Koble det bare til hvis du stoler på den som driver det.",
+      "soon": "Kommer snart",
+      "soonMeans": "Dette tillegget er ikke ute ennå. Vi har lest denne siden, men vi har ikke prøvd tillegget.",
+      "getIt": "Hent det på {{host}}",
+      "picture": "Bilde {{number}} av {{name}}",
+      "tick": "Du krysser av for det du tillater, når du kobler det til.",
+      "never": "Det får det aldri",
+      "neverAccount": "E-postadressen eller passordet ditt",
+      "neverList": "En liste over vinene dine",
+      "wrong": "Er noe galt med dette tillegget?",
+      "needed": "nødvendig"
     },
     "build": {
       "step1": "Registrert",
@@ -6280,11 +6381,104 @@
       "changeLogo": "Bytt logo",
       "see": "Se siden din",
       "title": "Siden din på Cellarion",
-      "membersLabel": "Medlemmer"
+      "membersLabel": "Medlemmer",
+      "open": "Siden og sjekken",
+      "members": "{{taken}} av {{max}}, frem til Cellarion har sjekket det",
+      "markGoes": "Cellarion har sjekket tillegget slik det er nå. Får det et annet navn, nettsted, en annen personvernerklæring, returadresse eller en annen som driver det, eller én tillatelse til, regnes det ikke som sjekket før du ber om det på nytt.",
+      "soonGoes": "Alle ser at tillegget kommer snart. Får det et annet navn, nettsted, en annen personvernerklæring, returadresse eller en annen som driver det, eller én tillatelse til, ser ingen det før du ber om det på nytt.",
+      "step2": "Prøvd av {{taken}} av {{max}} medlemmer",
+      "step2Free": "Medlemmer: {{taken}}",
+      "step3": "Siden din, og be om sjekken",
+      "step3Waits": "Vi ser på det",
+      "step4": "Vises for alle",
+      "seeShown": "Se det alle ser",
+      "soonShown": "Alle ser at tillegget kommer snart. Når det er ute, sier du det på siden nedenfor, skriver hvor et medlem får tak i det, og ber om sjekken.",
+      "changed": "Du har endret hva tillegget er eller får gjøre, så det regnes ikke lenger som sjekket, og ingen ser siden. Be om sjekken på nytt.",
+      "refused": "Vi kunne ikke si ja. Årsak: {{reason}}",
+      "hint": "Når vi har sjekket siden, kan alle lese den, også de som ikke har konto. Du kan endre den når som helst: alle ser den gamle til vi har sett på endringen.",
+      "pictures": "Opptil {{max}} bilder",
+      "sentence": "Med én setning, og hva det koster",
+      "sentenceHint": "Dette er ordene du registrerte.",
+      "about": "Mer om det",
+      "aboutHint": "Hva får et medlem ut av det, og hvordan virker det? Minst {{min}} tegn. En tom linje starter et nytt avsnitt.",
+      "texts": "Tekstene på andre språk",
+      "textsHint": "Medlemmene leser dem på sitt eget språk. På alle andre språk leser de tekstene ovenfor.",
+      "addLanguage": "Legg til et språk",
+      "languages": "Språk det kan",
+      "platforms": "Hvor medlemmene bruker det",
+      "isFree": "Det koster ingenting, heller ikke noe i det",
+      "comingSoon": "Det er ikke ute ennå: vis det som «Kommer snart»",
+      "comingSoonHint": "Da leser vi bare siden din, siden det ikke er noe å prøve ennå. Tillegget regnes derfor ikke som sjekket, og grensen på 25 medlemmer gjelder fortsatt.",
+      "getUrl": "Hvor et medlem får tak i det",
+      "getUrlHint": "Siden i appbutikken, eller siden på nettstedet ditt der et medlem begynner. Knappen på siden din leder dit.",
+      "askTitle": "Be om sjekken",
+      "askText": "Vi prøver tillegget og leser siden din, og du får svaret som et varsel. Når det er sjekket, ser alle siden, og tillegget kan ha så mange medlemmer som vil bruke det.",
+      "askSoon": "Vi leser siden din, og du får svaret som et varsel. Får du ja, ser alle siden med ordene «Kommer snart».",
+      "ask": "Be om sjekken",
+      "waiting": "Du har bedt om sjekken, og vi ser på det.",
+      "takeBack": "Trekk tilbake forespørselen",
+      "toList": "Endre dem med «Rediger» i listen din"
     },
     "tabs": {
       "browse": "Se deg om",
       "build": "Lag ditt eget"
+    },
+    "rights": {
+      "identity": {
+        "label": "Se brukernavnet, språket, valutaen og vurderingsskalaen din",
+        "hint": "Dette gjelder ikke e-postadressen din eller noe i kjellerne dine."
+      },
+      "wishlist_add": {
+        "label": "Legge til viner på ønskelisten din",
+        "hint": "Det får ikke se, endre eller fjerne det som allerede står på listen."
+      },
+      "bottles_add": {
+        "label": "Se navnene på kjellerne dine, også delte kjellere du kan endre, og legge til flasker i den du velger",
+        "hint": "Det får ikke se, flytte, endre eller fjerne flaskene du har."
+      },
+      "wine_match": {
+        "label": "Spørre om viner, én eller en hel liste: hvor mange flasker du har av hver, hvordan de er vurdert, hvor godt de passer smaken din, og om de står på ønskelisten din",
+        "hint": "Tillegget må selv oppgi vinene og får ingen liste fra deg. Delte kjellere du kan endre, telles også med, så en vurdering kan være gjort av noen andre."
+      },
+      "wine_similar": {
+        "label": "Nevne opptil tre viner i kjellerne dine som ligner mest på den det spør om, med hvor mange du har og hvordan de er vurdert",
+        "hint": "Det trenger også tillatelsen til å spørre om viner. Et tillegg som spør om mange viner, kan på denne måten bli godt kjent med kjelleren din."
+      },
+      "wine_tell": {
+        "label": "Fortelle Cellarion om en vin Cellarion ikke kjenner, med et bilde av etiketten hvis du legger ved et",
+        "hint": "Cellarion sjekker vinen og kan legge den til for alle. Bildet brukes bare til sjekken. Ingenting legges til i kjellerne eller på ønskelisten din."
+      },
+      "taste_read": {
+        "label": "Se et sammendrag av smaken din: vintypene, landene, regionene, druene og produsentene du har mest av, og hvordan du vurderer dem",
+        "hint": "Det teller vinene dine, men nevner dem ikke ved navn."
+      },
+      "wishlist_read": {
+        "label": "Se ønskelisten din, med notatene og butikklenkene dine",
+        "hint": "Det får ikke endre eller fjerne det som står på listen."
+      },
+      "cellar_read": {
+        "label": "Se kjellerne, reolene og flaskene dine: hver vin du har, hvor den ligger, og hva du har drukket",
+        "hint": "Også kjellere andre deler med deg. Det får ikke se prisene, vurderingene, notatene eller bildene dine, og det kan ikke endre noe."
+      },
+      "cellar_details": {
+        "label": "Se hva du betalte, når og hvor du kjøpte flaskene, vurderingene og notatene dine og dine egne datafelt",
+        "hint": "Bare for flaskene det allerede kan se: det trenger også tillatelsen til å se kjellerne dine. I en kjeller andre deler med deg, ser det også hva de betalte og skrev."
+      },
+      "bottles_drink": {
+        "label": "Merke en flaske i kjelleren din som drukket, med vurderingen og notatet du gir den",
+        "hint": "Du kan sette flasken tilbake i to dager. Det får ikke endre eller fjerne noe annet."
+      },
+      "bottles_change": {
+        "label": "Endre flasker i kjelleren din: flytte dem og endre det som står på dem, for eksempel pris, vurdering og notater",
+        "hint": "Hver endring står i endringsloggen for kjelleren. Det kan ikke slette en flaske, endre reolene dine eller gi en flaske til noen andre."
+      }
+    },
+    "connected": {
+      "title": "Tilkoblede tillegg",
+      "since": "Koblet til {{date}}",
+      "removeConfirm": "Fjerne dette tillegget? Det mister tilgangen til kontoen din med en gang. Det det har lagt til, blir liggende.",
+      "keeps": "Det tillegget har fått, blir liggende hos den som driver det: be dem slette det.",
+      "stopped": "Cellarion har stoppet dette tillegget. Det kommer ikke inn på kontoen din nå. Årsak: {{reason}}"
     }
   },
   "grapeColor": {

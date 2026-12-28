@@ -153,6 +153,42 @@
         "title": "Invitasjon til smakegruppe",
         "message": "{{who}} inviterer deg til smakegruppen «{{group}}»."
       }
+    },
+    "addOns": {
+      "stopped": {
+        "title": "Cellarion har stoppet et tillegg",
+        "member": "«{{name}}» kommer ikke inn på kontoen din nå. Årsak: {{reason}}",
+        "builder": "Tillegget ditt «{{name}}» virker ikke nå. Årsak: {{reason}}"
+      },
+      "started": {
+        "title": "Et tillegg virker igjen",
+        "member": "«{{name}}» virker igjen med kontoen din.",
+        "builder": "Tillegget ditt «{{name}}» virker igjen."
+      },
+      "checkAsked": {
+        "title": "Et tillegg venter på sjekk",
+        "message": "Utvikleren av «{{name}}» ber oss sjekke det."
+      },
+      "checkLost": {
+        "title": "Et tillegg er endret etter sjekken",
+        "message": "«{{name}}» har {{members}} medlemmer og er ikke lenger det Cellarion sjekket. Se på hva som er endret."
+      },
+      "checked": {
+        "title": "Tillegget ditt er sjekket",
+        "message": "«{{name}}» står nå i listen over tillegg, der alle kan se det."
+      },
+      "shownAsComing": {
+        "title": "Tillegget ditt vises som «Kommer snart»",
+        "message": "«{{name}}» står nå i listen over tillegg, der alle kan se at det kommer. Når det er ute, endrer du siden og ber om sjekken."
+      },
+      "checkRefused": {
+        "title": "Tillegget ditt må endres",
+        "message": "Vi så på «{{name}}» og kunne ikke si ja. Årsak: {{reason}} Endre det, og spør på nytt."
+      },
+      "markTakenBack": {
+        "title": "Tillegget ditt står ikke lenger i listen",
+        "message": "«{{name}}» regnes ikke lenger som sjekket. Årsak: {{reason}} Endre det, og spør på nytt."
+      }
     }
   }
 }
