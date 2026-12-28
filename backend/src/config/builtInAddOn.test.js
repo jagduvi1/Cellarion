@@ -34,6 +34,7 @@ test('what it says would pass the form of a registered add-on, but for its two n
   }
   expect([nameProblem(DEJA_BU.name), nameProblem(DEJA_BU.operator)]).toEqual(['reserved', 'reserved']);
   expect(DEJA_BU.rights.filter((right) => !REGISTRABLE_SCOPES.includes(right))).toEqual([]);
+  expect(DEJA_BU.needs.filter((right) => !DEJA_BU.rights.includes(right))).toEqual([]);
 });
 
 test('found by its own id only', () => {

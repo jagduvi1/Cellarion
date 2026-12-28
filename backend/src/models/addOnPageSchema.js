@@ -62,7 +62,7 @@ const checkSchema = part({
   // When Cellarion last said yes, and to what. The yes to a page that is coming soon is one too.
   checkedAt: Date,
   facts: part({
-    name: String, operator: String, website: String, privacyUrl: String, rights: list(String), redirectUris: list(String),
+    name: String, operator: String, website: String, privacyUrl: String, rights: list(String), needs: list(String), redirectUris: list(String),
   }),
   // The last no, until the builder asks again: for the page, or because the mark was taken back.
   refused: part({ at: Date, reason: { type: String, maxlength: 300 } }),

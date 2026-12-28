@@ -49,6 +49,7 @@ const pageOf = (entry) => ({
   pictures: entry.pictures,
   // What it can ask for. The member ticks each when they connect it.
   rights: [ADDON_BASE_SCOPE, ...entry.rights.filter((right) => right !== ADDON_BASE_SCOPE)],
+  needs: entry.rights.filter((right) => !!entry.needs?.includes(right)),
 });
 
 const ofBuilder = (addOn, client) => ({
@@ -58,6 +59,7 @@ const ofBuilder = (addOn, client) => ({
   pictures: (addOn.shown.pictures || []).map(urlOf),
   checkedAt: addOn.check.checkedAt,
   rights: client.scopes || [],
+  needs: addOn.needs || [],
 });
 
 /** Every add-on that is shown, from the rows that match. */

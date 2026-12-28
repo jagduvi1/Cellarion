@@ -6,7 +6,7 @@
  *
  * The mark is given to an add-on as it was at that moment: who runs it, where it is and
  * what it may do. An add-on that has become another one since has no mark, without
- * anybody taking it away. Rights and return addresses may become fewer.
+ * anybody taking it away. Rights, those it calls needed and return addresses may become fewer.
  *
  * An add-on that is not out yet can be shown to everybody as coming soon. An admin has
  * read its page then, but there was nothing to try: so it is shown, and has no mark.
@@ -15,16 +15,17 @@ const crypto = require('crypto');
 const { ADDON_BASE_SCOPE } = require('../config/addOnRights');
 
 const SAME = Object.freeze(['name', 'operator', 'website', 'privacyUrl']);
-const AT_MOST = Object.freeze(['rights', 'redirectUris']);
+const AT_MOST = Object.freeze(['rights', 'needs', 'redirectUris']);
 
 /** What a check is about, from the two rows of an add-on. `rights` without the one every add-on has. */
 const factsOf = (addOn, client) => ({
   ...Object.fromEntries(SAME.map((field) => [field, addOn[field]])),
   rights: (client?.scopes || []).filter((right) => right !== ADDON_BASE_SCOPE),
+  needs: addOn.needs || [],
   redirectUris: client?.redirectUris || [],
 });
 
-const READ_BY_AN_ADMIN = Object.freeze(['name', 'purpose', 'operator', 'website', 'privacyUrl', 'contactEmail', 'cost', 'page']);
+const READ_BY_AN_ADMIN = Object.freeze(['name', 'purpose', 'operator', 'website', 'privacyUrl', 'contactEmail', 'cost', 'needs', 'page']);
 /**
  * What an admin has read, in one word: another one as soon as anything of the add-on is
  * another. Made from the words themselves and both rows, because an edit writes them one

@@ -9,7 +9,7 @@ import AddOnRules from './AddOnRules';
 
 export const EMPTY_ADD_ON = {
   name: '', purpose: '', operator: '', website: '', privacyUrl: '', contactEmail: '', cost: '',
-  runsOn: '', rights: [BASE_RIGHT], redirectUris: '', acceptRules: false,
+  runsOn: '', rights: [BASE_RIGHT], needs: [], redirectUris: '', acceptRules: false,
 };
 
 /** The form values of a registered add-on. Where it runs cannot be changed. */
@@ -22,6 +22,7 @@ export const formOfAddOn = (addOn) => ({
   contactEmail: addOn.contactEmail,
   cost: addOn.cost,
   rights: addOn.rights,
+  needs: addOn.needs || [],
   redirectUris: addOn.redirectUris.join('\n'),
 });
 
@@ -44,9 +45,9 @@ export default function AddOnForm({ values, onChange, registering = false, rules
   const id = (field) => `${formId}-${field}`;
   const set = (field, value) => onChange({ ...values, [field]: value });
 
-  const toggleRight = (right) => set('rights', values.rights.includes(right)
-    ? values.rights.filter((r) => r !== right)
-    : [...values.rights, right]);
+  const flip = (list, right) => (list.includes(right) ? list.filter((r) => r !== right) : [...list, right]);
+  // What it may not do it cannot need.
+  const toggleRight = (right) => onChange({ ...values, rights: flip(values.rights, right), needs: values.needs.filter((r) => r !== right) });
 
   // One labelled field; `input` holds what differs between them.
   const field = (name, { hint, as: Tag = 'input', ...input }) => (
@@ -131,6 +132,17 @@ export default function AddOnForm({ values, onChange, registering = false, rules
                 {' '}{label}
               </label>
               <p id={id(right)} className="add-on-hint"><code>{right}</code> · {hint}</p>
+              {right !== BASE_RIGHT && values.rights.includes(right) && (
+                <label className="add-on-option add-on-needs">
+                  <input
+                    type="checkbox"
+                    checked={values.needs.includes(right)}
+                    onChange={() => set('needs', flip(values.needs, right))}
+                    aria-describedby={id(right)}
+                  />
+                  {' '}{t('settings.addOns.needs', 'The add-on does not work without this')}
+                </label>
+              )}
             </div>
           );
         })}

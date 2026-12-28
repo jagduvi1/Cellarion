@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { REGISTRABLE_SCOPES } = require('../config/addOnRights');
 const { PAGE_LIMITS, pageSchema, checkSchema, shownSchema } = require('./addOnPageSchema');
 
 /**
@@ -46,6 +47,9 @@ const addOnSchema = new mongoose.Schema({
   // What it costs, in the builder's own words: "Free" is an answer. Cellarion
   // handles no payment.
   cost: text(LIMITS.cost),
+  // Those of its rights it does not work without, as the builder says. The approve screen
+  // marks them; it never ticks one by itself. One it has no right to counts for nothing.
+  needs: { type: [{ type: String, enum: REGISTRABLE_SCOPES }], default: undefined },
   // The public id of its OAuthClient row.
   clientId: { type: String, required: true, unique: true, immutable: true },
   // The add-on rules the builder accepted (config/legal), and when.
