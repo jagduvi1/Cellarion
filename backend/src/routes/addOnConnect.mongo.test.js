@@ -267,6 +267,7 @@ describeWithMongo('connecting an add-on on the real app (real MongoDB)', () => {
       addOn: { ...FACTS, name: 'Cork Keeper', purpose: PURPOSE, texts: [], checked: false, checkedAt: null },
       version: row.updatedAt.toISOString(),
       rights: RIGHTS, // `bottles_add` is not this add-on's, and `read` no add-on's
+      needs: [],
       held: [],
       returnTo: { host: 'planner.example', thisDevice: false },
       blocked: null,
