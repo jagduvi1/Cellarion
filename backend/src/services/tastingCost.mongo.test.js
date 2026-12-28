@@ -289,7 +289,7 @@ describeWithMongo('the cost of an evening (real MongoDB)', () => {
         const _id = oid();
         // Written past the model, as documents from before these fields are.
         await Tasting.collection.insertOne({ _id, host: HOST, name: 'As it is', ...stage, tasters: rows, wines: [], entries: [] });
-        for (const them of [{ $lte: ['$$row._id', rows[49]._id] }, { $gt: ['$$row._id', rows[49]._id] }]) await Tasting.updateOne({ _id }, sharesStay(them));
+        for (const them of [{ $lte: ['$$row._id', rows[49]._id] }, { $gt: ['$$row._id', rows[49]._id] }]) await Tasting.updateOne({ _id }, sharesStay(them), { updatePipeline: true });
         const wanted = ['revealed', 'closed'].includes(stage.status) ? rows.filter((row) => inSplit(stage, row)).length : 0;
         expect([stage.status, (await stored(_id)).cost.gone]).toEqual([stage.status, wanted]);
         if (wanted) expect(wanted).toBeGreaterThan(10);
