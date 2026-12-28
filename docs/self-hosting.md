@@ -111,6 +111,12 @@ Notes:
 - How close a wine lies to a member's own wines (the MCP tool `wine_fit`) is told only when at least 50 wines in the registry have a vector and a tasting profile and are not that member's own, so a server with one household does not show it.
 - **Privacy note for multi-user instances:** the bundled Privacy Policy names Anthropic and Voyage AI as the AI sub-processors. Pointing these vars at your own local endpoint (Ollama/vLLM on your hardware) removes third-party AI processing entirely — but if you point them at a remote third-party service (e.g. OpenAI or a hosted proxy), you are responsible for updating your instance's privacy policy and user consent accordingly.
 
+### Notes about wines in your language
+
+The tasting note of a wine and the note under its drink window are written in English. Under *SuperAdmin → AI → Language for AI-written wine texts* you choose one more language: German, French, Swedish, Norwegian Bokmål, Dutch or Estonian. New texts are then translated as they are written, and *Translate the texts you have already* does the others, also those from the Registry Bridge.
+
+Your own AI provider does the work, up to ten texts in a call, so it costs what your provider takes; you can stop it and start again later. The English text always stays: search and similar wines read it, and a reader can switch to it on the page or for good in *Settings*.
+
 ## Staff that sign in with Google or OIDC only
 
 A staff account (any role beyond the member's, or the `SUPER_ADMIN_EMAIL` address) that has no password and signs in with a provider this install offers is never given a password by the "Forgot password" email. It also cannot create what is confirmed with the account password: API tokens, climate devices, light controllers and registry keys. An account that needs those sets its password before it becomes staff. One that is staff already stops being staff for that moment (an admin takes the role off, or `SUPER_ADMIN_EMAIL` is cleared), sets the password, and is made staff again.
