@@ -102,6 +102,7 @@ const lightsDeviceRoute = require('./routes/lightsDevice');
 const mcpRoute = require('./routes/mcp');
 const mcpOAuthRoute = require('./routes/mcpOAuth');
 const wellKnownOAuthRoute = require('./routes/wellKnownOAuth');
+const securityTxtRoute = require('./routes/securityTxt');
 const rateLimitsConfig = require('./config/rateLimits');
 const { logAudit, logger } = require('./services/audit');
 const { errorBody } = require('./config/errorCodes');
@@ -280,6 +281,9 @@ app.use('/api/tasting-writeups', tastingWriteupsRoute);
 app.use('/sitemap.xml', sitemapRoute);
 app.use('/api/sitemap.xml', sitemapRoute);
 app.use('/api/og', ogRoute);
+
+// Where to report a security problem (RFC 9116).
+app.use('/.well-known/security.txt', securityTxtRoute);
 
 // OAuth discovery documents (RFC 8414 + RFC 9728) for the MCP connector flow.
 // MUST be at the issuer origin root and never rate-limited/blocked, so they are

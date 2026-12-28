@@ -16,6 +16,8 @@ repository:
 If you cannot use GitHub, email **info@cellarion.app** with "SECURITY" in the
 subject line.
 
+Every Cellarion server also tells where to report at `/.well-known/security.txt`.
+
 Helpful to include, though none of it is required — a report you are unsure
 about is still worth sending:
 
