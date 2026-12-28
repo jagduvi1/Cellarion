@@ -1,6 +1,8 @@
 /**
  * The registry's English texts in the reader's language: a wine's tasting note
- * and the note under a drink window (models/WineTextTranslation).
+ * and the note under a drink window (models/WineTextTranslation), and the words
+ * of its flavours and food pairings (src/locales/<lang>/flavours.json and
+ * pairings.json, which translators edit in Weblate).
  *
  * Read by the member screens that show them, each through its own route: the
  * bottle page, the vintage page, the wine page and the drink-window lookup.
@@ -10,6 +12,7 @@
 const crypto = require('crypto');
 const WineTextTranslation = require('../models/WineTextTranslation');
 const { logger } = require('./audit');
+const { namesFromFiles } = require('../utils/nameFiles');
 const { normalizeAiTextLanguage, displayProfile, freshLocalized, withoutLocalized } = require('../utils/profileLanguage');
 
 /** Which English text a translation belongs to: the same for the same words, whatever space stands around them. */
@@ -42,10 +45,29 @@ async function translationOf({ wineId, kind, vintage = '', lang, english }) {
 }
 
 /**
+ * A list of words with those the files know in this language, or null when they
+ * know none. The files hold the words most profiles use, in lower case; a rarer
+ * one stays in English beside them.
+ * @param {'flavours'|'pairings'} kind
+ */
+function wordsIn(kind, words, lang) {
+  if (!Array.isArray(words) || !words.length) return null;
+  const known = namesFromFiles(kind, lang);
+  let found = false;
+  const out = words.map((word) => {
+    const name = known[String(word).trim().toLowerCase().replace(/’/g, "'")];
+    if (name) found = true;
+    return name || word;
+  });
+  return found ? out : null;
+}
+
+/**
  * The tasting profile as this reader's screen receives it: the English, and
- * beside it `localized` ({ lang, description, … }) where there is one in their
- * language. A copy the server's own AI wrote (utils/profileLanguage) goes first,
- * because it has the flavours and the pairings too.
+ * beside it `localized` ({ lang } with description, flavors and foodPairings,
+ * each only where there is one) for what there is in their language. A copy the
+ * server's own AI wrote (utils/profileLanguage) goes first: it was made of this
+ * very profile, all three together.
  *
  * @param {object|null} shown   the profile the route is about to send
  * @param {object} opts
@@ -58,8 +80,12 @@ async function profileForReader(shown, { wineId, lang, stored = shown, proseOnly
   if (!shown || typeof shown !== 'object') return shown;
   if (freshLocalized(stored, lang)) return displayProfile(shown, { stored, proseOnly, lang });
   const english = withoutLocalized(shown);
+  if (!lang) return english;
   const description = await translationOf({ wineId, kind: 'profile', lang, english: shown.description });
-  return description ? { ...english, localized: { lang, description } } : english;
+  const flavors = proseOnly ? null : wordsIn('flavours', shown.flavors, lang);
+  const foodPairings = proseOnly ? null : wordsIn('pairings', shown.foodPairings, lang);
+  if (!description && !flavors && !foodPairings) return english;
+  return { ...english, localized: { lang, ...(description && { description }), ...(flavors && { flavors }), ...(foodPairings && { foodPairings }) } };
 }
 
 /**

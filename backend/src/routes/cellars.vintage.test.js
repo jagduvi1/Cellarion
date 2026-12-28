@@ -299,10 +299,11 @@ describe('the vintage page and the translated copy of the prose', () => {
   test('a copy in another language than the reader\'s, or older than the English, is not sent', async () => {
     serve({ ...ENGLISH, localized: COPY });
     let { body } = await request(`${url()}?lang=de`);
-    expect(body.wine.aiProfile).not.toHaveProperty('localized');
+    // Only the word the files know (services/wineTexts), nothing of the copy.
+    expect(body.wine.aiProfile.localized).toEqual({ lang: 'de', flavors: ['Cassis'] });
     aiConfig.set({ aiTextLanguage: 'fr' });
     serve({ ...ENGLISH, generatedAt: new Date('2026-11-14T08:00:00Z'), localized: COPY });
     ({ body } = await request(`${url()}?lang=fr`));
-    expect(body.wine.aiProfile).not.toHaveProperty('localized');
+    expect(body.wine.aiProfile.localized?.description).toBeUndefined();
   });
 });

@@ -142,8 +142,10 @@ test('a reader in another language, or in English, gets no copy that is not in t
   aiConfig.set({ aiTextLanguage: 'de' });
   for (const lang of ['fr', 'en', '']) {
     serveBottleWith({ ...ENGLISH, localized: COPY });
-    const { body } = await get({ lang });
-    expect(body.bottle.wineDefinition.aiProfile).toEqual(json(ENGLISH));
+    const { localized, ...english } = (await get({ lang })).body.bottle.wineDefinition.aiProfile;
+    expect(english).toEqual(json(ENGLISH));
+    // The words the files know are translated all the same (services/wineTexts).
+    expect(localized).toEqual(lang === 'fr' ? { lang: 'fr', flavors: ['goudron', 'rose'], foodPairings: ['bœuf braisé'] } : undefined);
   }
 });
 
@@ -151,8 +153,9 @@ test('stale by a newer English text: the profile was written again since', async
   aiConfig.set({ aiTextLanguage: 'de' });
   const later = new Date('2026-11-14T08:00:00Z');
   serveBottleWith({ ...ENGLISH, generatedAt: later, localized: COPY });
-  const { body } = await get();
-  expect(body.bottle.wineDefinition.aiProfile).toEqual(json({ ...ENGLISH, generatedAt: later }));
+  const { localized, ...english } = (await get()).body.bottle.wineDefinition.aiProfile;
+  expect(english).toEqual(json({ ...ENGLISH, generatedAt: later }));
+  expect(localized).not.toHaveProperty('description');
 });
 
 test('a wine with no copy answers as it always did, setting on or off, session or token', async () => {
@@ -160,7 +163,7 @@ test('a wine with no copy answers as it always did, setting on or off, session o
     for (const token of [false, true]) {
       aiConfig.set(setting);
       serveBottleWith({ ...ENGLISH });
-      const { body } = await get({ token });
+      const { body } = await get({ token, lang: 'en' });
       expect(body.bottle.wineDefinition.aiProfile).toEqual(json(ENGLISH));
     }
   }

@@ -155,7 +155,11 @@ describe('the translated copy of the prose', () => {
     serve({ ...PROFILE, generatedAt: AT, localized: COPY });
     for (const lang of ['fr', '']) {
       const member = await get({ authorization: `Bearer ${memberToken()}` }, lang);
-      expect(member.body.wine.aiProfile).toEqual({ ...PROFILE, generatedAt: AT.toISOString() });
+      const { localized, ...english } = member.body.wine.aiProfile;
+      expect(english).toEqual({ ...PROFILE, generatedAt: AT.toISOString() });
+      // At most the words the files know (services/wineTexts), nothing of the copy.
+      expect(localized?.description).toBeUndefined();
+      expect(localized?.lang).toBe(lang || undefined);
       const visitor = await get({}, lang);
       expect(visitor.body.wine.aiProfile).not.toHaveProperty('localized');
     }
@@ -165,7 +169,7 @@ describe('the translated copy of the prose', () => {
     aiConfig.set({ aiTextLanguage: 'de' });
     serve({ ...PROFILE, generatedAt: new Date('2026-11-14T08:00:00Z'), localized: COPY });
     const { body } = await get({ authorization: `Bearer ${memberToken()}` }, 'de');
-    expect(body.wine.aiProfile).not.toHaveProperty('localized');
+    expect(body.wine.aiProfile.localized?.description).toBeUndefined();
     expect(body.wine.aiProfile.description).toBe(PROFILE.description);
   });
 

@@ -4,11 +4,13 @@ name: Weblate auto-merge
 # them is code: only the locale files of languages other than English —
 # frontend/src/locales/<lang>/translation.json (the app), and
 # backend/src/locales/<lang>/server.json (texts the server writes, such as
-# notifications) and regions.json (region names) — and the test suites
+# notifications), regions.json (region names), flavours.json and
+# pairings.json (the words on a wine's page) — and the test suites
 # already police what can go wrong inside one: a key that no longer exists in
 # `en`, an empty string, a placeholder that drifted, a broken plural family
 # (frontend/src/locales/translation.test.js, backend/src/utils/serverI18n.test.js,
-# backend/src/locales/regionNames.test.js). So a translator's finished work
+# backend/src/locales/regionNames.test.js and wineWords.test.js). So a
+# translator's finished work
 # was waiting on a person only to click Merge, and in August the first
 # external contribution sat for four days. This removes the click — but only
 # for translators we already know. The tests cannot tell a translation from
