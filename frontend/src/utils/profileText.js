@@ -3,15 +3,16 @@
  * server sent one, else the English.
  *
  * A page that asks in a language (utils/textLanguage) gets `aiProfile.localized`
- * ({ lang, description, … }) beside the English where there is a translation of
- * the text as it is now (backend services/wineTexts). A copy the server's own AI
- * wrote also has the flavours and the pairings, and a generatedAt: one that
+ * ({ lang, description, flavors, foodPairings }) beside the English, each of the
+ * three only where there is one (backend services/wineTexts); the others stay the
+ * profile's. A copy the server's own AI wrote has a generatedAt too: one that
  * differs from the profile's translates text that is no longer there, and the
- * English shows instead. A list the copy does not carry stays the profile's.
+ * English shows instead.
  *
  * @param {object|null|undefined} ap  the wine's aiProfile as the API sent it
  * @param {{ original?: boolean }} [opts]  the reader asked for the English
  * @returns {{ description: string|null, flavors: string[], foodPairings: string[], lang: string|null }}
+ *   `lang` is the language of the description; null for the English
  */
 export function profileText(ap, { original = false } = {}) {
   const english = {
@@ -21,12 +22,13 @@ export function profileText(ap, { original = false } = {}) {
     lang: null,
   };
   const copy = original ? null : ap?.localized;
-  if (!english.description || !copy || typeof copy.description !== 'string' || !copy.description) return english;
+  if (!english.description || !copy) return english;
   if (copy.generatedAt && ap.generatedAt && String(copy.generatedAt) !== String(ap.generatedAt)) return english;
+  const translated = typeof copy.description === 'string' && copy.description !== '';
   return {
-    description: copy.description,
+    description: translated ? copy.description : english.description,
     flavors: Array.isArray(copy.flavors) ? copy.flavors : english.flavors,
     foodPairings: Array.isArray(copy.foodPairings) ? copy.foodPairings : english.foodPairings,
-    lang: typeof copy.lang === 'string' && copy.lang ? copy.lang : null,
+    lang: translated && typeof copy.lang === 'string' && copy.lang ? copy.lang : null,
   };
 }

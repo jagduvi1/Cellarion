@@ -1,7 +1,7 @@
 /**
  * The registry's texts in the reader's language, through the REAL app on a REAL
- * MongoDB: the four routes the screens read a tasting note and a drink-window
- * note from (services/wineTexts).
+ * MongoDB: the four routes the screens read a tasting note, its flavours and
+ * pairings, and a drink-window note from (services/wineTexts).
  *
  * WHY THIS TEST EXISTS:
  * A translation is made of one English text. Shown to somebody who reads another
@@ -50,15 +50,15 @@ describeWithMongo('texts about a wine in the reader\'s language (real app, real 
     return { status: res.status, body: await res.json() };
   };
   const q = (lang) => (lang ? `lang=${lang}` : '');
-  /** The tasting note as each of the three pages gets it: [English, localized]. */
-  const notes = async (lang, opts) => {
-    const pages = [
+  /** The profile's translation as each of the three pages gets it. */
+  const localized = async (lang, opts) => (await profiles(lang, opts)).map((ap) => ap?.localized ?? null);
+  const profiles = async (lang, opts) => [
       (await get(`/api/bottles/${bottle._id}?${q(lang)}`, opts)).body.bottle?.wineDefinition.aiProfile,
       (await get(`/api/cellars/${cellar._id}/vintages/${wine._id}/2015?${q(lang)}`, opts)).body.wine?.aiProfile,
       (await get(`/api/wines/${wine._id}/public?${q(lang)}`, opts)).body.wine?.aiProfile,
-    ];
-    return pages.map((ap) => [ap?.description, ap?.localized ?? null]);
-  };
+  ];
+  /** The tasting note alone: [English, its translation]. */
+  const notes = async (lang, opts) => (await profiles(lang, opts)).map((ap) => [ap?.description, ap?.localized?.description ?? null]);
   const windowOf = async (lang, opts) => (await get(`/api/somm/maturity/lookup?wine=${wine._id}&vintage=2015&${q(lang)}`, opts)).body.profile;
 
   beforeAll(async () => {
@@ -78,7 +78,7 @@ describeWithMongo('texts about a wine in the reader\'s language (real app, real 
     const france = await Country.create({ name: 'France', normalizedName: 'france', createdBy: user._id });
     wine = await WineDefinition.create({
       name: 'Exemple', producer: 'Domaine Exemple', type: 'red', country: france._id, normalizedKey: 'domaine exemple|exemple|', createdBy: user._id,
-      aiProfile: { body: 'full', flavors: ['cedar'], foodPairings: ['lamb'], description: NOTE, source: 'curator', generatedAt: new Date() },
+      aiProfile: { body: 'full', flavors: ['Cedar', 'a word nobody uses'], foodPairings: ['roast lamb', 'goat’s cheese'], description: NOTE, source: 'curator', generatedAt: new Date() },
     });
     await WineVintageProfile.create({ wineDefinition: wine._id, vintage: '2015', status: 'reviewed', peakFrom: 2024, peakUntil: 2034, sommNotes: WINDOW_NOTE });
     cellar = await Cellar.create({ name: 'Home', user: user._id });
@@ -102,13 +102,24 @@ describeWithMongo('texts about a wine in the reader\'s language (real app, real 
   });
 
   test('a reader in French gets both notes in French, beside the untouched English', async () => {
-    const french = [NOTE, { lang: 'fr', description: NOTE_FR }];
+    const french = [NOTE, NOTE_FR];
     expect(await notes('fr')).toEqual([french, french, french]);
     expect(await windowOf('fr')).toMatchObject({ sommNotes: WINDOW_NOTE, peakFrom: 2024, localized: { lang: 'fr', sommNotes: WINDOW_NOTE_FR } });
   });
 
+  test('the flavours and pairings the files know are translated, also without a translated note; a rare one stays English', async () => {
+    const words = { flavors: ['Zedernholz', 'a word nobody uses'], foodPairings: ['Lammbraten', 'Ziegenkäse'] };
+    expect(await localized('de')).toEqual(Array(3).fill({ lang: 'de', ...words }));
+    const english = (await profiles('de')).map((ap) => [ap.flavors, ap.foodPairings]);
+    expect(english).toEqual(Array(3).fill([['Cedar', 'a word nobody uses'], ['roast lamb', 'goat’s cheese']]));
+  });
+
+  test('a language no file knows a word in, and no note is translated into, sends nothing beside the English', async () => {
+    expect(await localized('et')).toEqual([null, null, null]);
+  });
+
   test('a language with its region asks for the language', async () => {
-    expect((await notes('fr-CA'))[0][1]).toEqual({ lang: 'fr', description: NOTE_FR });
+    expect((await localized('fr-CA'))[0]).toMatchObject({ lang: 'fr', description: NOTE_FR });
   });
 
   test('a reader in German, in English, or in something that is no language gets the English alone', async () => {
@@ -117,12 +128,14 @@ describeWithMongo('texts about a wine in the reader\'s language (real app, real 
       expect(await notes(encodeURIComponent(lang))).toEqual([english, english, english]);
       expect(await windowOf(encodeURIComponent(lang))).not.toHaveProperty('localized');
     }
+    expect(await localized('en')).toEqual([null, null, null]);
   });
 
   test('a visitor reads the wine page in French too, and nothing more of the profile than before', async () => {
     const { body } = await get(`/api/wines/${wine._id}/public?lang=fr`, { as: null });
     expect(body.wine.aiProfile).toMatchObject({ description: NOTE, localized: { lang: 'fr', description: NOTE_FR } });
     expect(body.wine.aiProfile).not.toHaveProperty('flavors');
+    expect(body.wine.aiProfile.localized).toEqual({ lang: 'fr', description: NOTE_FR });
   });
 
   test('an API token reads the English, whatever language it asks for', async () => {
@@ -140,12 +153,12 @@ describeWithMongo('texts about a wine in the reader\'s language (real app, real 
     expect(await notes('fr')).toEqual([changed, changed, changed]);
     expect(await windowOf('fr')).not.toHaveProperty('localized');
     await WineDefinition.updateOne({ _id: wine._id }, { $set: { 'aiProfile.description': `  ${NOTE}\n` } });
-    expect((await notes('fr'))[1][1]).toEqual({ lang: 'fr', description: NOTE_FR });
+    expect((await notes('fr'))[1][1]).toBe(NOTE_FR);
   });
 
   test('one translation for each text and language: a new one takes the place of the old', async () => {
     await wineTexts.saveTranslation({ wineId: wine._id, kind: 'profile', lang: 'fr', english: NOTE, text: 'Autre texte.' });
-    expect((await notes('fr'))[0][1].description).toBe('Autre texte.');
+    expect((await notes('fr'))[0][1]).toBe('Autre texte.');
     expect(await WineTextTranslation.countDocuments({ kind: 'profile' })).toBe(1);
     expect(await wineTexts.saveTranslation({ wineId: wine._id, kind: 'profile', lang: 'de', english: '  ', text: 'Etwas.' })).toBeNull();
     await expect(wineTexts.saveTranslation({ wineId: wine._id, kind: 'window', vintage: '', lang: 'de', english: NOTE, text: 'Etwas.' })).rejects.toThrow();

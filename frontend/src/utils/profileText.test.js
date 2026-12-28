@@ -36,6 +36,10 @@ test('no English description (held or never written): no prose, whatever is stor
   expect(profileText(null)).toEqual({ description: null, flavors: [], foodPairings: [], lang: null });
 });
 
-test('a copy without a description is no copy', () => {
-  expect(profileText({ ...ENGLISH, localized: { ...COPY, description: '' } })).toMatchObject({ description: 'Firm and fragrant.', lang: null });
+test('a copy of the words alone: they are translated, and the description stays English', () => {
+  const { description, generatedAt, ...words } = COPY;
+  expect(profileText({ ...ENGLISH, localized: words })).toEqual({
+    description: 'Firm and fragrant.', flavors: COPY.flavors, foodPairings: COPY.foodPairings, lang: null,
+  });
+  expect(profileText({ ...ENGLISH, localized: words }, { original: true }).flavors).toEqual(ENGLISH.flavors);
 });
