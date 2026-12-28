@@ -84,8 +84,8 @@ describe('ImageCarousel report / delete control', () => {
 });
 
 // The label close-up a card shows in the label view is adjusted from the photo
-// itself: on the viewer's own photos, and on any photo for a curator fixing a
-// reported crop.
+// itself: on the viewer's own photos and on every published one, and on any
+// photo for a curator.
 describe('ImageCarousel label close-up control', () => {
   const photo = (over = {}) => ({ _id: 'p', processedUrl: '/api/uploads/processed/p.webp', originalUrl: null, status: 'approved', ...over });
   const button = () => screen.queryByRole('button', { name: 'imageCarousel.adjustLabel' });
@@ -97,8 +97,13 @@ describe('ImageCarousel label close-up control', () => {
     expect(onAdjustLabel).toHaveBeenCalledWith(expect.objectContaining({ _id: 'p' }));
   });
 
-  test('not on someone else\'s photo, a photo still being processed, or a label scan', () => {
-    const { rerender } = render(<ImageCarousel images={[photo({ mine: false })]} onAdjustLabel={() => {}} />);
+  test('is offered on anyone\'s published photo, the wine\'s picture included', () => {
+    render(<ImageCarousel images={[photo({ mine: false, visibility: 'public', assignedToWine: true })]} onAdjustLabel={() => {}} />);
+    expect(button()).not.toBeNull();
+  });
+
+  test('not on someone else\'s private photo, a photo still being processed, or a label scan', () => {
+    const { rerender } = render(<ImageCarousel images={[photo({ mine: false, visibility: 'private' })]} onAdjustLabel={() => {}} />);
     expect(button()).toBeNull();
     rerender(<ImageCarousel images={[photo({ mine: true, processedUrl: null, originalUrl: '/api/uploads/originals/o.jpg', status: 'uploaded' })]} onAdjustLabel={() => {}} />);
     expect(button()).toBeNull();

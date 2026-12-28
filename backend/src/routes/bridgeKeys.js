@@ -8,6 +8,7 @@ const { passwordConfirmLimiter } = require('../middleware/passwordConfirmLimiter
 const { CURRENT_REGISTRY_TERMS_VERSION } = require('../config/legal');
 const { usageFor, openImportWindow } = require('../services/bridgeQuota');
 const { siteBaseUrl } = require('../utils/siteUrl');
+const { noPasswordError } = require('../utils/staffAccount');
 
 // Registry Bridge keys, for installs and for apps — management is a
 // logged-in-session (JWT) capability only, exactly like personal tokens: a
@@ -145,7 +146,7 @@ router.post('/', requireAuth, requireNonDemo, passwordConfirmLimiter, async (req
     if (!user.password) {
       logAudit(req, 'bridge.key.create_failed', { type: 'user', id: user._id }, { reason: 'no_password' });
       return res.status(403).json({
-        error: 'This account signs in with Google and has no password yet. Set one first (Settings → Set a password), then create the key.',
+        error: noPasswordError(user, 'This account signs in with Google and has no password yet. Set one first (Settings → Set a password), then create the key.'),
         code: 'no_password',
       });
     }

@@ -8,7 +8,14 @@
  * self-hosted install (services/registryBridge, services/registryContributionOps);
  * the receiving side is the Bridge and Registry API router (routes/bridgeV1.js),
  * which cannot rely on every key holder having done it first.
+ *
+ * A request photo is a JPEG, PNG or WebP by its first bytes
+ * (utils/imageFormat), whatever type it declares: sharp picks its decoder from
+ * the content, so that check is what keeps any other decoder from running on
+ * bytes from outside.
  */
+
+const { acceptedImageFormat } = require('../utils/imageFormat');
 
 // An inline photo travels up to the cap a request has on either side
 // (services/accountOps MAX_IMAGE_REF_LENGTH): the label is what lets a curator
@@ -28,19 +35,6 @@ const INBOUND_MAX_PIXELS = 4096 * 4096;
 const ENCODE_TIMEOUT_SECONDS = 10;
 
 /**
- * The format the first bytes name: 'jpeg', 'png', 'webp' or null. sharp picks
- * its decoder from the content, not the declared type, so this is what keeps
- * any other decoder (SVG, TIFF, HEIF) from ever running on bytes from outside.
- */
-function sniffImageFormat(buf) {
-  if (!buf || buf.length < 12) return null;
-  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpeg';
-  if (buf.readUInt32BE(0) === 0x89504e47 && buf.readUInt32BE(4) === 0x0d0a1a0a) return 'png';
-  if (buf.toString('latin1', 0, 4) === 'RIFF' && buf.toString('latin1', 8, 12) === 'WEBP') return 'webp';
-  return null;
-}
-
-/**
  * Image bytes as they may travel: upright, at most REQUEST_IMAGE_EDGE px,
  * WebP with its transparency, no metadata. Also used for the wine picture a
  * contribution carries (services/registryContributionOps). Null when the
@@ -48,7 +42,7 @@ function sniffImageFormat(buf) {
  */
 async function encodeRequestImage(input, { maxPixels } = {}) {
   try {
-    if (!sniffImageFormat(input)) return null;
+    if (!acceptedImageFormat(input)) return null;
     const sharp = require('sharp');
     const { MAX_PIXELS } = require('./imageSanitizer');
     const out = await sharp(input, { limitInputPixels: maxPixels || MAX_PIXELS })
@@ -101,7 +95,7 @@ function checkInboundImage(image) {
   if (!INLINE_ANY_IMAGE.test(value)) return { ok: true, image: value, inline: false };
   if (value.length > INLINE_REQUEST_IMAGE_MAX) return { ok: false };
   const head = Buffer.from(base64Of(value).slice(0, 32), 'base64');
-  return sniffImageFormat(head) ? { ok: true, image: value, inline: true } : { ok: false };
+  return acceptedImageFormat(head) ? { ok: true, image: value, inline: true } : { ok: false };
 }
 
 /**
@@ -114,6 +108,6 @@ async function cleanInboundImage(dataUrl) {
 }
 
 module.exports = {
-  encodeRequestImage, cleanRequestImage, outgoingRequestImage, checkInboundImage, cleanInboundImage, sniffImageFormat,
+  encodeRequestImage, cleanRequestImage, outgoingRequestImage, checkInboundImage, cleanInboundImage,
   INLINE_REQUEST_IMAGE, INLINE_REQUEST_IMAGE_MAX, REQUEST_IMAGE_EDGE, INBOUND_MAX_PIXELS,
 };

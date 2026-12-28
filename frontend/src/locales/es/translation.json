@@ -14,7 +14,7 @@
     "create": "Crear",
     "creating": "Creando...",
     "loading": "Cargando...",
-    "confirm": "Condirma",
+    "confirm": "Confirmar",
     "typeToConfirm": "Escribe \"{{name}} \" para confirmar",
     "back": "Volver",
     "close": "Cerrar",
@@ -43,6 +43,43 @@
     "deletedUser": "[Usuario borrado]",
     "skipToContent": "Ir al contenido principal",
     "unknownWine": "Vino desconocido",
-    "vintage": "Añada"
+    "vintage": "Añada",
+    "source": "Origen",
+    "status": "Estado",
+    "notes": "Notas",
+    "date": "Fecha",
+    "price": "Precio",
+    "currency": "Divisa",
+    "optional": "opcional",
+    "or": "o",
+    "reason": "Razón"
+  },
+  "serving": {
+    "air": {
+      "decant_long": "decantar una o dos horas antes de servir",
+      "pour": "abrir y servir"
+    }
+  },
+  "nav": {
+    "search": "Buscar",
+    "myRequests": "Mis peticiones",
+    "myDrafts": "Mis borradores"
+  },
+  "room": {
+    "undo": "Deshacer (Ctrl+Z)",
+    "redo": "Rehacer (Ctrl+Y)",
+    "viewMode": "Vista",
+    "roomSettings": "Ajustes",
+    "removeFromRoom": "Eliminar",
+    "editMode": "Editar"
+  },
+  "reportWine": {
+    "details": "Detalles"
+  },
+  "reconsent": {
+    "agree": "Acepto"
+  },
+  "recommend": {
+    "sending": "Enviando..."
   }
 }

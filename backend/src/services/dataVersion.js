@@ -7,6 +7,9 @@
  * data; while getDataVersion() still returns that number, nothing it read has
  * changed through the app, so it can answer from memory. A change landing while
  * it computes moves the version on, so a stale answer never outlives the change.
+ * That holds for a member's own cellars. Of a shared one only the owner and
+ * whoever acts are moved: a cache that counts it for its other members too
+ * (services/wineFit) is behind until its own age is up.
  *
  * Why: Home Assistant polls the stats overview and the maturity list every few
  * minutes, and without a cache every poll recomputes the user's whole

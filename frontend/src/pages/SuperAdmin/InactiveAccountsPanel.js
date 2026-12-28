@@ -60,7 +60,7 @@ export default function InactiveAccountsPanel({ apiFetch }) {
         {rule && (
           <div style={{ fontSize: 11, color: 'var(--sa-text-dim)', marginBottom: 12 }}>
             Accounts nobody has used for {rule.monthsWithContent} months ({rule.monthsEmpty} months when they never
-            held a bottle, a wishlist entry or a journal entry) get an email {rule.firstNoticeDays} days and
+            held a bottle, a wishlist entry or a journal entry and never joined a tasting) get an email {rule.firstNoticeDays} days and
             again {rule.finalNoticeDays} days before they are deleted. Signing in once keeps the account. Never
             deleted: paying supporters, staff, demo accounts, and the owner of a shared cellar a member still
             uses. A notice that fails to send is retried the next day, and nothing is deleted on a day a notice

@@ -157,6 +157,28 @@ describe('CellarChat → wine cards', () => {
   });
 });
 
+describe('CellarChat → a long conversation', () => {
+  afterEach(() => sessionStorage.clear());
+
+  test('a question takes along the last turns only, each cut to what the server reads', async () => {
+    usage.current = { used: 1, limit: 20, period: 'daily' };
+    const saved = Array.from({ length: 30 }, (_, i) => ({
+      role: i % 2 ? 'assistant' : 'user', text: `${i} ${'x'.repeat(3000)}`,
+    }));
+    sessionStorage.setItem('cellarChat.messages', JSON.stringify(saved));
+    renderChat();
+    const box = await screen.findByPlaceholderText('cellarChat.placeholder');
+    fireEvent.change(box, { target: { value: 'And with fish?' } });
+    await act(async () => { fireEvent.submit(box.closest('form')); });
+
+    const { history } = JSON.parse(apiFetchMock.mock.calls.find(([url]) => url === '/api/chat')[1].body);
+    expect(history).toHaveLength(20);
+    expect(history[0].content.startsWith('10 ')).toBe(true);
+    expect(history.at(-1).content.startsWith('29 ')).toBe(true);
+    expect(history.every((turn) => turn.content.length === 2000)).toBe(true);
+  });
+});
+
 describe('CellarChat → the message box', () => {
   const originalMatchMedia = window.matchMedia;
   afterEach(() => { window.matchMedia = originalMatchMedia; });

@@ -1,11 +1,13 @@
 // User-data registry entries: keys, tokens and what the account used. Bridge
-// keys and their usage, API tokens, export links, idempotent-write records,
-// OAuth codes, the MCP action ledger, climate devices, light controllers and
-// light maps, imports and receipts,
-// AI and chat usage, value snapshots, price tracking and cellar invites.
+// keys and their usage, API tokens, the add-ons the member registered and what
+// connected ones did for them each day, export links, idempotent-write records, OAuth codes, the MCP action ledger, climate
+// devices, light controllers and light maps, imports and receipts, AI and chat
+// usage, value snapshots, price tracking and cellar invites.
 // One part of the REGISTRY of services/userDataRegistry.js, which documents the
 // entry shape and runs the entries in order.
 
+const AddOn = require('../../models/AddOn');
+const AddOnUsageDay = require('../../models/AddOnUsageDay');
 const AiBudgetRequest = require('../../models/AiBudgetRequest');
 const ApiToken = require('../../models/ApiToken');
 const BridgeKey = require('../../models/BridgeKey');
@@ -13,6 +15,7 @@ const BridgeUsageDay = require('../../models/BridgeUsageDay');
 const ExportLink = require('../../models/ExportLink');
 const IdempotencyRecord = require('../../models/IdempotencyRecord');
 const OAuthAuthCode = require('../../models/OAuthAuthCode');
+const OAuthClient = require('../../models/OAuthClient');
 const McpActionLog = require('../../models/McpActionLog');
 const AiUsage = require('../../models/AiUsage');
 const ClimateDevice = require('../../models/ClimateDevice');
@@ -28,6 +31,7 @@ const PendingShare = require('../../models/PendingShare');
 const PriceTrackingSkip = require('../../models/PriceTrackingSkip');
 const PriceTrackingRequest = require('../../models/PriceTrackingRequest');
 const PushSubscription = require('../../models/PushSubscription');
+const { addOnView, endAddOn, CLIENT_FIELDS } = require('../addOnOps');
 const { eraseRequesterFromDeclineSnapshots } = require('../undoSnapshotErasure');
 const { EXPORT_MAX, markTrunc } = require('./shared');
 
@@ -63,14 +67,18 @@ module.exports = [
     purge: (ctx) => ApiToken.deleteMany({ user: ctx.userId }),
     // Export metadata only. The tokenHash / refreshTokenHash NEVER leave the
     // database — they are not the user's data, they are the credential itself.
-    // `origin` distinguishes user-minted PATs from OAuth AI connections.
+    // `origin` separates a member's own tokens from the connections they
+    // approved on the consent screen; `audience: 'api'` marks an add-on's
+    // among those, and `consent` says what the member allowed it and who runs
+    // it. Both are left out of every other row.
     // `deprecatedUse`: which deprecated routes the token called and when its
     // owner was told (services/apiDeprecationNotices), null when none.
     exportFragment: async (ctx) => ({
       apiTokens: markTrunc(ctx, 'apiTokens', await ApiToken.find({ user: ctx.userId })
-        .select('name scopes origin lastUsedAt createdAt revokedAt deprecatedUse').limit(EXPORT_MAX).lean())
+        .select('name scopes origin audience consent lastUsedAt createdAt revokedAt deprecatedUse').limit(EXPORT_MAX).lean())
         .map(t => ({
-          name: t.name, scopes: t.scopes, origin: t.origin || 'personal', lastUsedAt: t.lastUsedAt, createdAt: t.createdAt, revokedAt: t.revokedAt,
+          name: t.name, scopes: t.scopes, origin: t.origin || 'personal', ...(t.audience ? { audience: t.audience } : {}), ...(t.consent ? { consent: t.consent } : {}),
+          lastUsedAt: t.lastUsedAt, createdAt: t.createdAt, revokedAt: t.revokedAt,
           deprecatedUse: t.deprecatedUse?.sunset ? {
             sunset: t.deprecatedUse.sunset,
             firstAt: t.deprecatedUse.firstAt || null,
@@ -80,6 +88,37 @@ module.exports = [
             reminders: (t.deprecatedUse.reminders || []).map(r => ({ daysBefore: r.daysBefore, at: r.at })),
           } : null,
         })),
+    }),
+  },
+
+  // ── Add-ons the member registered ───────────────────────────────────────
+  {
+    // Erasure ends each add-on as its owner's Remove does: its client row
+    // goes and the keys OTHER members hold for it stop working. The leaver's
+    // own keys go with the ApiToken entry above.
+    model: AddOn, category: 'personal-data', userFields: ['owner'],
+    purge: async (ctx) => {
+      for (const addOn of await AddOn.find({ owner: ctx.userId }).lean()) await endAddOn(addOn);
+    },
+    // What the builder wrote, with the rights and return addresses its client
+    // row holds. The secret's hash is not read: it is the credential itself.
+    exportFragment: async (ctx) => {
+      const addOns = markTrunc(ctx, 'addOns', await AddOn.find({ owner: ctx.userId }).limit(EXPORT_MAX).lean());
+      const clients = markTrunc(ctx, 'addOns', await OAuthClient.find({ clientId: { $in: addOns.map(a => a.clientId) } })
+        .select(CLIENT_FIELDS).limit(EXPORT_MAX).lean());
+      return { addOns: addOns.map(a => addOnView(a, clients.find(c => c.clientId === a.clientId))) };
+    },
+  },
+
+  // ── What connected add-ons did each day ─────────────────────────────────
+  {
+    // Daily counters of a member and an add-on (90-day TTL). They stay when the
+    // member removes the add-on (models/AddOnUsageDay) and go with the account.
+    model: AddOnUsageDay, category: 'personal-data', userFields: ['user'],
+    purge: (ctx) => AddOnUsageDay.deleteMany({ user: ctx.userId }),
+    exportFragment: async (ctx) => ({
+      addOnUsage: markTrunc(ctx, 'addOnUsage', await AddOnUsageDay.find({ user: ctx.userId }).select('day clientId checks adds newWines drinks changes').limit(EXPORT_MAX).lean())
+        .map(r => ({ day: r.day, clientId: r.clientId, checks: r.checks, adds: r.adds, newWines: r.newWines, drinks: r.drinks || 0, changes: r.changes || 0 })),
     }),
   },
 

@@ -18,6 +18,9 @@
  *   1. SAME normalized string (accent/case/punctuation variants): adopt the
  *      majority spelling.
  *
+ *   Before both: a former or a second name of a producer (models/ProducerNames)
+ *   is stored as the name in use today.
+ *
  *   2. SAME producer comparison key, SAME country (decoration variants:
  *      "Philipp Kuhn" vs "Weingut Philipp Kuhn", "Felton Road Wines Ltd" vs
  *      "Felton Road"). This is the split class stage 1 is blind to, minted
@@ -57,19 +60,10 @@ const mongoose = require('mongoose');
 const WineDefinition = require('../models/WineDefinition');
 const { escapeRegex } = require('../utils/sanitize');
 const { normalizeString, generateWineKey, isIdentitySentinel } = require('../utils/normalize');
+const { decorationOnlyDiff } = require('../utils/producerNames');
 const { producerSegment } = require('../utils/wineIdentity');
+const { currentProducerName } = require('./producerNames');
 const { loadTerms } = require('./sweetnessOps');
-
-/** Do two normalized spellings differ only by decoration? (token subset,
- *  either direction — "philipp kuhn" ⊂ "weingut philipp kuhn", and the
- *  reverse when the typed form is the fuller one) */
-const decorationOnlyDiff = (aNorm, bNorm) => {
-  const a = new Set(aNorm.split(' ').filter(Boolean));
-  const b = new Set(bNorm.split(' ').filter(Boolean));
-  const [small, big] = a.size <= b.size ? [a, b] : [b, a];
-  for (const t of small) if (!big.has(t)) return false;
-  return true;
-};
 
 /**
  * @param {string} rawProducer   trimmed display producer the caller wants to store
@@ -85,6 +79,11 @@ const decorationOnlyDiff = (aNorm, bNorm) => {
  */
 async function resolveCanonicalProducerSpelling(rawProducer, producerNorm, opts = {}) {
   if (!producerNorm) return rawProducer;
+  const current = await currentProducerName(rawProducer, { country: opts.countryId || null });
+  return current === rawProducer ? registrySpelling(rawProducer, producerNorm, opts) : registrySpelling(current, normalizeString(current), opts);
+}
+
+async function registrySpelling(rawProducer, producerNorm, opts) {
   try {
     // Stage 1 — same normalized string, any country: pure spelling variants.
     const rows = await WineDefinition.aggregate([
@@ -244,7 +243,15 @@ async function planProducerRename(fromSpellings, to, countryId, { excludeWineId 
   const docs = (await WineDefinition.find(bucketMatch(seg, countryId, excludeWineId)))
     .filter((d) => from.has(displaySpelling(d.producer)));
   if (docs.length > max) return { ...empty, tooMany: docs.length };
+  return planRename(docs, target, { excludeWineId, reservedKeys });
+}
 
+/**
+ * The plan of planProducerRename for wines that are chosen already: also the ones of a
+ * producer that got another name, which no comparison key brings together
+ * (services/producerNamesOps).
+ */
+async function planRename(docs, target, { excludeWineId = null, reservedKeys = [] } = {}) {
   // The term's WORD from the table's in-memory copy (warm whenever the
   // registry runs; empty without a connection, where the keys are bare as
   // the docs are): no populate on the bucket query, no extra read per wine.
@@ -274,4 +281,4 @@ async function planProducerRename(fromSpellings, to, countryId, { excludeWineId 
   return { wines, clashes, tooMany: 0 };
 }
 
-module.exports = { resolveCanonicalProducerSpelling, otherProducerSpellings, planProducerRename, displaySpelling };
+module.exports = { resolveCanonicalProducerSpelling, otherProducerSpellings, planProducerRename, planRename, displaySpelling };

@@ -23,6 +23,10 @@
   flex: 1;
 }
 
+.action-notice__more {
+  margin-top: 0.6rem;
+}
+
 .action-notice__close {
   flex: none;
   min-width: 44px;

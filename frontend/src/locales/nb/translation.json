@@ -56,7 +56,8 @@
     "pickLists": "Plukklister",
     "help": "Hjelp",
     "wineReports": "Feilrapporter",
-    "search": "Søk"
+    "search": "Søk",
+    "tastings": "Vinsmakinger"
   },
   "registryTerms": {
     "contributionNote": "Når du sender inn, gir du Cellarion lov til å bruke dette i det felles vinregisteret etter vilkårene for registerdata.",
@@ -179,12 +180,79 @@
       "image_not_found": "Bildet finnes ikke lenger.",
       "photo_not_ready": "Bildet blir fortsatt behandlet. Prøv igjen om et minutt.",
       "photo_changed": "Bildet er endret i mellomtiden. Last inn siden på nytt, og prøv igjen.",
-      "label_crop_not_yours": "Bare den som tok bildet, kan endre etikettutsnittet. Rapporter bildet hvis utsnittet er feil.",
-      "label_crop_registry_photo": "Dette er bildet alle ser av vinen, så etikettutsnittet kan ikke endres her. Rapporter bildet, så retter en kurator det.",
       "label_crop_failed": "Kunne ikke klippe ut etiketten fra bildet. Prøv igjen, eller rapporter bildet.",
       "cabinet_edit_bottles_without_place_one": "Endringen ville gitt én flaske uten plass, på hylle {{shelves}} (regnet ovenfra, slik vinskapet er nå). Flytt den først, og endre hyllene etterpå.",
       "cabinet_edit_bottles_without_place_other": "Endringen ville gitt {{count}} flasker uten plass, på hylle {{shelves}} (regnet ovenfra, slik vinskapet er nå). Flytt dem først, og endre hyllene etterpå.",
-      "rack_renumbered_since_read": "Reolen fikk nye plassnummer etter at du åpnet den, så endringen ble ikke lagret. Reolen vises slik den er nå. Endringen din kan allerede være med, så sjekk før du gjør den på nytt."
+      "rack_renumbered_since_read": "Reolen fikk nye plassnummer etter at du åpnet den, så endringen ble ikke lagret. Reolen vises slik den er nå. Endringen din kan allerede være med, så sjekk før du gjør den på nytt.",
+      "label_crop_daily_limit": "Du har endret {{max}} etikettutsnitt det siste døgnet, og det er det meste ett medlem kan endre på en dag. Prøv igjen i morgen.",
+      "rack_rows_hold_bottles_one": "Det står én flaske i radene du vil fjerne. Flytt den først, og fjern så radene.",
+      "rack_rows_hold_bottles_other": "Det står {{count}} flasker i radene du vil fjerne. Flytt dem først, og fjern så radene.",
+      "wine_list_not_found": "Vinlisten finnes ikke lenger, eller du har ikke lenger tilgang til den.",
+      "wine_list_read_only": "Du kan se vinlistene i denne kjelleren, men bare eieren og de som kan redigere, kan endre dem.",
+      "wine_list_changed": "Vinlisten er endret et annet sted i mellomtiden. Åpne den på nytt, og gjør endringen igjen.",
+      "wine_list_private_wine": "En av vinene er fortsatt et privat utkast fra et annet medlem, så bare det medlemmet kan sette den på en vinliste.",
+      "tasting_not_found": "Denne smakingen finnes ikke lenger, eller du er ikke med i den.",
+      "tasting_host_only": "Bare verten for smakingen kan gjøre det.",
+      "tasting_closed": "Denne smakingen er avsluttet.",
+      "tasting_not_planned": "Det kan bare endres før smakingen starter.",
+      "tasting_not_running": "Smakingen er ikke i gang.",
+      "tasting_wine_revealed": "Denne vinen er avslørt, så det kan ikke lenger endres.",
+      "tasting_wine_scored": "Noen har allerede skrevet inn noe for denne vinen, så den blir værende i runden.",
+      "tasting_wine_locked": "En vin kan ikke tas ut av smakingen når bokstavene er delt ut.",
+      "tasting_no_wines": "Legg til minst én vin før du starter.",
+      "tasting_helper_needed": "Velg en medhjelper først: i en dobbeltblind smaking er det noen andre enn verten som har nøkkelen.",
+      "tasting_currency_needed": "Velg hvilken valuta prisene er i før du starter: prisen er en av tingene som skal gjettes.",
+      "tasting_full": "Denne smakingen er full.",
+      "tasting_wines_full": "En smaking kan ha opptil {{max}} viner.",
+      "tasting_my_wines_full": "Du kan ta med opptil {{max}} viner.",
+      "tasting_bottles_brought": "Andre har allerede lagt inn flaskene sine. Ta dem ut før du endrer dette.",
+      "tasting_flight_revealed": "Den runden er avslørt, så ingen flere viner kan legges til i den.",
+      "tasting_too_many_open": "Du har {{max}} smakinger som ikke er avsluttet ennå. Avslutt eller slett en av dem først.",
+      "tasting_too_many_hosted": "Du er vert for {{max}} smakinger, og det er det høyeste antallet. Slett først en du ikke trenger lenger.",
+      "tasting_join_closed": "Denne lenken kan ikke lenger brukes til å bli med.",
+      "tasting_guest_name_needed": "Skriv inn navnet de andre skal se.",
+      "tasting_already_in": "Du er allerede med i denne smakingen.",
+      "tasting_not_joined": "Godta invitasjonen først.",
+      "tasting_invites_spent": "Du har sendt {{max}} invitasjoner det siste døgnet. Prøv igjen i morgen, eller del lenken for å bli med.",
+      "tasting_declined_stays": "Dette medlemmet takket nei til invitasjonen og blir stående på listen, så det ikke blir spurt en gang til. Medlemmet kan fortsatt bli med via lenken.",
+      "tasting_no_such_glass": "Denne smakingen har ingen vin {{letter}}.",
+      "tasting_score_invalid": "Poengene passer ikke på skalaen med {{scale}} poeng.",
+      "tasting_not_your_bottle": "Det er ikke en av flaskene dine, eller vinen er ikke avslørt ennå.",
+      "tasting_bottle_gone": "Flasken ligger ikke lenger i en kjeller du kan endre.",
+      "tasting_changed": "Smakingen ble endret mens du holdt på. Se over på nytt, og prøv igjen.",
+      "tasting_not_closed": "Avslutt smakingen først: et referat lages ut fra de endelige resultatene.",
+      "tasting_writeup_taken_down": "En moderator har tatt ned denne siden. Endre teksten før du publiserer den igjen.",
+      "tasting_group_not_found": "Denne gruppen finnes ikke lenger, eller du er ikke lenger med i den.",
+      "tasting_group_owner_only": "Bare arrangøren av gruppen kan gjøre det.",
+      "tasting_group_full": "En gruppe kan ha opptil {{max}} medlemmer.",
+      "tasting_too_many_groups": "Du er arrangør for {{max}} grupper. Slett en av dem først.",
+      "tasting_group_organiser_full": "Dette medlemmet er allerede arrangør for {{max}} grupper, og det er det høyeste antallet. Velg en annen.",
+      "tasting_group_sends": "Denne gruppen er invitert til {{max}} smakinger i dag. Prøv igjen i morgen.",
+      "tasting_group_invites_spent": "Du har sendt {{max}} invitasjoner det siste døgnet. Prøv igjen i morgen.",
+      "tasting_group_changed": "Gruppen ble endret mens du holdt på. Se over på nytt, og prøv igjen.",
+      "addon_not_found": "Fant ikke tillegget",
+      "addon_limit": "En konto kan ha {{max}} tillegg. Fjern ett for å legge til et nytt.",
+      "addon_rules_required": "Godta reglene for tillegg først.",
+      "addon_name_invalid": "Gi tillegget et navn på {{min}} til {{max}} tegn.",
+      "addon_name_reserved": "Navnet på tillegget og på den som driver det, kan ikke inneholde «Cellarion» eller «Déjà Bu».",
+      "addon_name_characters": "Navnet på tillegget eller på den som driver det, har en emoji eller et skjult tegn, eller blander to alfabeter. Bruk bokstavene i ett alfabet.",
+      "addon_name_taken": "Et annet tillegg har allerede dette navnet, eller et som ser likt ut.",
+      "addon_field_invalid": "Et felt er tomt, for kort, for langt eller har et skjult tegn (noen emojier har det): {{field}}",
+      "addon_https_required": "Nettstedet og personvernerklæringen må ha adresser som begynner med https://",
+      "addon_email_invalid": "Skriv inn en gyldig e-postadresse for kontakt.",
+      "addon_return_addresses_invalid": "Oppgi 1 til {{max}} returadresser som begynner med https:// (http:// bare for localhost), uten # eller brukernavn.",
+      "addon_incomplete": "Tillegget ble ikke fjernet helt. Fjern det på nytt.",
+      "addon_name_while_stopped": "Så lenge Cellarion har stoppet et av tilleggene dine, kan du ikke endre navnet på noen av dem.",
+      "addon_owner_stopped": "Cellarion har stoppet et av tilleggene dine. Til det er ordnet, kan du ikke legge til et nytt eller fjerne det som er stoppet. Skriv til oss på siden for brukerstøtte.",
+      "addon_stopped": "Cellarion har stoppet dette tillegget, så det virker ikke nå.",
+      "addon_picture_invalid": "Velg et JPEG-, PNG- eller WebP-bilde på maks {{max}} MB.",
+      "addon_pictures_full": "En side kan ha {{max}} bilder. Fjern ett for å legge til et nytt.",
+      "addon_page_incomplete": "Fyll ut siden først. Dette mangler eller er for kort:",
+      "addon_check_waiting": "Du har allerede bedt om sjekken. Du får svar her.",
+      "addon_link_invalid": "Lenken er ikke fullstendig, eller tillegget finnes ikke lenger. Gå tilbake til tillegget og koble til på nytt.",
+      "addon_full": "Du kan ikke koble til dette tillegget nå. Det kan ha {{max}} medlemmer til Cellarion har sjekket det, og det har så mange.",
+      "addon_connections_full": "Du har koblet til {{max}} tillegg, og det er det meste en konto kan ha. Fjern ett under Innstillinger først.",
+      "addon_changed": "Tillegget ble endret mens siden var åpen, så svaret ditt ble ikke lagret. Les gjennom på nytt, og velg igjen."
     }
   },
   "auth": {
@@ -245,7 +313,8 @@
     "newLinkSent": "Vi har sendt en ny bekreftelseslenke. Sjekk innboksen din.",
     "sendFailed": "Kunne ikke sende. Prøv igjen.",
     "verifiedSignedIn": "E-postadressen er bekreftet, og du er logget inn. Du blir sendt til kjelleren din …",
-    "emailRuleError": "Skriv inn hele e-postadressen, for eksempel anna@example.com."
+    "emailRuleError": "Skriv inn hele e-postadressen, for eksempel anna@example.com.",
+    "alreadyVerified": "E-postadressen din er allerede bekreftet. Sender deg til innlogging …"
   },
   "oauthConsent": {
     "title": "Koble til KI-assistenten din",
@@ -857,6 +926,45 @@
       "revokeConfirm": "Vil du trekke tilbake «{{name}}»? Appen som bruker den, mister tilgangen til registeret med en gang. Viner den allerede har lagret, beholder den.",
       "errorLoad": "Kunne ikke laste inn appnøklene."
     },
+    "addOns": {
+      "websiteLabel": "Nettsted",
+      "privacyLabel": "Personvernerklæring",
+      "title": "Lag et tillegg",
+      "hint": "Lager du en app eller en tjeneste som gjør noe ekstra med Cellarion? Registrer den her som et tillegg. Medlemmene ser hva tillegget får gjøre, og velger selv om de vil koble det til.",
+      "guideLink": "Les hvordan du lager et tillegg",
+      "empty": "Du har ingen tillegg ennå.",
+      "registerBtn": "Registrer tillegget",
+      "registering": "Registrerer …",
+      "registered": "Tillegget ditt er registrert. Det kobler seg til Cellarion med denne klient-ID-en.",
+      "clientId": "Klient-ID",
+      "clientSecret": "Klienthemmelighet",
+      "secretOnce": "Kopier hemmeligheten nå. Den vises ikke igjen. Oppbevar den på serveren din, aldri i en app eller på en nettside.",
+      "whoSees": "Medlemmene kan se det du fyller inn her, bortsett fra e-postadressen for kontakt. Den ser bare Cellarion.",
+      "purposeLabel": "Hva det tilfører",
+      "purposeHint": "Én setning som sier hva et medlem får ut av det.",
+      "operatorLabel": "Hvem som driver det",
+      "operatorHint": "Ditt eget navn eller navnet på firmaet ditt.",
+      "emailLabel": "E-postadresse for kontakt",
+      "costLabel": "Hva det koster",
+      "costHint": "Med dine egne ord. «Gratis» er også et svar.",
+      "runsOnLabel": "Hvor det kjører",
+      "runsOnServer": "På en server",
+      "runsOnDevice": "I en app på telefon eller datamaskin, uten egen server",
+      "runsOnHint": "Dette kan ikke endres senere. Et tillegg på en server får også en hemmelighet. En nettside uten server kan ikke koble seg til.",
+      "rightsLabel": "Hva det får gjøre",
+      "rightsHint": "Medlemmene leser disse ordene før de kobler til. Velg bare det tillegget ditt trenger.",
+      "rightsEditHint": "Det du tar bort, stopper med en gang for alle som har koblet til. Det du legger til, gjelder for hvert medlem når de kobler til på nytt.",
+      "redirectLabel": "Returadresser",
+      "redirectHint": "Hvor medlemmene sendes når de har koblet til tillegget ditt. Skriv hver adresse på en egen linje.",
+      "acceptRules": "Jeg godtar reglene for tillegg",
+      "editTitle": "Rediger tillegget",
+      "newSecretBtn": "Ny hemmelighet",
+      "secretConfirm": "Lage en ny hemmelighet for «{{name}}»? Den gamle slutter å virke med en gang, så legg inn den nye på serveren din med det samme. Medlemmene forblir tilkoblet.",
+      "removeTitle": "Fjern tillegget",
+      "removeConfirm": "Fjerne «{{name}}»? Alle som har koblet det til, mister tilkoblingen med en gang. Dette kan ikke angres.",
+      "stopped": "Cellarion har stoppet dette tillegget. Årsak: {{reason}} Rett det opp, og skriv til oss på siden for brukerstøtte.",
+      "moved": "Du lager dine egne tillegg, med nøklene og siden deres, der alle tilleggene ligger."
+    },
     "theme": "Tema",
     "themeHint": "Lagres på kontoen din, så det følger deg på alle enheter. «System» følger innstillingen i operativsystemet.",
     "themeLight": "Lyst",
@@ -1116,7 +1224,14 @@
     "wineLists": "Vinlister",
     "wineListsDesc": "Vinkart og PDF",
     "importBottles": "Importer flasker",
-    "importInstead": "Eller importer samlingen din fra CellarTracker, Vivino eller et regneark",
+    "empty": {
+      "ownAi": "Bruker du Claude eller ChatGPT? KI-assistenten kan legge til vinene dine for deg.",
+      "why": "Cellarion viser deg så når hver vin er på sitt beste.",
+      "scanText": "Ta et bilde av flasken, så fyller vi inn vinen.",
+      "typeText": "Skriv navnet, og finn vinen i registeret vårt.",
+      "importText": "Fra CellarTracker, Vivino eller et regneark.",
+      "guide": "Se hva Cellarion kan gjøre"
+    },
     "export": "Eksporter",
     "tabBottles": "Flasker",
     "tabOverview": "Oversikt",
@@ -1730,7 +1845,11 @@
     "addingToWishlist": "Legger til …",
     "onWishlist": "På ønskelisten",
     "wishlistError": "Prøv igjen",
-    "viewBottleAria": "Vis {{name}}"
+    "viewBottleAria": "Vis {{name}}",
+    "sortDateNew": "Dato tatt ut (nyest→eldst)",
+    "sortDateOld": "Dato tatt ut (eldst→nyest)",
+    "sortRatingHigh": "Vurdering (høy→lav)",
+    "sortRatingLow": "Vurdering (lav→høy)"
   },
   "cellarNav": {
     "aria": "Visninger av kjelleren"
@@ -2037,7 +2156,26 @@
     "cabinetShelfEditHelp": "Pilene flytter en hylle opp eller ned, med flaskene. En hylle kan fjernes når den er tom. En ny hylle legges til nederst.",
     "cabinetTwoDeepWhat": "Flaskene ligger hals mot hals, to rader per nivå. På de fleste hyllene endrer dette bare hvordan vinskapet tegnes. På en hylle med vekslende rader, eller med en flaske på tvers foran en stablet hylle, endrer det også hvor mange flasker hyllen har plass til.",
     "cabinetTwoDeepEveryShelf": "Gjelder alle hyllene samtidig. Endre enkelthyller over.",
-    "shelfLit": "Lyser på hyllen."
+    "shelfLit": "Lyser på hyllen.",
+    "rowsEdit": {
+      "title": "Reol: navn, gruppe og rader",
+      "editRack": "Endre navn, gruppe eller rader for reolen",
+      "top": "Øverst",
+      "bottom": "Nederst",
+      "add": "Legg til en rad",
+      "remove": "Fjern en rad",
+      "addTop": "Legg til en rad øverst",
+      "addBottom": "Legg til en rad nederst",
+      "removeTop": "Fjern den øverste raden",
+      "removeBottom": "Fjern den nederste raden",
+      "holds_one": "Det står én flaske i denne raden. Flytt den først for å fjerne raden.",
+      "holds_other": "Det står {{count}} flasker i denne raden. Flytt dem først for å fjerne raden.",
+      "help": "Alle flaskene blir stående i raden sin."
+    },
+    "shelfOneAtLabel": "Hylle 1 er",
+    "shelfOneAtTop": "den øverste hyllen",
+    "shelfOneAtBottom": "den nederste hyllen",
+    "addMoreNote": "Trykk så på plassen der hver ny flaske skal stå."
   },
   "serving": {
     "label": "Servering",
@@ -2142,7 +2280,7 @@
       "loadingProfiles": "Laster inn profiler …",
       "noPending": "Ingen årganger venter på gjennomgang. Godt jobbet.",
       "noReviewed": "Ingen gjennomgåtte profiler ennå.",
-      "phaseHint": "Skriv inn årstall for hver fase. La en fase stå tom hvis den ikke gjelder.",
+      "phaseHint": "Skriv inn årstall for hver fase. «På topp» må alltid fylles ut. La «Tidlig» eller «Sen» stå tom hvis fasen ikke gjelder.",
       "phaseEarly": "Tidlig",
       "phasePeak": "På topp ⭐",
       "phaseLate": "Sen",
@@ -2172,7 +2310,8 @@
       "removeError": "Kunne ikke fjerne fra køen",
       "suggestionFromInstall": "Foreslått av Cellarion-installasjonen som bidro med denne vinen:",
       "useSuggestion": "Bruk som utgangspunkt",
-      "lastReviewedOn": "den {{date}}"
+      "lastReviewedOn": "den {{date}}",
+      "deferredOn": "Satt til side {{date}}, kunne ikke avgjøres:"
     },
     "prices": {
       "title": "Priskø",
@@ -2220,7 +2359,7 @@
     "backToList": "Tilbake til listen",
     "title": "Egne vindata",
     "add": "+ Legg til",
-    "intro": "Notater om flaskene dine, for eksempel lagringshistorikk, hvor du kjøpte dem og korkens tilstand. Alle som deler denne kjelleren, kan se dem, men de publiseres aldri. Fakta om selve vinen, som alkoholprosent, hører hjemme i vinoppføringen, der alle som eier vinen, ser dem.",
+    "intro": "Notater om flaskene dine, for eksempel lagringshistorikk, hvor du kjøpte dem og korkens tilstand. Alle som deler denne kjelleren, kan se dem. De publiseres bare hvis noen som kan redigere en kjeller du har tilgang til, tar med feltet på en vinliste der og publiserer den. Fakta om selve vinen, som alkoholprosent, hører hjemme i vinoppføringen, der alle som eier vinen, ser dem.",
     "empty": "Ingenting registrert ennå.",
     "bottleSection": "Denne flasken",
     "wineSection": "Denne vinen (alle flaskene av den)",
@@ -2504,7 +2643,30 @@
     "cellars_one": "{{count}} kjeller",
     "cellars_other": "{{count}} kjellere",
     "countries_one": "{{count}} land",
-    "countries_other": "{{count}} land"
+    "countries_other": "{{count}} land",
+    "regionMap": {
+      "views": "Del av kartet",
+      "world": "Verden",
+      "europe": "Europa",
+      "northAmerica": "Nord-Amerika",
+      "southAmerica": "Sør-Amerika",
+      "africa": "Afrika",
+      "westAsia": "Vest-Asia",
+      "asia": "Asia",
+      "oceania": "Oseania",
+      "show": "Se vinene",
+      "closer": "Se nærmere",
+      "regions_one": "{{count}} region",
+      "regions_other": "{{count}} regioner",
+      "report": "Noe feil på kartet?",
+      "reportRegion": "Hvilken region gjelder det?",
+      "reportOther": "En annen, eller ingen av dem",
+      "reportText": "Hva er feil? Vet du hvor det riktige stedet er, kan du nevne en by i nærheten.",
+      "reportSend": "Send",
+      "noRegion": "Vinen har ingen region",
+      "missing_one": "Én flaske er ikke på kartet: vi vet ikke regionen, eller hvor den ligger.",
+      "missing_other": "{{count}} flasker er ikke på kartet: vi vet ikke regionen deres, eller hvor den ligger."
+    }
   },
   "trash": {
     "menuItem": "Nylig slettet",
@@ -3188,7 +3350,8 @@
       "consumedNote": "notat da den ble drukket"
     },
     "bulkDeleteDetail_one": "{{done}} av {{count}} flaske slettet",
-    "bulkDeleteDetail_other": "{{done}} av {{count}} flasker slettet"
+    "bulkDeleteDetail_other": "{{done}} av {{count}} flasker slettet",
+    "withAddOn": "(med tillegget {{name}})"
   },
   "bulk": {
     "moveAction": "Flytt",
@@ -3280,7 +3443,9 @@
     "deleteSkipped_other": "{{count}} flasker ble hoppet over. De var allerede borte, eller du har ikke lov til å slette dem.",
     "deleteWhere": "Ombestemt deg? Med «Angre» får du alle tilbake nå. Du kan også hente dem tilbake senere fra kjellermenyen (⋮) → «Nylig slettet».",
     "deleteUndo": "Angre",
-    "pickAction": "Plukkliste"
+    "pickAction": "Plukkliste",
+    "listSkippedMixed_one": "Én flaske ble hoppet over, fordi vinen allerede står på listen eller ikke kan settes på en liste ennå.",
+    "listSkippedMixed_other": "{{count}} flasker ble hoppet over, fordi vinene allerede står på listen eller ikke kan settes på en liste ennå."
   },
   "wineRecord": {
     "title": "Vinoppføring",
@@ -3834,6 +3999,8 @@
     "featureLabelDesc": "Ta et bilde av etiketten, så fyller vi inn resten. Bakgrunnen fjernes automatisk, så flaskebildene blir rene og pene.",
     "featureImportTitle": "Import og eksport",
     "featureImportDesc": "Ta med samlingen du har fra før via CSV. Alle bruker det samme vinregisteret, så hver vin er registrert likt og ryddig for alle.",
+    "featureAiTitle": "Spør din egen KI-assistent",
+    "featureAiDesc": "Koble Claude eller ChatGPT til kjelleren din. Spør hva du bør åpne i kveld, eller hvilken vin på menyen som passer for deg.",
     "whyTitle": "Derfor velger vinelskere Cellarion",
     "whySub": "Laget for det som faktisk betyr noe når du bryr deg om samlingen din.",
     "whyFreeTitle": "Alle funksjoner gratis",
@@ -4135,7 +4302,33 @@
     "networkError": "Nettverksfeil",
     "showStock": "Vis hvor mange flasker det er av hver vin",
     "quickStartDesc_one": "Vil du legge til vinen fra kjelleren og bruke kjøpsprisen som utgangspunkt?",
-    "quickStartDesc_other": "Vil du legge til alle {{count}} vinene fra kjelleren og bruke kjøpsprisene som utgangspunkt?"
+    "quickStartDesc_other": "Vil du legge til alle {{count}} vinene fra kjelleren og bruke kjøpsprisene som utgangspunkt?",
+    "emptyStateViewer": "Det er ingen vinlister i denne kjelleren ennå.",
+    "ownFields": "Egne felt",
+    "ownFieldsPublic": "Feltene du velger her, vises for alle som åpner listen.",
+    "headingOrder": "Rekkefølge på overskriftene: {{field}}",
+    "headingWines_one": "{{count}} vin",
+    "headingWines_other": "{{count}} viner",
+    "orderAZ": "A–Å",
+    "orderChoices": "Rekkefølgen på valgene",
+    "orderYesFirst": "Ja først",
+    "orderReset": "{{order}}: tilbakestill rekkefølgen du har valgt for {{field}}",
+    "headingMoved": "{{heading}}: nummer {{place}} av {{total}}",
+    "currencyHint": "Det du betalte, regnes om til denne valutaen når en vin får prisen sin. Priser som allerede står på listen, regnes ikke om.",
+    "showNotes": "Vis notatene mine under hver vin",
+    "showNotesHint": "Da kan alle som åpner listen, lese notatene på flaskene dine, også notater som skrives senere eller av andre som deler kjelleren. På en publisert liste vises de med en gang.",
+    "wineFields": "Egne felt ved hver vin",
+    "wineField": "Felt {{number}}",
+    "wineFieldNone": "(ingen)",
+    "wineFieldPlace": "Plassering",
+    "wineFieldBefore": "Foran navnet",
+    "wineFieldBelow": "Under vinen",
+    "notSavedOnLeaving": "De siste endringene dine i «{{name}}» ble ikke lagret. {{reason}}",
+    "changedElsewhere": "Listen er endret et annet sted etter at du åpnet den, så de siste endringene dine er ikke lagret. De ligger her bare til du laster inn den nyere listen eller går fra siden.",
+    "loadNewer": "Last inn den nyere listen",
+    "othersDraft_one": "«{{wines}}» er fortsatt et privat utkast fra et annet medlem, så bare det medlemmet kan sette den på en vinliste. Ta den av listen, så lagres resten.",
+    "othersDraft_other": "Disse vinene er fortsatt private utkast fra andre medlemmer, så bare de kan sette dem på en vinliste: {{wines}}. Ta dem av listen, så lagres resten.",
+    "tabBlocked": "Nettleseren lot ikke Cellarion åpne en ny fane. Tillat popup-vinduer for dette nettstedet, og prøv igjen."
   },
   "unsubscribed": {
     "title": "Avmeldt",
@@ -4328,7 +4521,9 @@
     "readPolicy": "Les hele erklæringen:",
     "policyLink": "Personvernerklæring",
     "logout": "Logg ut",
-    "acknowledge": "Jeg bekrefter at jeg har lest den oppdaterte erklæringen"
+    "acknowledge": "Jeg bekrefter at jeg har lest den oppdaterte erklæringen",
+    "welcomeTitle": "Velkommen til Cellarion",
+    "agree": "Jeg godtar"
   },
   "imageUpload": {
     "upload": "Last opp",
@@ -4767,12 +4962,13 @@
     "roleFailed": "Kunne ikke endre rollen.",
     "removeFailed": "Kunne ikke fjerne personen.",
     "viewerHint": "bla gjennom flasker og reoler.",
-    "editorHint": "også legge til og fjerne flasker.",
+    "editorHint": "også legge til og fjerne flasker, og endre og publisere vinlistene.",
     "sharedWith": "Delt med",
     "empty": "Ikke delt med noen ennå.",
     "remove": "Fjern",
     "removeLabel": "Fjern {{name}}",
-    "transferLabel": "Gjør {{name}} til eier av kjelleren"
+    "transferLabel": "Gjør {{name}} til eier av kjelleren",
+    "appsHint": "De kan også bruke kjelleren med appene og KI-assistentene de har koblet til Cellarion."
   },
   "offline": {
     "bannerSavedToday": "Frakoblet: viser kjelleren slik den ble lagret kl. {{time}}",
@@ -4892,6 +5088,21 @@
         "name": "Flaskene dine først på årgangssiden",
         "description": "Siden for en vin og årgang viser flaskene dine først, i en tabell: hvor hver flaske står, prisen, butikken og når den ble kjøpt. Trykk på «Velg» for å legge inn kjøpsdetaljer for flere flasker samtidig, eller på blyanten for å redigere én. Årgangen og vinen kommer under.",
         "where": "På årgangssiden: trykk på en vin i kjelleren din."
+      },
+      "addOns": {
+        "name": "Tillegg",
+        "description": "Lager du en app eller en tjeneste for folk som liker vin? Registrer den som et tillegg, så medlemmer kan koble den til kontoen sin. Den kan legge til noe i Cellarion, men aldri slette noe et medlem har.",
+        "where": "I menyen, under Tillegg: Lag ditt eget."
+      },
+      "regionMap": {
+        "name": "Vinene dine på kartet",
+        "description": "Et kart med en prikk på hver region du har vin fra, større jo flere flasker det er. Velg en del av verden eller et land for å se nærmere, og trykk på en prikk for å se flaskene.",
+        "where": "På siden «Statistikk»."
+      },
+      "tastings": {
+        "name": "Vinsmakinger",
+        "description": "Hold en vinsmaking alene eller med en gruppe, åpent eller blindt. Alle gir poeng på sin egen telefon, gjester blir med via lenke eller QR-kode uten konto, du bestemmer når hver vin avsløres, og resultatene regnes ut for deg. Etterpå kan notatene dine gå til vindagboken og til flaskene dine.",
+        "where": "I menyen: «Vinsmakinger», ved siden av «Vindagbok»."
       }
     }
   },
@@ -5245,7 +5456,9 @@
         "d2": "Velg en reoltype: rutenett, X-reol, bikake, A-ramme, stabel, modulkube, åpen hylle eller vinskap.",
         "d3": "Gi hver reol navn, størrelse og oppsett, slik at den ser ut som den du faktisk har.",
         "d4": "Sett flasker i reolen ved å trykke på en ledig plass og velge en flaske. På siden til en flaske uten plass finnes også «Plasser i en reol», som åpner reolen klar til å plassere den.",
-        "d5": "Rutenettet viser hvilke plasser som er i bruk, og hvilke som er ledige."
+        "d5": "Rutenettet viser hvilke plasser som er i bruk, og hvilke som er ledige.",
+        "d6": "På en åpen hylle eller et vinskap bestemmer «Hylle 1 er» om hyllene telles ovenfra eller nedenfra.",
+        "d7": "Vil du gjøre et rutenett, en åpen hylle, en bikake eller en stabel større eller mindre, trykker du på blyanten på reolen og legger til eller fjerner en rad. En rad kan fjernes når den er tom, og alle de andre flaskene blir stående i raden sin."
       },
       "roomView": {
         "title": "Romvisning i 3D",
@@ -5270,12 +5483,13 @@
       "wineLists": {
         "title": "Vinlister",
         "summary": "Gjør flaskene i en kjeller om til en vinmeny: en PDF du kan skrive ut, med en tilhørende nettside.",
-        "d1": "Åpne en kjeller og trykk på ⋮ → «Vinlister», eller på «Vinlister» i fanen «Oversikt». Bare den som eier kjelleren, kan lage dem.",
+        "d1": "Åpne en kjeller og trykk på ⋮ → «Vinlister», eller på «Vinlister» i fanen «Oversikt». Den som eier kjelleren, og de som har tilgangen «Rediger», kan lage, endre og publisere dem.",
         "d2": "Trykk på «Ny vinliste» og gi den et navn. Velg så om du vil begynne med alle vinene i kjelleren, med kjøpsprisene som utgangspunkt, eller om du vil velge vinene selv.",
         "d3": "Fanene når du redigerer: «Viner» (hvilke viner, seksjoner og priser), «Forhåndsvisning», «Profil» (navn, slagord, logo), «Oppsett» (stil, skrift, sidestørrelse og visning), «Nøkkeltall» (beholdning, omsetning og margin) og «Del».",
         "d4": "«Forhåndsvis PDF» viser menyen slik den blir skrevet ut. Endringene lagres fortløpende.",
         "d5": "Publiser listen under «Del» for å få en offentlig lenke. PDF-en får da en QR-kode som åpner nettmenyen. «Avpubliser» tar den ned igjen.",
-        "d6": "Du kan også legge flasker til på en vinliste fra flaskelisten: trykk på «Velg», kryss av flaskene og velg «Vinliste»."
+        "d6": "Du kan også legge flasker til på en vinliste fra flaskelisten: trykk på «Velg», kryss av flaskene og velg «Vinliste».",
+        "d7": "Det du har skrevet under «Egne vindata», kan også stå på listen: som overskrifter og i sorteringen (fanen «Viner») og ved hver vin (fanen «Oppsett»). Alle som åpner listen, ser feltene du velger. «Vis notatene mine under hver vin» (fanen «Oppsett») viser også notatene på flaskene dine der."
       },
       "wishlist": {
         "title": "Ønskeliste",
@@ -5405,10 +5619,22 @@
       "notesAndReviews": {
         "title": "Vurderinger, notater, vindagbok og omtaler",
         "summary": "Fire steder å skrive om en vin, og hvem som ser hva.",
-        "d1": "Vurdering og notater på en flaske: notatene dine om akkurat den flasken. De følger flasken, og alle du deler kjelleren med, ser dem også.",
+        "d1": "Vurdering og notater på en flaske: notatene dine om akkurat den flasken. De følger flasken, og alle du deler kjelleren med, ser dem også. Hvis en vinliste som viser notatene, blir publisert, kan alle som åpner listen, også lese dem.",
         "d2": "Når du drikker en flaske, flyttes vurderingen og notatet du gir den, til historikken i kjelleren. Der kan du se tilbake på hvordan den var.",
         "d3": "Et innlegg i vindagboken handler om øyeblikket: anledningen, maten, menneskene og hvordan vinen smakte. Bare du kan se innleggene i vindagboken. Gjør du et innlegg offentlig, får bare medlemmene du har merket i det, beskjed om at de er nevnt.",
         "d4": "En omtale handler om vinen og er for andre medlemmer. Den vises for alle på vinsiden, med mindre du gjør den privat. Når du har drukket en flaske, kan du trykke på «Del som omtale» for å starte en omtale med vurderingen og notatet du allerede har skrevet."
+      },
+      "tastings": {
+        "title": "Vinsmakinger",
+        "summary": "Smak viner sammen, åpent eller blindt, og se hva alle syntes.",
+        "d1": "Start en vinsmaking under «Vinsmakinger»: gi den et navn, legg til vinene og velg hva deltakerne skal vite. Åpen viser hvilken vin som er i hvert glass, halvblind bare hvilke viner som skjenkes, og blind bare bokstaver. I en dobbeltblind smaking smaker du også blindt, og en medhjelper har nøkkelen.",
+        "d2": "Inviter medlemmer, eller la folk bli med via en lenke eller en QR-kode. Den som ikke har konto, blir med som gjest med bare et navn, og du kan skrive inn det folk uten telefon har skrevet på papir.",
+        "d3": "Alle gir poeng eller rangerer vinene på sin egen telefon. Uten dekning venter det du skriver inn, på telefonen og sendes senere. De andre ser det når verten avslører vinen.",
+        "d4": "Før du starter, kan du legge til mer: en gjettekonkurranse, et smakeskjema, aromaer, et begrenset antall plasser med venteliste, eller at hver deltaker tar med en flaske.",
+        "d5": "Har en flaske korkfeil, merker du den som feil under «Vert». Da holdes den utenfor resultatene.",
+        "d6": "Når alle vinene er avslørt, ser du resultatene, og andelen din hvis verten har skrevet inn hva kvelden kostet. Dere betaler hverandre direkte, og ingen penger går gjennom Cellarion.",
+        "d7": "Ingenting i kjelleren eller vindagboken endres av seg selv. Etter smakingen blir du spurt om du vil lagre notatene dine, og om flaskene dine er drukket.",
+        "d8": "Folk som møtes ofte, kan bli en gruppe. Den neste smakingen deres starter med innstillingene fra den forrige, og alle medlemmene blir invitert. Når en smaking er avsluttet, kan verten også publisere en side om den."
       }
     }
   },
@@ -6076,6 +6302,178 @@
     "davis": "Davis 20 poeng",
     "parker": "Parker 100 poeng"
   },
+  "addOns": {
+    "consent": {
+      "selectAll": "Velg alle",
+      "allow": "Tillat",
+      "title": "Koble til et tillegg",
+      "notChecked": "Cellarion har ikke sjekket dette tillegget. Koble det bare til hvis du vet hvem som driver det, og stoler på dem.",
+      "builtIn": "Dette er Cellarions egen app. Folkene bak cellarion.app lager og driver den. Tillat den bare hvis du nettopp trykket på «Koble til» i appen.",
+      "builderSays": "Det utvikleren sier",
+      "tick": "Kryss av for det du vil tillate.",
+      "before": "Du har koblet til dette tillegget før. Det det allerede har lov til, er krysset av.",
+      "untick": "Fjern krysset for det du vil trekke tilbake.",
+      "responsible": "Den som driver tillegget, er ansvarlig for det tillegget mottar. Du kan når som helst fjerne det under Innstillinger, men det tillegget allerede har fått, blir liggende hos dem: be dem slette det.",
+      "payment": "Eventuell betaling er mellom deg og dem. Cellarion er ikke involvert.",
+      "sentTo": "Etterpå blir du sendt til {{host}}.",
+      "sentToDevice": "Etterpå blir du sendt til et program på denne enheten. Tillat det bare hvis du nettopp startet dette der.",
+      "demo": "Du kan ikke koble til et tillegg i demoen. Opprett en gratis konto for å bruke et.",
+      "nothingMore": "Dette er alt tillegget ber om, og du kan ikke gi det mer."
+    },
+    "platforms": {
+      "android": "Android",
+      "iphone": "iPhone",
+      "web": "Nett",
+      "smart_home": "Smarthjem",
+      "computer": "Datamaskin"
+    },
+    "list": {
+      "title": "Tillegg",
+      "all": "Alle",
+      "free": "Gratis",
+      "connected": "Tilkoblet",
+      "filter": "Vis bare",
+      "seoTitle": "Tillegg til vinkjelleren din | Cellarion",
+      "intro": "Apper og tjenester som gjør noe ekstra med kjelleren din. De fleste er laget av andre. Du velger hva hvert av dem får gjøre, og du kan fjerne dem når som helst.",
+      "empty": "Det finnes ingen tillegg ennå.",
+      "none": "Ingen tillegg passer med alt dette.",
+      "buildTitle": "Lager du noe?",
+      "buildText": "Registrer tillegget ditt, prøv det med opptil 25 medlemmer, og be oss sjekke det. Da vises det her.",
+      "buildSoon": "Det kan vises som «Kommer snart» mens du fortsatt jobber med det."
+    },
+    "page": {
+      "all": "Alle tillegg",
+      "what": "Hva det gjør",
+      "asks": "Hva det ber om",
+      "tellUs": "Si fra",
+      "googlePlay": "Hent på Google Play",
+      "appStore": "Hent i App Store",
+      "by": "av {{operator}}",
+      "gone": "Dette tillegget finnes ikke, eller ikke lenger.",
+      "seoTitle": "{{name}}: et tillegg til Cellarion",
+      "checked": "Virker med Cellarion, sjekket {{month}}",
+      "checkedMeans": "Vi har prøvd dette tillegget, men vi har ikke lest koden. Koble det bare til hvis du stoler på den som driver det.",
+      "soon": "Kommer snart",
+      "soonMeans": "Dette tillegget er ikke ute ennå. Vi har lest denne siden, men vi har ikke prøvd tillegget.",
+      "getIt": "Hent det på {{host}}",
+      "picture": "Bilde {{number}} av {{name}}",
+      "tick": "Du krysser av for det du tillater, når du kobler det til.",
+      "never": "Det får det aldri",
+      "neverAccount": "E-postadressen eller passordet ditt",
+      "neverList": "En liste over vinene dine",
+      "wrong": "Er noe galt med dette tillegget?"
+    },
+    "build": {
+      "step1": "Registrert",
+      "logo": "Logo",
+      "picturesName": "Bilder",
+      "addPicture": "Legg til et bilde",
+      "removePicture": "Fjern",
+      "forward": "Flytt frem",
+      "addLogo": "Legg til logo",
+      "changeLogo": "Bytt logo",
+      "see": "Se siden din",
+      "title": "Siden din på Cellarion",
+      "membersLabel": "Medlemmer",
+      "open": "Siden og sjekken",
+      "members": "{{taken}} av {{max}}, frem til Cellarion har sjekket det",
+      "markGoes": "Cellarion har sjekket tillegget slik det er nå. Får det et annet navn, nettsted, en annen personvernerklæring, returadresse eller en annen som driver det, eller én tillatelse til, regnes det ikke som sjekket før du ber om det på nytt.",
+      "soonGoes": "Alle ser at tillegget kommer snart. Får det et annet navn, nettsted, en annen personvernerklæring, returadresse eller en annen som driver det, eller én tillatelse til, ser ingen det før du ber om det på nytt.",
+      "step2": "Prøvd av {{taken}} av {{max}} medlemmer",
+      "step2Free": "Medlemmer: {{taken}}",
+      "step3": "Siden din, og be om sjekken",
+      "step3Waits": "Vi ser på det",
+      "step4": "Vises for alle",
+      "seeShown": "Se det alle ser",
+      "soonShown": "Alle ser at tillegget kommer snart. Når det er ute, sier du det på siden nedenfor, skriver hvor et medlem får tak i det, og ber om sjekken.",
+      "changed": "Du har endret hva tillegget er eller får gjøre, så det regnes ikke lenger som sjekket, og ingen ser siden. Be om sjekken på nytt.",
+      "refused": "Vi kunne ikke si ja. Årsak: {{reason}}",
+      "hint": "Når vi har sjekket siden, kan alle lese den, også de som ikke har konto. Du kan endre den når som helst: alle ser den gamle til vi har sett på endringen.",
+      "pictures": "Opptil {{max}} bilder",
+      "sentence": "Med én setning, og hva det koster",
+      "sentenceHint": "Dette er ordene du registrerte.",
+      "about": "Mer om det",
+      "aboutHint": "Hva får et medlem ut av det, og hvordan virker det? Minst {{min}} tegn. En tom linje starter et nytt avsnitt.",
+      "texts": "Tekstene på andre språk",
+      "textsHint": "Medlemmene leser dem på sitt eget språk. På alle andre språk leser de tekstene ovenfor.",
+      "addLanguage": "Legg til et språk",
+      "languages": "Språk det kan",
+      "platforms": "Hvor medlemmene bruker det",
+      "isFree": "Det koster ingenting, heller ikke noe i det",
+      "comingSoon": "Det er ikke ute ennå: vis det som «Kommer snart»",
+      "comingSoonHint": "Da leser vi bare siden din, siden det ikke er noe å prøve ennå. Tillegget regnes derfor ikke som sjekket, og grensen på 25 medlemmer gjelder fortsatt.",
+      "getUrl": "Hvor et medlem får tak i det",
+      "getUrlHint": "Siden i appbutikken, eller siden på nettstedet ditt der et medlem begynner. Knappen på siden din leder dit.",
+      "askTitle": "Be om sjekken",
+      "askText": "Vi prøver tillegget og leser siden din, og du får svaret som et varsel. Når det er sjekket, ser alle siden, og tillegget kan ha så mange medlemmer som vil bruke det.",
+      "askSoon": "Vi leser siden din, og du får svaret som et varsel. Får du ja, ser alle siden med ordene «Kommer snart».",
+      "ask": "Be om sjekken",
+      "waiting": "Du har bedt om sjekken, og vi ser på det.",
+      "takeBack": "Trekk tilbake forespørselen",
+      "toList": "Endre dem med «Rediger» i listen din"
+    },
+    "tabs": {
+      "browse": "Se deg om",
+      "build": "Lag ditt eget"
+    },
+    "rights": {
+      "identity": {
+        "label": "Se brukernavnet, språket, valutaen og vurderingsskalaen din",
+        "hint": "Dette gjelder ikke e-postadressen din eller noe i kjellerne dine."
+      },
+      "wishlist_add": {
+        "label": "Legge til viner på ønskelisten din",
+        "hint": "Det får ikke se, endre eller fjerne det som allerede står på listen."
+      },
+      "bottles_add": {
+        "label": "Se navnene på kjellerne dine, også delte kjellere du kan endre, og legge til flasker i den du velger",
+        "hint": "Det får ikke se, flytte, endre eller fjerne flaskene du har."
+      },
+      "wine_match": {
+        "label": "Spørre om viner, én eller en hel liste: hvor mange flasker du har av hver, hvordan de er vurdert, hvor godt de passer smaken din, og om de står på ønskelisten din",
+        "hint": "Tillegget må selv oppgi vinene og får ingen liste fra deg. Delte kjellere du kan endre, telles også med, så en vurdering kan være gjort av noen andre."
+      },
+      "wine_similar": {
+        "label": "Nevne opptil tre viner i kjellerne dine som ligner mest på den det spør om, med hvor mange du har og hvordan de er vurdert",
+        "hint": "Det trenger også tillatelsen til å spørre om viner. Et tillegg som spør om mange viner, kan på denne måten bli godt kjent med kjelleren din."
+      },
+      "wine_tell": {
+        "label": "Fortelle Cellarion om en vin Cellarion ikke kjenner, med et bilde av etiketten hvis du legger ved et",
+        "hint": "Cellarion sjekker vinen og kan legge den til for alle. Bildet brukes bare til sjekken. Ingenting legges til i kjellerne eller på ønskelisten din."
+      },
+      "taste_read": {
+        "label": "Se et sammendrag av smaken din: vintypene, landene, regionene, druene og produsentene du har mest av, og hvordan du vurderer dem",
+        "hint": "Det teller vinene dine, men nevner dem ikke ved navn."
+      },
+      "wishlist_read": {
+        "label": "Se ønskelisten din, med notatene og butikklenkene dine",
+        "hint": "Det får ikke endre eller fjerne det som står på listen."
+      },
+      "cellar_read": {
+        "label": "Se kjellerne, reolene og flaskene dine: hver vin du har, hvor den ligger, og hva du har drukket",
+        "hint": "Også kjellere andre deler med deg. Det får ikke se prisene, vurderingene, notatene eller bildene dine, og det kan ikke endre noe."
+      },
+      "cellar_details": {
+        "label": "Se hva du betalte, når og hvor du kjøpte flaskene, vurderingene og notatene dine og dine egne datafelt",
+        "hint": "Bare for flaskene det allerede kan se: det trenger også tillatelsen til å se kjellerne dine. I en kjeller andre deler med deg, ser det også hva de betalte og skrev."
+      },
+      "bottles_drink": {
+        "label": "Merke en flaske i kjelleren din som drukket, med vurderingen og notatet du gir den",
+        "hint": "Du kan sette flasken tilbake i to dager. Det får ikke endre eller fjerne noe annet."
+      },
+      "bottles_change": {
+        "label": "Endre flasker i kjelleren din: flytte dem og endre det som står på dem, for eksempel pris, vurdering og notater",
+        "hint": "Hver endring står i endringsloggen for kjelleren. Det kan ikke slette en flaske, endre reolene dine eller gi en flaske til noen andre."
+      }
+    },
+    "connected": {
+      "title": "Tilkoblede tillegg",
+      "since": "Koblet til {{date}}",
+      "removeConfirm": "Fjerne dette tillegget? Det mister tilgangen til kontoen din med en gang. Det det har lagt til, blir liggende.",
+      "keeps": "Det tillegget har fått, blir liggende hos den som driver det: be dem slette det.",
+      "stopped": "Cellarion har stoppet dette tillegget. Det kommer ikke inn på kontoen din nå. Årsak: {{reason}}"
+    }
+  },
   "grapeColor": {
     "red": "Rød",
     "white": "Hvit"
@@ -6275,6 +6673,423 @@
     "auto": "Finn den automatisk",
     "cancel": "Avbryt",
     "failed": "Kunne ikke lagre etikettutsnittet.",
-    "saved": "Etikettutsnittet er lagret."
+    "saved": "Etikettutsnittet er lagret.",
+    "forEveryone": "Bildet er offentlig, så endringen din vises for alle."
+  },
+  "producerNames": {
+    "now": "nå {{name}}",
+    "formerly": "tidligere {{name}}",
+    "also": "også kjent som {{name}}"
+  },
+  "tastings": {
+    "all": "Alle vinsmakinger",
+    "gone": "Denne smakingen finnes ikke lenger, eller du er ikke lenger med i den.",
+    "hostedBy": "Vert: {{name}}",
+    "intro": "Smak alene eller med en gruppe, åpent eller blindt. Alle gir poeng på sin egen telefon, gjester blir med via lenke uten konto, og resultatene regnes ut for deg.",
+    "list": {
+      "create": "Ny vinsmaking",
+      "invitations": "Invitasjoner",
+      "namePlaceholder": "f.eks. Barolo-kveld",
+      "newName": "Navn på en ny vinsmaking",
+      "noMatch": "Fant ingen vinsmaking.",
+      "none": "Ingen vinsmakinger ennå.",
+      "now": "Pågår",
+      "past": "Tidligere",
+      "planned": "Kommende",
+      "search": "Søk etter navn, sted eller vin"
+    },
+    "lobby": {
+      "accept": "Bli med",
+      "decline": "Avslå",
+      "invited": "{{host}} inviterer deg til denne vinsmakingen.",
+      "lineup": "Vinene, i tilfeldig rekkefølge",
+      "modeBlind": "En blindsmaking: du ser bare bokstaver til verten avslører vinene.",
+      "modeOpen": "En åpen smaking: du ser hvilken vin som er i hvert glass.",
+      "modeSemi": "En halvblind smaking: du vet hvilke viner som skjenkes, men ikke hvilket glass som er hvilket.",
+      "ownScale": "Gi poeng på skalaen du er vant til. Poengene og notatet ditt for en vin vises for alle i smakingen når verten avslører den.",
+      "scale": "Poengskala: {{scale}}. Poengene og notatet ditt for en vin vises for alle i smakingen når verten avslører den.",
+      "waiting": "Verten har ikke startet ennå. Siden oppdateres av seg selv når det skjer."
+    },
+    "method": {
+      "rank": "Rangering",
+      "score": "Poeng"
+    },
+    "mode": {
+      "blind": "Blind",
+      "blindHint": "Deltakerne ser bare bokstaver. Du har nøkkelen.",
+      "doubleBlind": "Dobbeltblind",
+      "doubleBlindHint": "Bare bokstaver, og du smaker også blindt: en medhjelper har nøkkelen.",
+      "open": "Åpen",
+      "openHint": "Alle ser hvilken vin som er i hvilket glass.",
+      "semiBlind": "Halvblind",
+      "semiBlindHint": "Alle vet hvilke viner som skjenkes, men ikke hvilket glass som er hvilket."
+    },
+    "offline": "Ingen tilkobling. Det du skriver inn, blir lagret på telefonen og sendt når nettet er tilbake.",
+    "shownAtReveal": "Det du skriver inn for en vin, vises for alle i smakingen når verten avslører den.",
+    "status": {
+      "closed": "Avsluttet",
+      "planned": "Planlagt",
+      "revealed": "Resultatene er klare",
+      "running": "Pågår"
+    },
+    "tab": {
+      "host": "Vert",
+      "results": "Resultater",
+      "score": "Poeng"
+    },
+    "tasterCount_one": "{{count}} deltaker",
+    "tasterCount_other": "{{count}} deltakere",
+    "title": "Vinsmakinger",
+    "wineCount_one": "{{count}} vin",
+    "wineCount_other": "{{count}} viner",
+    "people": {
+      "copied": "Kopiert",
+      "copy": "Kopier lenken",
+      "declined": "Takket nei",
+      "formerMember": "Tidligere medlem",
+      "guest": "Gjest",
+      "helper": "Medhjelper",
+      "helperNeeded": "Velg en medhjelper: i en dobbeltblind smaking er det noen andre enn deg som har nøkkelen.",
+      "host": "Vert",
+      "invite": "Inviter et medlem",
+      "invitePlaceholder": "Navn eller brukernavn",
+      "invited": "Invitert",
+      "link": "Lenke for å bli med",
+      "linkHelp": "Medlemmer bruker kontoen sin. Alle andre blir med som gjest med bare et navn, uten konto.",
+      "linkOn": "La folk bli med via lenke eller QR-kode",
+      "makeHelper": "Gjør til medhjelper",
+      "newLink": "Lag en ny lenke",
+      "newLinkConfirm": "Den gamle lenken slutter å virke. De som allerede er med, blir værende i smakingen.",
+      "notHelper": "Ikke medhjelper",
+      "notNotified": "{{names}} fikk ikke noe varsel, fordi du nylig inviterte dem til en smaking. Si fra til dem selv.",
+      "paper": "På papir",
+      "qrAlt": "QR-kode for lenken til smakingen",
+      "remove": "Fjern {{name}}",
+      "removeConfirm": "{{name}} tas ut av smakingen, og det som er skrevet inn for hver vin, slettes. Før start går også flasken {{name}} skulle ta med, ut av runden. Etter start blir flasken og det som er skrevet om den, stående, men uten navnet.",
+      "removeTitle": "Fjerne fra smakingen?",
+      "removeYes": "Fjern",
+      "share": "Del",
+      "showQr": "Vis QR-kode",
+      "title": "Deltakere"
+    },
+    "setup": {
+      "bring": "Hver deltaker tar med en flaske",
+      "bringHint": "Du ser ikke hva de andre tar med før du avslører det. Ingen har nøkkelen: hver deltaker får bokstaven til sin egen flaske. Hvilke av de andres flasker som havner i hvilken runde, trekkes ved start.",
+      "delete": "Slett denne vinsmakingen",
+      "deleteConfirm": "Smakingen og alt i den slettes for alle. Flaskene i kjelleren din blir ikke rørt.",
+      "details": "Kvelden",
+      "how": "Slik foregår det",
+      "keyHolder": "Hvem pakker inn flaskene",
+      "method": "Slik vurderes vinene",
+      "mode": "Hva deltakerne vet",
+      "name": "Navn",
+      "needCurrency": "Velg først hvilken valuta prisene er i: prisen er en av tingene som skal gjettes.",
+      "needHelper": "Velg en medhjelper som er med i smakingen: medhjelperen har nøkkelen.",
+      "needWine": "Legg til minst én vin først.",
+      "ownScale": "Hver deltaker kan gi poeng på skalaen de er vant til",
+      "place": "Sted",
+      "reveal": "Når vinene avsløres",
+      "scale": "Skala",
+      "semiBring": "Frem til start ser du bare hvem som har med flasker. Så får du vinlisten som alle andre, og ingen får vite hvem som tok med hva. Hver deltaker får bokstaven til sin egen flaske, og hvilke av de andres flasker som havner i hvilken runde, trekkes ved start.",
+      "showPrices": "Vis prisene på vinene sammen med resultatene",
+      "start": "Start vinsmakingen",
+      "startBlind": "Hver vin får en bokstav, og du får nøkkelen: hvilken bokstav som skal på hvilken flaske.",
+      "startBring": "Hver vin får en bokstav. Alle ser bokstaven på flasken de tok med, men ingen ser de andres.",
+      "startHelp": "Du kan starte før kvelden for å pakke inn flaskene. Deltakerne begynner når de setter seg.",
+      "startHelper": "Hver vin får en bokstav. {{name}} ser hvilken bokstav som skal på hvilken flaske, og du ser bare bokstaver.",
+      "startOpen": "Alle i smakingen kan begynne å smake.",
+      "startSplit": "Du får rekkefølgen du skal nummerere posene i, og {{name}} får et kort som gjør hvert nummer om til en bokstav.",
+      "startWarning": "Typen smaking, hvordan vinene vurderes og hva deltakerne blir spurt om, kan ikke endres etter dette.",
+      "startWarningPrice": "Typen smaking, hvordan vinene vurderes, hva deltakerne blir spurt om og valutaen for prisene kan ikke endres etter dette.",
+      "startYes": "Start",
+      "theme": "Tema",
+      "themePlaceholder": "f.eks. Nebbiolo under 400 kr, én flaske hver",
+      "when": "Når"
+    },
+    "bring": {
+      "help": "Si hvilken vin du tar med. Verten ser at du har tatt med en flaske, og frem til avsløringen får ingen vite hvilken vin som er din.",
+      "late": "{{wine}} får neste bokstav og kan ikke tas ut igjen. De andre ser det nye glasset med en gang, og i en halvblind smaking også hvilken vin det er.",
+      "letter": "Pakk inn flasken din, og skriv {{letter}} på den.",
+      "priceShown": "Alle i smakingen kan få se denne prisen sammen med resultatene.",
+      "title": "Flasken din",
+      "typed": "Produsent, vin og årgang"
+    },
+    "flight": {
+      "addTyped": "Legg til «{{name}}» slik det er skrevet",
+      "alreadyIn": "Den flasken er allerede med.",
+      "bottleOf": "Flasken til {{name}}",
+      "down": "Flytt ned",
+      "empty": "Ingen viner ennå. Legg til den første nedenfor.",
+      "flightN": "Runde {{n}}",
+      "flightOf": "Runde for {{wine}}",
+      "lateHelp": "En flaske som kommer sent, får neste bokstav.",
+      "lateTold": "{{wine}} får neste bokstav. De andre ser det nye glasset og den nye vinen i listen sin samtidig, så de vet hvilken vin det er.",
+      "notFound": "Vinen kunne ikke legges til.",
+      "orderBlind": "Bokstavene deles ut tilfeldig når du starter, så rekkefølgen røper ingenting.",
+      "orderOpen": "I den rekkefølgen vinene skjenkes.",
+      "remove": "Fjern {{wine}}",
+      "search": "Søk i kjelleren din eller vinregisteret, eller skriv inn en vin",
+      "title": "Vinene",
+      "up": "Flytt opp"
+    },
+    "guest": {
+      "claimText": "Du ble med i smakingen som gjest, og nå er du logget inn. Hvis du flytter det du skrev inn, blir det liggende på kontoen din.",
+      "claimTitle": "Flytte det du skrev inn, til kontoen din?",
+      "claimYes": "Flytt det",
+      "keepThem": "Opprett en gratis konto for å beholde det.",
+      "kept": "Du ble med som gjest. Navnet ditt og det du skrev inn, slettes 30 dager etter at smakingen er avsluttet.",
+      "keptUntil": "Du ble med som gjest. Navnet ditt og det du skrev inn, slettes {{date}}.",
+      "noKey": "Denne enheten er ikke med i smakingen. Be verten om lenken eller QR-koden.",
+      "openAsMember": "Åpne den med kontoen min",
+      "signUp": "Opprett konto"
+    },
+    "join": {
+      "asMember": "Du er logget inn som {{name}}.",
+      "closed": "Denne lenken kan ikke lenger brukes til å bli med. Be verten om en ny.",
+      "haveAccount": "Har du en Cellarion-konto?",
+      "join": "Bli med i smakingen",
+      "name": "Navnet ditt, slik de andre ser det",
+      "privacy": "Du trenger ingen konto. Det du skriver inn om en vin, vises for alle i smakingen når verten avslører den. Navnet ditt og det du skrev inn, lagres sammen med smakingen og slettes 30 dager etter at den er avsluttet. Du kan når som helst gå ut, og da slettes det med en gang. Hvis du tar med en flaske, blir det du skriver om den, liggende i smakingen, men uten navnet ditt.",
+      "privacyLink": "Personvernerklæring",
+      "signIn": "Logg inn og bruk den til å bli med"
+    },
+    "key": {
+      "bag": "Pose {{n}}",
+      "bagsHelp": "Pakk inn flaskene, og nummerer dem i denne rekkefølgen. Medhjelperen gjør så hvert nummer om til en bokstav, så du også smaker blindt.",
+      "bagsTitle": "Nummerer posene",
+      "cardHelp": "Verten har nummerert posene. Skriv riktig bokstav på hver pose, og hold kortet for deg selv.",
+      "cardTitle": "Kortet ditt",
+      "helper": "En medhjelper pakker inn flaskene",
+      "helperHint": "Medhjelperen ser hvilken bokstav som skal på hvilken vin. Du ser bare bokstaver.",
+      "keyHelp": "Skriv hver bokstav på flasken eller posen den hører til. Bare du kan se dette.",
+      "keyTitle": "Nøkkelen",
+      "split": "Du pakker inn, og en medhjelper setter på bokstaver",
+      "splitHint": "Du nummererer posene i den rekkefølgen vinene skal smakes. Medhjelperen får et kort som gjør hvert nummer om til en bokstav, så ingen kjenner hele nøkkelen."
+    },
+    "seats": {
+      "fromWaiting": "Fra ventelisten",
+      "full": "Alle plassene er tatt. Hvis du blir med, står du i kø for en plass.",
+      "give": "Gi en plass",
+      "help": "Tomt betyr ingen grense. Når alle plassene er tatt, står de neste i kø. En plass som blir ledig, går automatisk til den første i køen frem til poenggivingen begynner. Etter det gir du plassen selv.",
+      "joinWaiting": "Sett meg på ventelisten",
+      "label": "Plasser, deg selv medregnet",
+      "place": "Du er nummer {{n}} på ventelisten. Denne siden viser det når du har fått en plass.",
+      "placeGuest": "Ingen kan sende varsel til en gjest, så åpne denne siden igjen før kvelden.",
+      "taken": "Opptatte plasser: {{taken}} av {{total}}",
+      "waitingList": "Venteliste"
+    },
+    "faulty": {
+      "label": "Flaske med feil, telles ikke med",
+      "mark": "Flaske med feil, hold den utenfor resultatene"
+    },
+    "guess": {
+      "answer": "Svaret",
+      "appellation": "Appellasjon",
+      "country": "Land",
+      "currency": "Prisene er i",
+      "earned": "{{points}} av {{of}} poeng",
+      "grape": "Drue",
+      "leaderboard": "Flinkest til å gjette",
+      "missing": "Mangler: {{fields}}",
+      "noAnswer": "Ikke noe svar registrert",
+      "partial": "Gjetninger som er nær, gir halve poeng: en annen region i riktig land, en årgang innenfor to år eller en pris innenfor 30 %. En blanding gir poeng for andelen druer som stemmer.",
+      "points": "poeng",
+      "pointsFor": "Poeng for {{field}}",
+      "price": "Pris",
+      "priceElsewhere": "Registrert som {{amount}}, og det telles ikke: prisene her er i {{currency}}. Skriv inn prisen i {{currency}}.",
+      "priceNoCurrency": "Registrert som {{amount}}, og det telles ikke ennå: velg først hvilken valuta prisene er i.",
+      "producer": "Produsent",
+      "region": "Region",
+      "setup": "Hva deltakerne gjetter",
+      "vintage": "Årgang",
+      "wine": "Hvilken vin",
+      "yours": "Gjetningen din"
+    },
+    "results": {
+      "above": "{{n}} over gruppen",
+      "averageRank": "Snittplassering {{rank}}",
+      "below": "{{n}} under gruppen",
+      "broughtBy": "Tatt med av {{name}}",
+      "divisive": "Delte meningene mest",
+      "everyone": "Alles poeng og notater",
+      "everyoneRanked": "Alles rangeringer og notater",
+      "group": "Gruppen",
+      "hiddenLeft_one": "{{count}} vin er ikke avslørt ennå: {{letters}}",
+      "hiddenLeft_other": "{{count}} viner er ikke avslørt ennå: {{letters}}",
+      "none": "Ingen viner er avslørt ennå. Resultatene vises her når verten avslører dem.",
+      "rankedBy": "Rangert av {{n}} av {{total}}",
+      "same": "helt likt med gruppen",
+      "scores_one": "{{count}} vurdering",
+      "scores_other": "{{count}} vurderinger",
+      "someone": "En deltaker",
+      "you": "Du",
+      "yours": "du {{score}}"
+    },
+    "table": {
+      "allWines": "Alle vinene",
+      "hidden": "Skjenkes blindt",
+      "hint": "Dra, trykk på − og +, eller skriv inn poengene.",
+      "kept": "Lagret på denne telefonen. Det sendes så snart du har nett.",
+      "next": "Neste vin",
+      "noWines": "Ingen viner i denne smakingen ennå.",
+      "notOpen": "Du kan ikke gi denne vinen poeng nå.",
+      "note": "Notatet ditt",
+      "notePlaceholder": "En linje om denne vinen (valgfritt)",
+      "place": "{{n}} av {{total}}",
+      "placeInFlight": "{{n}} av {{total}} · runde {{flight}}",
+      "previous": "Forrige vin",
+      "revealed": "Avslørt. Poengene er låst.",
+      "saved": "Lagret",
+      "seeResults": "Se resultatene",
+      "wine": "Vin {{letter}}",
+      "wineRevealed": "Vin {{letter}}, avslørt",
+      "wineScored": "Vin {{letter}}, poeng gitt",
+      "yourScale": "Skalaen din"
+    },
+    "ask": {
+      "alongWith": "Lagres også sammen med dem: {{what}}.",
+      "drunkNo": "Behold",
+      "drunkNote": "Ja flytter en flaske til historikken din med datoen for smakingen, og med notatet ditt hvis du skrev et. Nei lar den bli i kjelleren din.",
+      "drunkText": "Ja flytter en flaske til historikken din med datoen for smakingen, og med poengene og notatet ditt hvis du ga dem. Nei lar den bli i kjelleren din.",
+      "drunkTitle": "Merke flaskene dine som drukket?",
+      "drunkYes": "Drukket",
+      "faulty": "For en flaske med feil lagres bare notatet ditt.",
+      "no": "Nei takk",
+      "notesRanked": "Rangeringene og notatene dine legges inn i vindagboken som én oppføring. Ingenting lagres uten at du sier ja.",
+      "notesSaved": "Lagret i vindagboken.",
+      "notesText": "Poengene og notatene dine legges inn i vindagboken som én oppføring, og poengene dine legges på flaskene dine fra denne runden. Ingenting lagres uten at du sier ja.",
+      "notesTitle": "Lagre notatene i kjelleren din?",
+      "notesYes": "Lagre notatene mine",
+      "openJournal": "Åpne vindagboken"
+    },
+    "close": {
+      "confirm": "Da avsløres alle vinene, og resultatene blir endelige. Dette kan ikke angres.",
+      "guests": "Gjestenes navn og det de skrev inn, slettes {{date}}. Gruppens resultater blir liggende.",
+      "help": "Når du avslutter, er smakingen over for godt: alle vinene avsløres, deltakerne kan ikke skrive inn mer, og smakingen blir liggende her til senere.",
+      "title": "Avslutt smakingen",
+      "yes": "Avslutt"
+    },
+    "cost": {
+      "direct": "Dere betaler hverandre direkte. Ingen penger går gjennom Cellarion.",
+      "fromWines": "Bruk prisene på vinene: {{amount}}",
+      "gone": "Ikke lenger med i smakingen: {{n}}",
+      "help": "Deles likt mellom dem som er krysset av. Hver deltaker ser sin egen andel når alle vinene er avslørt. Bare du ser hvem som har betalt.",
+      "mine": "Andelen din: {{amount}}",
+      "paid": "Betalt",
+      "split_one": "{{total}} for {{count}} person",
+      "split_other": "{{total}} delt på {{count}} personer, {{share}} hver",
+      "title": "Kostnaden for kvelden"
+    },
+    "facts": {
+      "remove": "Fjern {{name}}",
+      "type": "Skriv for å søke"
+    },
+    "flavours": {
+      "add": "Legg til en aroma",
+      "groupHelp": "Gruppen: ordene minst to deltakere valgte, og hvor mange som valgte hvert av dem.",
+      "setup": "Deltakerne setter ord på aromaene i hver vin"
+    },
+    "grid": {
+      "alcohol": "Alkohol",
+      "appearance": "Utseende",
+      "compare": "Sammenlignet med de andre",
+      "compareHelp": "Gjennomsnittlig antall trinn mellom svarene dine og svarene til de andre ved bordet, og mellom svarene dine og smaksprofilen til hver vin. Minus betyr at du plasserte vinene lavere. ± viser hvor langt unna du var, i begge retninger.",
+      "drill": "Ett felt om gangen, i fast rekkefølge",
+      "hint": "Trykk på et trinn. Trykk igjen for å fjerne det.",
+      "intensity": "Aromaintensitet",
+      "long": "Lang",
+      "setupHelp": "Kryss av for det hver deltaker skal vurdere for hver vin. Et nivå er ett trykk på en skala med fem trinn. Etter avsløringen ser alle hvordan gruppen plasserte hver vin, ved siden av smaksprofilen.",
+      "short": "Kort",
+      "title": "Smakeskjema"
+    },
+    "groups": {
+      "best": "Beste viner",
+      "delete": "Slett denne gruppen",
+      "deleteConfirm": "Gruppen slettes for alle medlemmene. Smakingene blir liggende, hver med sine deltakere og resultater.",
+      "fromTasting": "Lag en gruppe av disse",
+      "fromTastingHelp": "Alle som deltok med en Cellarion-konto, får en invitasjon. Gjester tas ikke med.",
+      "invited": "{{name}} inviterer deg til denne gruppen. Medlemmene blir invitert til smakingene i gruppen og ser historikken: hvem som var med, vinnervinene og poengene hvert medlem fikk i gjettekonkurransen.",
+      "leave": "Gå ut av denne gruppen",
+      "leaveConfirm": "Du blir ikke lenger invitert til smakingene i gruppen og ser ikke lenger historikken. Smakingene du var med i, blir liggende i listen din.",
+      "makeOrganiser": "Gjør til arrangør",
+      "makeOrganiserConfirm": "{{name}} tar over gruppen og bestemmer hvem som er med. Du blir værende som medlem.",
+      "memberCount_one": "{{count}} medlem",
+      "memberCount_other": "{{count}} medlemmer",
+      "newHelp": "Alle medlemmene blir invitert, og smakingen starter med innstillingene fra gruppens forrige smaking.",
+      "organiser": "Arrangør",
+      "removeConfirm": "{{name}} tas ut av gruppen. Smakingene {{name}} var med i, endres ikke.",
+      "tastingCount_one": "{{count}} vinsmaking",
+      "tastingCount_other": "{{count}} vinsmakinger",
+      "title": "Grupper",
+      "yourSeat": "Du har fått plass"
+    },
+    "leave": "Gå ut av smakingen",
+    "leaveConfirm": "Du tas ut av smakingen, og det du skrev inn for hver vin, slettes. Før start går også flasken du skulle ta med, ut av runden. Etter start blir flasken og det du skrev om den, stående, men uten navnet ditt.",
+    "leaveYes": "Gå ut",
+    "paper": {
+      "add": "Legg til",
+      "cell": "{{name}}, vin {{letter}}",
+      "help": "Si først fra at du skriver ned navnet deres og det de sier. Legg dem til med navn, skriv ut et poengskjema til hver av dem, og skriv inn det de har skrevet, før du avslører vinen. Trykk på et navn for å se resten av skjemaet. De regnes som gjester: navnene og det de skrev, slettes 30 dager etter at smakingen er avsluttet.",
+      "open": "Ikke ferdig ennå: {{names}}. En runde lagres når hver vin i den har fått sin egen plass, med 1 for den beste.",
+      "title": "Deltakere uten telefon"
+    },
+    "print": {
+      "kept": "Verten skriver det du skriver her, inn i Cellarion. Navnet ditt og det du skriver, lagres sammen med smakingen og slettes 30 dager etter at den er avsluttet, eller før hvis du ber verten om det. Mer informasjon: {{address}}",
+      "results": "Skriv ut resultatene",
+      "sheets": "Skriv ut poengskjemaer"
+    },
+    "rank": {
+      "asIs": "Ranger dem i denne rekkefølgen",
+      "none": "Ikke rangert ennå",
+      "placeAll": "Plasser alle vinene i runden for å lagre rekkefølgen.",
+      "shownAtReveal": "Du setter vinene i hver runde i rekkefølge, med den beste først. Rangeringen og notatene dine vises for alle i smakingen når verten avslører runden.",
+      "title": "Ranger runden"
+    },
+    "refused": "Vin {{letters}} ble avslørt før det du skrev inn for den, kom frem, så det ble ikke telt med.",
+    "refusedGone": "Vin {{letters}} ble tatt ut av smakingen, så det du skrev inn for den, ble ikke lagret.",
+    "refusedInvalid": "Det du skrev inn for vin {{letters}}, ble ikke godtatt. Skriv det inn på nytt.",
+    "reveal": {
+      "all": "Avslør alle vinene",
+      "confirm": "Fra da av er det alle har skrevet inn om dem, låst. Dette kan ikke angres.",
+      "flight": "Avslør runde {{n}}",
+      "help": "En avsløring viser vinen og hva alle syntes om den, og låser det.",
+      "notScored": "{{letter}}: {{names}} har ikke gitt poeng ennå",
+      "scored": "{{n}} av {{total}} er ferdige",
+      "stepEnd": "Alle til slutt",
+      "stepFlight": "Etter hver runde",
+      "stepWine": "Etter hver vin",
+      "title": "Avsløring",
+      "waiting": "Venter på {{names}}",
+      "wine": "Avslør vin {{letter}}",
+      "yes": "Avslør"
+    },
+    "score": {
+      "higher": "Høyere",
+      "label": "Poengene dine",
+      "lower": "Lavere",
+      "none": "Ingen poeng ennå",
+      "type": "Skriv inn poeng"
+    },
+    "share": {
+      "button": "Del resultatet"
+    },
+    "stats": {
+      "alike": "Mest like: {{a}} og {{b}}",
+      "clear": "En klar vinner: {{first}} foran {{second}}, {{forFirst}} mot {{forSecond}}",
+      "close": "For jevnt til å kåre en vinner mellom {{first}} og {{second}} ({{forFirst}} mot {{forSecond}})",
+      "closest": "Smaken din lå nærmest smaken til {{name}}",
+      "title": "Kvelden i tall",
+      "value": "Mest for pengene: {{letter}}, {{score}} for {{price}}"
+    },
+    "writeup": {
+      "about": "En side for dem som ikke var der: navnet på og datoen for smakingen, vinene med gruppens resultat og vertens tekst. Ingen deltakers navn, poeng eller notat står på siden, med mindre navnet på smakingen eller vertens tekst inneholder det. Alle som har lenken, kan lese den.",
+      "gone": "Denne siden er ikke tilgjengelig. Verten kan ha tatt den ned.",
+      "people": "Nevn bare personer i teksten hvis de har sagt ja til det.",
+      "placeholder": "Hvordan kvelden var, hva som skilte seg ut, hva som overrasket deg",
+      "publishedOn": "Publisert {{date}}. Det du lagrer, vises på siden med en gang.",
+      "takenDown": "En moderator har tatt ned denne siden. Endre teksten for å publisere den igjen, eller skriv til brukerstøtten hvis du mener dette er en feil.",
+      "title": "Referat",
+      "unpublishConfirm": "Lenken slutter å virke med en gang. Teksten din blir liggende her, og hvis du publiserer igjen, får du en ny lenke."
+    }
   }
 }

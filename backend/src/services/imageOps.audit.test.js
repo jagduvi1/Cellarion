@@ -9,7 +9,7 @@
  * 'image.default' row with the previous choice, and a no-op choice writes none.
  */
 
-jest.mock('../config/upload', () => ({ ORIGINALS_DIR: '/tmp/originals' }));
+jest.mock('../config/upload', () => ({ ORIGINALS_DIR: '/tmp/originals', SCANS_DIR: '/tmp/scans' }));
 jest.mock('../services/imageSanitizer', () => ({
   sanitizeImageBuffer: jest.fn(),
   detectImageFormat: jest.fn(),

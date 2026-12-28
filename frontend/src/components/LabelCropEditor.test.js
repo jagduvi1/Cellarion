@@ -63,6 +63,15 @@ describe('LabelCropEditor', () => {
     expect(onSaved).toHaveBeenCalledWith({ box: { x: 0.11, y: 0.5, w: 0.8, h: 0.3 }, url: '/u', source: 'manual' }, 'i1');
   });
 
+  test('says that a change shows for everyone on a published photo, and only there', () => {
+    const { rerender } = render(<LabelCropEditor image={{ ...IMAGE, status: 'approved', visibility: 'public' }} onClose={() => {}} onSaved={() => {}} />);
+    expect(screen.getByText('labelCrop.forEveryone')).toBeInTheDocument();
+    for (const own of [{ status: 'approved', visibility: 'private' }, { status: 'processed', visibility: 'public' }]) {
+      rerender(<LabelCropEditor image={{ ...IMAGE, ...own }} onClose={() => {}} onSaved={() => {}} />);
+      expect(screen.queryByText('labelCrop.forEveryone')).toBeNull();
+    }
+  });
+
   test('the dialog cannot be closed while a save runs', async () => {
     let finish;
     mockApiFetch.mockReturnValue(new Promise((resolve) => { finish = resolve; }));

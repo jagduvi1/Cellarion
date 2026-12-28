@@ -13,14 +13,14 @@ process.env.JWT_SECRET = 'test-secret';
 
 jest.mock('../../services/audit', () => ({ logAudit: jest.fn() }));
 jest.mock('../../models/User', () => ({ findById: jest.fn(), exists: jest.fn().mockResolvedValue(true) }));
-jest.mock('../../models/WineDefinition', () => ({ countDocuments: jest.fn().mockResolvedValue(7) }));
+jest.mock('../../services/pendingWineOps', () => ({ countWaitingForCheck: jest.fn() }));
 jest.mock('../../utils/siteConfig', () => ({ updateSiteConfig: jest.fn() }));
 
 const express = require('express');
 const http = require('http');
 const jwt = require('jsonwebtoken');
 const User = require('../../models/User');
-const WineDefinition = require('../../models/WineDefinition');
+const { countWaitingForCheck } = require('../../services/pendingWineOps');
 const { logAudit } = require('../../services/audit');
 const { updateSiteConfig } = require('../../utils/siteConfig');
 const contributionReview = require('../../config/contributionReview');
@@ -49,7 +49,7 @@ beforeEach(() => {
   importPolicy.set({});
   User.exists.mockResolvedValue(true);
   User.findById.mockImplementation(() => ({ select: () => ({ lean: async () => ({ email }) }) }));
-  WineDefinition.countDocuments.mockResolvedValue(7);
+  countWaitingForCheck.mockResolvedValue(7);
   updateSiteConfig.mockResolvedValue({ updatedAt: new Date('2026-11-27T12:00:00Z') });
 });
 afterAll(() => { delete process.env.SUPER_ADMIN_EMAIL; contributionReview.set({ enabled: true }); importPolicy.set({}); });
@@ -60,17 +60,13 @@ const call = (method, body, roles = ['admin']) => fetch(`${baseUrl}/api/admin/se
   ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
 });
 
-test('GET: the switches, whether I may change them, whether wines are in fact held back, and how many wait', async () => {
+test('GET: the switches, whether I may change them, whether wines are in fact held back, and how many the queue lists as waiting', async () => {
   const res = await call('GET');
   expect(res.status).toBe(200);
   expect(await res.json()).toEqual({
     aiLookup: true, checkNewWines: false, updatedAt: null, canChange: true, reviewOn: true, checking: false, waiting: 7,
     // No provider key in this test: the switch has nothing to switch.
     aiAvailable: false,
-  });
-  // What the queue lists: not the rows recorded as having no producer on the label.
-  expect(WineDefinition.countDocuments).toHaveBeenCalledWith({
-    uncheckedIdentity: true, identityUnavailable: { $ne: true }, draft: { $ne: true }, nonWine: { $ne: true },
   });
 });
 

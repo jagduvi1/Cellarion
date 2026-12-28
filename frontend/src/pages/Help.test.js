@@ -3,7 +3,7 @@ import { createRequire } from 'module';
 import { MemoryRouter } from 'react-router-dom';
 import en from '../locales/en/translation.json';
 import Help from './Help';
-import { SECTION_KEYS, sectionKeyFor } from '../utils/helpSections';
+import { SECTION_FEATURES, SECTION_KEYS, sectionKeyFor } from '../utils/helpSections';
 
 // What Help says is the point of these tests, so t() reads the real English
 // strings instead of echoing keys or inline defaults.
@@ -26,6 +26,9 @@ const serverHelp = createRequire(import.meta.url)('../../../backend/src/data/hel
 const getHelpContent = vi.fn();
 vi.mock('../api/help', () => ({ getHelpContent: (...a) => getHelpContent(...a) }));
 
+const featureOn = vi.hoisted(() => ({ tastings: true }));
+vi.mock('../utils/featureFlags', () => ({ useFeature: (key) => Boolean(featureOn[key]) }));
+
 const sections = en.help.sections;
 // A section's open/close button, found by its exact title.
 const header = (key) => screen.getByRole('heading', { level: 2, name: sections[key].title }).closest('button');
@@ -33,6 +36,7 @@ const at = (path) => render(<MemoryRouter initialEntries={[path]}><Help /></Memo
 const nextFrame = () => act(async () => { await new Promise((r) => requestAnimationFrame(r)); });
 
 beforeEach(() => {
+  featureOn.tastings = true;
   getHelpContent.mockResolvedValue(serverHelp);
   Element.prototype.scrollIntoView = vi.fn();
 });
@@ -91,6 +95,20 @@ describe('the page', () => {
       'pickLists', 'wineLists', 'dashboard', 'offline', 'earlyAccess']) {
       expect(header(key)).toBeInTheDocument();
     }
+  });
+
+  test('a section about a feature that is not on for the reader is not there, nor found', () => {
+    expect(Object.keys(SECTION_FEATURES)).toEqual(['tastings']);
+    featureOn.tastings = false;
+    at('/help#tastings');
+    expect(screen.queryByRole('heading', { level: 2, name: sections.tastings.title })).toBeNull();
+    expect(header('journal')).toBeInTheDocument();
+  });
+
+  test('and it is once the feature is on, with a link to its page', async () => {
+    at('/help#tastings');
+    expect(header('tastings')).toHaveAttribute('aria-expanded', 'true');
+    expect(await screen.findByRole('link', { name: /Go to Tastings/ })).toHaveAttribute('href', '/tastings');
   });
 
   test('/help#onOrder opens that section, closed ones stay closed, and it is scrolled into view', async () => {

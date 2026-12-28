@@ -1,7 +1,8 @@
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const router = express.Router();
-const { authServerMetadata, protectedResourceMetadata } = require('../services/mcpOAuth');
+const { isOpen } = require('../config/featureFlags');
+const { authServerMetadata, openIdMetadata, protectedResourceMetadata } = require('../services/mcpOAuth');
 const { rateLimitKey } = require('../utils/clientIp');
 
 // OAuth discovery documents for the MCP connector flow. These MUST live at the
@@ -14,7 +15,7 @@ const { rateLimitKey } = require('../utils/clientIp');
 // repeats away), so 300/15min per IP never touches real traffic — it only
 // bounds a hammering loop on the un-apiLimited root path.
 //
-// ⚠️ PROD: the frontend nginx must proxy these two paths to the backend (they
+// ⚠️ PROD: the frontend nginx must proxy these paths to the backend (they
 // are at the origin root, not under /api). See docs/mcp-oauth.md.
 
 const discoveryLimiter = rateLimit({
@@ -36,6 +37,9 @@ function sendMeta(res, body) {
 
 // RFC 8414 — Authorization Server Metadata.
 router.get('/oauth-authorization-server', (req, res) => sendMeta(res, authServerMetadata()));
+
+// OpenID Connect Discovery, for "Sign in with Cellarion": only an add-on can use it.
+router.get('/openid-configuration', (req, res, next) => (isOpen('addOns') ? sendMeta(res, openIdMetadata()) : next()));
 
 // RFC 9728 — Protected Resource Metadata. Served at both the bare path and the
 // resource-path-suffixed variant (…/oauth-protected-resource/api/mcp) that a

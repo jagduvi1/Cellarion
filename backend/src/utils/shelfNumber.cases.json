@@ -1,0 +1,15 @@
+{
+  "about": "The number a member sees beside a shelf, from its index counted from the top (0 = the top shelf). Run by backend/src/utils/rackGeometry.shelfNumber.test.js and frontend/src/utils/shelfNumber.test.js.",
+  "cases": [
+    { "index": 0, "shelves": 5, "shelfOneAt": "top", "number": 1 },
+    { "index": 1, "shelves": 5, "shelfOneAt": "top", "number": 2 },
+    { "index": 4, "shelves": 5, "shelfOneAt": "top", "number": 5 },
+    { "index": 0, "shelves": 5, "shelfOneAt": "bottom", "number": 5 },
+    { "index": 1, "shelves": 5, "shelfOneAt": "bottom", "number": 4 },
+    { "index": 4, "shelves": 5, "shelfOneAt": "bottom", "number": 1 },
+    { "index": 0, "shelves": 5, "shelfOneAt": null, "number": 5 },
+    { "index": 4, "shelves": 5, "shelfOneAt": null, "number": 1 },
+    { "index": 0, "shelves": 1, "shelfOneAt": "top", "number": 1 },
+    { "index": 0, "shelves": 1, "shelfOneAt": "bottom", "number": 1 }
+  ]
+}

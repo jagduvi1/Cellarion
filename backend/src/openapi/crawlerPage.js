@@ -21,21 +21,26 @@ const md = (text) => marked.parse(String(text || ''), { gfm: true, async: false 
 const METHODS = ['get', 'post', 'put', 'patch', 'delete'];
 
 // The credential an operation needs, from its own `security` or else the
-// document's: a personal token's scope, or the Registry API's app key.
+// document's: a personal token's scope, the right of an add-on's key, or the
+// Registry API's app key.
 function scopeOf(op, doc) {
   const security = op.security || doc.security || [];
   if (security.some((s) => s.appKey)) return 'App key needed';
-  const req = security.map((s) => s.apiToken).filter(Boolean);
-  if (!req.length) return 'No token needed';
-  const scopes = req.flat();
-  return scopes.length ? `Token scope: ${scopes.join(', ')}` : 'Any personal API token';
+  const needs = (scheme, some, any) => {
+    const entries = security.map((s) => s[scheme]).filter(Boolean);
+    if (!entries.length) return [];
+    const scopes = entries.flat();
+    return [scopes.length ? `${some}: ${scopes.join(', ')}` : any];
+  };
+  const either = [...needs('apiToken', 'Token scope', 'Any personal API token'), ...needs('addOn', 'Add-on right', 'Any add-on\'s key')];
+  return either.join('. ') || 'No token needed';
 }
 
 function exampleOf(op) {
   for (const status of ['200', '202']) {
-    const r = op.responses[status];
-    const ex = r && r.content && r.content['application/json'] && r.content['application/json'].example;
-    if (ex !== undefined) return JSON.stringify(ex, null, 2);
+    const { example, examples } = op.responses[status]?.content?.['application/json'] || {};
+    const shown = examples ? Object.values(examples)[0].value : example;
+    if (shown !== undefined) return JSON.stringify(shown, null, 2);
   }
   return null;
 }
@@ -83,9 +88,9 @@ const PAGES = {
   },
 };
 
-/** The /developers page for one server. */
-function developersPageHtml({ siteUrl, version }) {
-  return pageHtml(PAGES.api, { siteUrl, version });
+/** The /developers page for one server. `addOns`: the state of that feature's flag, as buildOpenApiDocument takes it. */
+function developersPageHtml({ siteUrl, version, addOns }) {
+  return pageHtml(PAGES.api, { siteUrl, version, addOns });
 }
 
 /** The /developers/registry page for one server. */
@@ -93,8 +98,8 @@ function registryPageHtml({ siteUrl, version }) {
   return pageHtml(PAGES.registry, { siteUrl, version });
 }
 
-function pageHtml(page, { siteUrl, version }) {
-  const doc = page.build({ version, serverUrl: siteUrl });
+function pageHtml(page, { siteUrl, version, addOns }) {
+  const doc = page.build({ version, serverUrl: siteUrl, addOns });
   const pageUrl = `${siteUrl}${page.path}`;
   const specUrl = `${siteUrl}${page.specPath}`;
   const { title, description } = page;

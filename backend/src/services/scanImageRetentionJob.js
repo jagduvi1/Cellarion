@@ -50,6 +50,7 @@
 const BottleImage = require('../models/BottleImage');
 const { unlinkImageFiles } = require('./imageProcessor');
 const { PROMOTED_SCAN_GRACE_DAYS } = require('./labelScanAccess');
+const { moveLabelPhotos } = require('./labelPhotoFolder');
 
 const SCAN_IMAGE_RETENTION_DAYS = 30;
 // One batch is bounded, so a single find + unlink + delete never holds the
@@ -306,12 +307,14 @@ async function unattachedBottleImageBatch() {
 /**
  * The daily entry point — all three clocks. The first two select disjoint rows
  * (an unattached scan has no wine and therefore no promotion deadline, and a
- * promoted scan has a wine); the third is disjoint from both by `kind`.
+ * promoted scan has a wine); the third is disjoint from both by `kind`. The scans
+ * that stay are then all in the folder of the label photos.
  */
 async function runScanImageRetentionSweep() {
   const { deleted } = await runUnattachedScanSweep();
   const { expired } = await runPromotedScanExpirySweep();
   const { deleted: orphanPhotos } = await runUnattachedBottleImageSweep();
+  await moveLabelPhotos();
   return { deleted, expired, orphanPhotos };
 }
 

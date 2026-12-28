@@ -78,6 +78,10 @@
         "title": "Forespørselen om markedspris er avslått",
         "message": "En sommelier har avslått forespørselen din om markedspris for {{wine}} {{vintage}}. Begrunnelse: {{reason}}",
         "someWine": "denne vinen"
+      },
+      "toldWineKnown": {
+        "title": "Cellarion kjenner nå en vin du fortalte oss om",
+        "message": "Cellarion kjenner {{wine}} nå. Takk for at du sa fra."
       }
     },
     "climate": {
@@ -125,6 +129,65 @@
         "message": "{{who}} anbefaler «{{wine}}»",
         "messageWithNote": "{{who}} anbefaler «{{wine}}»: «{{note}}»",
         "someWine": "en vin"
+      }
+    },
+    "tastings": {
+      "invitation": {
+        "title": "Invitasjon til vinsmaking",
+        "message": "{{who}} inviterer deg til vinsmakingen «{{tasting}}»."
+      },
+      "results": {
+        "title": "Resultater fra vinsmakingen",
+        "message": "Resultatene fra «{{tasting}}» er klare."
+      },
+      "seat": {
+        "title": "Du har fått plass",
+        "message": "Nå har du plass på «{{tasting}}». Hvis du ikke kan komme, går du ut av smakingen, så den neste får plassen."
+      },
+      "dropout": {
+        "title": "Noen har gått ut av smakingen din",
+        "message": "{{who}} har gått ut av «{{tasting}}».",
+        "messageGuest": "{{who}} har gått ut av «{{tasting}}». Plassen gikk til en gjest, som ikke får varsel: si fra selv."
+      },
+      "groupInvitation": {
+        "title": "Invitasjon til smakegruppe",
+        "message": "{{who}} inviterer deg til smakegruppen «{{group}}»."
+      }
+    },
+    "addOns": {
+      "stopped": {
+        "title": "Cellarion har stoppet et tillegg",
+        "member": "«{{name}}» kommer ikke inn på kontoen din nå. Årsak: {{reason}}",
+        "builder": "Tillegget ditt «{{name}}» virker ikke nå. Årsak: {{reason}}"
+      },
+      "started": {
+        "title": "Et tillegg virker igjen",
+        "member": "«{{name}}» virker igjen med kontoen din.",
+        "builder": "Tillegget ditt «{{name}}» virker igjen."
+      },
+      "checkAsked": {
+        "title": "Et tillegg venter på sjekk",
+        "message": "Utvikleren av «{{name}}» ber oss sjekke det."
+      },
+      "checkLost": {
+        "title": "Et tillegg er endret etter sjekken",
+        "message": "«{{name}}» har {{members}} medlemmer og er ikke lenger det Cellarion sjekket. Se på hva som er endret."
+      },
+      "checked": {
+        "title": "Tillegget ditt er sjekket",
+        "message": "«{{name}}» står nå i listen over tillegg, der alle kan se det."
+      },
+      "shownAsComing": {
+        "title": "Tillegget ditt vises som «Kommer snart»",
+        "message": "«{{name}}» står nå i listen over tillegg, der alle kan se at det kommer. Når det er ute, endrer du siden og ber om sjekken."
+      },
+      "checkRefused": {
+        "title": "Tillegget ditt må endres",
+        "message": "Vi så på «{{name}}» og kunne ikke si ja. Årsak: {{reason}} Endre det, og spør på nytt."
+      },
+      "markTakenBack": {
+        "title": "Tillegget ditt står ikke lenger i listen",
+        "message": "«{{name}}» regnes ikke lenger som sjekket. Årsak: {{reason}} Endre det, og spør på nytt."
       }
     }
   }

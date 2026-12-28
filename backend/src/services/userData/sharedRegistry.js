@@ -14,6 +14,7 @@ const Region = require('../../models/Region');
 const Grape = require('../../models/Grape');
 const Classification = require('../../models/Classification');
 const SweetnessTerm = require('../../models/SweetnessTerm');
+const ProducerNames = require('../../models/ProducerNames');
 const Appellation = require('../../models/Appellation');
 const AppellationReviewSkip = require('../../models/AppellationReviewSkip');
 const ProfileAuditSample = require('../../models/ProfileAuditSample');
@@ -214,6 +215,14 @@ module.exports = [
     purge: (ctx) => Appellation.updateMany({ createdBy: ctx.userId }, { $set: { createdBy: ctx.deletedUserId } }),
     exportFragment: null,
     note: 'shared taxonomy; required createdBy reassigned to [deleted] on erasure',
+  },
+  {
+    model: ProducerNames, category: 'creator-ref', userFields: ['others.connectedBy'],
+    purge: (ctx) => ProducerNames.updateMany(
+      { 'others.connectedBy': ctx.userId }, { $set: { 'others.$[one].connectedBy': ctx.deletedUserId } }, { arrayFilters: [{ 'one.connectedBy': ctx.userId }] },
+    ),
+    exportFragment: null,
+    note: 'shared registry (the names of producers); connectedBy reassigned to [deleted] on erasure (the connection and its source stand)',
   },
   {
     model: AppellationReviewSkip, category: 'creator-ref', userFields: ['skippedBy'],

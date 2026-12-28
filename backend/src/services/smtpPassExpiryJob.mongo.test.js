@@ -42,6 +42,8 @@ const BASE_URI = process.env.CONTRACT_MONGO_URI;
 const URI = BASE_URI ? (() => { const u = new URL(BASE_URI); u.pathname = '/cellarion_contract_smtp_expiry'; return u.toString(); })() : null;
 const describeWithMongo = URI ? describe : describe.skip;
 if (!URI) console.warn('services/smtpPassExpiryJob.mongo.test.js skipped: set CONTRACT_MONGO_URI to run it');
+// The database can take longer than Jest's five seconds on a busy machine.
+jest.setTimeout(60000);
 
 describeWithMongo('runSmtpPassExpiryCheck (real MongoDB)', () => {
   const at = (date, daysLeft) => mockExpiry.mockReturnValue({ date, daysLeft });

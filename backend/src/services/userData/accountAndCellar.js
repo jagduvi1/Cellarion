@@ -27,8 +27,9 @@ const { deleteLogoFilesFor } = require('../wineListLogos');
 const { deleteBackupsOfUser } = require('../wineListBackups');
 const { unlinkImageFiles } = require('../imageProcessor');
 const { EXPORT_MAX, markTrunc } = require('./shared');
-const { personalDataViewerOwners } = require('../personalData');
+const { personalDataViewerOwners, dropHeadingOrders } = require('../personalData');
 const { bumpDataVersion } = require('../dataVersion');
+const { labelPhotoAddress } = require('../../utils/labelPhotoAddress');
 
 module.exports = [
   // ── The account itself ──────────────────────────────────────────────────
@@ -123,7 +124,9 @@ module.exports = [
         { $pull: { slots: { bottle: { $in: bottleIds } } }, $inc: { __v: 1 } }
       );
     },
-    exportFragment: async (ctx) => ({ bottles: markTrunc(ctx, 'bottles', await Bottle.find({ user: ctx.userId }).limit(EXPORT_MAX).lean()) }),
+    // `addOn`: which add-on put a bottle there is for the cellar's owner to know,
+    // and no ordinary read loads it (models/Bottle).
+    exportFragment: async (ctx) => ({ bottles: markTrunc(ctx, 'bottles', await Bottle.find({ user: ctx.userId }).select('+addOn +consumedAddOn +editedAddOn').limit(EXPORT_MAX).lean()) }),
   },
   {
     model: BottleImage, category: 'personal-data', userFields: ['uploadedBy', 'reviewedBy'],
@@ -192,11 +195,12 @@ module.exports = [
       // `side` distinguishes the front frame from the optional back-label
       // rescue frame: both are label scans of one bottle, and an export that
       // showed two indistinguishable images would be a worse answer to "what do
-      // you hold about me" than one that names them.
+      // you hold about me" than one that names them. The address of a label
+      // frame opens it for a day or two (utils/labelPhotoAddress).
       // `label` is the label close-up cut from the photo: where it sits (a box
       // the member may have drawn) and the crop's address.
       images: markTrunc(ctx, 'images', await BottleImage.find({ uploadedBy: ctx.userId }).limit(EXPORT_MAX).lean())
-        .map(i => ({ originalUrl: i.originalUrl, processedUrl: i.processedUrl, uploadedAt: i.createdAt, kind: i.kind || 'bottle', side: i.side || 'front', label: labelView(i.label) })),
+        .map(i => ({ originalUrl: labelPhotoAddress(i.originalUrl), processedUrl: i.processedUrl, uploadedAt: i.createdAt, kind: i.kind || 'bottle', side: i.side || 'front', label: labelView(i.label) })),
       // Reports the user filed on photos — their words about someone else's
       // image, so they belong in "what do you hold about me". The image is
       // named by id only: including its URL would put another user's photo
@@ -279,17 +283,27 @@ module.exports = [
   },
   {
     model: WineList, category: 'personal-data', userFields: ['user'],
+    // A list belongs to its cellar and goes with it, whoever made it. One that
+    // names this member on somebody else's cellar (saved while the cellar was
+    // handed over) is not theirs to take along: it gets that cellar's owner.
+    //
     // Uploaded restaurant logos are user content too — unlink them from disk
     // before the docs (and with them the only references) are deleted. The
-    // copies the entry migration kept of this member's lists go as well.
+    // copies the entry migration kept of these lists go as well.
     purge: async (ctx) => {
-      await deleteLogoFilesFor(WineList, { user: ctx.userId });
-      await deleteBackupsOfUser(ctx.userId);
-      return WineList.deleteMany({ user: ctx.userId });
+      const elsewhere = await WineList.distinct('cellar', { user: ctx.userId, cellar: { $nin: ctx.cellarIds } });
+      const others = elsewhere.length ? await Cellar.find({ _id: { $in: elsewhere } }).select('user').lean() : [];
+      for (const cellar of others) {
+        await WineList.updateMany({ cellar: cellar._id, user: ctx.userId }, { $set: { user: cellar.user } });
+      }
+      const theirs = { $or: [{ cellar: { $in: ctx.cellarIds } }, { user: ctx.userId }] };
+      await deleteLogoFilesFor(WineList, theirs);
+      await deleteBackupsOfUser(ctx.userId, ctx.cellarIds);
+      return WineList.deleteMany(theirs);
     },
     exportFragment: async (ctx) => ({
-      wineLists: markTrunc(ctx, 'wineLists', await WineList.find({ user: ctx.userId }).select('name cellar structureMode branding layout createdAt updatedAt').limit(EXPORT_MAX).lean())
-        .map(wl => ({ name: wl.name, structureMode: wl.structureMode, branding: wl.branding, layout: wl.layout, createdAt: wl.createdAt })),
+      wineLists: markTrunc(ctx, 'wineLists', await WineList.find({ cellar: { $in: ctx.cellarIds } }).select('name cellar structureMode autoGrouping branding layout createdAt updatedAt').limit(EXPORT_MAX).lean())
+        .map(wl => ({ name: wl.name, structureMode: wl.structureMode, autoGrouping: wl.autoGrouping, branding: wl.branding, layout: wl.layout, createdAt: wl.createdAt })),
     }),
   },
   {
@@ -313,7 +327,13 @@ module.exports = [
   },
   {
     model: PersonalDataKey, category: 'personal-data', userFields: ['user'],
-    purge: (ctx) => PersonalDataKey.deleteMany({ user: ctx.userId }),
+    // A wine list of a cellar somebody shared with this member can hold their
+    // words as well (dropHeadingOrders). Those first: a purge that fails and runs
+    // again finds them by the fields.
+    purge: async (ctx) => {
+      await dropHeadingOrders(await PersonalDataKey.distinct('_id', { user: ctx.userId }));
+      return PersonalDataKey.deleteMany({ user: ctx.userId });
+    },
     exportFragment: async (ctx) => ({ personalDataKeys: markTrunc(ctx, 'personalDataKeys', await PersonalDataKey.find({ user: ctx.userId }).limit(EXPORT_MAX).lean()) }),
   },
   {

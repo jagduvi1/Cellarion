@@ -6,6 +6,7 @@ import AuthImage from './AuthImage';
 import { API_URL } from '../api/apiConstants';
 import { setImageLabel } from '../api/images';
 import { messageForResponse } from '../utils/friendlyError';
+import { isPublishedPhoto } from '../utils/photoState';
 import './LabelCropEditor.css';
 
 // The frame a photo with no label crop yet starts from: the middle of a
@@ -116,6 +117,7 @@ function LabelCropEditor({ image, onClose, onSaved }) {
     // Not closable while a save runs: its answer belongs to this photo's editor.
     <Modal title={t('labelCrop.title')} onClose={saving ? undefined : onClose} trapFocus>
       <p className="label-crop-lead">{t('labelCrop.lead')}</p>
+      {isPublishedPhoto(image) && <p className="label-crop-lead">{t('labelCrop.forEveryone')}</p>}
       <div className="label-crop-stage">
         <div
           className="label-crop-frame"

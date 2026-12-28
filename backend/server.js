@@ -75,7 +75,7 @@ const { createShutdown } = require('./src/services/shutdown');
 const PORT = process.env.PORT || 5000;
 
 // Ensure upload directories exist
-['/app/uploads/originals', '/app/uploads/processed', '/app/uploads/labels'].forEach(dir => {
+['/app/uploads/originals', '/app/uploads/processed', '/app/uploads/labels', '/app/uploads/scans'].forEach(dir => {
   fs.mkdirSync(dir, { recursive: true });
 });
 
@@ -94,6 +94,13 @@ connectDB().then(async () => {
     await require('./src/services/lastActive').ensureTrackingSince();
   } catch (err) {
     console.error('[boot] Could not record the last-active tracking start:', err.message);
+  }
+
+  // Our own add-on is known to every server (config/builtInAddOn).
+  try {
+    await require('./src/services/builtInAddOn').ensureBuiltInAddOn();
+  } catch (err) {
+    console.error('[boot] The built-in add-on could not be written (will retry next boot):', err.message);
   }
 
   // Migration: drop old non-partial cellar name index so Mongoose can create the
@@ -160,6 +167,36 @@ connectDB().then(async () => {
     if (n > 0) console.log(`[migration] Answer window extended on ${n} owner question(s)`);
   } catch (err) {
     console.error('[migration] Owner-question answer window failed (will retry next boot):', err.message);
+  }
+
+  // Migration: a wine list that prints € or £ is in that currency, also when its
+  // stored currency says something else. Idempotent.
+  try {
+    const { matchCurrencyToSymbol } = require('./src/services/wineListCurrency');
+    const n = await matchCurrencyToSymbol();
+    if (n > 0) console.log(`[migration] Currency set from the printed symbol on ${n} wine list(s)`);
+  } catch (err) {
+    console.error('[migration] Wine list currency failed (will retry next boot):', err.message);
+  }
+
+  // Migration: a country without a code gets the one its name stands for, so it is
+  // on the world map. Idempotent.
+  try {
+    const { backfillCountryCodes } = require('./src/services/countryCodeBackfill');
+    const n = await backfillCountryCodes();
+    if (n > 0) console.log(`[migration] ISO code set on ${n} countr${n === 1 ? 'y' : 'ies'}`);
+  } catch (err) {
+    console.error('[migration] Country code backfill failed (will retry next boot):', err.message);
+  }
+
+  // Migration: every region the checked list knows gets its place on the map. After the
+  // codes above, because the list goes by country code. Idempotent.
+  try {
+    const { backfillRegionPlaces } = require('./src/services/regionPlaceBackfill');
+    const n = await backfillRegionPlaces();
+    if (n > 0) console.log(`[migration] Place set on ${n} region${n === 1 ? '' : 's'}`);
+  } catch (err) {
+    console.error('[migration] Region place backfill failed (will retry next boot):', err.message);
   }
 
   // Migration: new accounts get drink-window email and push on by default.

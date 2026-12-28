@@ -30,7 +30,7 @@ const Cellar = require('../models/Cellar');
 const Bottle = require('../models/Bottle');
 const Rack = require('../models/Rack');
 const WineDefinition = require('../models/WineDefinition');
-const { getCellarRole } = require('../utils/cellarAccess');
+const { getCellarRole, readableCellars } = require('../utils/cellarAccess');
 const { classifyMaturity, buildProfileMap, resolveEffectiveWindow } = require('../utils/maturityUtils');
 const { decorateGrapes } = require('../utils/grapeDisplay');
 const { slotLocation, slotPlacer } = require('../utils/rackGeometry');
@@ -326,14 +326,12 @@ async function loadProfiles(wineIds) {
  * Load and assemble one user's inventory. `attachBottleImageUrls` is the
  * cellar list's own image resolver (routes/cellars), passed in to avoid a
  * route→service require cycle, as the offline snapshot does. `include` is
- * parseInclude's list.
+ * parseInclude's list. `cellarFilter`: which cellars, all the user can see
+ * unless told otherwise (services/addOnReads).
  */
-async function buildInventory(userId, { attachBottleImageUrls, include = [] }) {
+async function buildInventory(userId, { attachBottleImageUrls, include = [], cellarFilter = readableCellars(userId) }) {
   const withConsumed = include.includes('consumed');
-  const cellars = await Cellar.find({
-    $or: [{ user: userId }, { 'members.user': userId }],
-    deletedAt: null,
-  })
+  const cellars = await Cellar.find(cellarFilter)
     .select(CELLAR_SELECT)
     .sort({ createdAt: -1 })
     .lean();

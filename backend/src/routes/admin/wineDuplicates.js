@@ -10,6 +10,7 @@ const {
   calculateSimilarity, combinedSimilarity, trigramSimilarity, tokenSimilarity, normalizeProducerKey,
 } = require('../../utils/normalize');
 const { scoreWineMatch } = require('../../services/wineMatching');
+const { producerGroupKey } = require('../../utils/producerNames');
 const { conflictingStyleTerms } = require('../../utils/styleTerms');
 const WineDefinition = require('../../models/WineDefinition');
 const { bottleCountsByWine } = require('../../services/wineUsage');
@@ -45,7 +46,7 @@ router.get('/duplicate-clusters', async (req, res) => {
     const wines = await WineDefinition.find({ nonWine: { $ne: true }, pendingIdentity: { $ne: true } })
       // labelSweetness rides along, populated: the style guard below reads a
       // row's recorded term, not only its name (utils/styleTerms.styleOf).
-      .select('name producer appellation image type colour country region labelSweetness')
+      .select('name producer otherProducers appellation image type colour country region labelSweetness')
       .populate('country', 'name')
       .populate('region', 'name')
       .populate('labelSweetness', 'name band scale regulated -_id')
@@ -59,7 +60,8 @@ router.get('/duplicate-clusters', async (req, res) => {
     // admin-reviewed before any merge, so over-grouping is safe.
     const byProducer = new Map();
     for (const wine of wines) {
-      const key = normalizeProducerKey(wine.producer || '');
+      // One key for all the names of a producer: two wines of one that was renamed can be the same.
+      const key = producerGroupKey(wine);
       if (!key) continue;
       let group = byProducer.get(key);
       if (!group) { group = []; byProducer.set(key, group); }

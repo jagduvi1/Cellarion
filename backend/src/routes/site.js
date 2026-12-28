@@ -20,14 +20,16 @@ router.get('/announcement', (req, res) => {
 // were released and the forum thread a super admin linked. The app combines
 // this with the user's own "Try new features early" preference to decide
 // which screens to show, and Settings → Early access lists it. A feature
-// switched off is left out entirely: unfinished work stays invisible. The
-// English titles and the notification bookkeeping stay server-side.
+// switched off is left out entirely: unfinished work stays invisible, and so
+// does one only the super admin has, whose own app learns of it from the
+// signed-in user (middleware/superAdmin). The English titles and the
+// notification bookkeeping stay server-side.
 // Same cost and cache as the announcement: in-memory config, 60 s.
 router.get('/features', (req, res) => {
   res.setHeader('Cache-Control', 'public, max-age=60');
   res.json({
     features: featureFlags.list()
-      .filter((f) => f.state !== 'off')
+      .filter((f) => featureFlags.isOpen(f.key))
       .map(({ key, state, betaAt, releasedAt, forumPath }) => ({ key, state, betaAt, releasedAt, forumPath })),
   });
 });

@@ -1,0 +1,136 @@
+/* The list of add-ons (pages/AddOns) and the frame of one (pages/AddOnPage). */
+.add-ons-page {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+}
+
+.add-ons-page > h1 {
+  margin: 0 0 0.5rem;
+}
+
+.add-ons-back {
+  display: inline-block;
+  margin-bottom: 1.25rem;
+  color: var(--color-text-secondary);
+}
+
+.add-ons-intro {
+  max-width: 42rem;
+  color: var(--color-text-secondary);
+}
+
+.add-ons-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1.25rem 0;
+}
+
+.add-ons-chip {
+  font: var(--text-ui);
+  min-height: 2.25rem;
+  padding: 0.35rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.add-ons-chip.active {
+  background: var(--color-btn-primary-bg);
+  border-color: var(--color-btn-primary-bg);
+  color: var(--color-btn-primary-text);
+}
+
+.add-ons-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr));
+  gap: 1rem;
+  margin: 1.25rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The link in the name covers the card, so the whole card can be pressed. */
+.add-ons-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 1.25rem;
+}
+
+.add-ons-card p {
+  margin: 0;
+}
+
+.add-ons-card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.add-ons-card-head h2 {
+  margin: 0;
+  font: var(--text-title);
+  overflow-wrap: anywhere;
+}
+
+.add-ons-card-head a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.add-ons-card-head a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.add-ons-card:has(a:hover) {
+  box-shadow: var(--shadow-card-hover);
+}
+
+.add-ons-by {
+  font: var(--text-meta);
+  color: var(--color-text-muted);
+}
+
+.add-ons-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.add-ons-tag {
+  font: var(--text-meta);
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  background: var(--color-surface-hover);
+  color: var(--color-text-secondary);
+}
+
+.add-ons-build {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-top: 1.75rem;
+  padding: 1.25rem;
+  border: 1px dashed var(--color-text-muted);
+  border-radius: 12px;
+}
+
+.add-ons-build h2 {
+  margin: 0 0 0.25rem;
+  font: var(--text-title);
+}
+
+.add-ons-build p {
+  margin: 0;
+  color: var(--color-text-secondary);
+}

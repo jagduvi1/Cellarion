@@ -11,7 +11,13 @@
  *                       curator's check, oldest first; ?kind=needs_identity
  *                       only the incomplete ones. Envelope: { wines, total,
  *                       page, pages, pendingTotal, unavailableTotal,
- *                       uncheckedTotal }.
+ *                       uncheckedTotal, notHeldTotal }. A wine nobody holds
+ *                       while its bottles can still be restored (a deleted
+ *                       cellar, "Recently deleted") is not listed and in no
+ *                       figure but notHeldTotal; PATCH and merge still take it.
+ *                       A row's `toldBy` counts the people who told Cellarion
+ *                       about the wine (services/wineTips); one that several
+ *                       told is listed once.
  *                       ANONYMISED: no creator id, username or email — a
  *                       curator fixes a record, not a person.
  *   PATCH /:id        — { producer?, name?, appellation?, regionName?,
@@ -63,33 +69,29 @@ const {
 router.use(requireAuth, requireSommOrAdmin);
 
 // GET /api/somm/pending-wines?page=&limit=&createdVia=
-router.get('/', async (req, res) => {
-  try {
-    const { limit, offset, page } = parsePagination(req.query, { limit: 20, maxLimit: 100 });
-    const { rows, total, pendingTotal, unavailableTotal, uncheckedTotal } = await queryPendingWines({
-      limit,
-      offset,
-      createdVia: req.query.createdVia,
-      kind: coerceStringQuery(req.query.kind),
-      includeUnavailable: req.query.includeUnavailable === '1' || req.query.includeUnavailable === 'true',
-    });
-    res.json({
-      wines: rows,
-      total,
-      page,
-      pages: Math.ceil(total / limit),
-      pendingTotal,
-      unavailableTotal,
-      uncheckedTotal,
-      // So the UI can build the filter without a second copy of the list.
-      createdViaOptions: CREATED_VIA_FILTERS,
-      fixableFields: FIXABLE_FIELDS,
-    });
-  } catch (err) {
-    console.error('List pending wines error:', err);
-    res.status(500).json({ error: 'Failed to list pending wines' });
-  }
-});
+router.get('/', asyncHandler(async (req, res) => {
+  const { limit, offset, page } = parsePagination(req.query, { limit: 20, maxLimit: 100 });
+  const { rows, total, pendingTotal, unavailableTotal, uncheckedTotal, notHeldTotal } = await queryPendingWines({
+    limit,
+    offset,
+    createdVia: req.query.createdVia,
+    kind: coerceStringQuery(req.query.kind),
+    includeUnavailable: req.query.includeUnavailable === '1' || req.query.includeUnavailable === 'true',
+  });
+  res.json({
+    wines: rows,
+    total,
+    page,
+    pages: Math.ceil(total / limit),
+    pendingTotal,
+    unavailableTotal,
+    uncheckedTotal,
+    notHeldTotal,
+    // So the UI can build the filter without a second copy of the list.
+    createdViaOptions: CREATED_VIA_FILTERS,
+    fixableFields: FIXABLE_FIELDS,
+  });
+}));
 
 // PATCH /api/somm/pending-wines/:id
 router.patch('/:id', async (req, res) => {
@@ -103,7 +105,7 @@ router.patch('/:id', async (req, res) => {
       return res.status(status).json({ error: loaded.message });
     }
 
-    const applied = await applyPendingFix(loaded.wine, check.clean, req.user.id);
+    const applied = await applyPendingFix(loaded.wine, check.clean, req.user.id, { req });
     if (!applied.ok) {
       const status = applied.code === 'conflict' ? 409 : 400;
       return res.status(status).json({ error: applied.message, ...(applied.duplicate ? { duplicate: applied.duplicate } : {}) });

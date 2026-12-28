@@ -24,7 +24,7 @@ jest.mock('./eventBus', () => ({ emit: jest.fn() }));
 const Notification = require('../models/Notification');
 const PushSubscription = require('../models/PushSubscription');
 const User = require('../models/User');
-const { createNotification } = require('./notifications');
+const { createNotification, createNotifications } = require('./notifications');
 
 afterAll(() => {
   for (const [key, name] of [['pub', 'VAPID_PUBLIC_KEY'], ['priv', 'VAPID_PRIVATE_KEY']]) {
@@ -67,4 +67,19 @@ test('four-byte characters are counted whole, never cut in half, and still fit',
   expect([...message]).toHaveLength(500);
   expect(message).toBe(`${'🍷'.repeat(499)}…`);
   expect(Buffer.byteLength(mockSend.mock.calls[0][1], 'utf8')).toBeLessThan(4000);
+});
+
+test('a caller can go on once the rows are in the bell, while a phone is still being reached', async () => {
+  const seen = [];
+  let reached;
+  mockSend.mockImplementationOnce(() => { seen.push('push'); return new Promise((done) => { reached = done; }); });
+  const all = createNotifications(
+    [{ userId: 'u1', type: 'wine_correction_decided', title: 'Not applied', message: 'x' }],
+    { onWritten: () => seen.push('written') },
+  ).then((rows) => { seen.push('done'); return rows; });
+  while (!reached) await new Promise(setImmediate);
+  expect(seen).toEqual(['written', 'push']);
+  reached({});
+  expect(await all).toHaveLength(1);
+  expect(seen).toEqual(['written', 'push', 'done']);
 });

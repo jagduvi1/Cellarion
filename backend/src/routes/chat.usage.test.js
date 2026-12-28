@@ -52,7 +52,7 @@ test('says the member is connected when an OAuth connection is live', async () =
   const { status, body } = await usage();
   expect(status).toBe(200);
   expect(body).toMatchObject({ used: 3, limit: 20, period: 'daily', aiConnected: true });
-  expect(ApiToken.exists).toHaveBeenCalledWith({ user: 'u1', origin: 'oauth', revokedAt: null });
+  expect(ApiToken.exists).toHaveBeenCalledWith({ user: 'u1', origin: 'oauth', audience: { $ne: 'api' }, revokedAt: null });
 });
 
 test('says not connected when there is no live OAuth connection', async () => {

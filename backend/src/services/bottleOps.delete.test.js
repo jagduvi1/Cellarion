@@ -56,6 +56,10 @@ beforeEach(() => {
 });
 
 describe('snapshotBottleForDelete', () => {
+  /** What the row itself holds of the add-on that added the bottle; a loaded bottle does not have it. */
+  const storedWith = (addOn) => Bottle.findById.mockReturnValue(chain({ _id: 'b1', ...addOn }));
+  beforeEach(() => storedWith({}));
+
   test('the document, its slot, its registry photos and a request only it waits on; own photos counted', async () => {
     Rack.findOne.mockReturnValue(chain({ _id: 'rk', slots: [{ position: 3, bottle: 'other' }, { position: 4, bottle: 'b1' }] }));
     BottleImage.find.mockReturnValue(chain([{ _id: 'reg1' }]));
@@ -76,6 +80,15 @@ describe('snapshotBottleForDelete', () => {
     });
     // A snapshot deletes nothing.
     expect(bottle.deleteOne).not.toHaveBeenCalled();
+  });
+
+  test('the add-on that added the bottle is read for it, so that a bottle brought back still says so', async () => {
+    Rack.findOne.mockReturnValue(chain(null));
+    BottleImage.find.mockReturnValue(chain([]));
+    BottleImage.countDocuments.mockResolvedValue(0);
+    Bottle.countDocuments.mockResolvedValue(1);
+    storedWith({ addOn: 'addon_planner' });
+    expect((await snapshotBottleForDelete(bottleDoc())).snapshot.bottle).toEqual({ ...RAW, addOn: 'addon_planner' });
   });
 
   test('a request other bottles still wait on is not taken (the delete keeps it)', async () => {

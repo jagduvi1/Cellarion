@@ -8,6 +8,9 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { REDOC_VERSION, REDOC_SHA256, REDOC_SRC } from './Developers';
 
+// The page asks who is signed in, and that needs a browser; its constants do not.
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({}) }));
+
 const publicDir = fileURLToPath(new URL('../../public', import.meta.url));
 const bundlePath = `${publicDir}${REDOC_SRC}`;
 

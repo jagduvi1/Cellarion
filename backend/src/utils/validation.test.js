@@ -1,4 +1,4 @@
-const { isValidId, coerceStringQuery, scalarOf, parseAndValidateVintage } = require('./validation');
+const { isValidId, coerceStringQuery, scalarOf, isValidEmail, parseAndValidateVintage } = require('./validation');
 const { escapeRegex } = require('./sanitize');
 
 describe('coerceStringQuery', () => {
@@ -227,5 +227,31 @@ describe('scalarOf', () => {
       expect(scalarOf(value)).toBeUndefined();
     }
     expect(() => String({ toString: 1 })).toThrow();
+  });
+});
+
+describe('isValidEmail', () => {
+  test.each(['anna@example.com', 'Anna.O\'Neil+wine@mail.example.co.uk', 'a@b.se', '1@1.io'])('takes %s', (address) => {
+    expect(isValidEmail(address)).toBe(true);
+  });
+
+  test('takes 254 characters and not one more', () => {
+    const host = `${'a'.repeat(60)}.${'b'.repeat(60)}.com`;
+    const ofLength = (n) => `${'x'.repeat(n - host.length - 1)}@${host}`;
+    expect(isValidEmail(ofLength(254))).toBe(true);
+    expect(isValidEmail(ofLength(255))).toBe(false);
+  });
+
+  // The last ones would add a header or a second address to a mail.
+  test.each([
+    '', 'anna', 'anna@', '@example.com', 'anna@localhost', 'anna@example..com', 'anna@.com', 'anna@-a.com', 'an na@example.com',
+    'anna@exämple.com', 'anna\u200b@example.com', 'anna@example.com\n', 'anna@example.com\r\nBcc: x@example.com',
+    'anna@example.com,bo@example.com', '<anna@example.com>', 'a,b@example.com',
+  ])('refuses %j', (address) => {
+    expect(isValidEmail(address)).toBe(false);
+  });
+
+  test('refuses everything but a string', () => {
+    for (const value of [undefined, null, 1, {}, { $ne: null }, ['anna@example.com']]) expect(isValidEmail(value)).toBe(false);
   });
 });

@@ -17,6 +17,9 @@ function esc(str) {
     .replace(/>/g, '&gt;');
 }
 
+/** A picture's or a page's full address: a path on this site gets the site in front, anything else is left as it is. */
+const absolute = (path) => (path && path.startsWith('/') ? `${SITE_URL}${path}` : path);
+
 /**
  * Serialize a JSON-LD object for safe embedding inside a <script
  * type="application/ld+json"> block. JSON.stringify does NOT escape `<`/`>`/`&`,
@@ -59,5 +62,5 @@ const ogLimiter = rateLimit({
 });
 
 module.exports = {
-  SITE_URL, API_URL, esc, serializeJsonLd, hreflangLinks, ogLimiter,
+  SITE_URL, API_URL, esc, absolute, serializeJsonLd, hreflangLinks, ogLimiter,
 };

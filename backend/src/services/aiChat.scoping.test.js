@@ -109,6 +109,23 @@ describe('chat context honest scoping', () => {
     expect(content).toMatch(/Available wines from the user's cellar/);
   });
 
+  test('the notes an add-on may have written are not read to the model, the member\'s own are', async () => {
+    const sent = wireClient();
+    Bottle.distinct.mockResolvedValue([String(WD)]);
+    Bottle.countDocuments.mockResolvedValue(3);
+    vectorStore.search.mockResolvedValue([{ score: 0.9, wineDefinitionId: String(WD), vintage: '2015' }]);
+    const wine = { _id: WD, name: 'Barolo', producer: 'P', type: 'red', grapes: [], region: null, country: null };
+    const bottle = (over) => ({ _id: new mongoose.Types.ObjectId(), vintage: '2015', wineDefinition: wine, ...over });
+    for (const [over, isRead] of [[{}, true], [{ addOn: 'addon_1' }, false], [{ editedAddOn: 'addon_1' }, false]]) {
+      Bottle.find.mockReturnValue(chain([bottle({ notes: 'For the summer house', ...over })]));
+      await chat(USER, 'something red tonight?', { useQueryExpansion: false });
+      const create = aiProvider.getChatClient.mock.results.at(-1).value.messages.create;
+      expect([over, JSON.stringify(create.mock.calls.at(-1)[0].messages).includes('summer house')]).toEqual([over, isRead]);
+    }
+    expect(Bottle.find.mock.calls.at(-1)[1]).toBe('+addOn +editedAddOn');
+    expect(sent()).toMatch(/Barolo/);
+  });
+
   test('empty search over a non-empty cellar: context says the cellar is NOT empty', async () => {
     const sent = wireClient();
     Bottle.distinct.mockResolvedValue([String(WD)]);

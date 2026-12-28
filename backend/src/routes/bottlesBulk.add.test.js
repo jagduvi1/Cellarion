@@ -197,7 +197,8 @@ describe('POST /api/bottles/bulk-add', () => {
     ['a cellar the caller only views', { cellar: VIEWONLY, bottles: [{ newWine: { name: 'A' } }] }, 403, 'Not authorized to add bottles to this cellar'],
   ])('refuses %s before any bottle is added', async (_what, payload, expected, error) => {
     const { status, body } = await post(app(), payload);
-    expect([status, body]).toEqual([expected, { error }]);
+    const code = expected === 404 ? { code: 'cellar_not_found' } : {};
+    expect([status, body]).toEqual([expected, { error, ...code }]);
     expect(addApiBottle).not.toHaveBeenCalled();
     expect(newWineAllowance).not.toHaveBeenCalled();
   });

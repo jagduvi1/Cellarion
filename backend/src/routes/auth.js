@@ -6,19 +6,21 @@ const rateLimit = require('express-rate-limit');
 const User = require('../models/User');
 const { requireAuth, requireNonDemo } = require('../middleware/auth');
 const liveWindowLimiter = require('../middleware/liveWindowLimiter');
-const { checkIsSuperAdmin } = require('../middleware/superAdmin');
-const { logAudit } = require('../services/audit');
+const { superAdminStamp } = require('../middleware/superAdmin');
+const { logAudit, logger } = require('../services/audit');
 const eventBus = require('../services/eventBus');
 const { revokeOAuthConnectionsForUser } = require('../services/mcpOAuth');
 const { CURRENT_PRIVACY_POLICY_VERSION } = require('../config/legal');
 const { errorBody } = require('../config/errorCodes');
 const { envSwitchOn } = require('../utils/envSwitch');
 const rateLimitsConfig = require('../config/rateLimits');
-const { sendVerificationEmail, sendPasswordResetEmail, sendAccountLockoutAlert, EMAIL_VERIFICATION_ENABLED } = require('../services/mailgun');
+const { sendVerificationEmail, sendAlreadyVerifiedEmail, sendPasswordResetEmail, sendAccountLockoutAlert, EMAIL_VERIFICATION_ENABLED } = require('../services/mailgun');
 const { isAccountLocked, isAccountLockedNow, recordLoginFailure, resetLoginAttempts } = require('../utils/loginAttempts');
 const { rateLimitKey } = require('../utils/clientIp');
 const { sanitizeSignupSource } = require('../utils/signupSource');
 const { isReservedUsername } = require('../utils/deletedUser');
+const { isReservedEmail } = require('../utils/reservedEmail');
+const { isProviderOnlyStaff, noPasswordError } = require('../utils/staffAccount');
 // Token issuance + refresh-cookie handling and pending-share resolution are
 // extracted to services so the password flow (here) and the SSO flow
 // (routes/oauth.js) share one implementation.
@@ -59,6 +61,17 @@ async function equalizeLookupTiming() {
     );
   } catch { /* timing parity only — swallow */ }
 }
+
+// The audit row of a reset that was not carried out because the account is
+// staff that signs in with a provider only (utils/staffAccount,
+// isProviderOnlyStaff). `step` says where: 'request' when a link was asked
+// for, 'link' when a link the account still held was used.
+const RESET_REFUSED = 'auth.password_reset.refused';
+const refusedResetDetail = (user, step) => ({ username: user.username, reason: 'staff_provider_only', step });
+// All /forgot-password reads to decide what an address gets, as plain data:
+// the read then takes nearly as long for an address with an account as for
+// one without. The whole document is loaded only when a link is stored.
+const RESET_DECISION_FIELDS = 'username email roles password authProviders';
 
 // Rate limiter for auth endpoints — default 10 per 15 min (admin-configurable)
 const authLimiter = rateLimit({
@@ -154,7 +167,8 @@ router.post('/register', authLimiter, async (req, res) => {
       $or: [{ email: email.trim().toLowerCase() }, { username: uname.toLowerCase() }]
     });
 
-    if (existingUser) {
+    // An address of the server's own people gets the answer of a taken one.
+    if (existingUser || isReservedEmail(email)) {
       // The code lets the app say what to try next in the user's language; it
       // is the same for a taken username and a taken email (no enumeration).
       return res.status(400).json(errorBody('REGISTRATION_REJECTED'));
@@ -390,13 +404,10 @@ router.post('/login', authLimiter, async (req, res) => {
       { username: user.username }
     );
 
-    const loginUserJson = user.toJSON();
-    loginUserJson.isSuperAdmin = checkIsSuperAdmin(req, user.email);
-
     res.json({
       token: accessToken,
       persistent: rememberMe !== false, // see POST /refresh
-      user: loginUserJson
+      user: { ...user.toJSON(), ...superAdminStamp(req, user.email) }
     });
   } catch (error) {
     console.error('Login error:', error);
@@ -417,6 +428,9 @@ router.post('/login', authLimiter, async (req, res) => {
 //     in that browser (services/signupBinding). An attacker cannot put that
 //     cookie in someone else's browser. Everywhere else the link only
 //     verifies, and the member signs in normally afterward.
+// A link opened again after it worked answers verified + alreadyVerified and
+// never signs in. Both answers without a session carry the username, which the
+// email with the link shows too, so the login page can fill it in.
 router.post('/verify-email', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const { token } = req.body || {};
@@ -437,13 +451,22 @@ router.post('/verify-email', async (req, res) => {
 
     // A system account (the "[deleted]" sentinel) is never verified or signed
     // in through a link, whatever token its row may hold.
-    if (!user || isReservedUsername(user.username) || !user.validateEmailVerificationToken(token)) {
+    if (!user || isReservedUsername(user.username)) {
+      return res.status(400).json(errorBody('verification_token_invalid'));
+    }
+    if (user.emailVerificationTokenUsed()) {
+      return res.json({
+        verified: true,
+        alreadyVerified: true,
+        username: user.username,
+        message: 'Email already verified. Please log in.',
+      });
+    }
+    if (!user.validateEmailVerificationToken(token)) {
       return res.status(400).json(errorBody('verification_token_invalid'));
     }
 
-    user.emailVerified = true;
-    user.emailVerificationTokenHash = null;
-    user.emailVerificationExpiresAt = null;
+    user.markEmailVerified();
     await user.save();
 
     logAudit(req, 'auth.email_verified',
@@ -461,9 +484,8 @@ router.post('/verify-email', async (req, res) => {
     const bound = hasSignupBinding(req, user._id);
     if (bound) clearSignupBinding(res);
     const signIn = bound && !user.isDemo && !user.deletionScheduledFor && !isAccountLocked(user);
-    if (!signIn) {
-      return res.json({ verified: true, message: 'Email verified successfully. Please log in.' });
-    }
+    const verifiedOnly = { verified: true, username: user.username, message: 'Email verified successfully. Please log in.' };
+    if (!signIn) return res.json(verifiedOnly);
 
     // The email IS verified at this point: a failed sign-in falls back to the
     // plain answer (log in normally) instead of reporting a failed verification.
@@ -475,22 +497,23 @@ router.post('/verify-email', async (req, res) => {
       accessToken = await issueTokens(user, res, { rememberMe: true, client: clientHint(req) });
     } catch (err) {
       console.error('Sign-in after email verification failed:', err.message);
-      return res.json({ verified: true, message: 'Email verified successfully. Please log in.' });
+      return res.json(verifiedOnly);
     }
     logAudit(req, 'auth.login.success',
       { type: 'user', id: user._id },
       { username: user.username, via: 'email_verification' }
     );
-    const userJson = user.toJSON();
-    userJson.isSuperAdmin = checkIsSuperAdmin(req, user.email);
-    res.json({ verified: true, token: accessToken, persistent: true, user: userJson });
+    res.json({ verified: true, token: accessToken, persistent: true, user: { ...user.toJSON(), ...superAdminStamp(req, user.email) } });
   } catch (error) {
     console.error('Email verification error:', error);
     res.status(500).json({ error: 'Email verification failed' });
   }
 });
 
-// POST /api/auth/resend-verification - Resend verification email
+// POST /api/auth/resend-verification - Resend verification email. An address
+// that is already verified gets an email saying so, with the username to log
+// in with: the answer here may not tell the two apart, and an app that says
+// "check your inbox" must not leave the member waiting for nothing.
 router.post('/resend-verification', resendLimiter, async (req, res) => {
   const { email } = req.body;
 
@@ -501,7 +524,7 @@ router.post('/resend-verification', resendLimiter, async (req, res) => {
   }
 
   // Always respond with the same message to prevent email enumeration
-  const genericResponse = { message: 'If that email exists and is unverified, a new link has been sent.' };
+  const genericResponse = { message: 'If that email belongs to an account, we have sent an email to it.' };
 
   try {
     const user = await User.findOne({ email: email.trim().toLowerCase() });
@@ -510,7 +533,17 @@ router.post('/resend-verification', resendLimiter, async (req, res) => {
     // land in an outgoing-mail log, where whoever reads it could sign in as it.
     if (!user || isReservedUsername(user.username) || user.emailVerified || !EMAIL_VERIFICATION_ENABLED) {
       await equalizeLookupTiming(); // match the found-branch write cost
-      return res.status(200).json(genericResponse);
+      res.status(200).json(genericResponse);
+      // Once the answer is out, so it adds nothing to the time that takes.
+      if (EMAIL_VERIFICATION_ENABLED && user?.emailVerified && !isReservedUsername(user.username) && !user.isDemo) {
+        setImmediate(() => {
+          sendAlreadyVerifiedEmail(user.email, user.username, { hasPassword: Boolean(user.password) }).catch((err) => {
+            logger.warn({ err: err.message, userId: String(user._id) }, 'already-verified email failed');
+          });
+          logAudit(req, 'auth.already_verified_notice', { type: 'user', id: user._id }, { username: user.username });
+        });
+      }
+      return;
     }
 
     const verificationToken = user.setEmailVerificationToken();
@@ -664,11 +697,11 @@ router.post('/change-password', requireAuth, requireNonDemo, authLimiter, async 
     }
 
     // SSO-only account: there is no current password to verify. The UI hides
-    // this form for hasPassword:false and offers the set-password (reset-email)
-    // flow instead — this guard catches direct API calls with an honest answer.
+    // this form for hasPassword:false and shows SetPasswordNotice instead —
+    // this guard catches direct API calls with an honest answer.
     if (!user.password) {
       return res.status(403).json({
-        error: 'This account signs in with Google and has no password yet. Use "Set a password" to create one.',
+        error: noPasswordError(user, 'This account signs in with Google and has no password yet. Use "Set a password" to create one.'),
         code: 'no_password',
       });
     }
@@ -696,9 +729,9 @@ router.post('/change-password', requireAuth, requireNonDemo, authLimiter, async 
       rememberMe: current ? current.persistent !== false : true,
       client: clientHint(req),
     });
-    // Revoke connected AI assistants (OAuth consent grants) — a third-party
-    // grant must not outlive the "secure my account" action. Personal API
-    // tokens (HA, climate) keep PAT semantics.
+    // Revoke connected AI assistants and add-ons (OAuth consent grants) — a
+    // third-party grant must not outlive the "secure my account" action.
+    // Personal API tokens (HA, climate) keep PAT semantics.
     const revokedConnections = await revokeOAuthConnectionsForUser(user._id);
 
     logAudit(req, 'auth.change_password',
@@ -796,12 +829,7 @@ router.get('/me', requireAuth, async (req, res) => {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    const userJson = user.toJSON();
-    // Stamp isSuperAdmin: true only when email + IP conditions are both satisfied.
-    // This controls whether the super admin nav link appears in the frontend.
-    userJson.isSuperAdmin = checkIsSuperAdmin(req, user.email);
-
-    res.json({ user: userJson });
+    res.json({ user: { ...user.toJSON(), ...superAdminStamp(req, user.email) } });
   } catch (error) {
     console.error('Get user error:', error);
     res.status(500).json({ error: 'Failed to get user' });
@@ -819,13 +847,27 @@ router.post('/forgot-password', forgotLimiter, async (req, res) => {
   }
 
   try {
-    const user = await User.findOne({ email: email.trim().toLowerCase() });
+    const found = await User.findOne({ email: email.trim().toLowerCase() }, RESET_DECISION_FIELDS, { lean: true });
 
     // A system account answers like an unknown address (see resend-verification).
-    if (!user || isReservedUsername(user.username)) {
+    if (!found || isReservedUsername(found.username)) {
       await equalizeLookupTiming(); // match the found-branch write cost
       return res.status(200).json(genericResponse);
     }
+
+    // No link for staff that signs in with a provider only: the answer and
+    // the one write are those of an unknown address. The audit row is what
+    // tells an admin, and it is written once the answer has been sent, so it
+    // adds nothing to the time the answer takes.
+    if (isProviderOnlyStaff(found)) {
+      await equalizeLookupTiming();
+      res.status(200).json(genericResponse);
+      setImmediate(() => logAudit(req, RESET_REFUSED, { type: 'user', id: found._id }, refusedResetDetail(found, 'request')));
+      return;
+    }
+
+    const user = await User.findById(found._id);
+    if (!user) return res.status(200).json(genericResponse);
 
     const resetToken = user.setPasswordResetToken();
     await user.save();
@@ -866,6 +908,18 @@ router.post('/reset-password', authLimiter, async (req, res) => {
       return res.status(400).json(errorBody('reset_token_invalid'));
     }
 
+    // A link held by staff that signs in with a provider only (the account
+    // was given the link while the rule did not apply to it) sets no
+    // password: it is answered like an invalid link, and removed.
+    if (isProviderOnlyStaff(user)) {
+      await User.updateOne(
+        { _id: user._id },
+        { $set: { passwordResetTokenHash: null, passwordResetExpiresAt: null } }
+      );
+      logAudit(req, RESET_REFUSED, { type: 'user', id: user._id }, refusedResetDetail(user, 'link'));
+      return res.status(400).json(errorBody('reset_token_invalid'));
+    }
+
     user.password = password;
     user.passwordResetTokenHash = null;
     user.passwordResetExpiresAt = null;
@@ -877,10 +931,10 @@ router.post('/reset-password', authLimiter, async (req, res) => {
     resetLoginAttempts(user);
 
     await user.save();
-    // Revoke connected AI assistants (OAuth consent grants): a password reset
-    // is the user's explicit account-recovery signal, so a phished third-party
-    // grant must not survive it. Personal API tokens (HA, climate) carry a
-    // null oauthClientId and keep PAT semantics.
+    // Revoke connected AI assistants and add-ons (OAuth consent grants): a
+    // password reset is the user's explicit account-recovery signal, so a
+    // phished third-party grant must not survive it. Personal API tokens (HA,
+    // climate) carry a null oauthClientId and keep PAT semantics.
     const revokedConnections = await revokeOAuthConnectionsForUser(user._id);
 
     logAudit(req, 'auth.password_reset',

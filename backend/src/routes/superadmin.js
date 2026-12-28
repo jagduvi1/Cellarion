@@ -832,7 +832,7 @@ router.patch('/announcement', async (req, res) => {
 // ---------------------------------------------------------------------------
 // GET /api/superadmin/features
 // The feature flags (config/featureFlags): each flagged feature's state
-// (off / beta / everyone), dates, linked forum thread and how much beta
+// (off / superadmin / beta / everyone), dates, linked forum thread and how much beta
 // feedback came in, plus how many members try new features early.
 // ---------------------------------------------------------------------------
 router.get('/features', async (req, res) => {
@@ -846,10 +846,10 @@ router.get('/features', async (req, res) => {
 
 // ---------------------------------------------------------------------------
 // PATCH /api/superadmin/features/:key  { state?, forumPath? }
-// Moves a flag between off / beta / everyone without a deploy, or links its
-// forum thread. Entering beta announces the feature to the early-access
+// Moves a flag between off / superadmin / beta / everyone without a deploy, or
+// links its forum thread. Entering beta announces the feature to the early-access
 // members, going out to everyone thanks whoever sent feedback (each once —
-// services/earlyAccess). Unlike the other site settings this one is
+// services/earlyAccess); `superadmin` tells nobody. Unlike the other site settings this one is
 // audit-logged: it decides which screens members see.
 // ---------------------------------------------------------------------------
 router.patch('/features/:key', async (req, res) => {

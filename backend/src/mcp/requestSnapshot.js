@@ -21,6 +21,11 @@ const { getClientIp } = require('../utils/clientIp');
  * `ip` is the CLIENT ip already resolved through the Cloudflare rule, and
  * no cf-connecting-ip header is carried, so getClientIp(snapshot) returns
  * it unchanged. Nothing else — in particular no body, params or query.
+ *
+ * logAudit reads apiToken.addOn too, and it is not kept: the key of an add-on
+ * reaches neither the MCP endpoint nor an import (middleware/apiTokenAuth).
+ * Before a right opens either of them, the field has to be kept here, or the
+ * audit rows of what the add-on did will not name it.
  */
 function snapshotRequest(req) {
   if (!req) return req;

@@ -49,6 +49,12 @@ const CASES = [
     prompt: 'I love my Felsina Chianti — find me wines similar in style to it.',
     expect: { anyOf: ['find_similar_wines', 'search_bottles'] }, // may resolve the bottle id first
   },
+  {
+    id: 'would-i-like-it',
+    prompt: 'I am in a wine shop, looking at a Domaine Tempier Bandol 2019. Is that one for me?',
+    expect: { tool: 'wine_fit' },
+    args: (a) => a.wine_id !== undefined || /bandol|tempier/i.test(`${a.name} ${a.producer}`),
+  },
   { id: 'wishlist', prompt: "What's on my wine wishlist?", expect: { tool: 'list_wishlist' } },
   { id: 'journal', prompt: 'Read me my latest tasting journal entries.', expect: { tool: 'list_journal' } },
   {

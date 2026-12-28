@@ -7,9 +7,13 @@
  * per-row URL scoping is preserved (a shared map repeated on 25 rows is 25
  * copies of the same payload).
  */
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'label-photo-suite';
 jest.mock('../models/WineDefinition', () => ({ find: jest.fn(), findById: jest.fn(), countDocuments: jest.fn() }));
 jest.mock('../models/BottleImage', () => ({ find: jest.fn(), updateOne: jest.fn() }));
 jest.mock('../models/Bottle', () => ({ find: jest.fn(), distinct: jest.fn().mockResolvedValue([]) }));
+// No deleted cellar and no recently deleted bottle: nothing is left out of the queue.
+jest.mock('../models/Cellar', () => ({ distinct: jest.fn().mockResolvedValue([]) }));
+jest.mock('../models/DeletedBottle', () => ({ distinct: jest.fn().mockResolvedValue([]) }));
 jest.mock('../models/Country', () => ({ findOne: jest.fn() }));
 jest.mock('./crossFieldScan', () => ({ detectCrossFieldForValues: jest.fn().mockResolvedValue(null) }));
 jest.mock('./search', () => ({
@@ -20,6 +24,8 @@ jest.mock('./enrichmentJob', () => ({ enrichWineById: jest.fn().mockResolvedValu
 jest.mock('./indexNow', () => ({ submitUrls: jest.fn() }));
 jest.mock('../utils/vintageProfile', () => ({ ensurePendingVintageProfile: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('./findOrCreateWine', () => ({ findOrCreateRegion: jest.fn() }));
+// What members told has a suite of its own on a real MongoDB (routes/wineTell.mongo.test.js); here nobody told anything.
+jest.mock('./wineTips', () => ({ toldInQueue: jest.fn(async (notHeld) => ({ toldBy: new Map(), notHeld, twins: [] })), settleTips: jest.fn() }));
 jest.mock('./wineProfileOps', () => ({
   resolveGrapeIdsStrict: jest.fn(),
   GRAPES_MAX: 20, GRAPE_NAME_MAX: 200,
@@ -29,6 +35,7 @@ jest.mock('./wineProfileOps', () => ({
 const WineDefinition = require('../models/WineDefinition');
 const BottleImage = require('../models/BottleImage');
 const Bottle = require('../models/Bottle');
+const { labelPhotoAddress } = require('../utils/labelPhotoAddress');
 const { queryPendingWines } = require('./pendingWineOps');
 
 const FRONT = 'scan-front';
@@ -57,8 +64,8 @@ const prime = (wineOver = {}, scanRows = null) => {
     call += 1;
     if (call === 1) return chain([]); // bottle gallery photos
     return chain(scanRows ?? [
-      { _id: FRONT, originalUrl: '/api/uploads/originals/front.jpg' },
-      { _id: BACK, originalUrl: '/api/uploads/originals/back.jpg' },
+      { _id: FRONT, originalUrl: '/api/uploads/scans/front.jpg' },
+      { _id: BACK, originalUrl: '/api/uploads/scans/back.jpg' },
     ]);
   });
 };
@@ -77,13 +84,13 @@ describe('queryPendingWines — the back frame on the row', () => {
     expect(rows[0].scanImageBackId).toBe(BACK);
   });
 
-  test('both URLs are in the row-scoped map, so an <img> can render either', async () => {
+  test('both are in the row-scoped map at an address that opens them, so an <img> can render either', async () => {
     prime();
     const { rows } = await queryPendingWines({});
 
     expect(rows[0].imageUrls).toEqual({
-      [FRONT]: '/api/uploads/originals/front.jpg',
-      [BACK]: '/api/uploads/originals/back.jpg',
+      [FRONT]: labelPhotoAddress('/api/uploads/scans/front.jpg'),
+      [BACK]: labelPhotoAddress('/api/uploads/scans/back.jpg'),
     });
   });
 
@@ -98,17 +105,17 @@ describe('queryPendingWines — the back frame on the row', () => {
 
   test('a one-frame row reports a null back id and an empty conflict list', async () => {
     prime({ scanImageBack: null, scanFieldConflicts: [] },
-      [{ _id: FRONT, originalUrl: '/api/uploads/originals/front.jpg' }]);
+      [{ _id: FRONT, originalUrl: '/api/uploads/scans/front.jpg' }]);
     const { rows } = await queryPendingWines({});
 
     expect(rows[0].scanImageBackId).toBeNull();
     expect(rows[0].scanFieldConflicts).toEqual([]);
-    expect(rows[0].imageUrls).toEqual({ [FRONT]: '/api/uploads/originals/front.jpg' });
+    expect(rows[0].imageUrls).toEqual({ [FRONT]: labelPhotoAddress('/api/uploads/scans/front.jpg') });
   });
 
   test('a row predating the fields is not broken by their absence', async () => {
     prime({ scanImageBack: undefined, scanFieldConflicts: undefined },
-      [{ _id: FRONT, originalUrl: '/api/uploads/originals/front.jpg' }]);
+      [{ _id: FRONT, originalUrl: '/api/uploads/scans/front.jpg' }]);
     const { rows } = await queryPendingWines({});
 
     expect(rows[0].scanImageBackId).toBeNull();

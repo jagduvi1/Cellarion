@@ -1,9 +1,14 @@
 const ApiToken = require('../models/ApiToken');
+const OAuthClient = require('../models/OAuthClient');
 const User = require('../models/User');
 const { logAudit } = require('../services/audit');
 const { DEPRECATED_RULES, SUNSET } = require('../config/apiDeprecations');
+const { API_AUDIENCE, ADDON_BASE_SCOPE, ADDON_SCOPES } = require('../config/addOnRights');
+const { errorBody } = require('../config/errorCodes');
 const { setDeprecationHeaders, recordDeprecatedUse } = require('../services/apiDeprecation');
 const { markTokenDeprecatedUse } = require('../services/apiDeprecationNotices');
+const { rememberKey } = require('../services/addOnTraffic');
+const { isAddOnOpenFor } = require('../services/featureAccess');
 const { touchLastActive } = require('../services/lastActive');
 
 const { TOKEN_PREFIX } = ApiToken;
@@ -57,6 +62,19 @@ const utcDay = (d) => d.toISOString().slice(0, 10);
  *             its stream, its frame and its status report
  *             (routes/lightsDevice.js), nothing else. The controller itself
  *             is managed from a signed-in session under /api/lights.
+ *
+ * The rights of an add-on's key (config/addOnRights; addOnStanding below decides
+ * which of them still count):
+ *   identity     — whom the add-on acts for.
+ *   bottles_add  — the names of the cellars the member owns or may edit, and
+ *                  adding a bottle to one of them: POST /api/bottles, which
+ *                  bounds such a key further (services/apiBottleAdd
+ *                  addAddOnBottle). Never the bulk add.
+ *   wishlist_add — adding to the wishlist, never reading it.
+ *   wine_match   — asking about one wine.
+ *   wine_tell    — telling Cellarion about a wine it does not know.
+ * Every rule of theirs is exact-anchored and opens no AI money but the one
+ * embedding a wine check may make (services/wineFit).
  */
 const SCOPE_ALLOWLIST = {
   read: [
@@ -139,6 +157,41 @@ const SCOPE_ALLOWLIST = {
     { method: 'GET', pattern: /^\/api\/lights\/frame$/ },
     { method: 'POST', pattern: /^\/api\/lights\/status$/ },
   ],
+  identity: [
+    { method: 'GET', pattern: /^\/api\/add-ons\/me$/ },
+  ],
+  bottles_add: [
+    { method: 'GET', pattern: /^\/api\/add-ons\/cellars$/ },
+    { method: 'POST', pattern: /^\/api\/bottles$/ },
+  ],
+  wishlist_add: [
+    { method: 'POST', pattern: /^\/api\/wishlist$/ },
+  ],
+  // What wine_similar adds is in the same answers (services/wineCheck).
+  wine_match: [
+    { method: 'POST', pattern: /^\/api\/wines\/check$/ },
+    { method: 'POST', pattern: /^\/api\/wines\/check-list$/ },
+  ],
+  wine_tell: [
+    { method: 'POST', pattern: /^\/api\/wines\/tell$/ },
+  ],
+  taste_read: [
+    { method: 'GET', pattern: /^\/api\/add-ons\/taste$/ },
+  ],
+  wishlist_read: [
+    { method: 'GET', pattern: /^\/api\/add-ons\/wishlist$/ },
+  ],
+  bottles_drink: [
+    { method: 'POST', pattern: /^\/api\/add-ons\/bottles\/[a-f0-9]{24}\/drink$/ },
+  ],
+  bottles_change: [
+    { method: 'PATCH', pattern: /^\/api\/add-ons\/bottles\/[a-f0-9]{24}$/ },
+    { method: 'PUT', pattern: /^\/api\/add-ons\/bottles\/[a-f0-9]{24}\/place$/ },
+  ],
+  // What cellar_details adds is in the same answer (services/addOnReads).
+  cellar_read: [
+    { method: 'GET', pattern: /^\/api\/add-ons\/inventory$/ },
+  ],
 };
 
 /**
@@ -167,13 +220,13 @@ const TOKEN_EXCLUSIONS = [
   /^\/api\/bottles\/import(\/|$)/,
 ];
 
-/** True when the bearer credential is a personal API token, not a JWT. */
+/** True when the bearer credential is an API token (`cel_`), not a JWT. */
 function isApiTokenCredential(credential) {
   return typeof credential === 'string' && credential.startsWith(TOKEN_PREFIX);
 }
 
 /**
- * The one surface an OAuth-issued token may reach: the MCP endpoint it was
+ * The one surface an AI connection's token may reach: the MCP endpoint it was
  * minted for. Exact-anchored, same shape as the allowlist patterns. All three
  * verbs of the MCP session lifecycle count as the audience (POST = requests,
  * GET = the session's standalone SSE stream, DELETE = session termination) —
@@ -196,12 +249,44 @@ function normalizePath(path) {
   return p.toLowerCase();
 }
 
+// The MCP endpoint and everything under it, whatever the method.
+const MCP_SURFACE = /^\/api\/mcp(\/|$)/;
+
 /**
- * The one route EVERY personal token may reach regardless of scope: revoking
- * itself (DELETE /api/tokens/self — routes/tokens.js). An integration being
- * removed holds only its own bearer token; letting it end that token is
- * strictly narrowing, never widening. Exact-anchored; /api/tokens/:id and
- * the token list stay session-only.
+ * What a token was issued for, checked before its scopes: the words of the
+ * refusal, or null when the request is within its audience. Called by
+ * authenticateApiToken, which answers a refusal with 403 and not 401:
+ * routes/mcp.js adds the pointer to the AI sign-in to a 401, and a client that
+ * follows it would start a sign-in that cannot help. Exported for direct unit
+ * testing.
+ *
+ * It holds in both directions:
+ *  - An add-on's key (`audience: 'api'`) is for the REST API: refused on every
+ *    path at or under /api/mcp. By path alone, so HEAD and the sub-paths are
+ *    covered too, which isMcpEndpoint does not match.
+ *  - Any other OAuth token is an AI connection: refused everywhere but the MCP
+ *    endpoint, whatever its scopes. `read` and `consume` also open REST
+ *    routes, but the member consented to an assistant on the MCP endpoint, not
+ *    to those, and a rule added to SCOPE_ALLOWLIST must never widen what a
+ *    connected AI reaches. Only the one exact mark leaves this rule: a missing
+ *    or unknown audience, and any `resource`, stay on the MCP endpoint.
+ *  - A personal or device token has no audience; its scopes decide alone.
+ */
+function audienceRefusal(token, method, path) {
+  if (token.audience === API_AUDIENCE) {
+    return MCP_SURFACE.test(normalizePath(path)) ? 'This token is not valid for the MCP endpoint' : null;
+  }
+  if (token.origin === 'oauth' && !isMcpEndpoint(method, path)) return 'This token is only valid for the MCP endpoint';
+  return null;
+}
+
+/**
+ * The one route every token except an AI connection's may reach regardless of
+ * scope: revoking itself (DELETE /api/tokens/self — routes/tokens.js). An
+ * integration being removed holds only its own bearer token; letting it end
+ * that token is strictly narrowing, never widening. (audienceRefusal keeps an
+ * AI connection away; it ends itself at /api/mcp/oauth/revoke.) Exact-anchored;
+ * /api/tokens/:id and the token list stay session-only.
  */
 const SELF_REVOKE = { method: 'DELETE', pattern: /^\/api\/tokens\/self$/ };
 
@@ -231,9 +316,52 @@ function classifyRequest(scopes, method, path, now = Date.now()) {
 }
 
 /**
+ * What an add-on's key may do at this moment: { scopes, refusal? }, or null when its
+ * add-on is gone. `refusal` is what a call is answered when Cellarion has stopped the
+ * add-on (services/addOnAdmin): then no right counts, and the key can only end itself.
+ * The key lists the rights its member approved; which of them still count is
+ * read from the add-on's client row on every request. So a right the builder
+ * took away, and an add-on that was removed, end at the next request, also on a
+ * key created while the edit or the removal was running.
+ *
+ * Where the add-on is not `open` to its member (services/featureAccess
+ * isAddOnOpenFor) the list is empty and nothing is read: the key can still end
+ * itself (SELF_REVOKE).
+ *
+ * Only names in ADDON_SCOPES count. The model refuses a row that mixes them
+ * with `read` or `write`, but update queries skip its validator, and one such
+ * scope would open every route it has a rule for.
+ */
+async function addOnStanding(token, open) {
+  if (!open) return { scopes: [] };
+  const client = await OAuthClient.findOne({ clientId: token.oauthClientId, audience: API_AUDIENCE })
+    .select('scopes stopped tokenEndpointAuthMethod').lean();
+  if (!client) return null;
+  if (client.stopped) return { scopes: [], refusal: errorBody('addon_stopped') };
+  const onTheRow = [ADDON_BASE_SCOPE, ...(client.scopes || [])];
+  return { scopes: token.scopes.filter((s) => ADDON_SCOPES.includes(s) && onTheRow.includes(s)), client };
+}
+
+/**
+ * What an add-on's key is told on a route its rights do not open: the right it
+ * would take, when there is one. The builder can then ask for it, or leave the
+ * button out. Null on a route no right opens: there the key gets the words every
+ * other token gets, and so it does everywhere while add-ons are closed to it.
+ */
+function missingRight(method, path) {
+  const right = ADDON_SCOPES.find((scope) => classifyRequest([scope], method, path) === 'allowed');
+  return right ? errorBody('addon_right_missing', { right }) : null;
+}
+
+/**
  * Authenticate a `cel_...` bearer credential. Called by requireAuth when the
  * credential carries the API-token prefix; sends the error response itself on
  * failure, calls next() with req.user + req.apiToken attached on success.
+ *
+ * req.apiToken is { id, scopes }. With an add-on's key it also has
+ * `addOn: { clientId, name }`, and `req.apiToken?.addOn` is the one way to ask
+ * whether an add-on is calling. The name is the one its member read when they
+ * allowed it.
  */
 async function authenticateApiToken(req, res, next, rawToken) {
   try {
@@ -261,22 +389,21 @@ async function authenticateApiToken(req, res, next, rawToken) {
 
     const path = (req.baseUrl || '') + (req.path || '');
 
-    // RFC 8707 audience enforcement for OAuth connections. An `origin:'oauth'`
-    // token was issued for ONE audience — the MCP endpoint (token.resource) —
-    // via a consent screen that described exactly that. Its cel_ scopes would
-    // otherwise also open the REST routes those scopes grant (read → GET
-    // /api/stats, /api/cellars, …; consume → POST /api/bottles/:id/consume),
-    // which is data the user consented to but NOT the surface they consented
-    // to. Confine it to the MCP endpoint regardless of scope, so the audience
-    // is real and a future entry in SCOPE_ALLOWLIST.read can never silently
-    // widen what a connected AI can reach. Personal PATs are unaffected.
-    if (token.origin === 'oauth' && !isMcpEndpoint(req.method, path)) {
-      return res.status(403).json({ error: 'This token is only valid for the MCP endpoint' });
-    }
+    // The audience before the scopes: a scope opens nothing outside it.
+    const refusal = audienceRefusal(token, req.method, path);
+    if (refusal) return res.status(403).json({ error: refusal });
 
-    const verdict = classifyRequest(token.scopes, req.method, path);
+    const isAddOn = token.audience === API_AUDIENCE;
+    const open = isAddOn && await isAddOnOpenFor(token.oauthClientId, token.user);
+    const standing = isAddOn ? await addOnStanding(token, open) : { scopes: token.scopes };
+    // The key of an add-on that is gone is answered like a revoked one.
+    if (!standing) return res.status(401).json({ error: 'Invalid token' });
+    if (standing.client) rememberKey(token, standing.client);
+    const { scopes } = standing;
+    const verdict = classifyRequest(scopes, req.method, path);
     if (verdict === 'denied') {
-      return res.status(403).json({ error: 'API token scope insufficient for this request' });
+      const refused = standing.refusal || (open && missingRight(req.method, path));
+      return res.status(403).json(refused || { error: 'API token scope insufficient for this request' });
     }
     if (verdict === 'deprecated') {
       setDeprecationHeaders(res);
@@ -294,11 +421,17 @@ async function authenticateApiToken(req, res, next, rawToken) {
     const planExpired = user.planExpiresAt && Date.now() > user.planExpiresAt.getTime();
     req.user = {
       id: user._id.toString(),
-      roles: user.roles && user.roles.length > 0 ? user.roles : ['user'],
+      // An add-on acts as an ordinary member whoever connected it: a curator's
+      // or an admin's own roles are not among the rights they granted it.
+      roles: !isAddOn && user.roles && user.roles.length > 0 ? user.roles : ['user'],
       plan: planExpired ? 'free' : (user.plan || 'free'),
       planExpiresAt: user.planExpiresAt || null,
     };
-    req.apiToken = { id: token._id.toString(), scopes: token.scopes };
+    req.apiToken = {
+      id: token._id.toString(),
+      scopes,
+      ...(isAddOn ? { addOn: { clientId: token.oauthClientId, name: token.consent?.name || token.name } } : {}),
+    };
 
     // Throttled usage bookkeeping — fire-and-forget, never blocks the request.
     // The daily audit is checked on its own, not only when the hour is up: a
@@ -307,7 +440,10 @@ async function authenticateApiToken(req, res, next, rawToken) {
     const now = new Date();
     const hourUp = !token.lastUsedAt || now.getTime() - token.lastUsedAt.getTime() > LAST_USED_THROTTLE_MS;
     const newDay = !token.lastUsedAt || utcDay(token.lastUsedAt) !== utcDay(now);
-    if (hourUp || newDay) {
+    // The first use of a renewed key is written whatever the hour says: from then on the
+    // refresh token before it is a stolen one (neverArrived in routes/mcpOAuth).
+    const hasArrived = isAddOn && token.refreshRotatedAt && !(token.lastUsedAt > token.refreshRotatedAt);
+    if (hourUp || newDay || hasArrived) {
       ApiToken.updateOne({ _id: token._id }, { $set: { lastUsedAt: now } }).catch(() => {});
       // Audit the token id, never the token itself — once a day (see utcDay).
       // The same day counts as account activity: an integration at work is the
@@ -331,6 +467,7 @@ module.exports = {
   isRequestAllowed,
   classifyRequest,
   isMcpEndpoint,
+  audienceRefusal,
   SCOPE_ALLOWLIST,
   TOKEN_EXCLUSIONS,
   LAST_USED_THROTTLE_MS,

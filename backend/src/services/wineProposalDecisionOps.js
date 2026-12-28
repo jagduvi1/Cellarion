@@ -37,6 +37,7 @@ const { WINE_TYPES, resolveGrapeIdsStrict } = require('./wineProfileOps');
 const { WINE_COLOURS, isStyleType } = require('../utils/wineColour');
 const { resolveCanonicalAppellation } = require('./appellationResolve');
 const { otherProducerSpellings, planProducerRename, displaySpelling } = require('./producerSpelling');
+const { renameProducer } = require('./producerRename');
 const { termNameForWine } = require('./sweetnessOps');
 const { assignSweetnessStyle } = require('./sweetnessWrite');
 const { WITH_SWEETNESS_STYLE } = require('../config/constants');
@@ -506,35 +507,12 @@ async function approveProposal(proposalId, req, { deferFollowThrough = false, pr
       // hooks, the pre-checked key, its audit action). The approval itself
       // is already recorded — a row that fails here (a key taken since the
       // plan) is named in the note for a manual fix, never a reason to undo
-      // it. A spelling change is not a new wine, so no re-enrich — just the
-      // index, the public URL and the embedding text — and a profile that
-      // described the record still does: its input snapshot follows the
-      // spelling, or the next enrichment sweep would regenerate it as stale.
+      // it (services/producerRename).
       let renamedNote = '';
       if (renamePlan && renamePlan.wines.length) {
-        let renamed = 0;
-        const failed = [];
-        for (const { doc, from, newKey } of renamePlan.wines) {
-          const snapshotWasCurrent = Boolean(doc.aiProfile?.inputsSnapshot)
-            && doc.aiProfile.inputsSnapshot === profileInputsSnapshot(doc);
-          doc.producer = wine.producer;
-          doc.normalizedKey = newKey;
-          if (snapshotWasCurrent) doc.aiProfile.inputsSnapshot = profileInputsSnapshot(doc);
-          try {
-            await doc.save();
-            renamed += 1;
-            logAudit(req, 'admin.wine.producer_consolidate', { type: 'wine', id: doc._id },
-              { from, to: wine.producer, via: 'wine-proposal', proposalId: proposal._id });
-            searchService.indexWine(doc._id);
-            submitUrls(`/wines/${doc._id}`);
-            reembedActiveVintages(doc._id).catch(() => {});
-          } catch (err) {
-            console.error(`Producer rename after proposal ${proposal._id} failed for wine ${doc._id}:`, err.message);
-            failed.push(`"${doc.name}"`);
-          }
-        }
-        renamedNote = `; ${renamed} other wine${renamed === 1 ? '' : 's'} renamed to "${wine.producer}"`
-          + (failed.length ? ` (not renamed: ${failed.join(', ')})` : '');
+        const { renamed, failed } = await renameProducer(renamePlan.wines, wine.producer, req, { via: 'wine-proposal', proposalId: proposal._id });
+        renamedNote = `; ${renamed.length} other wine${renamed.length === 1 ? '' : 's'} renamed to "${wine.producer}"`
+          + (failed.length ? ` (not renamed: ${failed.map((doc) => `"${doc.name}"`).join(', ')})` : '');
       }
 
       appliedNote = `Applied: ${applied.join(', ')}${renamedNote}`;

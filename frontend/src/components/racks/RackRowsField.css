@@ -1,0 +1,22 @@
+.rack-rows-field {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.rack-rows-end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.5rem;
+  margin-bottom: 0.9rem;
+}
+
+.rack-rows-name,
+.rack-rows-end .help-text {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.rack-rows-end .btn {
+  flex: 1 1 8rem;
+}

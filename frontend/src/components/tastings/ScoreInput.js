@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 import { Minus, Plus } from 'lucide-react';
 import Icon from '../Icon';
+import { leaveOnEnter } from './leaveOnEnter';
 import { SCALE_META, isValidRating } from '../../utils/ratingUtils';
 import { formatNumber } from '../../utils/appLocale';
 import { SCORE_STEP } from '../../config/tastings';
@@ -77,7 +78,7 @@ export default function ScoreInput({ value, scale, onChange, disabled = false })
             value={text}
             onChange={(e) => setText(e.target.value)}
             onBlur={commit}
-            onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); }}
+            onKeyDown={leaveOnEnter}
             autoComplete="off"
             aria-label={t('tastings.score.label', 'Your score')}
           />

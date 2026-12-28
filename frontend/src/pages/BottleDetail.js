@@ -40,7 +40,9 @@ import { useContributionReviewed } from '../utils/contributionReview';
 import DialogBox from '../components/DialogBox';
 import JournalPrompt, { journalPromptOptedOut } from '../components/JournalPrompt';
 import { formatVintage } from '../utils/vintage';
+import AddedMoreNote from '../components/AddedMoreNote';
 import { DOT } from '../utils/dot';
+import { producerOnLabel, otherProducerWords } from '../utils/producerNames';
 import useTaxonomyNames from '../hooks/useTaxonomyNames';
 import { taxonomyName } from '../utils/taxonomyName';
 import './BottleDetail.css';
@@ -392,7 +394,8 @@ function BottleDetail() {
   const wine = bottle?.wineDefinition;
   const isPending = !wine && !!bottle?.pendingWineRequest;
   const displayName = wine?.name || bottle?.pendingWineRequest?.wineName;
-  const displayProducer = wine?.producer || bottle?.pendingWineRequest?.producer;
+  const displayProducer = producerOnLabel(wine, bottle?.vintage) || bottle?.pendingWineRequest?.producer;
+  const otherNames = otherProducerWords(wine, displayProducer, t);
   // On order = bought, not delivered yet: editable and movable, but nothing
   // can be opened, drunk or racked until it is marked as arrived.
   const onOrderNow = isOnOrder(bottle);
@@ -525,11 +528,9 @@ function BottleDetail() {
     leaveToList(); // stay with the source cellar (or the list this visit started from)
   };
 
-  const handleAddedMore = (n, vintage) => {
+  const handleAddedMore = (n, vintage, ids) => {
     setAddMoreOpen(false);
-    setAddMoreMsg(vintage && vintage !== bottle?.vintage
-      ? t('bottleDetail.addMore.successOtherVintage', { count: n, vintage: formatVintage(vintage, t) })
-      : t('bottleDetail.addMore.success', { count: n }));
+    setAddMoreMsg(<AddedMoreNote count={n} vintage={vintage} ownVintage={bottle?.vintage} ids={ids} cellarId={cellarId} hasRacks={cellarHasRacks} />);
     // Same refresh path every other mutation on this page uses (edit, open):
     // re-pull the bottle + its cellar/rack context after the cellar changed.
     fetchBottle();
@@ -633,6 +634,7 @@ function BottleDetail() {
       origin={<>
         {/* A pending-identity wine has no producer yet: say so (see below). */}
         {displayProducer || <em className="bd-producer-pending">{t('bottleDetail.producerPending')}</em>}
+        {otherNames && ` (${otherNames})`}
         {[taxonomyName(wine?.region, taxonomyNames), taxonomyName(wine?.country, taxonomyNames)].filter(Boolean).map((part) => `${DOT}${part}`).join('')}
       </>}
       kind={t('bottleDetail.kind', 'Bottle')}

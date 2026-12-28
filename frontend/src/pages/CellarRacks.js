@@ -15,16 +15,18 @@ import { getTotalSlots, getModularTotalSlots } from '../utils/rackLayouts';
 import { slotPlace } from '../utils/wallLayout';
 import { clearArrangeRecord } from '../utils/rackArrange';
 import { wallWords } from '../utils/slotLabel';
-import { readPlaceQueue, planAutoPlace, withoutPlaced } from '../utils/placeQueue';
+import { freePositions, readPlaceQueue, planAutoPlace, withoutPlaced } from '../utils/placeQueue';
 import RackRenderer from '../components/racks/RackRenderer';
 import ShelfView from '../components/racks/ShelfView';
 // Lazy: ShelfView3D pulls in three.js (~250 kB gzip) — only load it when the
 // user actually switches to the 3D view, not on every visit to the racks page.
 const ShelfView3D = lazy(() => import('../components/racks/ShelfView3D'));
 const RackLightsSetup = lazy(() => import('../components/racks/RackLightsSetup')); // early access, few open it
+const AddMoreBottlesModal = lazy(() => import('../components/AddMoreBottlesModal'));
 import { rackTakesLights, useLightControllersHere } from '../components/racks/rackLights';
 import { TYPE_DIMENSIONS } from '../components/racks/RackTypeSelector';
 import { createRackTypeConfig, defaultTypeConfig } from '../utils/rackTypeConfig';
+import { hasNumberedShelves } from '../utils/shelfNumber';
 import { ConsumeModal } from '../components/ConsumeModal';
 import BottleUndoNotice, { bottleNoticeName } from '../components/BottleUndoNotice';
 import { isReserved, reservationSummary } from '../utils/reservation';
@@ -42,6 +44,7 @@ import EditRackModal from '../components/racks/EditRackModal';
 import MoveRackBottlesModal from '../components/racks/MoveRackBottlesModal';
 import NfcLinkModal from '../components/racks/NfcLinkModal';
 import NewRackForm from '../components/racks/NewRackForm';
+import PlaceQueueBar from '../components/racks/PlaceQueueBar';
 import { EmptySlotContent, DisabledSlotContent, FilledSlotContent } from '../components/racks/SlotPopupContent';
 import { groupRacks, groupNames } from '../utils/rackGroups';
 import { friendlyError, messageForResponse } from '../utils/friendlyError';
@@ -53,6 +56,10 @@ import './CellarRacks.css';
 // The slots of a case placed that the lights show: a full case (the backend's
 // limit for places in one scene, services/lightSceneOps MAX_MOVES).
 const MAX_CASE_LIGHTS = 12;
+
+// The "new rack" form before anything is typed. `shelfOneAt` (which shelf is
+// shelf 1) is sent for the types whose shelves are numbered only.
+const EMPTY_RACK = { name: '', type: 'grid', rows: 4, cols: 8, typeConfig: {}, shelfOneAt: 'top' };
 
 function CellarRacks() {
   const { t } = useTranslation();
@@ -70,7 +77,7 @@ function CellarRacks() {
 
   // "new rack" form
   const [showNewRack, setShowNewRack] = useState(false);
-  const [newRack, setNewRack]         = useState({ name: '', type: 'grid', rows: 4, cols: 8, typeConfig: {} });
+  const [newRack, setNewRack]         = useState(EMPTY_RACK);
   const [saving, setSaving]           = useState(false);
   // rack id being renamed / regrouped (EditRackModal), or null
   const [editRack, setEditRack]       = useState(null);
@@ -160,12 +167,14 @@ function CellarRacks() {
   // Handed to the bottle page so its back link returns here (BottleDetail).
   const backHere = useBackHere('racks');
   const [placeQueue, setPlaceQueue] = useState(() => readPlaceQueue(location.state));
-  const [placeTotal] = useState(() => readPlaceQueue(location.state).length);
+  const [placeTotal, setPlaceTotal] = useState(() => readPlaceQueue(location.state).length);
   // The bottle page hands over ONE existing bottle (not a fresh add): the
   // bar says so instead of "your new bottles".
-  const [placeFromBottle] = useState(() => !!(location.state && location.state.placeFrom === 'bottle'));
+  const [placeFromBottle, setPlaceFromBottle] = useState(() => !!(location.state && location.state.placeFrom === 'bottle'));
   const [placeNotice, setPlaceNotice] = useState(null);
   const [placeBusy, setPlaceBusy] = useState(false);
+  // "Add more bottles" from a filled slot: the bottle more are added of, or null.
+  const [moreOf, setMoreOf] = useState(null);
   // Back/reload after the queue drained re-enters the mode with the original
   // ids, which would MOVE already-placed bottles: drop anything the loaded
   // racks already hold.
@@ -244,6 +253,8 @@ function CellarRacks() {
   // id: the racks change with every slot action, and focusing again would
   // pull the view back from the rack the member has moved on to.
   const focusedRackId = useRef(null);
+  const scrollTimer = useRef(null);
+  useEffect(() => () => clearTimeout(scrollTimer.current), []); // left before it scrolled
   useEffect(() => {
     if (!focusRackId || focusedRackId.current === focusRackId || racks.length === 0) return;
     const found = racks.find(r => r._id === focusRackId);
@@ -251,7 +262,7 @@ function CellarRacks() {
       focusedRackId.current = focusRackId;
       setSelectedRackId(found._id);
       // Scroll to the rack after a short delay for rendering
-      setTimeout(() => {
+      scrollTimer.current = setTimeout(() => {
         const el = document.getElementById(`rack-${found._id}`);
         if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }, 100);
@@ -325,12 +336,13 @@ function CellarRacks() {
       // The form's options, fitted to the rows and columns it ends with.
       const typeConfig = createRackTypeConfig(newRack);
       if (typeConfig) payload.typeConfig = typeConfig;
+      if (hasNumberedShelves(newRack)) payload.shelfOneAt = newRack.shelfOneAt;
       const res = await createRack(apiFetch, payload);
       const data = await res.json();
       if (res.ok) {
         setRacks([...racks, data.rack]);
         setSelectedRackId(data.rack._id);
-        setNewRack({ name: '', type: 'grid', rows: 4, cols: 8, typeConfig: {} });
+        setNewRack(EMPTY_RACK);
         setShowNewRack(false);
         setActionError(null);
       } else {
@@ -736,12 +748,12 @@ function CellarRacks() {
 
   // Rename / regroup: PUT name + group and adopt
   // the returned values. An empty group clears it.
-  const handleEditRackSave = async (rackId, { name, group, typeConfig, rows, cols, shelfOrigins, expectRenumberedAt }) => {
+  const handleEditRackSave = async (rackId, { name, group, shelfOneAt, typeConfig, rows, cols, shelfOrigins, expectRenumberedAt }) => {
     try {
       // rows and cols come with the new shape of a wall or a cabinet; the server
       // then renumbers what lies in it, so those are adopted from its answer below.
       const reshaped = rows !== undefined;
-      const res = await updateRack(apiFetch, rackId, { name, group, ...(typeConfig ? { typeConfig } : {}), ...(reshaped ? { rows, cols } : {}), ...(shelfOrigins ? { shelfOrigins } : {}), ...(expectRenumberedAt !== undefined ? { expectRenumberedAt } : {}) });
+      const res = await updateRack(apiFetch, rackId, { name, group, ...(shelfOneAt ? { shelfOneAt } : {}), ...(typeConfig ? { typeConfig } : {}), ...(reshaped ? { rows, cols } : {}), ...(shelfOrigins ? { shelfOrigins } : {}), ...(expectRenumberedAt !== undefined ? { expectRenumberedAt } : {}) });
       const data = await res.json();
       // The rack got new slot numbers after this page read it: the dialog's
       // copy is no base for a change. Show the rack as it is and say so.
@@ -754,12 +766,13 @@ function CellarRacks() {
         return { ok: false, closed: true };
       }
       if (!res.ok) return { ok: false, error: messageForResponse(res, data, t('racks.editFailed', 'Could not save the rack.'), t) };
-      // Adopt the changed fields only; a reshape's answer carries the slots
-      // with their bottles and new numbers, a rename leaves them as they are.
+      // `shelfOneAt` also when this save did not send it: another editor may have
+      // set it. Shape and slots only when sent: a rename leaves them as they are.
       setRacks(prev => prev.map(r => r._id === rackId ? {
         ...r,
         name: data.rack.name,
         group: data.rack.group ?? null,
+        shelfOneAt: data.rack.shelfOneAt,
         ...(typeConfig ? { typeConfig: data.rack.typeConfig || typeConfig } : {}),
         ...(reshaped ? { rows: data.rack.rows, cols: data.rack.cols, slots: data.rack.slots, disabledPositions: data.rack.disabledPositions, zones: data.rack.zones, renumberedAt: data.rack.renumberedAt } : {}),
       } : r));
@@ -880,7 +893,6 @@ function CellarRacks() {
   // slot taken concurrently keeps the bottle in the queue with a notice; the
   // add itself can never fail on placement.
   const placingActive = placeTotal > 0 && (placeQueue.length > 0 || placeNotice?.kind === 'done');
-  const placedCount = placeTotal - placeQueue.length;
 
   // Drop the handed-over router state so Back/reload cannot re-enter the mode
   // (and re-place bottles that are already in their slots).
@@ -891,6 +903,15 @@ function CellarRacks() {
     setPlaceQueue([]);
     setPlaceNotice(null);
     clearPlaceState();
+  };
+
+  // More bottles were added from a slot: they join the ones that wait for their slots.
+  const startPlacing = (ids) => {
+    setMoreOf(null);
+    setPlaceTotal(ids.length + (placeQueue.length ? placeTotal : 0));
+    setPlaceQueue([...placeQueue, ...ids]);
+    setPlaceFromBottle(false);
+    setPlaceNotice(null);
   };
 
   // Returns true when the tap was consumed by the placing mode. `auto` is the
@@ -1058,29 +1079,10 @@ function CellarRacks() {
 
       {/* Post-add placing mode: progress + auto-place + leave */}
       {placingActive && !loading && racks.length > 0 && (
-        <div className={`alert ${placeNotice?.kind === 'error' ? 'alert-warning' : 'alert-info'} place-queue-bar`} role="status">
-          <span>
-            {placeQueue.length > 0
-              ? (placeFromBottle && placeTotal === 1
-                ? t('racks.placeQueue.progressExisting', 'Placing the bottle')
-                : t('racks.placeQueue.progress', { placed: placedCount, total: placeTotal }))
-              : (placeFromBottle && placeTotal === 1
-                ? t('racks.placeQueue.placedExisting', 'The bottle is in its slot.')
-                : t('racks.placeQueue.allPlaced', { count: placeTotal }))}
-            {placeQueue.length > 0 && <>{DOT}{t('racks.placeQueue.tapHint')}</>}
-            {placeNotice?.text && <>{DOT}{placeNotice.text}</>}
-          </span>
-          <span className="place-queue-bar__actions">
-            {placeQueue.length > 0 && canEdit && (
-              <button type="button" className="btn btn-secondary btn-small" onClick={() => handleAutoPlace(rack)} disabled={placeBusy}>
-                {t('racks.placeQueue.autoPlace', { count: placeQueue.length })}
-              </button>
-            )}
-            <button type="button" className="btn btn-small" onClick={finishPlacing} disabled={placeBusy}>
-              {placeQueue.length > 0 ? t('racks.placeQueue.leaveMode') : t('common.done', 'Done')}
-            </button>
-          </span>
-        </div>
+        <PlaceQueueBar
+          left={placeQueue.length} total={placeTotal} existing={placeFromBottle} notice={placeNotice}
+          busy={placeBusy} canEdit={canEdit} onAutoPlace={() => handleAutoPlace(rack)} onLeave={finishPlacing}
+        />
       )}
 
       {/* Move mode: which bottle, and the way out */}
@@ -1284,17 +1286,7 @@ function CellarRacks() {
           z => (z.positions || []).includes(activePopup.position)
         ) || null;
         // Free positions from this slot onward — the cap for case placement.
-        let popupFreeRun = 0;
-        if (popupRack && !activePopup.slot) {
-          const totalPos = popupRack.isModular && popupRack.modules?.length > 0
-            ? getModularTotalSlots(popupRack.modules)
-            : getTotalSlots(popupRack.type || 'grid', popupRack.rows, popupRack.cols, popupRack.typeConfig);
-          const occupiedPos = new Set(popupRack.slots.map(s => s.position));
-          const disabledPos = new Set(popupRack.disabledPositions || []);
-          for (let p = activePopup.position; p <= totalPos; p++) {
-            if (!occupiedPos.has(p) && !disabledPos.has(p)) popupFreeRun++;
-          }
-        }
+        const popupFreeRun = popupRack && !activePopup.slot ? freePositions(popupRack, { from: activePopup.position }).length : 0;
         // In a wall rack: the box and the spot in it, shown beside the slot number.
         const popupPlace = popupRack ? wallWords(slotPlace(popupRack, activePopup.position), t) : '';
         return (
@@ -1316,6 +1308,10 @@ function CellarRacks() {
                   // no link then, so the popup still opens and can clear the slot.
                   bottleLink={(activePopup.slot.bottle?._id || activePopup.slot.bottle)
                     ? { to: `/cellars/${id}/bottles/${String(activePopup.slot.bottle?._id || activePopup.slot.bottle)}`, state: backHere }
+                    : undefined}
+                  // As on the bottle's page: not in the demo, and only of a wine that is known.
+                  onAddMore={activePopup.slot.bottle?.wineDefinition && !user?.isDemo
+                    ? () => { setMoreOf(activePopup.slot.bottle); setActivePopup(null); }
                     : undefined}
                   onPour={() => handlePour(activePopup.rackId, (activePopup.slot.bottle?._id || activePopup.slot.bottle).toString())}
                   onRemoveFromRack={() => handleRemoveFromRack(activePopup.rackId, activePopup.position)}
@@ -1366,6 +1362,12 @@ function CellarRacks() {
           </div>
         );
       })()}
+
+      {moreOf && (
+        <Suspense fallback={null}>
+          <AddMoreBottlesModal bottle={moreOf} placesNext onClose={() => setMoreOf(null)} onAdded={(_count, _vintage, ids) => startPlacing(ids)} />
+        </Suspense>
+      )}
 
       {/* The one "take out of the cellar" dialog the bottle page uses too,
           with "Just a glass" on top — the bottle page's separate "Open

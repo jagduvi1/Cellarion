@@ -83,6 +83,11 @@
   flex-shrink: 0;
 }
 
+/* A link, unlike a button, does not centre a text that takes two lines. */
+.wine-list-card-actions .btn {
+  text-align: center;
+}
+
 .create-form {
   margin-bottom: 1.5rem;
   padding: 1.25rem;

@@ -7,15 +7,17 @@
  * pairing, a wine in a tasting, a wine-list entry, a recommendation, a member's own data entry on
  * the wine, a value suggested for it, a correction waiting on it, a curator's
  * question to its owners or one that names it as where their bottles belong, a
- * forum thread about it. services/registryGc asks
+ * forum thread about it, a member who told Cellarion about it. services/registryGc asks
  * this before it removes a wine nothing seems to need; the admin delete
- * (routes/admin/wines.js) refuses on the same references and names them.
+ * (routes/admin/wines.js) refuses on the same references and names them, but
+ * for a telling, which goes with the wine.
  */
 const mongoose = require('mongoose');
 
 // model name → the filter that finds a reference to the wine
 const REFERENCES = [
   ['WishlistItem', (id) => ({ wineDefinition: id })],
+  ['WineTip', (id) => ({ wineDefinition: id })],
   ['Review', (id) => ({ wineDefinition: id })],
   ['JournalEntry', (id) => ({ 'pairings.wine': id })],
   ['Tasting', (id) => ({ 'wines.wineDefinition': id })],

@@ -3,7 +3,9 @@ const mongoose = require('mongoose');
 /**
  * One wine vector per (WineDefinition, vintage, model, indexVersion): the
  * embedding of the wine's identity and taste profile (services/embedding
- * buildEmbeddingText), searched by services/vectorStore.
+ * buildEmbeddingText), searched by services/vectorStore. The rows whose
+ * indexVersion ends in `-label` are the label sample of services/wineFit:
+ * vectors of the identity alone, which no search reads.
  *
  * The vector is stored here, as int8 at the provider's full dimension
  * (services/vectorStore encodeVector): `vector` holds the bytes, `norm` the
@@ -31,7 +33,7 @@ const wineEmbeddingSchema = new mongoose.Schema({
     required: true,
     trim: true
   },
-  // Index version at embedding time (aiConfig.vectorIndex, e.g. 'v1')
+  // Index version at embedding time (aiConfig.vectorIndex, e.g. 'v1', or 'v1-label' for the label sample)
   indexVersion: {
     type: String,
     required: true,

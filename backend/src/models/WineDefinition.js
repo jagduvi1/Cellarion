@@ -51,6 +51,14 @@ const wineDefinitionSchema = new mongoose.Schema({
     trim: true,
     index: true
   },
+  // The other names of the producer (models/ProducerNames), so that a search, a label and a
+  // page know them without another read. The hook below fills it with every new producer, and
+  // services/producerNamesOps when the names themselves change. `kind`: 'former', 'also' or
+  // 'current' (services/producerNames otherNamesFor).
+  otherProducers: {
+    type: [{ _id: false, name: String, kind: { type: String, enum: ['former', 'also', 'current'] }, lastVintage: { type: Number, default: null } }],
+    default: undefined,
+  },
   producer: {
     type: String,
     // Conditionally required: a pendingIdentity row is EXACTLY the row whose
@@ -915,6 +923,9 @@ wineDefinitionSchema.index({ 'contribution.instanceHost': 1 }, { sparse: true })
 // Partial on draft:true so the ordinary registry pays nothing for them.
 wineDefinitionSchema.index({ draft: 1, draftExpiresAt: 1 }, { partialFilterExpression: { draft: true } });
 wineDefinitionSchema.index({ createdBy: 1, draft: 1 }, { partialFilterExpression: { draft: true } });
+// One member's own wines that wait for a check, the newest first: the label of
+// a wine they have just added is looked for among them (services/labelWineMatch).
+wineDefinitionSchema.index({ createdBy: 1, _id: -1 }, { partialFilterExpression: { pendingIdentity: true } });
 // Wines a program created through an API token: one member's count for today
 // (services/apiNewWines, the daily allowance) and the list an admin starts
 // from to clean up after a script that went wrong. Partial, so the rest of
@@ -986,6 +997,14 @@ const { champagneCruOf } = require('../utils/champagneCru');
 wineDefinitionSchema.pre('validate', async function() {
   if (!(this.isModified('appellation') || this.isModified('normalizedKey')) || !champagneCruOf(this.appellation)) return;
   await require('../services/classificationOps').moveChampagneCru(this);
+});
+
+// The other names of the producer follow the producer. An own async hook, as the sync one
+// below must not do I/O. A lookup that fails leaves the wine without them, never unsaved.
+wineDefinitionSchema.pre('validate', async function() {
+  if (!(this.isModified('producer') || this.isModified('country'))) return;
+  const others = await require('../services/producerNames').otherNamesFor(this.producer, this.country?._id || this.country).catch(() => null);
+  if (others && (others.length || this.otherProducers?.length)) this.otherProducers = others.length ? others : undefined;
 });
 
 // Keep canonicalKey in sync with the identity fields, and drop the human-review

@@ -3,8 +3,8 @@
  * screens to show (combined with the user's own "Try new features early").
  *
  * WHY THIS TEST EXISTS:
- * A feature switched off must not be visible at all (unfinished work stays
- * dark), and the answer carries only what the app needs — not the English
+ * A feature switched off, or one only the super admin has, must not be visible
+ * at all (unfinished work stays dark), and the answer carries only what the app needs — not the English
  * admin titles or the notification bookkeeping.
  */
 const express = require('express');
@@ -46,8 +46,8 @@ test('a feature in beta is listed with its dates and forum thread, and nothing e
   }
 });
 
-test('a feature switched off is left out entirely', async () => {
-  featureFlags.set({ tableEdit: { state: 'off' } });
+test.each(['off', 'superadmin'])('a feature in the state %s is left out entirely', async (state) => {
+  featureFlags.set({ tableEdit: { state } });
   const { body } = await get('/api/site/features');
   expect(body.features.find((f) => f.key === 'tableEdit')).toBeUndefined();
 });

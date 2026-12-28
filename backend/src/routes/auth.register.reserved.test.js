@@ -1,5 +1,6 @@
 /**
- * POST /api/auth/register refuses the reserved system names.
+ * POST /api/auth/register refuses the reserved system names, and the email
+ * domains the server keeps for itself (utils/reservedEmail).
  *
  * WHY THIS TEST EXISTS:
  * The "[deleted]" sentinel is looked up by its username, and every account
@@ -56,6 +57,7 @@ jest.mock('../utils/clientIp', () => {
 const express = require('express');
 const http = require('http');
 const User = require('../models/User');
+const { ERROR_CODES } = require('../config/errorCodes');
 const authRouter = require('./auth');
 
 let server;
@@ -112,4 +114,27 @@ test('a single leading underscore is still an ordinary name', async () => {
 
   expect(res.status).toBe(201);
   expect(mockCreated).toHaveLength(1);
+});
+
+describe('an address on a domain the server keeps for itself (SIGNUP_RESERVED_DOMAINS)', () => {
+  afterEach(() => { delete process.env.SIGNUP_RESERVED_DOMAINS; });
+
+  test('gets the answer of an address that is taken, and no account', async () => {
+    process.env.SIGNUP_RESERVED_DOMAINS = 'example.com';
+    const refused = await register({ email: 'Admin@Example.com' });
+    expect([refused.status, await refused.json()]).toEqual([400, { error: ERROR_CODES.REGISTRATION_REJECTED, code: 'REGISTRATION_REJECTED' }]);
+    expect(mockCreated).toHaveLength(0);
+
+    User.findOne.mockResolvedValue({ _id: 'u-there' });
+    const taken = await register({ email: 'somebody@example.org' });
+    expect([taken.status, await taken.json()]).toEqual([400, { error: ERROR_CODES.REGISTRATION_REJECTED, code: 'REGISTRATION_REJECTED' }]);
+  });
+
+  test('other domains register, and so does every domain when none is kept', async () => {
+    process.env.SIGNUP_RESERVED_DOMAINS = 'example.org';
+    expect((await register({})).status).toBe(201);
+    delete process.env.SIGNUP_RESERVED_DOMAINS;
+    expect((await register({ email: 'admin@example.org' })).status).toBe(201);
+    expect(mockCreated).toHaveLength(2);
+  });
 });

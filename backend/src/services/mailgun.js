@@ -101,6 +101,61 @@ async function sendVerificationEmail(toEmail, username, token) {
 }
 
 /**
+ * Tell a member who asked for a new verification link that the address is
+ * verified already, and how to log in. Called by POST
+ * /api/auth/resend-verification.
+ * @param {string} toEmail  - Recipient email address
+ * @param {string} username - The username to log in with
+ * @param {object} [opts]
+ * @param {boolean} [opts.hasPassword=true] - false for an account that signs in with a provider only
+ */
+async function sendAlreadyVerifiedEmail(toEmail, username, { hasPassword = true } = {}) {
+  const link = `${siteBaseUrl()}/login`;
+  const intro = 'You asked for a new verification link, but your email address is already verified. There is nothing left to confirm.';
+  const forgot = 'If you have forgotten your password, choose "Forgot password?" on the login page.';
+  const provider = 'Log in the same way as when you signed up, for example with Google.';
+  const ignore = 'If you did not ask for this, you can safely ignore this email.';
+
+  await deliver({
+    from: FROM,
+    to: [toEmail],
+    subject: 'Your Cellarion account is already verified',
+    text: [
+      `Hello ${username},`,
+      '',
+      intro,
+      '',
+      ...(hasPassword
+        ? [`Log in with your username, ${username}, or with this email address.`, forgot]
+        : [provider]),
+      '',
+      link,
+      '',
+      ignore
+    ].join('\n'),
+    html: `
+      <div style="font-family:sans-serif;max-width:480px;margin:0 auto;color:#2a2a2a;">
+        <p>Hello <strong>${escapeHtml(username)}</strong>,</p>
+        <p>${intro}</p>
+        ${hasPassword
+          ? `<p>Log in with your username, <strong>${escapeHtml(username)}</strong>, or with this email address. ${escapeHtml(forgot)}</p>`
+          : `<p>${provider}</p>`}
+        <p style="margin:2rem 0;">
+          <a href="${link}"
+             style="background:#7B9E88;color:#0d0d0d;padding:12px 28px;
+                    border-radius:4px;text-decoration:none;font-weight:600;
+                    display:inline-block;">
+            Log in
+          </a>
+        </p>
+        <hr style="border:none;border-top:1px solid #ddd;margin:2rem 0;" />
+        <p style="color:#9A9484;font-size:0.85em;">${ignore}</p>
+      </div>
+    `
+  });
+}
+
+/**
  * Send a password-reset link to a user.
  * @param {string} toEmail  - Recipient email address
  * @param {string} username - Username for greeting
@@ -834,6 +889,8 @@ function newMemberLinks(recipientId) {
     frontendUrl,
     unsubLink: `${frontendUrl}/api/users/unsubscribe?token=${createUnsubscribeToken(recipientId)}`,
     deleteLink: deleteAccountLink(recipientId),
+    // The guide is a post on the hosted blog; another install has none.
+    guideLink: isHostedCellarion() ? `${frontendUrl}/blog/getting-started-with-cellarion-your-complete-guide` : null,
   };
 }
 const NEW_MEMBER_BUTTON = 'padding:10px 22px;border-radius:4px;text-decoration:none;font-weight:600;display:inline-block;';
@@ -853,7 +910,7 @@ const readyLine = (r) => `${r.wine}${r.vintage ? ` ${r.vintage}` : ''}${r.count 
  */
 async function sendNewMemberCellarEmail(toEmail, recipientName, recipientId, summary) {
   if (!EMAIL_VERIFICATION_ENABLED) return;
-  const { frontendUrl, unsubLink, deleteLink } = newMemberLinks(recipientId);
+  const { frontendUrl, unsubLink, deleteLink, guideLink } = newMemberLinks(recipientId);
   const cellarUrl = `${frontendUrl}${summary.cellarPath || '/cellars'}`;
   const ready = summary.ready || [];
   // "among them" only when more ready wines exist than the list shows.
@@ -890,6 +947,7 @@ async function sendNewMemberCellarEmail(toEmail, recipientName, recipientId, sum
       `Open your cellar: ${cellarUrl}`,
       '',
       'Tip: when you open a bottle, choose Drink on it, and your cellar stays right.',
+      ...(guideLink ? [`See what else Cellarion can do: ${guideLink}`] : []),
       '',
       'You get this email once, two days after joining.',
       `Changed your mind? Delete your account: ${deleteLink}`,
@@ -904,6 +962,7 @@ async function sendNewMemberCellarEmail(toEmail, recipientName, recipientId, sum
           <a href="${cellarUrl}" style="background:#7B9E88;color:#0d0d0d;${NEW_MEMBER_BUTTON}">Open your cellar</a>
         </p>
         <p style="color:#555;">Tip: when you open a bottle, choose <strong>Drink</strong> on it, and your cellar stays right.</p>
+        ${guideLink ? `<p><a href="${guideLink}">See what else Cellarion can do</a></p>` : ''}
         <hr style="border:none;border-top:1px solid #ddd;margin:2rem 0;" />
         <p style="color:#9A9484;font-size:0.85em;">
           You get this email once, two days after joining.
@@ -927,7 +986,7 @@ async function sendNewMemberCellarEmail(toEmail, recipientName, recipientId, sum
  */
 async function sendNewMemberEmptyEmail(toEmail, recipientName, recipientId) {
   if (!EMAIL_VERIFICATION_ENABLED) return;
-  const { frontendUrl, unsubLink, deleteLink } = newMemberLinks(recipientId);
+  const { frontendUrl, unsubLink, deleteLink, guideLink } = newMemberLinks(recipientId);
   const addUrl = `${frontendUrl}/cellars`;
 
   await deliver({
@@ -942,6 +1001,7 @@ async function sendNewMemberEmptyEmail(toEmail, recipientName, recipientId) {
       '',
       'The quickest way in: scan a wine label with your phone, and Cellarion fills in the details. You can also import a list from a spreadsheet or another wine app.',
       `Add your first bottle: ${addUrl}`,
+      ...(guideLink ? [`See what Cellarion can do: ${guideLink}`] : []),
       '',
       'Not for you? That is fine. You can delete your account and everything in it (you then have 7 days to change your mind):',
       deleteLink,
@@ -958,6 +1018,7 @@ async function sendNewMemberEmptyEmail(toEmail, recipientName, recipientId) {
         <p style="margin:1.5rem 0;">
           <a href="${addUrl}" style="background:#7B9E88;color:#0d0d0d;${NEW_MEMBER_BUTTON}">Add your first bottle</a>
         </p>
+        ${guideLink ? `<p><a href="${guideLink}">See what Cellarion can do</a></p>` : ''}
         <p>Not for you? That is fine. You can delete your account and everything in it
            (you then have 7 days to change your mind).</p>
         <p style="margin:1.5rem 0;">
@@ -1319,7 +1380,7 @@ async function sendSecurityEventsEmail(toEmail, events) {
   const lead = events.length === 1 ? 'This happened on your Cellarion install:' : 'These happened on your Cellarion install:';
   const act = [
     urgent && 'Nobody has a reason to touch a tripwire account. Unless it was you testing it, treat this as someone having read the database, a backup, or the place where its password or token is kept. The audit log shows the address it came from.',
-    events.some((e) => !e.urgent) && 'If it was you, there is nothing to do. If it was not, sign in, look at the audit log, and change the password of the account named.',
+    events.some((e) => !e.urgent) && 'If it was you, there is nothing to do. If it was not, sign in, look at the audit log, and change the password of the account named, if it has one.',
   ].filter(Boolean);
   const footer = 'Sent when an admin-only action happens, or something happens to an account that holds a role. At most one email every 10 minutes; what happens in between comes in the next one. A touched tripwire account is emailed at once.';
 
@@ -1430,4 +1491,4 @@ async function sendInactivityNoticeEmail(toEmail, recipientName, notice) {
   });
 }
 
-module.exports = { sendVerificationEmail, sendPasswordResetEmail, sendDrinkWindowDigest, sendRecommendationEmail, sendCellarInviteEmail, sendDiscussionReplyEmail, sendAccountLockoutAlert, sendSecurityAlertEmail, sendAiCapAlertEmail, sendSmtpPassExpiryEmail, sendSupportTicketNoticeEmail, sendSecurityEventsEmail, sendSupporterThankYou, sendSupportReplyEmail, sendOwnerInquiryEmail, sendNewMemberCellarEmail, sendNewMemberEmptyEmail, sendApiDeprecationEmail, sendInactivityNoticeEmail, EMAIL_VERIFICATION_ENABLED };
+module.exports = { sendVerificationEmail, sendAlreadyVerifiedEmail, sendPasswordResetEmail, sendDrinkWindowDigest, sendRecommendationEmail, sendCellarInviteEmail, sendDiscussionReplyEmail, sendAccountLockoutAlert, sendSecurityAlertEmail, sendAiCapAlertEmail, sendSmtpPassExpiryEmail, sendSupportTicketNoticeEmail, sendSecurityEventsEmail, sendSupporterThankYou, sendSupportReplyEmail, sendOwnerInquiryEmail, sendNewMemberCellarEmail, sendNewMemberEmptyEmail, sendApiDeprecationEmail, sendInactivityNoticeEmail, EMAIL_VERIFICATION_ENABLED };

@@ -12,6 +12,7 @@ import { glassesLeft, daysLeft, freshnessStatus, remainingMl } from '../../utils
 import WineImage from '../WineImage';
 import { swatchType, wineTypeLabel } from '../../utils/wineColour';
 import { formatVintage } from '../../utils/vintage';
+import { producerOnLabel } from '../../utils/producerNames';
 import Icon from '../Icon';
 import { Wine } from 'lucide-react';
 import useTaxonomyNames from '../../hooks/useTaxonomyNames';
@@ -190,7 +191,7 @@ export function EmptySlotContent({ position, place, zone, apiFetch, cellarId, ca
                   {g.bottles.length > 1 && <span className="slot-case-badge">×{g.bottles.length}</span>}
                 </strong>
                 <span className="slot-bottle-meta">
-                  {g.sample.wineDefinition?.producer} &middot; {formatVintage(g.sample.vintage, t)}
+                  {producerOnLabel(g.sample.wineDefinition, g.sample.vintage)} &middot; {formatVintage(g.sample.vintage, t)}
                   {g.sample.wineDefinition?.country?.name ? ` \u00B7 ${taxonomyName(g.sample.wineDefinition.country, taxonomyNames)}` : ''}
                 </span>
               </div>
@@ -256,7 +257,8 @@ export function DisabledSlotContent({ position, canEdit, onEnable, onClose }) {
 // ---- Content for filled slot: show bottle info + actions ----
 // bottleLink ({ to, state }): the bottle's own page, opened from its picture
 // and its name. Optional, so a caller without a route keeps plain text.
-export function FilledSlotContent({ position, place, slot, zone, canEdit, bottleLink, onRemoveFromRack, onMove, onConsume, onPour, onClose }) {
+// onAddMore: more bottles of this wine; left out where none can be added.
+export function FilledSlotContent({ position, place, slot, zone, canEdit, bottleLink, onAddMore, onRemoveFromRack, onMove, onConsume, onPour, onClose }) {
   const { t } = useTranslation();
   const taxonomyNames = useTaxonomyNames();
   const bottle = slot.bottle;
@@ -294,7 +296,7 @@ export function FilledSlotContent({ position, place, slot, zone, canEdit, bottle
               ? <Link to={bottleLink.to} state={bottleLink.state} className="slot-detail-name-link">{wine?.name || t('common.unknown')}</Link>
               : (wine?.name || t('common.unknown'))}
           </h4>
-          {wine?.producer && <p className="slot-detail-producer">{wine.producer}</p>}
+          {wine?.producer && <p className="slot-detail-producer">{producerOnLabel(wine, bottle?.vintage)}</p>}
           <p className="slot-detail-meta">
             <span className={`slot-bottle-type-dot type-${swatchType(wine, 'red')}`} />
             {wineTypeLabel(wine, t)} &middot; {formatVintage(bottle?.vintage, t)}
@@ -327,6 +329,11 @@ export function FilledSlotContent({ position, place, slot, zone, canEdit, bottle
           {onMove && (
             <button className="btn btn-secondary btn-small" onClick={onMove}>
               {t('racks.moveMode.button', 'Move')}
+            </button>
+          )}
+          {onAddMore && (
+            <button className="btn btn-secondary btn-small" onClick={onAddMore}>
+              {t('bottleDetail.addMore.action', 'Add more bottles')}
             </button>
           )}
           <button className="btn btn-secondary btn-small" onClick={onRemoveFromRack}>

@@ -30,7 +30,7 @@ const endonym = (rawCode) => {
 const decorate = (locale) => ({
   ...locale,
   label: endonym(locale.code),
-  // Floored, never rounded: 89.6 % must not advertise itself as the 90 % that
+  // Floored, never rounded: 84.6 % must not advertise itself as the 85 % that
   // would have dropped the beta label.
   percent: Math.floor(locale.ratio * 100),
 });

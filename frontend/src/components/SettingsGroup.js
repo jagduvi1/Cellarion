@@ -23,7 +23,7 @@ export const SETTINGS_HASH_GROUP = {
   preferences: 'preferences', display: 'preferences', notifications: 'preferences', offline: 'preferences',
   'early-access': 'early-access', beta: 'early-access',
   connections: 'connections', ai: 'connections', mcp: 'connections', 'api-tokens': 'connections',
-  bridge: 'connections', climate: 'connections',
+  bridge: 'connections', climate: 'connections', 'add-ons': 'connections',
   data: 'data', export: 'data', portability: 'data',
   danger: 'danger', 'delete-account': 'danger',
 };

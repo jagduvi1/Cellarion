@@ -4,6 +4,7 @@ import AuthImage from './AuthImage';
 import { API_URL } from '../api/apiConstants';
 import { useTranslation } from 'react-i18next';
 import { formatVintage } from '../utils/vintage';
+import { isPublishedPhoto } from '../utils/photoState';
 import Icon from './Icon';
 import { ChevronLeft, ChevronRight, Crop, Flag, Star, Trash2 } from 'lucide-react';
 
@@ -15,8 +16,8 @@ const PHOTO_STATE = { uploaded: 'queued', processing: 'processing', processed: '
 const STATE_FALLBACK = { queued: 'Queued', processing: 'Processing…', review: 'Awaiting review', published: 'Published' };
 
 // `onAdjustLabel(image)`: open the label-crop editor for a photo — offered on
-// the viewer's own photos, and on every photo when `canCurate` (a sommelier or
-// admin fixing a reported crop).
+// the viewer's own photos and on every published one (the crop is everyone's
+// to correct), and on every photo when `canCurate` (a sommelier or admin).
 // `onSetSide(image, side)`: mark one of the viewer's own photos as the front or
 // the back label — a back label is never the bottle's picture on the cards.
 function ImageCarousel({ images, size = 'medium', vintage, defaultImageId, onSetDefault, currentUserId, onDelete, onReport, onAdjustLabel, onSetSide, canCurate = false }) {
@@ -115,7 +116,7 @@ function ImageCarousel({ images, size = 'medium', vintage, defaultImageId, onSet
         })()}
         {onAdjustLabel && (() => {
           const mine = currentImage.mine === true || (currentUserId && currentImage.uploadedBy != null && String(currentImage.uploadedBy) === String(currentUserId));
-          if (!(mine || canCurate) || !currentImage.processedUrl || currentImage.kind === 'label-scan') return null;
+          if (!(mine || canCurate || isPublishedPhoto(currentImage)) || !currentImage.processedUrl || currentImage.kind === 'label-scan') return null;
           // Left of the star and the delete/report control, whichever are shown.
           const before = (onSetDefault ? 1 : 0) + ((onDelete || onReport) ? 1 : 0);
           return (

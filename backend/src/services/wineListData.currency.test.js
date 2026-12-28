@@ -9,11 +9,11 @@
  *    list's currency, converted with today's rates;
  *  - a currency that cannot be converted: no average rather than a price in
  *    the wrong unit or a sum of mixed units;
- *  - no list currency to convert into (the editor's picker): one currency
- *    keeps its plain average, several have none.
+ *  - no list currency to convert into: one currency keeps its plain average,
+ *    several have none.
  */
 jest.mock('../models/WineDefinition', () => ({ find: jest.fn() }));
-jest.mock('../models/Bottle', () => ({ aggregate: jest.fn(), distinct: jest.fn() }));
+jest.mock('../models/Bottle', () => ({ aggregate: jest.fn(), distinct: jest.fn(), find: jest.fn() }));
 jest.mock('../models/Cellar', () => ({ find: jest.fn() }));
 jest.mock('../utils/exchangeRates', () => ({
   ...jest.requireActual('../utils/exchangeRates'),
@@ -34,6 +34,7 @@ const KEY = `${WINE}|2019|750ml`;
 const RATES = { USD: 1, EUR: 0.5, SEK: 10 };
 
 const chain = (docs) => ({
+  distinct: jest.fn().mockResolvedValue([]), // none of them is hidden
   select: jest.fn().mockReturnValue({
     populate: jest.fn().mockReturnValue({ lean: jest.fn().mockResolvedValue(docs) }),
   }),
@@ -66,7 +67,7 @@ beforeEach(() => {
 describe('loadWineMap — average purchase price', () => {
   test('the stock aggregation keeps each bottle\'s currency apart', async () => {
     Bottle.aggregate.mockResolvedValue([]);
-    await loadWineMap(list('USD'));
+    await loadWineMap(list('USD'), { _id: CELLAR, user: OWNER });
     const $group = Bottle.aggregate.mock.calls[0][0].find((s) => s.$group).$group;
     expect($group._id.currency).toBeDefined();
   });
@@ -77,7 +78,7 @@ describe('loadWineMap — average purchase price', () => {
       group('USD', { stock: 1, priceSum: 10 }),
     ]);
 
-    const info = (await loadWineMap(list('USD'))).get(KEY);
+    const info = (await loadWineMap(list('USD'), { _id: CELLAR, user: OWNER })).get(KEY);
 
     expect(info.stock).toBe(3);
     expect(info.avgPrice).toBeCloseTo(30, 10); // (80 + 10) / 3
@@ -90,7 +91,7 @@ describe('loadWineMap — average purchase price', () => {
       group('USD', { stock: 1, priceSum: 10 }),
     ]);
 
-    const info = (await loadWineMap(list('USD'))).get(KEY);
+    const info = (await loadWineMap(list('USD'), { _id: CELLAR, user: OWNER })).get(KEY);
 
     expect(info.stock).toBe(3);
     expect(info.avgPrice).toBeNull();
@@ -103,7 +104,7 @@ describe('loadWineMap — average purchase price', () => {
       group('SEK', { stock: 1, priceSum: 300 }),
     ]);
 
-    const info = (await loadWineMap(list('SEK'))).get(KEY);
+    const info = (await loadWineMap(list('SEK'), { _id: CELLAR, user: OWNER })).get(KEY);
 
     expect(info.avgPrice).toBeNull();
   });
@@ -111,7 +112,7 @@ describe('loadWineMap — average purchase price', () => {
   test("an entry in the list's own currency keeps its plain average, without fetching rates", async () => {
     Bottle.aggregate.mockResolvedValue([group('SEK', { stock: 3, priceSum: 900 })]);
 
-    const info = (await loadWineMap(list('SEK'))).get(KEY);
+    const info = (await loadWineMap(list('SEK'), { _id: CELLAR, user: OWNER })).get(KEY);
 
     expect(info.avgPrice).toBe(300);
     expect(getOrCreateDailySnapshot).not.toHaveBeenCalled();
@@ -120,7 +121,7 @@ describe('loadWineMap — average purchase price', () => {
   test("an entry in ONE other currency is converted into the list's currency", async () => {
     Bottle.aggregate.mockResolvedValue([group('SEK', { stock: 3, priceSum: 900 })]);
 
-    const info = (await loadWineMap(list('USD'))).get(KEY);
+    const info = (await loadWineMap(list('USD'), { _id: CELLAR, user: OWNER })).get(KEY);
 
     expect(info.avgPrice).toBeCloseTo(30, 10); // 900 SEK = 90 USD, over 3
     expect(getOrCreateDailySnapshot).toHaveBeenCalledTimes(1);
@@ -130,7 +131,7 @@ describe('loadWineMap — average purchase price', () => {
     getOrCreateDailySnapshot.mockResolvedValue(null);
     Bottle.aggregate.mockResolvedValue([group('EUR', { stock: 2, priceSum: 90 })]);
 
-    const info = (await loadWineMap(list('SEK'))).get(KEY);
+    const info = (await loadWineMap(list('SEK'), { _id: CELLAR, user: OWNER })).get(KEY);
 
     expect(info.stock).toBe(2);
     expect(info.avgPrice).toBeNull();
@@ -140,7 +141,7 @@ describe('loadWineMap — average purchase price', () => {
     getOrCreateDailySnapshot.mockResolvedValue({ date: '2026-10-24', rates: { USD: 1, SEK: 10 } });
     Bottle.aggregate.mockResolvedValue([group('EUR', { stock: 2, priceSum: 90 })]);
 
-    const info = (await loadWineMap(list('SEK'))).get(KEY);
+    const info = (await loadWineMap(list('SEK'), { _id: CELLAR, user: OWNER })).get(KEY);
 
     expect(info.avgPrice).toBeNull();
   });
@@ -151,7 +152,7 @@ describe('loadWineMap — average purchase price', () => {
       group('USD', { stock: 3, priced: 0, priceSum: 0 }),
     ]);
 
-    const info = (await loadWineMap(list('SEK'))).get(KEY);
+    const info = (await loadWineMap(list('SEK'), { _id: CELLAR, user: OWNER })).get(KEY);
 
     expect(info.stock).toBe(5);
     expect(info.avgPrice).toBe(300);
@@ -164,7 +165,7 @@ describe('loadWineMap — average purchase price', () => {
       group('EUR', { stock: 1, priceSum: 30 }),
     ]);
 
-    const info = (await loadWineMap(list('EUR'))).get(KEY);
+    const info = (await loadWineMap(list('EUR'), { _id: CELLAR, user: OWNER })).get(KEY);
 
     expect(info.avgPrice).toBe(20);
     expect(getOrCreateDailySnapshot).not.toHaveBeenCalled();
@@ -173,27 +174,44 @@ describe('loadWineMap — average purchase price', () => {
   test('an entry without any priced bottle has no average', async () => {
     Bottle.aggregate.mockResolvedValue([group('USD', { stock: 2, priced: 0, priceSum: 0 })]);
 
-    const info = (await loadWineMap(list('USD'))).get(KEY);
+    const info = (await loadWineMap(list('USD'), { _id: CELLAR, user: OWNER })).get(KEY);
 
     expect(info.stock).toBe(2);
     expect(info.avgPrice).toBeNull();
   });
 });
 
-describe('loadCellarWines — the editor picker has no list currency', () => {
-  test('a mixed-currency wine has no average; a single-currency wine keeps its own', async () => {
-    const OTHER = oid('b');
+describe('loadCellarWines — the editor picker', () => {
+  const OTHER = oid('b');
+  const averages = async (options) => {
     Bottle.aggregate.mockResolvedValue([
       group('EUR', { stock: 1, priceSum: 20 }),
       group('USD', { stock: 1, priceSum: 10 }),
       { _id: { wine: OTHER, vintage: 'NV', bottleSize: '750ml', currency: 'SEK' }, stock: 2, priced: 2, priceSum: 500 },
     ]);
+    Bottle.find.mockReturnValue({ select: () => ({ lean: () => ({ cursor: () => [] }) }) }); // the bottle notes: none
     WineDefinition.find.mockReturnValue(chain([{ _id: WINE, name: 'Barolo' }, { _id: OTHER, name: 'Cava' }]));
 
-    const rows = await loadCellarWines(CELLAR);
-    const byWine = new Map(rows.map((r) => [String(r.wine._id), r]));
+    const rows = await loadCellarWines(CELLAR, OWNER, options);
+    expect(rows.map((r) => r.stock)).toEqual([2, 2]);
+    return Object.fromEntries(rows.map((r) => [r.wine.name, r.avgPrice]));
+  };
 
-    expect(byWine.get(WINE)).toMatchObject({ stock: 2, avgPrice: null });
-    expect(byWine.get(OTHER)).toMatchObject({ stock: 2, avgPrice: 250 });
+  test('every wine is priced in the currency of the list it is picked for', async () => {
+    getOrCreateDailySnapshot.mockResolvedValue({ rates: RATES });
+    // 20 EUR and 10 USD: 40 and 10 dollars. 250 SEK: 25 dollars, 12.50 euros.
+    expect(await averages({ currency: 'USD' })).toEqual({ Barolo: 25, Cava: 25 });
+    expect(await averages({ currency: 'EUR' })).toEqual({ Barolo: 12.5, Cava: 12.5 });
+    expect(await averages({ currency: 'SEK' })).toEqual({ Barolo: 250, Cava: 250 });
+  });
+
+  test('without a rate it has no price, never the number of another currency', async () => {
+    getOrCreateDailySnapshot.mockRejectedValue(new Error('offline'));
+    expect(await averages({ currency: 'EUR' })).toEqual({ Barolo: null, Cava: null });
+  });
+
+  test('without a currency a mixed wine has no average and any other keeps its own', async () => {
+    expect(await averages({})).toEqual({ Barolo: null, Cava: 250 });
+    expect(await averages({ currency: '' })).toEqual({ Barolo: null, Cava: 250 });
   });
 });

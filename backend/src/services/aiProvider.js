@@ -159,10 +159,15 @@ function toOpenAiMessages(params) {
 
 function buildRequestBody(params, env, stream) {
   const { messages, hasImage } = toOpenAiMessages(params);
+  // OpenAI rejects max_tokens on newer models. Other compatible servers
+  // may only support the original parameter.
+  const hostname = new URL(env.baseUrl).hostname;
+  const tokenLimit = hostname === 'api.openai.com' || hostname.endsWith('.api.openai.com')
+    ? 'max_completion_tokens' : 'max_tokens';
   const body = {
     model: hasImage ? env.visionModel : env.model,
     messages,
-    max_tokens: params.max_tokens,
+    [tokenLimit]: params.max_tokens,
   };
   // Only when the operator set AI_REASONING_EFFORT: a model that does not take
   // the field refuses the request (see the env list above).

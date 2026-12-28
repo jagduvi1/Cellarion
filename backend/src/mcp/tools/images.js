@@ -20,6 +20,7 @@ const BottleImage = require('../../models/BottleImage');
 const WineDefinition = require('../../models/WineDefinition');
 const { photoState } = require('../../services/photoState');
 const { renderImage, imageSource, IMAGE_MAX_EDGE } = require('../../services/photoBytes');
+const { acceptedImageFormat } = require('../../utils/imageFormat');
 
 // Base64 payloads ride the JSON body (the /api/mcp limit is 2MB). ~1.5M base64
 // chars ≈ ~1.1MB image — plenty for a label; larger photos must come by URL.
@@ -31,8 +32,11 @@ const BOTTLE_SHAPED = 2;
 
 // The picture's upright width and height (EXIF orientations 5–8 turn it a
 // quarter), or null when it cannot be read — the shared pipeline then
-// refuses it with its own message.
+// refuses it with its own message. These are the caller's bytes before that
+// pipeline has seen them, so the format is read from the first bytes and
+// sharp is given a JPEG, PNG or WebP only.
 async function imageShape(buffer) {
+  if (!acceptedImageFormat(buffer)) return null;
   try {
     const meta = await sharp(buffer, { limitInputPixels: 100_000_000 }).metadata();
     if (!meta.width || !meta.height) return null;
@@ -344,8 +348,8 @@ async function respond(ref, caption, data, marker = {}) {
   };
 }
 
-// set_photo_label: the "Adjust label" of the bottle page, and the curator's fix
-// for a photo reported with 'label-crop'. Same body as PUT /api/images/:id/label
+// set_photo_label: the "Adjust the label close-up" of the photo gallery, for
+// any published photo and the user's own. Same body as PUT /api/images/:id/label
 // (services/labelCropOps), which also writes the audit row.
 
 const BOX = z.object({
@@ -363,10 +367,12 @@ registerTool({
     '(get_preferences → card_image). box = { x, y, w, h } as fractions of the photo, measured from its top-left ' +
     'corner, each side at least 0.05; box null = show the whole photo; auto true = let the automatic finder look ' +
     'again. The current crop is photos.items[].label on get_bottle. Look at the photo with get_photo first and ' +
-    'confirm the crop with the user. Works on the user\'s own photos (mine:true), except one that has become the ' +
-    'wine\'s picture in the shared registry (report it instead); a sommelier or admin may also fix a published photo ' +
-    'or one in list_image_queue (e.g. reported with reason label-crop), then answer the report with review_image. ' +
-    'Reversible: set it again.',
+    'confirm the crop with the user. Works on the user\'s own photos (mine:true) and on every PUBLISHED photo, the ' +
+    'wine\'s picture included, whoever took it: there the change shows for EVERYONE at once (for_everyone:true in the ' +
+    'answer) and a curator looks at it afterwards, so only move a crop that is wrong, onto the front label with the ' +
+    'producer and the wine name whole. At most 100 published photos a day (budget_exhausted). A sommelier or admin ' +
+    'may also fix a photo in list_image_queue, where review_image takes the crop as label_box and check_photo_label ' +
+    'decides the label_crop queue. Reversible: set it again.',
   scope: 'write',
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   inputSchema: {
@@ -383,15 +389,14 @@ registerTool({
     const result = await setPhotoLabel({ req: ctx.req, user: ctx.user, via: 'mcp' }, args.image_id,
       args.auto === true ? { auto: true } : { box: args.box });
     if (result.error) {
-      // A refusal that says what to do instead (report it) is invalid_input:
-      // forbidden_scope means the connection lacks the scope.
-      const code = { 404: 'not_found', 409: 'conflict' }[result.error.status] || 'invalid_input';
+      const code = { 404: 'not_found', 409: 'conflict', 429: 'budget_exhausted' }[result.error.status] || 'invalid_input';
       return fail(code, result.error.body.error);
     }
-    const { label } = result;
-    return ok(label.box ? `Photo ${args.image_id} now shows its label crop` : `Photo ${args.image_id} is shown whole`, {
+    const { label, forEveryone } = result;
+    return ok(`Photo ${args.image_id} ${label.box ? 'now shows its label crop' : 'is shown whole'}${forEveryone ? ', for everyone' : ''}`, {
       image_id: args.image_id,
       label: { box: label.box, source: label.source, has_crop: !!label.url },
+      for_everyone: !!forEveryone,
     });
   },
 });

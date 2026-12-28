@@ -1,5 +1,5 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 
 // The page of a bottle already drunk: "Move back to cellar" for two days, and
 // — new — "Add again", which puts new bottles of the same wine and vintage in
@@ -35,7 +35,7 @@ vi.mock('../components/AddMoreBottlesModal', () => ({
   default: ({ bottle, onAdded, copyDetailsDefault }) => (
     <div data-testid="add-more">
       {bottle._id}:{bottle.status}|copy:{String(copyDetailsDefault)}
-      <button type="button" onClick={() => onAdded(3)}>add-three</button>
+      <button type="button" onClick={() => onAdded(3, '2016', ['n1', 'n2', 'n3'])}>add-three</button>
     </div>
   ),
 }));
@@ -53,15 +53,17 @@ const drunk = (over = {}) => ({
 });
 
 let api;
-const setup = ({ bottle = drunk(), role = 'owner', isDemo = false } = {}) => {
+const setup = ({ bottle = drunk(), role = 'owner', isDemo = false, cellarHasRacks = false } = {}) => {
   api = vi.fn(async (url) => {
-    if (url === '/api/bottles/b1') return ok({ bottle, userRole: role });
+    if (url === '/api/bottles/b1') return ok({ bottle, userRole: role, cellarHasRacks });
     return ok({});
   });
   auth = { apiFetch: api, user: { id: 'u1', isDemo, preferences: { ratingScale: '5', currency: 'EUR' } } };
 };
 
 const { default: BottleDetail } = await import('./BottleDetail');
+// The rack page: which bottles were handed over to be placed.
+const Queue = () => <p>{useLocation().state?.placeQueue?.join()}</p>;
 const renderPage = () => render(
   <MemoryRouter initialEntries={['/cellars/c1/bottles/b1']}>
     <Routes>
@@ -136,4 +138,24 @@ test('a bottle still waiting on its wine request has no wine to copy: no Add aga
   renderPage();
   await screen.findByTestId('consumed-details');
   expect(screen.queryByRole('button', { name: /bottleDetail\.addAgain$/ })).toBeNull();
+});
+
+test.each([[true, 1], [false, 0]])('after the add, in a cellar with racks (%s), the new bottles can get their slots', async (cellarHasRacks, links) => {
+  setup({ cellarHasRacks });
+  render(
+    <MemoryRouter initialEntries={['/cellars/c1/bottles/b1']}>
+      <Routes>
+        <Route path="/cellars/:id/bottles/:bottleId" element={<BottleDetail />} />
+        <Route path="/cellars/:id/racks" element={<Queue />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: /bottleDetail\.addAgain$/ }));
+  fireEvent.click(await screen.findByText('add-three'));
+  await screen.findByText('bottleDetail.addMore.success:3');
+  const link = screen.queryAllByRole('link', { name: 'bottleDetail.placeInRack' });
+  expect(link).toHaveLength(links);
+  if (!links) return;
+  fireEvent.click(link[0]);
+  expect(await screen.findByText('n1,n2,n3')).toBeInTheDocument();
 });

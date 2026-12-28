@@ -167,6 +167,33 @@ describe('setManualLabel', () => {
     expect(meta).toMatchObject({ width: 160, height: 240 });
   });
 
+  test('the note for the curator\'s list is stored with the crop, and left alone when none is given', async () => {
+    mockRows.set('a', { _id: 'a', kind: 'bottle', processedUrl: await writeBottle('a.webp'), label: null, labelChange: null });
+    const note = { at: new Date(0), before: { box: null, source: 'auto' } };
+    await crop.setManualLabel(mockRows.get('a'), { x: 0, y: 0.5, w: 1, h: 0.3 }, { change: note });
+    expect(mockRows.get('a').labelChange).toBe(note);
+    await crop.setManualLabel(mockRows.get('a'), { x: 0, y: 0.4, w: 1, h: 0.3 });
+    expect(mockRows.get('a').labelChange).toBe(note);
+    // The finder is asked for the note once it knows the box.
+    await crop.detectLabel('a', { overManual: true, changeFor: (box) => ({ foundAt: box }) });
+    expect(mockRows.get('a').labelChange).toEqual({ foundAt: mockRows.get('a').label.box });
+    expect(mockRows.get('a').label.box).not.toBeNull();
+  });
+
+  test('putting back restores the box and whose it was, cuts the crop anew and clears the note', async () => {
+    mockRows.set('a', { _id: 'a', kind: 'bottle', processedUrl: await writeBottle('a.webp'), label: null, labelChange: { at: new Date(0) } });
+    await crop.setManualLabel(mockRows.get('a'), { x: 0, y: 0, w: 1, h: 0.3 });
+    const replaced = mockRows.get('a').label.url;
+    const back = await crop.restoreLabel(mockRows.get('a'), { box: { x: 0, y: 0.5, w: 1, h: 0.3 }, source: 'auto', finder: '1', confidence: 0.7 });
+    expect(back).toMatchObject({ box: { x: 0, y: 0.5, w: 1, h: 0.3 }, source: 'auto', finder: '1', confidence: 0.7 });
+    expect(mockRows.get('a').labelChange).toBeNull();
+    expect(labelFiles()).toEqual([path.basename(back.url)]);
+    expect(back.url).not.toBe(replaced);
+    const whole = await crop.restoreLabel(mockRows.get('a'), { box: null, source: 'auto' });
+    expect(whole).toMatchObject({ box: null, url: null, source: 'auto', finder: null });
+    expect(labelFiles()).toEqual([]);
+  });
+
   test('the whole photo stores no box and no file', async () => {
     const url = await writeBottle('a.webp');
     mockRows.set('1', { _id: '1', kind: 'bottle', processedUrl: url, originalUrl: null, label: null });

@@ -2,6 +2,8 @@
  * wineCommit — resolve-or-mint a registry wine INSIDE a user's committing
  * write (bottle add, wishlist add). The shared implementation behind the
  * `newWine` branch of POST /api/bottles and POST /api/wishlist.
+ * services/wineCheck uses it with opts.matchOnly, for a read that creates
+ * nothing.
  *
  * A registry wine is minted only inside the write that commits to it, never
  * before a bottle exists: an abandoned form must leave nothing behind, or the

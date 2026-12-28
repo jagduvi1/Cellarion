@@ -18,9 +18,18 @@ export const getMcpActivity = (apiFetch, { limit = 50, skip = 0 } = {}) =>
 export const revertMcpActivity = (apiFetch, id) =>
   apiFetch(`/api/mcp/activity/${id}/revert`, { method: 'POST', headers: JSON_HEADERS });
 
-// POST /api/mcp/oauth/approve — the OAuth 2.1 consent decision for a one-click
-// AI connector (the /connect-ai/authorize page). `body` carries the OAuth
-// request params the backend redirected here with, plus `approved` (true/false).
+// GET /api/mcp/oauth/consent — { name }: who wants to connect, as the server has
+// it, or null for a program without a name. The address of the connect page can be
+// written by anybody, so a name in it is not shown. 404 for a program the server
+// does not know.
+export const getAiClient = (apiFetch, clientId) =>
+  apiFetch(`/api/mcp/oauth/consent?client_id=${encodeURIComponent(clientId)}`);
+
+// POST /api/mcp/oauth/approve — the OAuth 2.1 consent decision, for a one-click
+// AI connector (the /connect-ai/authorize page) and for an add-on (the
+// /add-ons/connect page). `body` carries the OAuth request params the backend
+// redirected here with, `approved` (true/false) and the chosen `scopes`; for an
+// add-on also the `version` of what the page showed.
 // Returns { redirect } for BOTH approve and deny — the browser is sent there
 // (the external client's redirect_uri). JWT-only: the backend re-validates the
 // whole request server-side, so this is the user's consent, not a trust point.

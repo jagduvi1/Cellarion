@@ -66,6 +66,11 @@ it('opens when the app navigates to one of its aliases', async () => {
   expect(details(container).open).toBe(true);
 });
 
+it('a link to /settings#add-ons opens AI & connections, where the connected add-ons are', () => {
+  const { container } = at('/settings#add-ons', group());
+  expect(details(container).open).toBe(true);
+});
+
 it('forceOpen wins over a remembered "closed" (e.g. a scheduled account deletion)', () => {
   localStorage.setItem('cellarion-settings-open', JSON.stringify({ danger: false }));
   const { container } = at('/settings',

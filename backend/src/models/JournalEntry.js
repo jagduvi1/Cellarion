@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { gridFieldDefs } = require('../config/tastings');
 
 const pairingSchema = new mongoose.Schema({
   dish: {
@@ -37,6 +38,12 @@ const pairingSchema = new mongoose.Schema({
     trim: true,
     maxlength: 500,
     default: ''
+  },
+  // The member's own tasting grid of this wine, saved here with the notes of a
+  // tasting that had one (services/tastingEntryOps.saveNotes).
+  grid: {
+    type: new mongoose.Schema(gridFieldDefs(), { _id: false }),
+    default: null
   }
 }, { _id: true });
 

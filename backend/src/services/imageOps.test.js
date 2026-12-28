@@ -8,7 +8,7 @@
  * sharp are mocked — imageSanitizer + imageProcessor have their own suites.
  */
 
-jest.mock('../config/upload', () => ({ ORIGINALS_DIR: '/tmp/originals' }));
+jest.mock('../config/upload', () => ({ ORIGINALS_DIR: '/tmp/originals', SCANS_DIR: '/tmp/scans' }));
 jest.mock('../services/imageSanitizer', () => ({
   sanitizeImageBuffer: jest.fn(),
   detectImageFormat: jest.fn(),

@@ -37,6 +37,8 @@ test('photo rows read as words with a photo icon, not raw action names', async (
   );
 
   expect(await screen.findByText('cellarAudit.actions.imageAttach')).toBeInTheDocument();
+  // An act of the member themselves names no add-on.
+  expect(screen.queryByText(/withAddOn/)).toBeNull();
   expect(screen.getByText('cellarAudit.actions.imageLink')).toBeInTheDocument();
   expect(screen.getByText('cellarAudit.actions.imageDefault')).toBeInTheDocument();
   for (const raw of ['image.attach', 'image.link', 'image.default']) {

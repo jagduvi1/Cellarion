@@ -15,6 +15,7 @@ const PendingShare = require('../models/PendingShare');
 const ClimateDevice = require('../models/ClimateDevice');
 const { logAudit } = require('../services/audit');
 const { detachFromCellar } = require('../services/lightControllerOps');
+const { dropWordsOfFormerMember } = require('../services/personalData');
 const { createNotification } = require('../services/notifications');
 const { tFor } = require('../utils/serverI18n');
 const { sendCellarInviteEmail } = require('../services/mailgun');
@@ -235,10 +236,12 @@ router.delete('/:id/members/:userId', async (req, res) => {
     // no longer have access to, and their alerts keep leaking its live name and
     // thresholds (device assignment was role-checked only at assignment time).
     // Their light controllers leave with them for the same reason, dark, and
-    // the light maps they made here go (services/lightControllerOps).
+    // the light maps they made here go (services/lightControllerOps). So do their
+    // own words on the cellar's wine lists (services/personalData).
     await Promise.all([
       ClimateDevice.updateMany({ cellar: cellar._id, user: req.params.userId }, { $set: { cellar: null } }),
       detachFromCellar({ req }, cellar._id, req.params.userId),
+      dropWordsOfFormerMember(req.params.userId, cellar._id),
     ]);
 
     logAudit(req, 'cellar.share.remove',

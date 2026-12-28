@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { createBottle } from '../api/bottles';
@@ -21,7 +21,7 @@ const MAX_MORE = MAX_COPIES;
  * mid-batch error the created/total count is reported (reusing
  * addBottle.partialAdded) and a retry creates only the remainder — the bottles
  * already created are real, there is no rollback. New bottles arrive unplaced;
- * rack placement stays a separate step.
+ * the page that opened this gets their ids, to place them next.
  *
  * The vintage starts as this bottle's and can be changed: a bottle of the
  * same wine from another year is added here too, without searching the wine
@@ -31,13 +31,14 @@ const MAX_MORE = MAX_COPIES;
  * themselves.
  *
  * Props: bottle (the populated bottle being viewed — must have a
- * wineDefinition), onClose(), onAdded(count, vintage) — fired only when the
- * whole batch succeeded, with the stored vintage the new bottles carry.
+ * wineDefinition), onClose(), onAdded(count, vintage, ids) — fired only when the
+ * whole batch succeeded, with the stored vintage and the ids of the new bottles.
+ * placesNext: the page goes on to give them their slots, and the text says so.
  * copyDetailsDefault: whether "Copy this bottle's details" starts ticked — off
  * for "Add again" of a bottle already drunk, a new purchase whose date, price,
  * shop, notes and occasion are not the old one's.
  */
-function AddMoreBottlesModal({ bottle, onClose, onAdded, copyDetailsDefault = true }) {
+function AddMoreBottlesModal({ bottle, onClose, onAdded, copyDetailsDefault = true, placesNext = false }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   const countId = useId();
@@ -53,6 +54,7 @@ function AddMoreBottlesModal({ bottle, onClose, onAdded, copyDetailsDefault = tr
   // a partial failure resumes here instead of duplicating the whole batch
   // (same contract as AddBottle's createdBottlesRef).
   const [createdSoFar, setCreatedSoFar] = useState(0);
+  const createdIds = useRef([]);
 
   // Instant clamp, like AddBottle's Number-of-bottles field, plus the cap.
   const clampCount = (raw) => Math.min(MAX_MORE, Math.max(1, parseInt(raw, 10) || 1));
@@ -100,10 +102,11 @@ function AddMoreBottlesModal({ bottle, onClose, onAdded, copyDetailsDefault = tr
           setError(partialError(data.error || t('addBottle.addFailed'), done));
           return;
         }
+        if (data.bottle?._id) createdIds.current.push(data.bottle._id);
         done += 1;
         setCreatedSoFar(done);
       }
-      onAdded(count, vintage);
+      onAdded(count, vintage, createdIds.current);
     } catch {
       setError(partialError(t('common.networkError'), done));
     } finally {
@@ -174,7 +177,9 @@ function AddMoreBottlesModal({ bottle, onClose, onAdded, copyDetailsDefault = tr
       </div>
 
       <p style={hintStyle}>
-        {t('bottleDetail.addMore.unplacedNote', 'The new bottles are added unplaced — placing them in a rack is a separate step, from the cellar page.')}
+        {placesNext
+          ? t('racks.addMoreNote', 'Next, tap the slot where each new bottle goes.')
+          : t('bottleDetail.addMore.unplacedNote', 'The new bottles are added unplaced — placing them in a rack is a separate step, from the cellar page.')}
       </p>
 
       {error && <div className="alert alert-error" role="alert">{error}</div>}

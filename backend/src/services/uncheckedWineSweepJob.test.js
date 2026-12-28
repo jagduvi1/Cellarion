@@ -13,11 +13,13 @@
 jest.mock('../models/WineDefinition', () => ({ find: jest.fn() }));
 jest.mock('../models/Bottle', () => ({ distinct: jest.fn() }));
 jest.mock('./registryGc', () => ({ gcOrphanMintedWine: jest.fn() }));
+jest.mock('./wineTips', () => ({ settleLeftTips: jest.fn() }));
 jest.mock('./audit', () => ({ logger: { warn: jest.fn() } }));
 
 const WineDefinition = require('../models/WineDefinition');
 const Bottle = require('../models/Bottle');
 const { gcOrphanMintedWine } = require('./registryGc');
+const { settleLeftTips } = require('./wineTips');
 const { logger } = require('./audit');
 const { runUncheckedWineSweep, PAGE_SIZE, MIN_AGE_MS } = require('./uncheckedWineSweepJob');
 
@@ -53,12 +55,19 @@ test('a full page of held wines does not hide the wines behind it', async () => 
   expect(gcOrphanMintedWine.mock.calls.map((c) => c[0])).toEqual(behind.map((w) => w._id));
 });
 
+test('the tips that are over go before any wine is read, because a tip keeps its wine', async () => {
+  settleLeftTips.mockImplementationOnce(async () => { expect(WineDefinition.find).not.toHaveBeenCalled(); });
+  await runUncheckedWineSweep({ now: NOW });
+  expect(settleLeftTips).toHaveBeenCalledTimes(1);
+  expect(WineDefinition.find).toHaveBeenCalled();
+});
+
 test('only waiting wines older than a day are read, never a draft', async () => {
   pages = [ids(0, 2)];
   await runUncheckedWineSweep({ now: NOW });
 
   expect(WineDefinition.find.mock.calls[0][0]).toEqual({
-    uncheckedIdentity: true,
+    $or: [{ uncheckedIdentity: true }, { pendingIdentity: true, createdVia: 'api' }],
     draft: { $ne: true },
     createdAt: { $lt: new Date(NOW.getTime() - MIN_AGE_MS) },
   });
@@ -69,7 +78,7 @@ test('a wine is deleted only while it still waits, under the sweep\'s own audit 
   await runUncheckedWineSweep({ now: NOW });
 
   expect(gcOrphanMintedWine).toHaveBeenCalledWith('w00000', null, {
-    action: 'wine.unchecked_orphan_delete', via: 'sweep', onlyIf: { uncheckedIdentity: true },
+    action: 'wine.unchecked_orphan_delete', via: 'sweep', onlyIf: { pendingIdentity: true },
   });
 });
 

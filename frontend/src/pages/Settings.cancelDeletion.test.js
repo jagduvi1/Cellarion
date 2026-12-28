@@ -29,8 +29,10 @@ vi.mock('../utils/pushNotifications', () => ({
 vi.mock('../components/ApiTokensSection', () => ({ default: () => null }));
 vi.mock('../components/LanguagePicker', () => ({ default: () => null }));
 vi.mock('../components/AiConnectSection', () => ({ default: () => null }));
+vi.mock('../components/ConnectedAddOnsSection', () => ({ default: () => null }));
 vi.mock('../components/SelfHostedBridgeSection', () => ({ default: () => null }));
 vi.mock('../components/RegistryConnectionSection', () => ({ default: () => null }));
+vi.mock('../components/BuildAddOnSection', () => ({ default: () => null }));
 vi.mock('../components/SetPasswordNotice', () => ({ default: () => null }));
 vi.mock('../components/McpActivitySection', () => ({ default: () => null }));
 vi.mock('../components/ClimateDevicesSection', () => ({ default: () => null }));

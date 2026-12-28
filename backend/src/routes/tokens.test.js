@@ -39,6 +39,7 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const ApiToken = require('../models/ApiToken');
 const { logAudit } = require('../services/audit');
+const { ADDON_SCOPES } = require('../config/addOnRights');
 const tokensRouter = require('./tokens');
 
 let server, baseUrl;
@@ -96,6 +97,24 @@ describe('POST /api/tokens', () => {
     expect(logAudit).toHaveBeenCalledWith(expect.anything(), 'token.create_failed', expect.anything(), { reason: 'no_password' });
   });
 
+  test('a staff account that signs in with a provider only → 403 no_password, told that no password can be added, not to set one', async () => {
+    // Staff, no password, a Google sign-in, on an install that offers Google (utils/staffAccount).
+    const env = jest.replaceProperty(process, 'env', { ...process.env, GOOGLE_CLIENT_ID: 'google-id', GOOGLE_CLIENT_SECRET: 'google-secret' });
+    const staff = { _id: 'u1', roles: ['user', 'admin'], authProviders: [{ provider: 'google', providerId: 'g-1' }] };
+    User.findById.mockResolvedValue({ ...staff, comparePassword: jest.fn() });
+    try {
+      const res = await request('POST', '/api/tokens', validBody);
+      expect(res.status).toBe(403);
+      const body = await res.json();
+      expect(body.code).toBe('no_password');
+      expect(body.error).toMatch(/no password can be added/i);
+      expect(body.error).not.toMatch(/set one first|set a password/i);
+    } finally {
+      env.restore();
+    }
+    expect(ApiToken.create).not.toHaveBeenCalled();
+  });
+
   test('wrong password → 403 (NOT 401 — apiFetch auto-refreshes and re-submits on 401) and an audit entry, no token created', async () => {
     User.findById.mockResolvedValue({ _id: 'u1', password: 'bcrypt-hash', comparePassword: jest.fn().mockResolvedValue(false) });
     const res = await request('POST', '/api/tokens', validBody);
@@ -117,7 +136,7 @@ describe('POST /api/tokens', () => {
     ApiToken.countDocuments.mockResolvedValue(0);
     ApiToken.create.mockImplementation(async (doc) => ({ ...doc, _id: 't1', createdAt: new Date() }));
     await request('POST', '/api/tokens', validBody);
-    expect(ApiToken.countDocuments).toHaveBeenCalledWith({ user: 'u1', revokedAt: null, scopes: { $nin: ['climate', 'lights'] } });
+    expect(ApiToken.countDocuments).toHaveBeenCalledWith({ user: 'u1', revokedAt: null, scopes: { $nin: ['climate', 'lights', ...ADDON_SCOPES] } });
   });
 
   test.each([['climate'], ['lights']])('a %s token cannot be made here: it is minted with its device', async (scope) => {
@@ -175,8 +194,9 @@ describe('GET /api/tokens', () => {
     expect(body).toHaveLength(1);
     expect(body[0]).toEqual(expect.objectContaining({ id: 't1', name: 'HA', scopes: ['read'] }));
     expect(JSON.stringify(body)).not.toContain('tokenHash');
-    // Owner-scoped and active-only
-    expect(ApiToken.find).toHaveBeenCalledWith({ user: 'u1', revokedAt: null });
+    // Owner-scoped, active-only, and without the add-ons' keys, which have a
+    // list of their own. $ne: no other key carries an audience to ask for.
+    expect(ApiToken.find).toHaveBeenCalledWith({ user: 'u1', revokedAt: null, audience: { $ne: 'api' } });
   });
 
   // Settings warns on a token still calling routes on their way out

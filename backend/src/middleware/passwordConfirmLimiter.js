@@ -3,10 +3,11 @@ const rateLimitsConfig = require('../config/rateLimits');
 const { rateLimitKey } = require('../utils/clientIp');
 const { logAudit } = require('../services/audit');
 
-// Shared limiter for the "confirm your account password" surfaces that mint a
-// durable credential: API-token creation (routes/tokens.js), climate device
-// creation (routes/climate.js), light controller creation (routes/lights.js)
-// and bridge key creation (routes/bridgeKeys.js).
+// Shared limiter for the "confirm your account password" surfaces around
+// durable credentials: API-token creation (routes/tokens.js), climate device
+// creation (routes/climate.js), light controller creation (routes/lights.js),
+// bridge key creation (routes/bridgeKeys.js), and registering, changing and
+// removing an add-on and renewing its secret (routes/addOns.js).
 // Each bcrypt-compares the account password — the same password-guessing
 // surface as login — so they share ONE store; otherwise an attacker gets the
 // auth budget once PER endpoint (login has its own limiter AND the

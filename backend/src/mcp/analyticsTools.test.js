@@ -72,6 +72,14 @@ test('analyze_cellar defaults to grouped by wine.type with count, and reports th
   expect(summary).toMatch(/active bottles/);
 });
 
+test('texts of a bottle that an add-on or another person can have written are named as such, when they are asked for', async () => {
+  runQuery.mockResolvedValue({ mode: 'rows', rows: [], total: 0, page: { returned: 0 }, columnKeys: [], buckets: [], dimensionKeys: [], measureLabels: [], scope: { bottles: 'active', cellars: [] } });
+  const told = async (args) => parse(await tool('analyze_cellar').handler(args, CTX)).written_by_others;
+  expect(await told({ mode: 'rows', columns: ['wine.name', 'purchase.location'] })).toEqual(['purchase.location']);
+  expect(await told({ dimensions: ['bottle.location'] })).toEqual(['bottle.location']);
+  expect(await told({ mode: 'rows', columns: ['wine.name'] })).toBeUndefined();
+});
+
 test('rows mode passes columns/sort/filters through and clamps the limit to the MCP cap', async () => {
   runQuery.mockResolvedValue({
     mode: 'rows', rows: [], total: 0,

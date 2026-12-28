@@ -17,7 +17,7 @@ const {
   resolveCellarAccess, resolveBottleAccess, wallSpot, wallText,
 } = require('../toolUtil');
 const { logAction, replay, releaseClaim } = require('../actionLedger');
-const { totalSlots, slotPlace } = require('../../utils/rackGeometry');
+const { totalSlots, slotPlace, shelfOneAtOf } = require('../../utils/rackGeometry');
 const {
   BOX_KINDS, PILE_SECTIONS, SECTION_NAMES, WALL_MAX_PER_SECTION, WALL_MAX_BOX_DIM, nextFreeInBox, freePlaceBelow,
 } = require('../../utils/wallGeometry');
@@ -122,6 +122,8 @@ registerTool({
       .describe('Cabinet only: how each shelf\'s bottles lie, top shelf first, one entry per shelf (must equal rows): "" front to back, "front" = the first bottle of the bottom row lies across the front of the others, "all" = every bottle lies across (a bottom bin). Drawing only, except on a stacked shelf (shelf_rows > 1) that lies one deep: there "front" leaves one bottle fewer on each level above the first, as they rest on the bottles behind the one across (shelf_cols 5 + shelf_alternate true + "front" = 1 across + 4, with 3 on top). Omit when every shelf lies front to back.'),
     shelf_two_deep: z.array(z.boolean()).min(1).max(20).optional()
       .describe('Cabinet only: whether each shelf\'s bottles lie two deep, neck to neck (see two_deep), top shelf first, one entry per shelf (must equal rows). On a two-deep shelf row 1 is the bottom front row, row 2 the row behind it, row 3 the next level\'s front; on a one-deep shelf every row is a level. Omit when every shelf follows two_deep.'),
+    shelf_one_at: z.enum(['top', 'bottom']).optional()
+      .describe('Cabinet only: which shelf the app calls shelf 1, "top" (default) or "bottom" for a cabinet whose maker numbers its shelves from the bottom. Only the number shown beside each shelf: the lists above stay top shelf first.'),
     group: z.string().max(40).optional().describe('Optional group label (room or appliance), e.g. "Basement"'),
     idempotency_key: z.string().max(100).optional(),
   },
@@ -181,7 +183,13 @@ registerTool({
     } else if (args.boxes !== undefined) {
       return fail('invalid_input', 'boxes applies to type "wall" only');
     }
-    const result = await createGridRack(access.cellar, { name: args.name, type, rows, cols, typeConfig, group: args.group }, ctx.req);
+    if (args.shelf_one_at !== undefined && type !== 'cabinet') {
+      return fail('invalid_input', 'shelf_one_at applies to type "cabinet" only');
+    }
+    const result = await createGridRack(access.cellar, {
+      name: args.name, type, rows, cols, typeConfig, group: args.group,
+      ...(args.shelf_one_at !== undefined ? { shelfOneAt: args.shelf_one_at } : {}),
+    }, ctx.req);
     if (result.error) {
       return fail(result.error.code === 'duplicate' ? 'conflict' : 'invalid_input', result.error.message);
     }
@@ -200,6 +208,7 @@ registerTool({
           head_to_tail: args.head_to_tail === true,
           shelf_cols: args.shelf_cols || null, shelf_alternate: args.shelf_alternate || null, shelf_sideways: args.shelf_sideways || null,
           shelf_two_deep: args.shelf_two_deep || null,
+          shelf_one_at: shelfOneAtOf(result.rack),
         } : {}),
         ...(type === 'wall' ? { boxes: typeConfig.boxes.length } : {}),
         group: result.rack.group || null, undo: 'undo_last deletes it while still empty',

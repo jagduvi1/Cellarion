@@ -19,7 +19,8 @@ const path = require('path');
 const { writeFileAtomic } = require('../utils/atomicWrite');
 const crypto = require('crypto');
 const BottleImage = require('../models/BottleImage');
-const { ORIGINALS_DIR } = require('../config/upload');
+const { ORIGINALS_DIR, SCANS_DIR } = require('../config/upload');
+const { LABEL_PHOTO_URL } = require('../utils/labelPhotoAddress');
 const { sanitizeImageBuffer, detectImageFormat } = require('./imageSanitizer');
 const { processImage, hashImageBytes } = require('./imageProcessor');
 const { encodeKeptPhoto, KEPT_EXTENSION } = require('./photoFormat');
@@ -244,6 +245,8 @@ async function attachOfficialWineImage({ buffer, wineDefinitionId, credit = null
  * bottle), no background removal is kicked off (the scan flow already ran one
  * on a copy, and a curator wants the untouched frame), and the row is born
  * private + kind:'label-scan' so it can never reach a gallery or a wine image.
+ * The file goes to a folder of its own, which opens only to an address made for
+ * somebody who may see the photo (utils/labelPhotoAddress).
  *
  * The buffer must ALREADY be sanitised (the scan route's sanitizeImageBuffer
  * output — decoded, pixel-capped, EXIF/GPS stripped): this function persists
@@ -252,6 +255,8 @@ async function attachOfficialWineImage({ buffer, wineDefinitionId, credit = null
  * Best-effort by contract: a failure returns null and the caller carries on —
  * losing the scan copy must never fail the user's scan.
  *
+ * @param {ObjectId} [wineDefinition] the wine it is the label of, when that is
+ *   known already (services/apiWineTell); a scan is given its wine at the commit
  * @param {'front'|'back'} [side='front'] which face of the bottle this frame
  *   shows. Only the back-label rescue scan passes 'back'; everything else is a
  *   front label and the default keeps every existing caller correct. Stored so
@@ -259,20 +264,20 @@ async function attachOfficialWineImage({ buffer, wineDefinitionId, credit = null
  *   same retention, same sweeps either way.
  * @returns {Promise<object|null>} the BottleImage doc, or null
  */
-async function persistLabelScan({ buffer, userId, side = 'front' }) {
+async function persistLabelScan({ buffer, userId, side = 'front', wineDefinition = null }) {
   try {
     if (!Buffer.isBuffer(buffer) || buffer.length === 0) return null;
     const format = detectImageFormat(buffer);
     if (!format) return null;
     const filename = `${crypto.randomUUID()}.${EXT_FOR[format]}`;
-    await writeFileAtomic(path.join(ORIGINALS_DIR, filename), buffer);
+    await writeFileAtomic(path.join(SCANS_DIR, filename), buffer);
     let contentHash = null;
     try { contentHash = hashImageBytes(buffer); } catch { /* non-fatal */ }
     const image = new BottleImage({
       bottle: null,
-      wineDefinition: null,     // set at commit, by services/wineCommit
+      wineDefinition,           // a scan's: set at commit, by services/wineCommit
       uploadedBy: userId,
-      originalUrl: `/api/uploads/originals/${filename}`,
+      originalUrl: LABEL_PHOTO_URL + filename,
       status: 'uploaded',
       visibility: 'private',
       kind: 'label-scan',

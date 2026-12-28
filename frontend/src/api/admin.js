@@ -623,6 +623,35 @@ export const adminRevokeBridgeKey = (apiFetch, id, reason) =>
     body: JSON.stringify({ reason }),
   });
 
+// ── Add-ons (stopping one, starting it again, removing it, the check) ────────
+export const adminGetAddOns = (apiFetch, days = 30) =>
+  apiFetch(`/api/admin/add-ons?days=${days}`);
+
+// The reason is mandatory: the builder and the members who have it connected read it.
+export const adminStopAddOn = (apiFetch, clientId, reason) =>
+  apiFetch(`/api/admin/add-ons/${encodeURIComponent(clientId)}/stop`, {
+    method: 'POST',
+    headers: J,
+    body: JSON.stringify({ reason }),
+  });
+
+export const adminStartAddOn = (apiFetch, clientId) =>
+  apiFetch(`/api/admin/add-ons/${encodeURIComponent(clientId)}/start`, { method: 'POST' });
+
+export const adminRemoveAddOn = (apiFetch, clientId) =>
+  apiFetch(`/api/admin/add-ons/${encodeURIComponent(clientId)}`, { method: 'DELETE' });
+
+// A yes is for the add-on as it was read: `version` is the one it has in the list. It gets
+// the mark, and everybody sees its page. 409 addon_changed when it is another one now.
+export const adminCheckAddOn = (apiFetch, clientId, version) =>
+  apiFetch(`/api/admin/add-ons/${encodeURIComponent(clientId)}/check`, { method: 'POST', headers: J, body: JSON.stringify({ version }) });
+
+// The builder reads the reason, of a no and of a mark that is taken back.
+export const adminRefuseAddOn = (apiFetch, clientId, reason) =>
+  apiFetch(`/api/admin/add-ons/${encodeURIComponent(clientId)}/refuse`, { method: 'POST', headers: J, body: JSON.stringify({ reason }) });
+export const adminTakeMarkBack = (apiFetch, clientId, reason) =>
+  apiFetch(`/api/admin/add-ons/${encodeURIComponent(clientId)}/check`, { method: 'DELETE', headers: J, body: JSON.stringify({ reason }) });
+
 // "This is THE photo of this wine's vintage".
 export const adminSetVintageOfficialImage = (apiFetch, id) =>
   apiFetch(`/api/admin/images/${id}/set-vintage-official`, { method: 'PUT' });

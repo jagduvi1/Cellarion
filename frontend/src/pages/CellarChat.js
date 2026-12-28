@@ -15,6 +15,10 @@ import Icon from '../components/Icon';
 // ── Session storage keys ─────────────────────────────────────────────────────
 
 const SESSION_MESSAGES_KEY = 'cellarChat.messages';
+// What a question takes along of the conversation. The server reads the last
+// turns and 2,000 characters of each (backend routes/chat), so the rest stays here.
+const HISTORY_TURNS_SENT = 20;
+const HISTORY_CHARS_SENT = 2000;
 const SESSION_CONTEXT_KEY = 'cellarChat.wineContext';
 
 // ── Starter prompts by category (i18n keys under cellarChat.*) ───────────────
@@ -241,7 +245,8 @@ export default function CellarChat() {
   const buildHistory = useCallback(() =>
     messages
       .filter(m => !m.thinking)
-      .map(m => ({ role: m.role, content: m.text })),
+      .slice(-HISTORY_TURNS_SENT)
+      .map(m => ({ role: m.role, content: String(m.text || '').slice(0, HISTORY_CHARS_SENT) })),
     [messages]
   );
 

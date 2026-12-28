@@ -8,9 +8,13 @@ const { RACK_TYPES } = require('../models/Rack');
 const Cellar = require('../models/Cellar');
 const CellarLayout = require('../models/CellarLayout');
 const { getCellarRole } = require('../utils/cellarAccess');
-const { getMaxPosition, validateDoubleHeightRows, validateCabinetConfig, shelfOriginsProblem, modularTotalSlots } = require('../utils/rackGeometry');
+const {
+  getMaxPosition, validateDoubleHeightRows, validateCabinetConfig, shelfOriginsProblem, modularTotalSlots,
+  validateShelfOneAt, hasNumberedShelves,
+} = require('../utils/rackGeometry');
 const { validateWallConfig, wallNumbering, wallFillOrder } = require('../utils/wallGeometry');
-const { planWallRenumber, planCabinetRenumber, renumberRack, renumberOpenedFromSlots } = require('../services/rackShapeEdit');
+const { rowWidths } = require('../utils/rackRows');
+const { planWallRenumber, planCabinetRenumber, planRowsRenumber, renumberRack, renumberOpenedFromSlots } = require('../services/rackShapeEdit');
 const { errorBody } = require('../config/errorCodes');
 const {
   createGridRack, placeBottleInRack, clearRackSlot,
@@ -225,13 +229,13 @@ router.get('/', requireCellarAccess('viewer'), async (req, res) => {
 // POST /api/racks  — create a rack (owner or editor)
 router.post('/', requireCellarAccess('editor'), async (req, res) => {
   try {
-    const { name, rows, cols, type, typeConfig, isModular, modules, group } = req.body;
+    const { name, rows, cols, type, typeConfig, isModular, modules, group, shelfOneAt } = req.body;
     if (!name) return res.status(400).json({ error: 'Rack name is required' });
 
     // Modular racks are a REST-only route path (no MCP twin to drift against;
     // the read tools treat them specially).
     if (isModular && modules) {
-      const problem = modulesProblem(modules);
+      const problem = modulesProblem(modules) || validateShelfOneAt(shelfOneAt, type, true);
       if (problem) return res.status(400).json({ error: problem });
       // Racks are owned by the cellar owner
       const rack = new Rack({
@@ -252,7 +256,7 @@ router.post('/', requireCellarAccess('editor'), async (req, res) => {
     // Grid family: ONE shared implementation with the MCP create_rack tool —
     // type/typeConfig validation, ownership, duplicate-name 409 and the
     // rack.create audit all live in rackOps.createGridRack.
-    const result = await createGridRack(req.cellar, { name, type, rows, cols, typeConfig, group }, req);
+    const result = await createGridRack(req.cellar, { name, type, rows, cols, typeConfig, group, shelfOneAt }, req);
     if (result.error) return res.status(result.error.status).json({ error: result.error.message });
     res.status(201).json({ rack: result.rack });
   } catch (err) {
@@ -272,7 +276,7 @@ router.put('/:id', async (req, res) => {
 
     if (!(await rackAccess(req, res, rack, 'editor', 'Not authorized to modify this rack'))) return;
 
-    const { name, type, rows, cols, typeConfig, isModular, modules, rfidTag, zones, group, shelfOrigins, expectRenumberedAt } = req.body;
+    const { name, type, rows, cols, typeConfig, isModular, modules, rfidTag, zones, group, shelfOrigins, expectRenumberedAt, shelfOneAt } = req.body;
 
     // What the client based its request on, like the slot routes'
     // expectOccupant: the rack's renumberedAt as it read it (null when the
@@ -341,6 +345,11 @@ router.put('/:id', async (req, res) => {
     if (!(modules !== undefined && willBeModular) && type && !RACK_TYPES.includes(type)) {
       return res.status(400).json({ error: `Invalid rack type. Must be one of: ${RACK_TYPES.join(', ')}` });
     }
+
+    // Which shelf the app calls shelf 1: a label, no part of the shape, so it
+    // is not in `shapeSent` below and gives no slot a new number.
+    const shelfOneError = validateShelfOneAt(shelfOneAt, type !== undefined ? type : rack.type, willBeModular);
+    if (shelfOneError) return res.status(400).json({ error: shelfOneError });
 
     // Dimensions are validated HERE, before any geometry runs on them. The
     // schema's min/max only fires at save(), but getMaxPosition() below runs
@@ -438,8 +447,15 @@ router.put('/:id', async (req, res) => {
     const wasCabinet = !rack.isModular && rack.type === 'cabinet';
     const willBeCabinet = !willBeModular && (type !== undefined ? type : rack.type) === 'cabinet';
     let cabinetPlan = null;
-    if (shelfOrigins !== undefined && shelfOrigins !== null && !(shapeSent && wasCabinet && willBeCabinet)) {
-      return res.status(400).json({ error: 'shelfOrigins goes with a change of the shelves of a cabinet rack (rows, cols or typeConfig)' });
+    // Any other rack with plain rows takes the same list for a change of its
+    // rows alone: which row each new row was. Without the list, rows come and
+    // go at the bottom, where no slot gets a new number.
+    const rowsAlone = rows !== undefined && typeConfig === undefined && !willBeModular
+      && (type === undefined || type === rack.type) && (cols === undefined || cols === rack.cols);
+    const isRowsEdit = Array.isArray(shelfOrigins) && rowsAlone && rowWidths(rack) !== null;
+    let rowsPlan = null;
+    if (shelfOrigins !== undefined && shelfOrigins !== null && !(shapeSent && wasCabinet && willBeCabinet) && !isRowsEdit) {
+      return res.status(400).json({ error: 'shelfOrigins goes with a change of the shelves of a cabinet rack (rows, cols or typeConfig), or of the rows alone of a grid, shelf, hex or stack rack' });
     }
     // shelfOrigins counts the shelves as the rack is NOW, so the same request
     // sent twice (a retry after a lost answer) would move the shelves twice.
@@ -478,9 +494,21 @@ router.put('/:id', async (req, res) => {
       }
     }
 
+    if (isRowsEdit) {
+      const originsError = shelfOriginsProblem(shelfOrigins, rack.rows, rows);
+      if (originsError) return res.status(400).json({ error: originsError });
+      rowsPlan = await planRowsRenumber(rack, rows, shelfOrigins.map((n) => (n === null ? null : n - 1)));
+      if (rowsPlan.widths) return res.status(400).json({ error: 'The rows of this rack are wide and narrow in turn. Add or remove rows at the end where the others keep their width.' });
+      if (rowsPlan.lost) return res.status(400).json(errorBody('rack_rows_hold_bottles', { count: rowsPlan.lost }));
+      if (zones !== undefined && rowsPlan.renumbers) {
+        return res.status(400).json({ error: 'This change gives slots of the rack new numbers. Send the zones in a request of their own, before or after it.' });
+      }
+    }
+
     // A shape edit renumbers slots; keep both sides for the audit row below.
     const shapeOf = (r) => ({ type: r.type, rows: r.rows, cols: r.cols, typeConfig: r.typeConfig ? JSON.parse(JSON.stringify(r.typeConfig)) : null });
     const shapeBefore = shapeOf(rack);
+    const shelfOneBefore = rack.shelfOneAt;
 
     if (name !== undefined) rack.name = name;
     // '' or null clears the group (ungrouped); absent leaves it alone.
@@ -495,6 +523,9 @@ router.put('/:id', async (req, res) => {
     if (rows !== undefined) rack.rows = rows;
     if (cols !== undefined) rack.cols = cols;
     if (typeConfig !== undefined) rack.typeConfig = typeConfig;
+    if (shelfOneAt !== undefined) rack.shelfOneAt = shelfOneAt;
+    // A rack that becomes another type has no numbered shelves to keep it for.
+    else if (rack.shelfOneAt && !hasNumberedShelves(rack)) rack.shelfOneAt = undefined;
     // Unlink must $unset the field, not store null: the unique sparse index on
     // rfidTag still indexes explicit nulls, so two unlinked racks anywhere in
     // the DB would collide with E11000.
@@ -514,6 +545,11 @@ router.put('/:id', async (req, res) => {
     if (cabinetPlan) {
       renumberRack(rack, cabinetPlan, { zonesSent: zones !== undefined });
       if (cabinetPlan.renumbers) rack.renumberedAt = nextRenumberStamp(rack);
+    }
+
+    if (rowsPlan) {
+      renumberRack(rack, rowsPlan, { zonesSent: zones !== undefined });
+      if (rowsPlan.renumbers) rack.renumberedAt = nextRenumberStamp(rack);
     }
 
     // Validate that existing slots still fit within new dimensions
@@ -539,7 +575,8 @@ router.put('/:id', async (req, res) => {
     }
 
     await rack.save();
-    if (wallPlan || cabinetPlan) await renumberOpenedFromSlots(rack, wallPlan || cabinetPlan);
+    const plan = wallPlan || cabinetPlan || rowsPlan;
+    if (plan) await renumberOpenedFromSlots(rack, plan);
 
     // The audit row is written before the answer is built: the change is
     // stored, whatever happens to the answer.
@@ -563,9 +600,10 @@ router.put('/:id', async (req, res) => {
       name: rack.name,
       group: rack.group || null,
       ...(shapeChanged ? { shape: { from: shapeBefore, to: shapeAfter } } : {}),
-      // Which shelf each shelf of a cabinet was: where two shelves are alike,
+      ...(rack.shelfOneAt !== shelfOneBefore ? { shelfOneAt: { from: shelfOneBefore || null, to: rack.shelfOneAt || null } } : {}),
+      // Which shelf or row each one was: where two are alike,
       // the only trace that they changed places.
-      ...(cabinetPlan && Array.isArray(shelfOrigins) ? { shelfOrigins } : {}),
+      ...((cabinetPlan || rowsPlan) && Array.isArray(shelfOrigins) ? { shelfOrigins } : {}),
     });
     await rack.populate(SLOT_BOTTLES);
     res.json({ rack: await withSlotDetails(rack, req.user.id) });

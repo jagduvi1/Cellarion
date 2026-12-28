@@ -40,7 +40,14 @@ function Login() {
   const [mode, setMode] = useState(() => (searchParams.get('mode') === 'register' ? 'register' : 'login'));
   // ^ may still flip to 'login' once the probe says sign-up is off — see the
   // useEffect below.
-  const [formData, setFormData] = useState({ username: '', email: '', password: '' });
+  // Where ProtectedRoute sent them from, when a deep link bounced them here,
+  // or the community page whose sign-in link they followed.
+  // Router state set by the app itself, never read from the URL.
+  const location = useLocation();
+  // The account VerifyEmail has just seen verified, so nobody has to remember
+  // (or mistype) the username they picked a minute ago.
+  const verifiedUsername = location.state?.verified ? location.state.username || '' : '';
+  const [formData, setFormData] = useState({ username: verifiedUsername, email: '', password: '' });
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
   const [registered, setRegistered] = useState(false);
@@ -68,10 +75,6 @@ function Login() {
   const { t } = useTranslation();
   const { login, register } = useAuth();
   const navigate = useNavigate();
-  // Where ProtectedRoute sent them from, when a deep link bounced them here,
-  // or the community page whose sign-in link they followed.
-  // Router state set by the app itself, never read from the URL.
-  const location = useLocation();
   const appVersion = useVersion();
 
   // Ask the server which SSO providers are configured, so we only show buttons
@@ -445,7 +448,7 @@ function Login() {
               onChange={(e) => setFormData({ ...formData, username: e.target.value })}
               aria-describedby={mode === 'register' ? usernameHintId : undefined}
               required
-              autoFocus
+              autoFocus={!verifiedUsername}
             />
             {mode === 'register' && (
               <small id={usernameHintId} className="form-hint">
@@ -476,6 +479,7 @@ function Login() {
               onChange={(e) => setFormData({ ...formData, password: e.target.value })}
               aria-describedby={mode === 'register' ? passwordHintId : undefined}
               required
+              autoFocus={Boolean(verifiedUsername)}
             />
             {mode === 'register' && (
               <small id={passwordHintId} className="form-hint">

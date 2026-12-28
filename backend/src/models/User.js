@@ -7,6 +7,7 @@ const bcrypt = require('bcrypt');
 const crypto = require('crypto');
 const { CURRENT_PRIVACY_POLICY_VERSION } = require('../config/legal');
 const { PLAN_NAMES } = require('../config/plans');
+const { isProviderOnlyStaff } = require('../utils/staffAccount');
 
 // Single source of truth for the bcrypt work factor. The login route's dummy
 // hash (routes/auth.js) MUST be generated at this same cost — a cheaper dummy
@@ -390,6 +391,9 @@ const userSchema = new mongoose.Schema({
     type: Date,
     default: null
   },
+  // Hash of the emailed verification token. It stays after use, with the
+  // expiry cleared, so a link opened a second time can be answered with
+  // "already verified" instead of "invalid".
   emailVerificationTokenHash: {
     type: String,
     default: null
@@ -506,6 +510,9 @@ const userSchema = new mongoose.Schema({
     type: Boolean,
     default: undefined
   },
+  // When a password change or reset last ended every connected assistant and add-on
+  // (services/mcpOAuth revokeOAuthConnectionsForUser).
+  connectionsEndedAt: { type: Date },
   // GDPR consent tracking
   gdprConsent: {
     privacyPolicy: {
@@ -571,7 +578,7 @@ const userSchema = new mongoose.Schema({
   }
 });
 
-// Sparse index so verify-email lookup is efficient; sparse avoids bloat after verification
+// The verify-email lookup, for a fresh link and for one already used
 userSchema.index({ emailVerificationTokenHash: 1 }, { sparse: true });
 userSchema.index({ passwordResetTokenHash: 1 }, { sparse: true });
 // Every /api/auth/refresh resolves the device session via these hashes —
@@ -676,6 +683,18 @@ userSchema.methods.validateEmailVerificationToken = function(candidateToken) {
   return crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(this.emailVerificationTokenHash));
 };
 
+// Mark the address verified and the token used. Without an expiry
+// validateEmailVerificationToken refuses it, so it can never verify again.
+userSchema.methods.markEmailVerified = function() {
+  this.emailVerified = true;
+  this.emailVerificationExpiresAt = null;
+};
+
+// Whether the token this account was found by has already done its work
+userSchema.methods.emailVerificationTokenUsed = function() {
+  return this.emailVerified === true && !this.emailVerificationExpiresAt;
+};
+
 // Generate a raw password-reset token, store its hash, set 1h expiry; returns raw token to email
 userSchema.methods.setPasswordResetToken = function() {
   const token = crypto.randomBytes(32).toString('hex');
@@ -710,6 +729,12 @@ userSchema.methods.toJSON = function() {
   // can hide "change password" and show "set a password" instead. Compute before
   // password is stripped below.
   obj.hasPassword = !!obj.password;
+  // Whether the emailed set-password link works for this account. false only
+  // for staff that signs in with a provider only (utils/staffAccount): the
+  // server sends that account no link, and the UI says so in place of the
+  // offer. Computed here because the UI cannot work it out: the super admin
+  // is named by an address the server alone knows.
+  obj.canSetPassword = !isProviderOnlyStaff(obj);
   // Surface only the linked provider NAMES (e.g. ['google']) — never the raw
   // provider ids — so the UI can show "Connected: Google".
   obj.linkedProviders = Array.isArray(obj.authProviders) ? obj.authProviders.map(p => p.provider) : [];

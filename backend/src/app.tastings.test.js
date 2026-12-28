@@ -27,6 +27,7 @@ jest.mock('meilisearch', () => ({
 const http = require('http');
 const rateLimitsConfig = require('./config/rateLimits');
 const featureFlags = require('./config/featureFlags');
+const { LIMITS } = require('./config/tastings');
 
 const TASTING = 'c'.repeat(24);
 let server;
@@ -71,9 +72,27 @@ test('nor are a guest\'s', async () => {
   expect([...statuses]).toEqual([401]);
 });
 
+test('what they read goes out compressed: with every wine revealed a tasting is ten times as long written out as it is sent', async () => {
+  for (const path of [`/api/tastings/${TASTING}`, `/api/tasting-guest/${TASTING}`]) {
+    const res = await fetch(`${base}${path}`);
+    await res.text();
+    // Said of every answer that may be compressed, however short this one is.
+    expect([path, res.headers.get('vary')]).toEqual([path, expect.stringContaining('Accept-Encoding')]);
+  }
+});
+
 test('the app\'s limit still holds for the routes beside them', async () => {
   const statuses = [];
   for (let i = 0; i < 31; i++) statuses.push(await send('GET', '/api/cellars'));
   expect(statuses.at(0)).toBe(401);
   expect(statuses.at(-1)).toBe(429);
+  // A group's page is read at home, not by a table on one address: it is among them.
+  expect(await send('GET', '/api/tasting-groups')).toBe(429);
+  // The page of a write-up is not: it has a limit of its own, and a link that opens nothing.
+  expect(await send('GET', '/api/tasting-writeups/x')).toBe(404);
+});
+
+test('a write-up as long as one may be gets through in any script', async () => {
+  // Three bytes for each character: past the size every other body of a tasting may have.
+  expect(await send('PUT', `/api/tastings/${TASTING}/writeup`, { text: '酒'.repeat(LIMITS.writeup), published: true })).toBe(401);
 });

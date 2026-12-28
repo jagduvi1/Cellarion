@@ -1,6 +1,7 @@
 /**
  * services/securityWatch: the email to the contact address when an admin-only
- * action happens or something happens to an account that holds a role.
+ * action happens or something happens to a staff account (one that holds a
+ * role, or the super admin's).
  *
  * WHY THIS TEST EXISTS:
  * The watch is how an admin hears, within a minute, of the first things
@@ -42,7 +43,9 @@ const mockChain = (rows) => {
 };
 
 jest.mock('../models/AuditLog', () => ({ find: jest.fn((filter) => mockChain(mockDb.audit.filter((r) => mockMatches(r, filter)))) }));
-jest.mock('../models/User', () => ({ find: jest.fn((filter) => mockChain(mockDb.users.filter((u) => u.roles.some((r) => filter.roles.$in.includes(r))))) }));
+// Staff as the watch asks for it: any of the staff roles, or the super admin's address.
+const mockIsStaff = (u, filter) => filter.$or.some((c) => (c.roles ? u.roles.some((r) => c.roles.$in.includes(r)) : !!c.email && u.email === c.email));
+jest.mock('../models/User', () => ({ find: jest.fn((filter) => mockChain(mockDb.users.filter((u) => mockIsStaff(u, filter)))) }));
 jest.mock('../models/ApiToken', () => ({ findById: jest.fn((id) => ({ select: () => ({ lean: async () => mockDb.tokens.find((t) => t._id === String(id)) || null }) })) }));
 jest.mock('../models/SiteConfig', () => ({
   findOne: jest.fn(({ key }) => ({ lean: async () => (mockDb.config.has(key) ? { key, value: mockDb.config.get(key) } : null) })),
@@ -65,13 +68,15 @@ const mailgun = require('./mailgun');
 const { dropLostTripwires } = require('./tripwires');
 const { runSecurityWatch, listSecurityEvents, _internal } = require('./securityWatch');
 
-const { STATE_KEY, SETTLE_MS, MIN_GAP_MS, LOOKBACK_MS } = _internal;
+const { STATE_KEY, SETTLE_MS, MIN_GAP_MS, LOOKBACK_MS, STAFF_ROLES, ROLE_NAMES } = _internal;
 const MIN = 60 * 1000;
 const T0 = Date.parse('2026-03-01T10:00:00Z');
 
 const ADMIN = { _id: 'a00000000000000000000001', username: 'anna', roles: ['user', 'admin'] };
 const SOMM = { _id: 'a00000000000000000000002', username: 'sam', roles: ['somm'] };
 const MEMBER = { _id: 'a00000000000000000000003', username: 'mia', roles: ['user'] };
+// The super admin's account is named by its address and holds no staff role here.
+const BOSS = { _id: 'a00000000000000000000004', username: 'boss', roles: ['user'], email: 'boss@example.com' };
 // A tripwire account as services/tripwires lists it, and as a row names it.
 const BAIT = { id: 'a00000000000000000000009', username: 'ops-backup-7f3', setAt: new Date(T0 - 60 * 60 * 1000) };
 const BAIT_ACCOUNT = { _id: BAIT.id };
@@ -93,11 +98,18 @@ const started = (contact = 'admin@example.com') => {
   mockDb.config.set(STATE_KEY, { seenUntil: new Date(T0 - SETTLE_MS), contactEmail: contact, lastEmailAt: null });
 };
 
+const savedSuperAdmin = process.env.SUPER_ADMIN_EMAIL;
+afterAll(() => {
+  if (savedSuperAdmin === undefined) delete process.env.SUPER_ADMIN_EMAIL;
+  else process.env.SUPER_ADMIN_EMAIL = savedSuperAdmin;
+});
+
 beforeEach(() => {
   jest.clearAllMocks();
+  delete process.env.SUPER_ADMIN_EMAIL;
   mailgun.sendSecurityEventsEmail.mockImplementation(async () => {});
   mockDb.audit = [];
-  mockDb.users = [ADMIN, SOMM, MEMBER];
+  mockDb.users = [ADMIN, SOMM, MEMBER, BOSS];
   mockDb.tokens = [];
   mockDb.config = new Map();
   mockDb.emailEnabled = true;
@@ -206,6 +218,75 @@ test('what happens to a staff account is told: password, reset request, lockout,
     'An AI assistant or app was connected to the admin account "anna".',
     'The sommelier account "sam" tried to open the super-admin area and was refused.',
   ]);
+});
+
+// routes/auth.js writes this row when a reset is asked for (step 'request'), or
+// a reset link is used on (step 'link'), a staff account that signs in with a
+// provider only.
+const refused = (at, about, step) => row('auth.password_reset.refused', at,
+  { about, detail: { username: about.username, reason: 'staff_provider_only', step } });
+const NO_PASSWORD_BY_RESET = 'it signs in with a provider only, and a reset never gives such an account a password.';
+
+test('a password reset refused for a staff account is told, once per account while it repeats', async () => {
+  started();
+  audit(
+    refused(T0 + 1000, ADMIN, 'request'),
+    refused(T0 + 2000, ADMIN, 'request'),
+    refused(T0 + 3000, SOMM, 'request'),
+    refused(T0 + 4000, MEMBER, 'request'),
+  );
+
+  await runSecurityWatch(T0 + MIN);
+  expect(emails()[0].lines.map((l) => [l.kind, l.title, l.count, l.text])).toEqual([
+    ['password_reset_refused', 'password reset refused for a staff account', 2,
+      `A password reset was asked for the admin account "anna" and refused: ${NO_PASSWORD_BY_RESET} No link was sent. Anyone who knows the address can ask.`],
+    ['password_reset_refused', 'password reset refused for a staff account', 1,
+      `A password reset was asked for the sommelier account "sam" and refused: ${NO_PASSWORD_BY_RESET} No link was sent. Anyone who knows the address can ask.`],
+  ]);
+});
+
+test('a reset link used on such an account is an event of its own, never counted in with the requests', async () => {
+  started();
+  audit(
+    refused(T0 + 1000, ADMIN, 'request'),
+    refused(T0 + 2000, ADMIN, 'link'),
+    refused(T0 + 3000, ADMIN, 'request'),
+  );
+
+  await runSecurityWatch(T0 + MIN);
+  expect(emails()[0].lines.map((l) => [l.kind, l.title, l.count])).toEqual([
+    ['password_reset_refused', 'password reset refused for a staff account', 1],
+    ['password_reset_link_refused', 'reset link refused on a staff account', 1],
+    ['password_reset_refused', 'password reset refused for a staff account', 1],
+  ]);
+  expect(texts()[1]).toBe(`A reset link that was still good was used on the admin account "anna" and refused: ${NO_PASSWORD_BY_RESET} The link is removed and no password was set. A reset link comes from an email to the account's address: if this was not the account's owner, check who can read that mailbox.`);
+});
+
+test('the super admin\'s account is watched by its address, also when it holds no role', async () => {
+  started();
+  audit(
+    refused(T0 + 1000, BOSS, 'request'),
+    row('auth.password_reset_requested', T0 + 2000, { about: BOSS }),
+    row('token.created', T0 + 3000, { by: BOSS, resource: { type: 'apiToken', id: 'b00000000000000000000001' } }),
+  );
+
+  // No address is set: the account is a member like any other.
+  expect(await runSecurityWatch(T0 + MIN)).toEqual({ sent: 0, events: 0 });
+
+  mockDb.config.set(STATE_KEY, { seenUntil: new Date(T0 - SETTLE_MS), contactEmail: 'admin@example.com', lastEmailAt: null });
+  process.env.SUPER_ADMIN_EMAIL = ' Boss@Example.com ';
+  await runSecurityWatch(T0 + MIN);
+  expect(texts()).toEqual([
+    `A password reset was asked for the super admin account "boss" and refused: ${NO_PASSWORD_BY_RESET} No link was sent. Anyone who knows the address can ask.`,
+    'A password reset was requested for the super admin account "boss".',
+    'An API token was created on the super admin account "boss".',
+  ]);
+});
+
+test('every role the User model knows beyond the member\'s is watched and has a name', () => {
+  const roles = jest.requireActual('../models/User').schema.path('roles').options.enum.filter((r) => r !== 'user');
+  expect([...STAFF_ROLES].sort()).toEqual([...roles].sort());
+  expect(Object.keys(ROLE_NAMES).sort()).toEqual([...roles].sort());
 });
 
 test('a token presented twice is told when the token belongs to a staff account, also when the row names only the token', async () => {

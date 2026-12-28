@@ -28,17 +28,16 @@ const WineDefinition = require('../../models/WineDefinition');
 const { findVisibleWine } = require('../../services/wineVisibility');
 const { isSafeUrl } = require('../../utils/sanitize');
 const { NEW_WINE_SHAPE, resolveMcpBottleSize, SIZE_HELP, isRealDay } = require('./write');
-const { ok, fail, objectId, MSG_CELLAR_NOT_FOUND, resolveCellarAccess, wineSummary } = require('../toolUtil');
+const { ok, fail, objectId, MSG_CELLAR_NOT_FOUND, MAX_BULK_ITEMS, resolveCellarAccess, wineSummary } = require('../toolUtil');
 const { logAction, trimOutstandingPreviews } = require('../actionLedger');
 const { takeMutationSlot, ipKeyFor } = require('../mutationBudget');
 
-const MAX_ITEMS = 24; // two cases — keeps one batch well inside the write budget
 const PREVIEW_FRESH_MS = 15 * 60 * 1000;
 // Unconsumed previews kept per user; older ones are deleted when a new one is
 // made. Five is plenty for an agent that previews a
 // couple of batches before applying them.
 const MAX_OUTSTANDING_PREVIEWS = 5;
-// Preview is not free: it runs up to MAX_ITEMS registry resolutions and parks
+// Preview is not free: it runs up to MAX_BULK_ITEMS registry resolutions and parks
 // the whole request in the ledger. Charge a quarter of the batch (min 1) — a
 // full-case preview→apply round trip costs 6 + 24 of the 60-slot window.
 const previewCost = (n) => Math.max(1, Math.ceil(n / 4));
@@ -137,7 +136,7 @@ registerTool({
   name: 'bulk_add',
   title: 'Add many bottles at once (preview, then apply)',
   description:
-    `Adds up to ${MAX_ITEMS} bottles in one batch — for cases, deliveries, or import-style entry. TWO steps: first call ` +
+    `Adds up to ${MAX_BULK_ITEMS} bottles in one batch — for cases, deliveries, or import-style entry. TWO steps: first call ` +
     'with items (mode defaults to preview) — nothing is written; you get a per-item plan (matched wines, wines that ' +
     'would be newly created, problems). SHOW THE PLAN TO THE USER and get their approval. Then call again with ' +
     "mode:'apply' and the preview_id. The whole batch is one undo_last unit. Prefer resolve_wine-verified wine_ids in " +
@@ -152,7 +151,7 @@ registerTool({
   inputSchema: {
     mode: z.enum(['preview', 'apply']).default('preview'),
     cellar_id: objectId.optional().describe('Required for preview'),
-    items: z.array(ITEM_SHAPE).min(1).max(MAX_ITEMS).optional().describe('Required for preview'),
+    items: z.array(ITEM_SHAPE).min(1).max(MAX_BULK_ITEMS).optional().describe('Required for preview'),
     draft: z.boolean().optional().describe('Preview only: keep every NEW wine of this batch as the user\'s private draft (see add_bottle draft / publish_wine). Fixed at preview; apply cannot change it.'),
     preview_id: z.string().optional().describe('Required for apply — from the preview response'),
   },

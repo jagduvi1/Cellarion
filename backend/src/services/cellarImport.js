@@ -50,7 +50,7 @@ const { sanitizeImageBuffer, detectImageFormat } = require('./imageSanitizer');
 const { encodeKeptPhoto, KEPT_EXTENSION } = require('./photoFormat');
 const { ORIGINALS_DIR, PROCESSED_DIR } = require('../config/upload');
 const { planRackCreations, placeBottlesInRack, DEFAULT_ANCHOR } = require('../utils/rackImport');
-const { getMaxPosition, fitCabinetTypeConfig } = require('../utils/rackGeometry');
+const { getMaxPosition, fitCabinetTypeConfig, validateShelfOneAt } = require('../utils/rackGeometry');
 const { importedRackShape } = require('../utils/wallGeometry');
 const { resolveRating } = require('../utils/ratingUtils');
 const { normalizeBottleSize, DEFAULT_SIZE } = require('../config/bottleSizes');
@@ -364,6 +364,9 @@ async function createRacks(cellarId, userId, cellar, items, result) {
     if (safeType === 'cabinet') {
       rackData.typeConfig = fitCabinetTypeConfig(rackData.rows, rackData.cols, rackData.typeConfig);
     }
+    // Which shelf is shelf 1, as the file has it. A file without it comes back
+    // without it, so the restored rack shows the numbers it showed before.
+    if (spec?.shelfOneAt && validateShelfOneAt(spec.shelfOneAt, rackData.type, false) === null) rackData.shelfOneAt = spec.shelfOneAt;
     if (typeof spec?.group === 'string' && spec.group.trim()) rackData.group = spec.group.trim().slice(0, 40);
     const rackDoc = new Rack(rackData);
     // Restore disabled (unusable) positions, clamped to the created geometry.
@@ -604,7 +607,10 @@ async function attachImages(bottle, images, userId, getFileBuffer, result, dedup
     let storedHash = null; // of the bytes written (or matched) below; the archive hash until then
 
     // Dedup: does this user already have a byte-identical image still on disk?
-    const existing = await BottleImage.findOne({ uploadedBy: userId, contentHash: hash })
+    // Not a label scan: its file has another purpose, an address that ends, and
+    // goes when that purpose does.
+    const NOT_SCAN = { kind: { $ne: 'label-scan' } };
+    const existing = await BottleImage.findOne({ ...NOT_SCAN, uploadedBy: userId, contentHash: hash })
       .select('originalUrl processedUrl').lean();
     if (existing && (fileOnDisk(existing.processedUrl) || fileOnDisk(existing.originalUrl))) {
       processedUrl = fileOnDisk(existing.processedUrl) ? existing.processedUrl : null;
@@ -668,7 +674,7 @@ async function attachImages(bottle, images, userId, getFileBuffer, result, dedup
       // bytes hash to the record's hash again.
       storedHash = crypto.createHash('sha256').update(stored).digest('hex');
       const twin = storedHash !== hash
-        ? await BottleImage.findOne({ uploadedBy: userId, contentHash: storedHash }).select('originalUrl processedUrl').lean()
+        ? await BottleImage.findOne({ ...NOT_SCAN, uploadedBy: userId, contentHash: storedHash }).select('originalUrl processedUrl').lean()
         : null;
       if (twin && (fileOnDisk(twin.processedUrl) || fileOnDisk(twin.originalUrl))) {
         processedUrl = fileOnDisk(twin.processedUrl) ? twin.processedUrl : null;

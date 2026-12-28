@@ -147,6 +147,8 @@ describe('REPORT — raising it for an admin instead of deleting', () => {
     expect(img.reports).toHaveLength(1);
     expect(img.reports[0]).toMatchObject({ user: OWNER, reason: 'private-info', detail: 'my kitchen is in it' });
     expect(img.reportedAt).toBeInstanceOf(Date);
+    // The same moment: the close-up list tells open reports from answered ones by it.
+    expect(img.reports[0].createdAt).toBe(img.reportedAt);
     expect(img.save).toHaveBeenCalled();
   });
 

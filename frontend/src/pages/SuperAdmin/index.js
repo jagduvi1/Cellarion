@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { adminGetSecuritySummary } from '../../api/admin';
+import useSignOut from '../../hooks/useSignOut';
 import useVersion from '../../hooks/useVersion';
 import TabOverview from './TabOverview';
 import TabServices from './TabServices';
@@ -45,7 +46,8 @@ const IN_PLACE_REFRESH_TABS = new Set([
 ]);
 
 export default function SuperAdmin() {
-  const { user, logout, apiFetch } = useAuth();
+  const { user, apiFetch } = useAuth();
+  const signOut = useSignOut();
   const navigate = useNavigate();
   const appVersion = useVersion();
   const [tab, setTab] = useState('overview');
@@ -91,7 +93,9 @@ export default function SuperAdmin() {
   };
 
   const handleLogout = async () => {
-    await logout();
+    const signedOut = signOut();
+    if (!signedOut) return;
+    await signedOut;
     navigate('/login');
   };
 

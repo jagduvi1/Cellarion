@@ -227,13 +227,14 @@ async function rejectImage({ imageId, actorId, reason, req, via }) {
   image.originalUrl = null;
   image.processedUrl = null;
   image.label = null;   // its crop file went with the photo's files
+  image.labelChange = null;
   await image.save();
   // A crop stored while this ran (the label step right after processing, or
   // the backfill) is not in the row loaded above, and the save leaves a field
   // it did not change: take it off the rejected photo now, file included.
   const late = await BottleImage.findOneAndUpdate(
     { _id: image._id, 'label.url': { $type: 'string' } },
-    { $set: { label: null } },
+    { $set: { label: null, labelChange: null } },
     { returnDocument: 'before', projection: { label: 1 } }
   ).lean();
   if (late?.label?.url) await unlinkLabelFile(late.label.url);
@@ -419,9 +420,13 @@ function reviewState(img) {
   return null;
 }
 
+/** A photo everyone sees: approved and public. */
+const isPublished = (img) => !!img && img.status === 'approved' && img.visibility === 'public';
+
 module.exports = {
   REJECT_REASON_MAX,
   reviewState,
+  isPublished,
   linkWineViaBottle,
   approveImage,
   rejectImage,

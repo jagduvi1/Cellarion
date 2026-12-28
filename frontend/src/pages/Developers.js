@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import SEOHead from '../components/SEOHead';
+import { getAddOnGuide } from '../api/addOns';
+import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import './Developers.css';
 
@@ -131,6 +133,21 @@ export function redocOptions() {
 }
 
 /**
+ * What the viewer shows: the address of the public document. While only the super admin
+ * has add-ons, that one leaves them out, and they get a document of their own with the
+ * chapter that Settings links to. If it does not come, the public one is shown.
+ */
+async function documentFor(current, user, apiFetch) {
+  if (current !== DEVELOPER_PAGES.api || !user?.superAdminFeatures?.includes('addOns')) return current.spec;
+  try {
+    const res = await getAddOnGuide(apiFetch);
+    return res.ok ? await res.json() : current.spec;
+  } catch {
+    return current.spec;
+  }
+}
+
+/**
  * Leaving the page. Redoc cannot be unmounted: its store keeps a scroll
  * listener on window that rewrites the address (history.replaceState with a
  * #section) on whatever page comes next, wiping React Router's state. So the
@@ -145,17 +162,20 @@ export function leaveDevelopers(loc = window.location, ownPath = '/developers') 
 export default function Developers({ page = 'api' }) {
   const current = DEVELOPER_PAGES[page] || DEVELOPER_PAGES.api;
   const { theme } = useTheme();
+  // As it was when the page opened: a second Redoc.init would leave the first one's listeners.
+  const auth = useRef(useAuth());
   const container = useRef(null);
   const firstTheme = useRef(theme);
   const [state, setState] = useState('loading');
 
   useEffect(() => {
     let cancelled = false;
-    loadRedoc()
-      .then((Redoc) => {
+    const { user, apiFetch } = auth.current;
+    Promise.all([loadRedoc(), documentFor(current, user, apiFetch)])
+      .then(([Redoc, spec]) => {
         if (cancelled || !container.current) return;
         // Redoc calls back with the error when the document did not load.
-        Redoc.init(current.spec, redocOptions(), container.current, (err) => {
+        Redoc.init(spec, redocOptions(), container.current, (err) => {
           if (!cancelled) setState(err ? 'error' : 'ready');
         });
       })
@@ -164,7 +184,7 @@ export default function Developers({ page = 'api' }) {
       cancelled = true;
       leaveDevelopers(window.location, current.path);
     };
-  }, [current.spec, current.path]);
+  }, [current]);
 
   // A theme switch reloads the page in the new colours (a second Redoc.init
   // would leave the first instance's listeners behind). After the theme

@@ -1,6 +1,6 @@
 {
   "name": "wine-cellar-backend",
-  "version": "1.351.0",
+  "version": "1.367.0",
   "license": "AGPL-3.0",
   "description": "Wine cellar management backend",
   "main": "server.js",
@@ -43,13 +43,14 @@
     "pino": "^10.3.1",
     "qrcode": "^1.5.4",
     "sanitize-html": "^2.18.2",
-    "sharp": "^0.35.5",
+    "sharp": "^0.35.6",
     "stripe": "^22.0.1",
     "web-push": "^3.6.7",
     "yauzl": "^3.4.0",
     "zod": "^4.6.6"
   },
   "devDependencies": {
+    "@babel/parser": "^7.29.7",
     "@babel/plugin-transform-dynamic-import": "^7.29.17",
     "@babel/plugin-transform-export-namespace-from": "^7.29.7",
     "@babel/plugin-transform-modules-commonjs": "^7.29.7",

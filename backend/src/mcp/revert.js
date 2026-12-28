@@ -41,7 +41,7 @@ const entryAudienceOf = (level, bottle) => (level === 'wine' ? { wineLevel: true
 // action needs the write grant (a consume-only token must never gain
 // delete-a-bottle power through undo).
 const CONSUME_REVERSIBLE = ['consume', 'restore', 'open', 'pour', 'close'];
-const WRITE_REVERSIBLE = ['add', 'update', 'lot_update', 'bulk_add', 'arrive', 'somm_maturity', 'somm_maturity_remove',
+const WRITE_REVERSIBLE = ['add', 'update', 'lot_update', 'bulk_add', 'arrive', 'arrive_bulk', 'somm_maturity', 'somm_maturity_remove',
   'somm_wine_profile', 'somm_price', 'somm_price_decline', 'somm_proposal',
   'cellar_create', 'rack_create', 'place', 'unplace', 'move', 'arrange', 'tasting_note', 'attach_image',
   'winelist_add', 'winelist_price', 'personal_data', 'delete', 'change_wine', 'default_image'];
@@ -51,6 +51,37 @@ function reversibleActionsFor(scopes) {
 }
 
 const bottleLabel = (b) => `bottle ${b._id} (vintage ${b.vintage})`;
+
+// Why an arrival cannot be undone, or null while the bottle is still simply in
+// the cellar it arrived in: not drunk, opened or moved to another cellar
+// since, and not placed in a rack (a bottle on order never sits in one).
+async function arrivalUndoBlocker(bottle, cellarId) {
+  if (bottle.status !== 'active' || String(bottle.cellar) !== String(cellarId) || bottle.openedAt || (bottle.pours && bottle.pours.length)) {
+    return 'the bottle has been drunk, opened or moved since it arrived';
+  }
+  if (await Rack.exists({ 'slots.bottle': bottle._id })) {
+    return 'the bottle has been placed in a rack since — take it out of the rack first';
+  }
+  return null;
+}
+
+// Put an arrived bottle back on order, with the dates the arrival replaced.
+// Returns { conflict: true } when another request changed the bottle first.
+async function putBackOnOrder(bottle, prev, ctx) {
+  bottle.status = ORDERED_STATUS;
+  bottle.arrivedAt = undefined;
+  bottle.addedToCellarAt = prev.addedToCellarAt || undefined;
+  // The "has it arrived?" reminder: as it was, so it is not sent twice.
+  bottle.arrivalNotifiedAt = prev.arrivalNotifiedAt || undefined;
+  try {
+    await bottle.save();
+  } catch (err) {
+    if (err?.name === 'VersionError') return { conflict: true };
+    throw err;
+  }
+  logAudit(ctx.req, 'bottle.arrive.undo', { type: 'bottle', id: bottle._id, cellarId: bottle.cellar }, { via: 'mcp' });
+  return {};
+}
 
 /**
  * Reverse ONE ledger row. `row` must already be the caller's, un-reversed, not
@@ -344,22 +375,45 @@ async function revertLedgerRow(row, ctx, { ok, fail }) {
     return ok(envelope.summary, envelope.data);
   }
 
-  // Wine-list curation — entry add/pricing on the caller's own list. The list
-  // is re-loaded user-scoped; the entry is located by the wine+vintage+size
-  // key recorded in detail (entries have no _id).
+  // Wine-list curation — entry add/pricing, undone by the one who made it for as
+  // long as they can edit the list's cellar. The entry is located by the
+  // wine+vintage+size key recorded in detail (entries have no _id).
   if (row.action === 'winelist_add' || row.action === 'winelist_price') {
     const WineList = require('../models/WineList');
+    const { wineListAccess } = require('../services/wineListAccess');
     const d = row.detail || {};
-    const list = await WineList.findOne({ _id: d.listId, user: ctx.user.id });
+    const access = await wineListAccess(ctx.user.id, d.listId, 'editor');
+    // A list that was deleted is one thing, a list out of the user's reach another:
+    // that one still has the change, and the undo works again if access comes back.
+    if (!access?.allowed && await WineList.exists({ _id: d.listId })) {
+      return fail('conflict', 'The cellar of that wine list is not one you can edit now; nothing was changed.');
+    }
+    const list = access?.wineList ?? null;
 
     const matches = (e) => String(e.wine) === String(d.wineId)
       && (e.vintage || 'NV') === (d.vintage || 'NV')
       && (e.bottleSize || '750ml') === (d.bottleSize || '750ml');
-    const containers = list
-      ? [...(list.sections || []).map((s) => s.entries), list.autoGroupEntries || []]
-      : [];
+    // What the action answered then: where it wrote, and the prices it left.
+    const left = row.result?.data || {};
+    // A list keeps the wines of the way it is not grouped now, so the same wine
+    // can stand in both places. The one to undo is where the action wrote: a
+    // section (it has a title), or the wines the list groups by itself. Any
+    // section will do, for one can be renamed and a wine moved to another.
+    const wroteIn = left.section !== undefined ? left.section : d.section;
+    const containers = list ? [
+      ...(wroteIn !== null ? (list.sections || []).map((s) => s.entries) : []),
+      ...(wroteIn == null ? [list.autoGroupEntries || []] : []),
+    ] : [];
+    // Has the entry still the prices this action gave it? Several people can edit
+    // one list: what one of them saved since stays.
+    const pricedSince = (e) => (e.listPrice ?? null) !== (left.list_price ?? null)
+      || !!e.byGlass !== !!left.by_glass
+      || (!!e.byGlass && (e.glassPrice ?? null) !== (left.glass_price ?? null));
+    const MSG_PRICED_SINCE = 'The prices of that wine were changed on the list since; nothing was changed.';
 
     if (row.action === 'winelist_add') {
+      const line = containers.flatMap((entries) => entries.filter(matches))[0];
+      if (line && pricedSince(line)) return fail('conflict', MSG_PRICED_SINCE);
       // Missing list or entry → the added line is already gone; claiming the
       // row as reversed is the honest terminal state (same as attach_image).
       const claimed = await McpActionLog.findOneAndUpdate({ _id: row._id, reversed: false }, { $set: { reversed: true, idempotencyKey: null } });
@@ -378,6 +432,7 @@ async function revertLedgerRow(row, ctx, { ok, fail }) {
           throw err;
         }
       }
+      if (removed) logAudit(ctx.req, 'winelist.entry.update', { type: 'winelist', id: list._id, cellarId: list.cellar }, { wine: String(d.wineId), removed: true, via: 'undo' });
       const envelope = {
         summary: `Undid add to "${d.listName || 'wine list'}"${removed ? ' — entry removed' : ' — entry was already gone'}`,
         data: { undone: 'add_to_list', list_id: d.listId, entry_removed: removed },
@@ -393,6 +448,7 @@ async function revertLedgerRow(row, ctx, { ok, fail }) {
       entry = entries.find(matches) || entry;
     }
     if (!entry) return fail('conflict', 'That wine-list entry no longer exists; nothing was changed.');
+    if (pricedSince(entry)) return fail('conflict', MSG_PRICED_SINCE);
     const claimed = await McpActionLog.findOneAndUpdate({ _id: row._id, reversed: false }, { $set: { reversed: true, idempotencyKey: null } });
     if (!claimed) return fail('conflict', 'That action is already being undone by another request.');
     const prev = row.prev || {};
@@ -407,6 +463,7 @@ async function revertLedgerRow(row, ctx, { ok, fail }) {
       if (err?.name === 'VersionError') return fail('conflict', 'The list changed mid-undo — retry.');
       throw err;
     }
+    logAudit(ctx.req, 'winelist.entry.update', { type: 'winelist', id: list._id, cellarId: list.cellar }, { wine: String(d.wineId), via: 'undo' });
     const envelope = {
       summary: `Undid pricing change on "${d.listName || 'wine list'}" — previous prices restored`,
       data: { undone: 'update_list_pricing', list_id: d.listId, restored: prev },
@@ -899,6 +956,63 @@ async function revertLedgerRow(row, ctx, { ok, fail }) {
     return ok(envelope.summary, envelope.data);
   }
 
+  // Delivery of several bottles (mark_arrived with several ids) — prev is keyed
+  // by bottle id, with the cellar each arrived in. Like bulk_add, the whole
+  // delivery is verified before anything changes and then goes back together:
+  // one bottle that was placed or drunk refuses the undo rather than leaving a
+  // half-undone delivery. A bottle deleted since has nothing to restore and
+  // does not block the rest.
+  if (row.action === 'arrive_bulk') {
+    const prevById = row.prev && typeof row.prev === 'object' ? row.prev : {};
+    const ids = Object.keys(prevById);
+    if (!ids.length) return fail('conflict', 'That delivery recorded no bottles; nothing was changed.');
+    const resolved = [];
+    const missing = [];
+    for (const id of ids) {
+      if (!(await Bottle.exists({ _id: id }))) { missing.push(id); continue; }
+      const a = await resolveBottleAccess(ctx.user.id, id, 'editor');
+      if (!a) return fail('conflict', `Bottle ${id} from that delivery is no longer accessible; nothing was changed.`);
+      const blocker = await arrivalUndoBlocker(a.bottle, prevById[id].cellar);
+      if (blocker) return fail('conflict', `That delivery cannot be undone: ${blocker} (bottle ${id}). Nothing was changed.`);
+      resolved.push(a.bottle);
+    }
+    if (!resolved.length) return fail('conflict', 'Every bottle of that delivery has been removed since; nothing to restore.');
+    const claimed = await McpActionLog.findOneAndUpdate({ _id: row._id, reversed: false }, { $set: { reversed: true, idempotencyKey: null } });
+    if (!claimed) return fail('conflict', 'That delivery is already being undone by another request.');
+    const restored = [];
+    const failures = [];
+    for (const b of resolved) {
+      try {
+        const r = await putBackOnOrder(b, prevById[String(b._id)], ctx);
+        if (r.conflict) failures.push({ bottle_id: String(b._id), error: 'changed by another request just now' });
+        else restored.push(String(b._id));
+      } catch (err) { failures.push({ bottle_id: String(b._id), error: err.message }); }
+    }
+    if (failures.length) {
+      // Keep the row undoable for exactly what is still outstanding: some
+      // restored → prev shrinks to the failed bottles, so the next undo
+      // touches only those; none restored → plain unclaim.
+      const outstanding = {};
+      for (const f of failures) outstanding[f.bottle_id] = prevById[f.bottle_id];
+      await McpActionLog.updateOne({ _id: row._id }, { $set: { reversed: false, prev: outstanding } }).catch(() => {});
+      if (!restored.length) {
+        return fail('conflict', `Cannot undo that delivery right now: ${failures[0].error}. Nothing was changed — retry.`);
+      }
+    }
+    const envelope = {
+      summary: `Undid delivery — ${restored.length} bottle(s) are on order again` +
+        (failures.length ? `, ${failures.length} not yet (undo_last again restores those)` : '') +
+        (missing.length ? `, ${missing.length} removed since (nothing to restore)` : ''),
+      data: {
+        undone: 'mark_arrived', restored_bottle_ids: restored, status: ORDERED_STATUS,
+        ...(failures.length ? { failures, retry: 'undo_last again restores the bottles that failed' } : {}),
+        ...(missing.length ? { removed_bottle_ids: missing } : {}),
+      },
+    };
+    await logAction(ctx, { tool: 'undo_last', action: 'unarrive', viaUndo: true, bottle: row.bottle, cellar: row.cellar, detail: { undid: String(row._id), count: restored.length, ...(failures.length ? { outstanding: failures.length } : {}) }, result: envelope });
+    return ok(envelope.summary, envelope.data);
+  }
+
   // Open-bottle tracking: open / pour / close. Changed-since
   // guards compare against what THIS action recorded, so an undo never
   // clobbers open-state the user changed by hand in between.
@@ -1085,28 +1199,11 @@ async function revertLedgerRow(row, ctx, { ok, fail }) {
     envelope = { summary: `Undid consume — ${bottleLabel(bottle)} is back in the cellar (unplaced)`, data: { undone: 'consume_bottle', bottle_id: bottle._id, status: 'active' } };
     reverseEntry = { action: 'restore', prev: prevSnapshot };
   } else if (row.action === 'arrive') {
-    // Back on order — only while it is still simply in the cellar it arrived
-    // in: not drunk, opened or moved to another cellar since, and not placed
-    // in a rack (a bottle on order never sits in one).
-    if (bottle.status !== 'active' || String(bottle.cellar) !== String(row.cellar) || bottle.openedAt || (bottle.pours && bottle.pours.length)) {
-      return fail('conflict', 'That arrival cannot be undone: the bottle has been drunk, opened or moved since it arrived. Nothing was changed.');
-    }
-    if (await Rack.exists({ 'slots.bottle': bottle._id })) {
-      return fail('conflict', 'That arrival cannot be undone: the bottle has been placed in a rack since — take it out of the rack first. Nothing was changed.');
-    }
-    const prev = row.prev || {};
-    bottle.status = ORDERED_STATUS;
-    bottle.arrivedAt = undefined;
-    bottle.addedToCellarAt = prev.addedToCellarAt || undefined;
-    // The "has it arrived?" reminder: as it was, so it is not sent twice.
-    bottle.arrivalNotifiedAt = prev.arrivalNotifiedAt || undefined;
-    try {
-      await bottle.save();
-    } catch (err) {
-      if (err?.name === 'VersionError') return fail('conflict', 'The bottle was changed by another request just now; nothing was undone. Try again.');
-      throw err;
-    }
-    logAudit(ctx.req, 'bottle.arrive.undo', { type: 'bottle', id: bottle._id, cellarId: bottle.cellar }, { via: 'mcp' });
+    // Back on order — only while it is still simply in the cellar it arrived in.
+    const blocker = await arrivalUndoBlocker(bottle, row.cellar);
+    if (blocker) return fail('conflict', `That arrival cannot be undone: ${blocker}. Nothing was changed.`);
+    const undone = await putBackOnOrder(bottle, row.prev || {}, ctx);
+    if (undone.conflict) return fail('conflict', 'The bottle was changed by another request just now; nothing was undone. Try again.');
     envelope = { summary: `Undid arrival — ${bottleLabel(bottle)} is on order again`, data: { undone: 'mark_arrived', bottle_id: bottle._id, status: ORDERED_STATUS } };
     reverseEntry = { action: 'unarrive', prev: null };
   } else { // restore

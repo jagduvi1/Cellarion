@@ -44,6 +44,10 @@ const wishlistItemSchema = new mongoose.Schema({
   boughtAt: {
     type: Date
   },
+  // The add-on that added it (its OAuth client id), absent on every other row.
+  // Kept here because the audit log forgets after its TTL: without it nobody
+  // could find what one add-on wrote. Never in an answer to an add-on.
+  addOn: { type: String },
   createdAt: {
     type: Date,
     default: Date.now

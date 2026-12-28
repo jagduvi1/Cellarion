@@ -8,7 +8,7 @@ services:
     # Digest-pinned (security audit L-11): mongo:7 is a moving minor tag.
     # Dependabot's docker-compose ecosystem bumps this; the tag is kept for
     # readability.
-    image: mongo:7@sha256:9cd8fe3671ece58fce719a18daf16aab516a971f5f5ba59bed330ae10778c20f
+    image: mongo:7@sha256:2e7d41a1f44c2298ee549ab9be485f1e09fc80864b39d55b2a738d7bd8651208
     container_name: cellarion-mongo
     restart: unless-stopped
     security_opt:
@@ -122,6 +122,9 @@ services:
       # to close open registration (403 password_signup_disabled); SSO keeps
       # working and existing accounts keep logging in. Unset/empty = on.
       - PASSWORD_SIGNUP_ENABLED=${PASSWORD_SIGNUP_ENABLED:-}
+      # Email domains nobody can sign up with (comma-separated), for a public
+      # server whose staff have addresses on a domain of their own. Unset = none.
+      - SIGNUP_RESERVED_DOMAINS=${SIGNUP_RESERVED_DOMAINS:-}
       # Reverse-proxy hop count for req.ip resolution (security audit M-3).
       # Default 1 matches this shipped single-hop chain (nginx → backend). The
       # hosted CF→Traefik→nginx deploy sets TRUST_PROXY_HOPS=2 in its .env.
@@ -363,7 +366,7 @@ services:
   umami-db:
     # Digest-pinned (security audit L-11). Dependabot's docker-compose ecosystem
     # bumps it.
-    image: postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
+    image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
     container_name: cellarion-umami-db
     restart: unless-stopped
     profiles: ["analytics"]

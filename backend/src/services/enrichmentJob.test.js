@@ -12,7 +12,6 @@
  */
 
 jest.mock('../models/WineDefinition', () => ({ findById: jest.fn(), updateOne: jest.fn() }));
-jest.mock('../models/Bottle', () => ({ distinct: jest.fn().mockResolvedValue([]) }));
 // The note-vs-record check loads the curated grape vocabulary; an
 // unmocked model would buffer on the missing test DB for 10s per suite.
 jest.mock('../models/Grape', () => ({
@@ -28,7 +27,7 @@ jest.mock('../models/Grape', () => ({
 }));
 jest.mock('./labelScan', () => ({ suggestProfile: jest.fn() }));
 jest.mock('./aiProvider', () => ({ isConfigured: jest.fn(() => true), effectiveModels: jest.fn(() => null) }));
-jest.mock('./embeddingJob', () => ({ embedSinglePair: jest.fn().mockResolvedValue(undefined) }));
+jest.mock('./embeddingJob', () => ({ reembedActiveVintages: jest.fn().mockResolvedValue(undefined) }));
 // The appellation-geography downgrade reads the curated
 // taxonomy; default FALSE so every pre-existing expectation about suspect
 // persistence stays exactly as written. Tests for the rule flip it to true.
@@ -1032,29 +1031,27 @@ describe('releaseHeldProfile', () => {
 
 /**
  * A hold that replaces a previously PUBLISHED profile must re-embed too —
- * otherwise the old description keeps living in the Qdrant vectors and cellar
- * chat retrieves the wine by the very claims the hold silenced.
+ * otherwise the old description keeps living in the vectors and cellar chat
+ * retrieves the wine by the very claims the hold silenced.
  */
-describe('the hold path re-embeds', () => {
-  const { embedSinglePair } = require('./embeddingJob');
-  const Bottle = require('../models/Bottle');
+describe('a written profile and a hold both re-embed the wine', () => {
+  const { reembedActiveVintages } = require('./embeddingJob');
 
-  test('holding triggers embedSinglePair for each active vintage', async () => {
-    Bottle.distinct.mockResolvedValue(['2019', '2020']);
+  test('publishing: once the profile is stored', async () => {
+    reembedActiveVintages.mockImplementationOnce(async () => { expect(persisted().description).toBe('Cherry.'); });
+    suggestProfile.mockResolvedValue(profile('Cherry.'));
+    expect(await enrichWineById(WINE_ID)).toBe('enriched');
+    expect(reembedActiveVintages.mock.calls).toEqual([[WINE_ID]]);
+  });
+
+  test('holding as well', async () => {
+    const { data } = profile('A generic guess.');
     suggestProfile.mockResolvedValue({
-      data: {
-        body: 'medium', tannin: 'medium', acidity: 'medium', sweetness: 'dry',
-        flavors: ['plum'], foodPairings: ['stew'],
-        description: 'A generic guess.', confidence: 0.4,
-        producerSuspect: true, producerNote: 'Cannot place this producer.',
-      },
-      debugReason: null,
+      data: { ...data, confidence: 0.4, producerSuspect: true, producerNote: 'Cannot place this producer.' }, debugReason: null,
     });
-
     await enrichWineById(WINE_ID);
     expect(persisted().heldAt).toBeInstanceOf(Date);
-    expect(embedSinglePair).toHaveBeenCalledWith(WINE_ID, '2019');
-    expect(embedSinglePair).toHaveBeenCalledWith(WINE_ID, '2020');
+    expect(reembedActiveVintages.mock.calls).toEqual([[WINE_ID]]);
   });
 });
 

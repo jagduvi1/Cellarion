@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { CABINET_PRESETS, CABINET_PRESET_GROUPS, CABINET_MAX_ROWS_PER_SHELF, fitShelfRows, cabinetCapacity } from '../../utils/cabinetPresets';
 import { cabinetShelfCols, cabinetShelfAlternate, cabinetShelfSideways, cabinetShelfTwoDeep } from '../../utils/rackLayouts';
 import { moveShelf, removeShelf, addShelf, CABINET_MAX_SHELVES } from '../../utils/cabinetEdit';
+import { shelfNumber } from '../../utils/shelfNumber';
 import IntegerField from '../IntegerField';
 
 // How many slots a shelf's warning names before it trails off.
@@ -30,7 +31,12 @@ const LOST_SLOTS_SHOWN = 6;
 // with every setting of its own and its bottles. A shelf that holds bottles
 // cannot be removed, and a shelf whose change would leave bottles without a
 // place says which slots; the server refuses such a save.
-export default function CabinetShapeFields({ newRack, setNewRack, usage }) {
+//
+// The shelves are listed top shelf first whatever their numbers are: the
+// number of each follows `shelfOneAt`, the parent form's "Shelf 1 is" field,
+// as it stands now. `shelvesBefore` (edit dialog) is how many shelves the
+// stored cabinet has, to name the shelf each one was.
+export default function CabinetShapeFields({ newRack, setNewRack, usage, shelfOneAt, shelvesBefore }) {
   const { t } = useTranslation();
   const editing = Array.isArray(usage);
   const [presetKey, setPresetKey] = useState('custom');
@@ -112,14 +118,19 @@ export default function CabinetShapeFields({ newRack, setNewRack, usage }) {
     });
   };
 
-  // What a shelf of a stored cabinet says beside its name: where it was, and
-  // how many bottles go with it.
+  const numberOf = (i) => shelfNumber(i, shelfRows.length, shelfOneAt);
+  const nameOf = (i) => t('racks.cabinetShelfN', { n: numberOf(i) });
+
+  // What a shelf of a stored cabinet says beside its name: the number it had,
+  // where that is another one, and how many bottles go with it. Both numbers
+  // are counted the same way, so changing "Shelf 1 is" alone marks no shelf.
   const shelfNote = (i) => {
     const origin = newRack.origins?.[i];
+    const was = Number.isInteger(origin) ? shelfNumber(origin, shelvesBefore, shelfOneAt) : null;
     const held = usage[i]?.held || 0;
     return [
-      Number.isInteger(origin) ? null : t('racks.cabinetShelfNew', 'new'),
-      Number.isInteger(origin) && origin !== i ? t('racks.cabinetShelfWas', { n: origin + 1, defaultValue: 'was shelf {{n}}' }) : null,
+      was === null ? t('racks.cabinetShelfNew', 'new') : null,
+      was !== null && was !== numberOf(i) ? t('racks.cabinetShelfWas', { n: was, defaultValue: 'was shelf {{n}}' }) : null,
       held > 0 ? t('racks.cabinetShelfHolds', { count: held }) : null,
     ].filter(Boolean).join(' · ');
   };
@@ -154,7 +165,7 @@ export default function CabinetShapeFields({ newRack, setNewRack, usage }) {
           {shelfRows.map((v, i) => (
             <div key={i} className={`rack-shelf-row${editing ? ' rack-shelf-row--edit' : ''}`} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.35rem 0.6rem' }}>
               <span className={editing ? 'rack-shelf-name' : undefined} style={{ minWidth: '4.5rem' }}>
-                {t('racks.cabinetShelfN', { n: i + 1 })}
+                {nameOf(i)}
                 {editing && shelfNote(i) && <small className="rack-shelf-note"> · {shelfNote(i)}</small>}
               </span>
               {editing && (
@@ -163,19 +174,19 @@ export default function CabinetShapeFields({ newRack, setNewRack, usage }) {
                     type="button" className="btn btn-secondary btn-small"
                     disabled={i === 0}
                     onClick={() => setNewRack(moveShelf(newRack, i, -1))}
-                    aria-label={t('racks.cabinetShelfMoveUp', { n: i + 1, defaultValue: 'Move shelf {{n}} up' })}
+                    aria-label={t('racks.cabinetShelfMoveUp', { n: numberOf(i), defaultValue: 'Move shelf {{n}} up' })}
                   >↑</button>
                   <button
                     type="button" className="btn btn-secondary btn-small"
                     disabled={i === shelfRows.length - 1}
                     onClick={() => setNewRack(moveShelf(newRack, i, 1))}
-                    aria-label={t('racks.cabinetShelfMoveDown', { n: i + 1, defaultValue: 'Move shelf {{n}} down' })}
+                    aria-label={t('racks.cabinetShelfMoveDown', { n: numberOf(i), defaultValue: 'Move shelf {{n}} down' })}
                   >↓</button>
                   <button
                     type="button" className="btn btn-secondary btn-small"
                     disabled={shelfRows.length === 1 || (usage[i]?.held || 0) > 0}
                     onClick={() => setNewRack(removeShelf(newRack, i))}
-                    aria-label={t('racks.cabinetShelfRemove', { n: i + 1, defaultValue: 'Remove shelf {{n}}' })}
+                    aria-label={t('racks.cabinetShelfRemove', { n: numberOf(i), defaultValue: 'Remove shelf {{n}}' })}
                   >✕</button>
                 </span>
               )}
@@ -186,7 +197,7 @@ export default function CabinetShapeFields({ newRack, setNewRack, usage }) {
                   value={v}
                   onCommit={(rows) => setRow(i, rows)}
                   style={{ width: '4.2rem' }}
-                  aria-label={`${t('racks.cabinetShelfN', { n: i + 1 })} ${t('racks.cabinetShelfRowsShort', 'rows')}`}
+                  aria-label={`${nameOf(i)} ${t('racks.cabinetShelfRowsShort', 'rows')}`}
                 />
                 <span>{t('racks.cabinetShelfRowsShort', 'rows')}</span>
               </label>
@@ -196,7 +207,7 @@ export default function CabinetShapeFields({ newRack, setNewRack, usage }) {
                   value={shelfCols[i]}
                   onCommit={(across) => setWidth(i, across)}
                   style={{ width: '4.2rem' }}
-                  aria-label={`${t('racks.cabinetShelfN', { n: i + 1 })} ${t('racks.cabinetShelfAcrossShort', 'across')}`}
+                  aria-label={`${nameOf(i)} ${t('racks.cabinetShelfAcrossShort', 'across')}`}
                 />
                 <span>{t('racks.cabinetShelfAcrossShort', 'across')}</span>
               </label>
@@ -205,7 +216,7 @@ export default function CabinetShapeFields({ newRack, setNewRack, usage }) {
                   type="checkbox"
                   checked={shelfAlt[i]}
                   onChange={(e) => setPattern(i, e.target.checked)}
-                  aria-label={`${t('racks.cabinetShelfN', { n: i + 1 })} ${t('racks.cabinetShelfAlternateShort', '6 / 5 alternating')}`}
+                  aria-label={`${nameOf(i)} ${t('racks.cabinetShelfAlternateShort', '6 / 5 alternating')}`}
                 />
                 <span>{t('racks.cabinetShelfAlternateShort', '6 / 5 alternating')}</span>
               </label>
@@ -214,7 +225,7 @@ export default function CabinetShapeFields({ newRack, setNewRack, usage }) {
                   type="checkbox"
                   checked={shelfDeep[i]}
                   onChange={(e) => setDeep(i, e.target.checked)}
-                  aria-label={`${t('racks.cabinetShelfN', { n: i + 1 })} ${t('racks.cabinetShelfTwoDeepShort', 'two deep')}`}
+                  aria-label={`${nameOf(i)} ${t('racks.cabinetShelfTwoDeepShort', 'two deep')}`}
                 />
                 <span>{t('racks.cabinetShelfTwoDeepShort', 'two deep')}</span>
               </label>
@@ -223,7 +234,7 @@ export default function CabinetShapeFields({ newRack, setNewRack, usage }) {
                 <select
                   value={shelfSide[i]}
                   onChange={(e) => setSide(i, e.target.value)}
-                  aria-label={`${t('racks.cabinetShelfN', { n: i + 1 })} ${t('racks.cabinetShelfSidewaysShort', 'bottles lie')}`}
+                  aria-label={`${nameOf(i)} ${t('racks.cabinetShelfSidewaysShort', 'bottles lie')}`}
                 >
                   <option value="">{t('racks.cabinetSidewaysNone', 'front to back')}</option>
                   <option value="front">{t('racks.cabinetSidewaysFront', 'one across the front')}</option>

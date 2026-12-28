@@ -46,7 +46,13 @@ beforeAll(async () => {
   // Like the real app (app.js mounts API rate limiters ahead of every router);
   // generous enough never to trip in these tests.
   app.use(rateLimit({ windowMs: 60 * 1000, max: 10000, standardHeaders: false, legacyHeaders: false }));
-  app.use((req, _res, next) => { req.user = { id: req.get('X-Test-User') || 'u1' }; next(); });
+  // X-Test-Token plays a member's own script, X-Test-AddOn an add-on by its client id.
+  app.use((req, _res, next) => {
+    req.user = { id: req.get('X-Test-User') || 'u1' };
+    const [token, clientId] = [req.get('X-Test-Token'), req.get('X-Test-AddOn')];
+    if (token || clientId) req.apiToken = { id: token || 't-addon', scopes: [], ...(clientId ? { addOn: { clientId, name: 'Planner' } } : {}) };
+    next();
+  });
   app.use(idempotency);
   app.post('/api/bottles/:id/consume', async (req, res) => {
     if (slow) await slow;
@@ -81,9 +87,12 @@ beforeEach(() => { mockRows.clear(); applied = 0; failNext = false; limitNext = 
 
 const KEY = 'a1b2c3d4e5f6a7b8c9d0e1f2';
 const DRAWN_SLOTS = Array.from({ length: 40 }, (_, i) => ({ position: i + 1, bottle: { _id: `b${i}`, wineDefinition: { name: `Wine ${i}` } } }));
-const send = (path, { key = KEY, method = 'POST', user, body = {} } = {}) => fetch(`${base}${path}`, {
+const send = (path, { key = KEY, method = 'POST', user, token, addOn, body = {} } = {}) => fetch(`${base}${path}`, {
   method,
-  headers: { 'Content-Type': 'application/json', ...(key ? { 'Idempotency-Key': key } : {}), ...(user ? { 'X-Test-User': user } : {}) },
+  headers: {
+    'Content-Type': 'application/json', ...(key ? { 'Idempotency-Key': key } : {}), ...(user ? { 'X-Test-User': user } : {}),
+    ...(token ? { 'X-Test-Token': token } : {}), ...(addOn ? { 'X-Test-AddOn': addOn } : {}),
+  },
   body: method === 'GET' ? undefined : JSON.stringify(body),
 });
 const flush = () => new Promise((r) => setTimeout(r, 20));
@@ -197,6 +206,31 @@ test('keys are per user: another account never sees the stored answer', async ()
   const theirs = await send('/api/bottles/b1/consume', { user: 'u2' });
   expect(theirs.headers.get('idempotent-replayed')).toBeNull();
   expect(applied).toBe(2);
+});
+
+test('an add-on has keys of its own: it is not answered with what the member\'s app, script or other add-on did', async () => {
+  const senders = [{}, { addOn: 'addon_1' }, { addOn: 'addon_2' }];
+  for (const [i, from] of senders.entries()) {
+    const res = await send('/api/bottles/b1/consume', from);
+    expect([from, res.headers.get('idempotent-replayed'), (await res.json()).bottle.n]).toEqual([from, null, i + 1]);
+  }
+  await flush();
+  // Another request under the same key is no fault of the one that never used it.
+  expect((await send('/api/bottles/b2/consume', { addOn: 'addon_3' })).status).toBe(200);
+  expect(applied).toBe(4);
+  // Each still gets its own answer back; the second token of an add-on too.
+  for (const [i, from] of senders.entries()) {
+    const again = await send('/api/bottles/b1/consume', { ...from, ...(from.addOn ? { token: 't-other-phone' } : {}) });
+    expect([from, again.headers.get('idempotent-replayed'), (await again.json()).bottle.n]).toEqual([from, 'true', i + 1]);
+  }
+  expect(applied).toBe(4);
+});
+
+test('the app and the member\'s own scripts go on sharing one ledger', async () => {
+  await send('/api/bottles/b1/consume');
+  await flush();
+  expect((await send('/api/bottles/b1/consume', { token: 't-script' })).headers.get('idempotent-replayed')).toBe('true');
+  expect([...mockRows.keys()]).toEqual([`u1|${KEY}`]);
 });
 
 test('without the header, and for GET, nothing changes', async () => {

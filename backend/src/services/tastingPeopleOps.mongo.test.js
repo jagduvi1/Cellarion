@@ -273,6 +273,26 @@ describeWithMongo('the people of a tasting (real MongoDB)', () => {
     });
   });
 
+  test('a guest who joins as another person leaves is still counted, and still gets a name of their own', async () => {
+    const id = await newTasting();
+    const code = await openLink(id);
+    await api('POST', '/join', BEN, { code });
+    // Ben goes and an Olga comes while this Olga is on her way in: as many rows as were read, and a name less that is free.
+    const swap = async () => { await api('DELETE', `/${id}/me`, BEN); await joinGuest(code, 'Olga'); };
+    let waylaid = beforeNextWrite('findOneAndUpdate', swap);
+    expect((await joinGuest(code, 'olga')).tasting.me.name).toBe('olga 2');
+    expect(waylaid.used).toBe(true);
+
+    await api('POST', '/join', BEN, { code });
+    await Tasting.updateOne({ _id: id }, { $push: { tasters: { $each: Array.from({ length: LIMITS.guests - 3 }, (_, i) => ({
+      user: null, guestName: `Seeded ${i}`, guestKeyHash: `${i}`.padStart(64, '0'), role: 'taster', state: 'joined',
+    })) } } });
+    waylaid = beforeNextWrite('findOneAndUpdate', swap);
+    expect(await guestApi('POST', '/join', null, { code, name: 'Too late' })).toMatchObject({ status: 409, body: { code: 'tasting_full' } });
+    expect(waylaid.used).toBe(true);
+    expect((await Tasting.findById(id).lean()).tasters.filter((t) => !t.user)).toHaveLength(LIMITS.guests);
+  });
+
   describe('the join link', () => {
     test('it lets people in while the tasting is planned or running, and nobody once the wines are revealed', async () => {
       const id = await newTasting({ mode: 'open' });
@@ -334,6 +354,33 @@ describeWithMongo('the people of a tasting (real MongoDB)', () => {
       const mine = await api('POST', '/join', ANNA, { code });
       for (const res of [mine, other]) expect(res).toMatchObject({ status: 200, body: { tasting: { id, me: { state: 'joined' } } } });
       expect((await Tasting.findById(id).lean()).tasters.filter((t) => String(t.user) === String(ANNA))).toHaveLength(1);
+    });
+
+    test.each([
+      ['opened for the first time', null, { open: true }],
+      ['replaced', 'there is one', { open: true, reset: true }],
+    ])('a link %s from two devices at once is one link: the address each of them hands out lets people in', async (_, before, ask) => {
+      const id = await newTasting();
+      const first = before && await openLink(id);
+      const put = () => api('PUT', `/${id}/join-link`, HOST, ask);
+      let other;
+      const waylaid = beforeNextWrite('findOneAndUpdate', async () => { other = await put(); });
+      const mine = await put();
+      expect(waylaid.used).toBe(true);
+      const codes = [other, mine].map((res) => res.body.tasting.join.code);
+      expect(codes[0]).toBe(codes[1]);
+      expect(codes[0]).not.toBe(first);
+      expect([other.body.already, mine.body.already]).toEqual([undefined, true]);
+      expect((await guestApi('GET', `/invite/${codes[0]}`)).status).toBe(200);
+      expect(audit.logAudit.mock.calls.filter((c) => c[1] === 'tasting.join_link').slice(before ? 1 : 0)).toHaveLength(1);
+    });
+
+    test('a link that is to be replaced while the tasting starts is not answered with the one that should go', async () => {
+      const id = await newTasting({ mode: 'open' });
+      const code = await openLink(id);
+      beforeNextWrite('findOneAndUpdate', () => api('POST', `/${id}/start`, HOST));
+      expect(await api('PUT', `/${id}/join-link`, HOST, { open: true, reset: true })).toMatchObject({ status: 409, body: { code: 'tasting_changed' } });
+      expect((await Tasting.findById(id).lean()).joinCode).toBe(code);
     });
   });
 
@@ -439,6 +486,28 @@ describeWithMongo('the people of a tasting (real MongoDB)', () => {
     });
   });
 
+  describe('a guest\'s name', () => {
+    test('is one that can be seen: a name that shows nothing is asked for again, by the link and on paper', async () => {
+      const id = await newTasting();
+      const code = await openLink(id);
+      for (const name of ['\u200B', '\u3164', '\u2800', '\u200F\u200F', '\u{E0041}', '\u2060 \uFEFF', '\u0301', '\u115F\u00AD']) {
+        expect([escape(name), (await guestApi('POST', '/join', null, { code, name })).body.code]).toEqual([escape(name), 'tasting_guest_name_needed']);
+        expect([escape(name), (await api('POST', `/${id}/paper-tasters`, HOST, { names: ['Olga', name] })).body.code]).toEqual([escape(name), 'tasting_guest_name_needed']);
+      }
+      expect((await Tasting.findById(id).lean()).tasters).toHaveLength(1);
+    });
+
+    test('holds nothing that is not seen, so two that look the same are told apart; every script and an emoji are names', async () => {
+      const id = await newTasting();
+      const code = await openLink(id);
+      const nameOf = async (name) => (await joinGuest(code, name)).tasting.me.name;
+      expect(await nameOf('An\u200Bna\u200F')).toBe('Anna');
+      expect(await nameOf('Anna')).toBe('Anna 2');
+      expect(await nameOf('Åsa\u2800\u2800B')).toBe('Åsa B');
+      for (const name of ['Ξένια', '小林', 'עדה', '👩‍🍳 Eva ❤️', '7', '?']) expect(await nameOf(name)).toBe(name);
+    });
+  });
+
   describe('what is kept about a guest', () => {
     test('a guest\'s own actions are logged without the address and the browser they came from; a member\'s keep both', async () => {
       const id = await newTasting({ mode: 'open', ownScale: true, scale: '100' });
@@ -469,6 +538,39 @@ describeWithMongo('the people of a tasting (real MongoDB)', () => {
       }
       // Still no name and no free text in any row.
       expect(JSON.stringify(audit.logAudit.mock.calls.map((c) => [c[1], c[2], c[3]]))).not.toMatch(/Carla|lovely/);
+    });
+  });
+
+  describe('somebody who goes out of a tasting that was closed without its figures', () => {
+    test.each([
+      ['a guest leaves', (id, { guestKey }) => guestApi('DELETE', `/${id}/me`, guestKey)],
+      ['a member leaves', (id) => api('DELETE', `/${id}/me`, ANNA)],
+      ['the host takes a guest out', async (id) => api('DELETE', `/${id}/tasters/${(await tasterOf(id, 'Carla')).id}`, HOST)],
+    ])('%s: the group\'s figures are what the table saw', async (_, goes) => {
+      const id = await newTasting({ mode: 'open' });
+      const code = await openLink(id);
+      const carla = await joinGuest(code, 'Carla');
+      await api('POST', '/join', ANNA, { code });
+      await api('POST', `/${id}/start`, HOST);
+      for (const [letter, hosts, annas, carlas] of [['A', 60, 80, 100], ['B', 70, 75, 95]]) {
+        await api('PUT', `/${id}/entries/${letter}`, HOST, { score: hosts });
+        await api('PUT', `/${id}/entries/${letter}`, ANNA, { score: annas });
+        await guestApi('PUT', `/${id}/entries/${letter}`, carla.guestKey, { score: carlas });
+      }
+      await api('POST', `/${id}/close`, HOST);
+      const figures = async () => {
+        const { wines, headToHead } = await Tasting.findById(id).lean();
+        return { results: wines.map((wine) => wine.result), headToHead };
+      };
+      const asClosed = await figures();
+      expect(asClosed).toMatchObject({ results: [{ average: 80, count: 3 }, { average: 80, count: 3 }, { count: 0 }], headToHead: { forFirst: 2, forSecond: 1 } });
+      await Tasting.updateOne({ _id: id }, { $set: { 'wines.$[].result': null, headToHead: null } });
+
+      expect((await goes(id, carla)).status).toBe(200);
+      const stored = await Tasting.findById(id).lean();
+      expect(stored.tasters).toHaveLength(2);
+      expect(stored.entries).toHaveLength(4);
+      expect(await figures()).toEqual(asClosed);
     });
   });
 

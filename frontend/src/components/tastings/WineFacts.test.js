@@ -110,16 +110,13 @@ test('in a semi-blind tasting the glass is matched to a wine of the line-up', ()
   expect(factsLine(last, ['wine'], { lineup })).toBe('Dauvissat — Chablis 2020');
 });
 
-test('the host picks from their own flight by the key the tasters pick by, never by a row\'s own id', () => {
-  const flight = [
-    { id: 'entry-1', pick: 'key-1', bag: 1, wine: { name: 'Barolo Cannubi', producer: 'Brovia', vintage: '2016' } },
-    { id: 'entry-2', pick: 'key-2', bag: 2, wine: { name: 'Chablis', producer: 'Dauvissat', vintage: '2020' } },
-  ];
-  render(<Harness fields={['wine']} lineup={flight} />);
-  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'key-2' } });
-  expect(last.wine).toBe('key-2');
-  expect(factsLine(last, ['wine'], { lineup: flight })).toBe('Dauvissat — Chablis 2020');
-  expect(factsLine({ wine: 'entry-1' }, ['wine'], { lineup: flight })).toBe('');
+test('a wine that is poured twice is one choice that says so, and a guess that names it says the wine', () => {
+  const lineup = [{ id: 'w1', count: 2, wine: { name: 'Barolo Cannubi', producer: 'Brovia', vintage: '2016' } }, { id: 'w2', wine: { name: 'Chablis', producer: 'Dauvissat', vintage: '2020' } }];
+  render(<Harness fields={['wine']} lineup={lineup} />);
+  expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['–', 'Brovia — Barolo Cannubi 2016 ×\u00a02', 'Dauvissat — Chablis 2020']);
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'w1' } });
+  expect(last.wine).toBe('w1');
+  expect(factsLine(last, ['wine'], { lineup })).toBe('Brovia — Barolo Cannubi 2016');
 });
 
 test('a guess on one line, in the order of the fields asked', () => {

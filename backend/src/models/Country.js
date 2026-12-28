@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { countryCodeOf } = require('../utils/countryCode');
 const { slugify } = require('../utils/normalize');
 
 const countrySchema = new mongoose.Schema({
@@ -46,6 +47,11 @@ const countrySchema = new mongoose.Schema({
 });
 
 // (Implicit unique index on `name` from the field declaration covers name lookups.)
+
+// Without a code a country is not on the world map (utils/countryCode).
+countrySchema.pre('validate', function() {
+  if (!this.code) this.code = countryCodeOf(this.name) || undefined;
+});
 
 countrySchema.pre('save', async function() {
   if (this.slug || !this.isNew) return;

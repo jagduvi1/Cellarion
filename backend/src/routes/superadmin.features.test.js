@@ -127,7 +127,7 @@ describe('PATCH /api/superadmin/features/:key', () => {
   });
 
   test('a refusal from the service (an unknown state) is passed on, with no audit row', async () => {
-    earlyAccess.changeFlag.mockResolvedValue({ error: { status: 400, message: 'state must be one of: off, beta, everyone' } });
+    earlyAccess.changeFlag.mockResolvedValue({ error: { status: 400, message: 'state must be one of: off, superadmin, beta, everyone' } });
     const { status, body } = await call('PATCH', '/api/superadmin/features/tableEdit', { state: 'later' });
     expect(status).toBe(400);
     expect(body.error).toMatch(/state must be/);

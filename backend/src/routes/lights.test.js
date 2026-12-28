@@ -217,6 +217,23 @@ describe('POST /api/lights/controllers', () => {
     expect(auditOf('lights.controller.create_failed')).toEqual([[{ type: 'user', id: 'u1' }, { reason: 'no_password' }]]);
   });
 
+  test('a staff account that signs in with a provider only → 403 no_password, told that no password can be added, not to set one', async () => {
+    // Staff, no password, a Google sign-in, on an install that offers Google (utils/staffAccount).
+    const env = jest.replaceProperty(process, 'env', { ...process.env, GOOGLE_CLIENT_ID: 'google-id', GOOGLE_CLIENT_SECRET: 'google-secret' });
+    const staff = { _id: 'u1', roles: ['user', 'admin'], authProviders: [{ provider: 'google', providerId: 'g-1' }] };
+    User.findById.mockResolvedValue({ ...staff, comparePassword: jest.fn() });
+    try {
+      const { status, body } = await request('POST', '/api/lights/controllers', validBody);
+      expect(status).toBe(403);
+      expect(body.code).toBe('no_password');
+      expect(body.error).toMatch(/no password can be added/i);
+      expect(body.error).not.toMatch(/set one first|set a password/i);
+    } finally {
+      env.restore();
+    }
+    expect(ApiToken.create).not.toHaveBeenCalled();
+  });
+
   test('a wrong password → 403, never 401 (the app answers a 401 by sending the request again); audited, nothing minted', async () => {
     User.findById.mockResolvedValue(withPassword(false));
     const { status, body } = await request('POST', '/api/lights/controllers', validBody);

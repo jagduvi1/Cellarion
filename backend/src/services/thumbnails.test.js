@@ -169,12 +169,14 @@ describe('thumbnail handler', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(renders).toBe(1);
 
-    // Fill the render slots and the queue with distinct sources.
+    // Fill the render slots and the queue with distinct sources: copies of
+    // the photo, since a render reads the format from the file's first bytes
+    // before it calls sharp.
     const names = [];
     for (let i = 0; i < 45; i++) {
       const n = `bbbbbbbb-0000-4000-8000-${String(i).padStart(12, '0')}.png`;
       names.push(n);
-      await fs.promises.writeFile(path.join(root, 'processed', n), 'x');
+      await fs.promises.copyFile(path.join(root, 'processed', SOURCE), path.join(root, 'processed', n));
     }
     const pending = names.map((n) => call(handler, `/processed/${n}.webp`));
     const busy = await Promise.race([

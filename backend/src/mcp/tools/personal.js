@@ -11,9 +11,10 @@ const { z } = require('zod');
 const WishlistItem = require('../../models/WishlistItem');
 const JournalEntry = require('../../models/JournalEntry');
 const { registerTool } = require('../registry');
-const { ok, fail, objectId, pageParams } = require('../toolUtil');
+const { ok, fail, objectId, pageParams, writtenByOthers } = require('../toolUtil');
 const { findVisibleWine } = require('../../services/wineVisibility');
 const { isValidId } = require('../../utils/validation');
+const { gridFilled } = require('../../services/tastingGrid');
 const {
   parseNewItemFields, addWishlistItem, updateWishlistItem, removeWishlistItem,
   PRIORITIES, NOTES_MAX, VINTAGE_MAX,
@@ -45,8 +46,12 @@ const wishlistItemOut = (it) => ({
   status: it.status,
   notes: it.notes || null,
   shop_url: it.shopUrl || null,
+  ...(it.addOn ? { added_by_add_on: true } : {}),
   added_at: it.createdAt,
 });
+
+/** The marker for what add-ons wrote on these items. The member may have changed it since; nothing says so. */
+const wishWordsOfOthers = (items) => (items.some((item) => item.added_by_add_on) ? writtenByOthers('notes', 'shop_url') : {});
 
 registerTool({
   name: 'list_wishlist',
@@ -75,7 +80,7 @@ registerTool({
         .sort({ createdAt: -1 }).skip(offset).limit(limit).lean(),
     ]);
     const data = items.map(wishlistItemOut);
-    return ok(`${data.length} of ${total} wishlist item(s)`, data, { page: { limit, offset, total } });
+    return ok(`${data.length} of ${total} wishlist item(s)`, data, { page: { limit, offset, total }, ...wishWordsOfOthers(data) });
   },
 });
 
@@ -195,7 +200,7 @@ registerTool({
     const updated = await updateWishlistItem({ req: ctx.req, via: 'mcp' }, args.wishlist_id, patch);
     if (updated.error) return failFrom(updated.error);
     const item = wishlistItemOut(updated.item);
-    return ok(`Updated ${item.wine ? item.wine.name : 'the wishlist item'} on the wishlist`, item);
+    return ok(`Updated ${item.wine ? item.wine.name : 'the wishlist item'} on the wishlist`, item, wishWordsOfOthers([item]));
   },
 });
 
@@ -227,6 +232,11 @@ registerTool({
   description:
     'The user\'s tasting journal: dated entries with occasion, mood, dishes and the wines poured. Newest first. ' +
     'Call for "when did I last taste…", dinner recaps, or context before recommending a repeat pairing.',
+  featureText: {
+    tastings:
+      'A wine saved from a tasting with a grid has grid, the user\'s own assessment: appearance and nose in their words, the levels as steps from 1 to 5. ' +
+      'An entry saved from a tasting has the title its host gave it, and wine names other tasters may have typed.',
+  },
   scope: 'read',
   annotations: { readOnlyHint: true, openWorldHint: false },
   inputSchema: {
@@ -266,9 +276,11 @@ registerTool({
           wine: wineDoc?.name || p.wineName || null,
           vintage: p.bottle?.vintage || p.vintage || null,
           notes: p.notes || null,
+          ...(p.grid ? { grid: gridFilled(p.grid) } : {}),
         };
       }),
     }));
-    return ok(`${data.length} of ${total} journal entr(ies)`, data, { page: { limit, offset, total } });
+    // The user's own diary, but for what a tasting brought along (services/tastingEntryOps saveNotes) and the registry's names.
+    return ok(`${data.length} of ${total} journal entr(ies)`, data, { page: { limit, offset, total }, ...writtenByOthers('title', 'pairings.wine', 'pairings.producer') });
   },
 });

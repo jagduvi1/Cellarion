@@ -61,6 +61,7 @@ const cookieParser = require('cookie-parser');
 const User = require('../models/User');
 const { issueTokens } = require('../services/authTokens');
 const { logAudit } = require('../services/audit');
+const featureFlags = require('../config/featureFlags');
 const { setSignupBinding, hasSignupBinding } = require('../services/signupBinding');
 const authRouter = require('./auth');
 
@@ -86,7 +87,10 @@ function unverifiedAccount(id, token, extra = {}) {
   const user = {
     _id: id, username: id, email: `${id}@example.com`, emailVerified: false,
     emailVerificationTokenHash: hash,
-    validateEmailVerificationToken: (t) => t === token,
+    emailVerificationExpiresAt: new Date(Date.now() + 864e5),
+    validateEmailVerificationToken(t) { return Boolean(this.emailVerificationExpiresAt) && t === token; },
+    emailVerificationTokenUsed() { return this.emailVerified && !this.emailVerificationExpiresAt; },
+    markEmailVerified() { this.emailVerified = true; this.emailVerificationExpiresAt = null; },
     save: jest.fn(async function save() { return this; }),
     toJSON() { return { id: this._id, username: this.username }; },
     ...extra,
@@ -131,6 +135,23 @@ test('the registering browser is signed in when it opens its own verification li
   expect(res.headers.get('set-cookie') || '').toMatch(/signupBinding=;/);
 });
 
+test('the super admin learns from this sign-in too which features only their account has, and nobody else is told', async () => {
+  const saved = process.env.SUPER_ADMIN_EMAIL;
+  process.env.SUPER_ADMIN_EMAIL = 'root@example.com';
+  featureFlags.set({ addOns: { state: 'superadmin' } });
+  try {
+    for (const [id, expected] of [['root', ['addOns']], ['u9', undefined]]) {
+      unverifiedAccount(id, `tok-${id}`);
+      const { user } = await (await verify(`tok-${id}`, `signupBinding=${bindingFor(id)}`)).json();
+      expect([id, user.superAdminFeatures]).toEqual([id, expected]);
+    }
+  } finally {
+    featureFlags.set({});
+    if (saved === undefined) delete process.env.SUPER_ADMIN_EMAIL;
+    else process.env.SUPER_ADMIN_EMAIL = saved;
+  }
+});
+
 test('any other browser only verifies (no session)', async () => {
   const user = unverifiedAccount('u2', 'tok-2');
 
@@ -142,6 +163,29 @@ test('any other browser only verifies (no session)', async () => {
   expect(body.token).toBeUndefined();
   expect(user.emailVerified).toBe(true);
   expect(issueTokens).not.toHaveBeenCalled();
+});
+
+test('the answer without a session names the username, for the login page to fill in', async () => {
+  unverifiedAccount('u2b', 'tok-2b');
+  expect(await (await verify('tok-2b')).json()).toMatchObject({ verified: true, username: 'u2b' });
+});
+
+test('a link opened again after it worked says already verified, and never signs in', async () => {
+  const user = unverifiedAccount('u7', 'tok-7');
+  await verify('tok-7');
+  user.save.mockClear();
+  logAudit.mockClear();
+
+  // Even in the browser that registered the account: the link did its work.
+  const res = await verify('tok-7', `signupBinding=${bindingFor('u7')}`);
+
+  expect(res.status).toBe(200);
+  const body = await res.json();
+  expect(body).toMatchObject({ verified: true, alreadyVerified: true, username: 'u7' });
+  expect(body.token).toBeUndefined();
+  expect(issueTokens).not.toHaveBeenCalled();
+  expect(user.save).not.toHaveBeenCalled();
+  expect(logAudit).not.toHaveBeenCalled();
 });
 
 test("login-CSRF: a victim's browser opening an attacker's link is not signed in to the attacker's account", async () => {

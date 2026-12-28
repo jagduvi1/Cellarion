@@ -5,6 +5,8 @@ const crypto = require('crypto');
 const UPLOAD_DIR = '/app/uploads';
 const ORIGINALS_DIR = path.join(UPLOAD_DIR, 'originals');
 const PROCESSED_DIR = path.join(UPLOAD_DIR, 'processed');
+// Label photos (BottleImage kind 'label-scan'): served only to an address made by utils/labelPhotoAddress.
+const SCANS_DIR = path.join(UPLOAD_DIR, 'scans');
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
@@ -37,5 +39,6 @@ module.exports = {
   upload,
   UPLOAD_DIR,
   ORIGINALS_DIR,
-  PROCESSED_DIR
+  PROCESSED_DIR,
+  SCANS_DIR
 };

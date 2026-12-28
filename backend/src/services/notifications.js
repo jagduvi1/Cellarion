@@ -100,8 +100,10 @@ async function sendToSubscription(sub, payload) {
  * and HTTPS calls inside the request handler.
  *
  * @param {Array<{userId, type, title, message, link?, category?}>} items
+ * @param {{ onWritten?: () => void }} [options] called once the rows are in the
+ *   bell, for a caller that must not wait until every phone is reached
  */
-async function createNotifications(items) {
+async function createNotifications(items, { onWritten } = {}) {
   if (!items || items.length === 0) return;
 
   let created = [];
@@ -125,6 +127,7 @@ async function createNotifications(items) {
   // The recipients' cached notification reads (routes/notifications answers
   // API-token polls from memory) are out of date from this instant.
   for (const userId of new Set(created.map((doc) => String(doc.user)))) bumpNotificationsVersion(userId);
+  if (onWritten) onWritten();
 
   // Web push — fire and forget. The rows created are the answer either way,
   // so a caller can count what really reached the bell.

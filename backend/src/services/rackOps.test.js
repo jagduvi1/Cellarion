@@ -29,6 +29,8 @@ jest.mock('../utils/rackGeometry', () => ({
   // contract (shared with the REST rack-update route).
   validateDoubleHeightRows: jest.requireActual('../utils/rackGeometry').validateDoubleHeightRows,
   validateCabinetConfig: jest.requireActual('../utils/rackGeometry').validateCabinetConfig,
+  validateShelfOneAt: jest.requireActual('../utils/rackGeometry').validateShelfOneAt,
+  hasNumberedShelves: jest.requireActual('../utils/rackGeometry').hasNumberedShelves,
 }));
 jest.mock('./bottleOps', () => ({ removeFromRacks: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('./search', () => ({}));
@@ -114,6 +116,20 @@ describe('createGridRack', () => {
     expect(res.error.message).toMatch(/cabinet racks only/);
   });
 
+  test('a new shelf or cabinet counts its shelves from the top unless told otherwise; no other type gets the setting', async () => {
+    const cellar = { _id: 'c1', user: 'owner' };
+    const make = (over) => createGridRack(cellar, { name: 'R', rows: 2, cols: 3, ...over }, REQ);
+    expect((await make({ type: 'shelf' })).rack.shelfOneAt).toBe('top');
+    expect((await make({ type: 'cabinet', typeConfig: { shelfRows: [1, 1] } })).rack.shelfOneAt).toBe('top');
+    expect((await make({ type: 'shelf', shelfOneAt: 'bottom' })).rack.shelfOneAt).toBe('bottom');
+    expect((await make({ type: 'grid' })).rack).not.toHaveProperty('shelfOneAt');
+
+    const saved = Rack.mock.instances.length;
+    expect((await make({ type: 'shelf', shelfOneAt: 'left' })).error).toEqual({ status: 400, message: 'shelfOneAt must be "top" or "bottom"' });
+    expect((await make({ type: 'grid', shelfOneAt: 'top' })).error).toEqual({ status: 400, message: 'shelfOneAt applies to shelf and cabinet racks only' });
+    for (const rack of Rack.mock.instances.slice(saved)) expect(rack.save).not.toHaveBeenCalled();
+  });
+
   test('rows and cols must be whole numbers in range — 5.5, "5", 0 or 21 are 400, never saved (audit 2026-09-16)', async () => {
     for (const dims of [{ rows: 5.5, cols: 6 }, { rows: '5', cols: 6 }, { rows: 5, cols: 0 }, { rows: 21, cols: 6 }]) {
       const res = await createGridRack(cellar, { name: 'Bad', type: 'grid', ...dims }, REQ);
@@ -171,7 +187,7 @@ describe('placeBottleInRack', () => {
       expect.objectContaining({ lean: true })
     );
     // The row names the bottle and the one it pushed out, not only the slot.
-    expect(logAudit).toHaveBeenCalledWith(REQ, 'rack.slot_assign', expect.anything(), { position: 5, bottleId: 'b1', displaced: 'bOccupant' });
+    expect(logAudit).toHaveBeenCalledWith(REQ, 'rack.slot_assign', expect.anything(), { position: 5, bottleId: 'b1', displaced: 'bOccupant', previousPosition: 3 });
   });
 
   test('VersionError on save → conflict (optimistic concurrency)', async () => {

@@ -4,7 +4,7 @@ import { HelmetProvider } from 'react-helmet-async';
 // A build with one unfinished language: it must be offered inside the app but
 // never advertised to crawlers.
 vi.mock('virtual:locale-coverage', () => ({
-  BETA_BELOW: 0.9,
+  BETA_BELOW: 0.85,
   LIST_ABOVE: 0.1,
   LOCALES: [
     { code: 'en', translated: 100, total: 100, ratio: 1, beta: false },
@@ -33,6 +33,32 @@ describe('serializeJsonLd', () => {
   test('plain JSON-LD round-trips unchanged', () => {
     const jsonLd = { '@context': 'https://schema.org', '@type': 'Product', name: 'Barolo' };
     expect(JSON.parse(serializeJsonLd(jsonLd))).toEqual(jsonLd);
+  });
+});
+
+describe('the preview picture', () => {
+  const pictureFor = async (image) => {
+    render(
+      <HelmetProvider>
+        <SEOHead title="Cellarion" description="d" path="/blog/x" image={image} />
+      </HelmetProvider>
+    );
+    const tag = () => document.head.querySelector('meta[property="og:image"]');
+    await waitFor(() => expect(tag()).not.toBeNull());
+    expect(document.head.querySelector('meta[name="twitter:image"]').content).toBe(tag().content);
+    return tag().content;
+  };
+
+  test('a path on this site is given as a full address', async () => {
+    expect(await pictureFor('/api/uploads/blog/cover.webp?v=1')).toBe(`${window.location.origin}/api/uploads/blog/cover.webp?v=1`);
+  });
+
+  test('a full address stays as it is', async () => {
+    expect(await pictureFor('https://pictures.example/cover.webp')).toBe('https://pictures.example/cover.webp');
+  });
+
+  test('without a picture it is the logo', async () => {
+    expect(await pictureFor(undefined)).toBe(`${window.location.origin}/cellarion-logo.jpg`);
   });
 });
 

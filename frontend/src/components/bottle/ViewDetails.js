@@ -10,7 +10,7 @@ import { bottleAnchorYear } from '../../utils/maturityUtils';
 import { convertAmountHistorical } from '../../utils/currency';
 import { bottleSizeLabel } from '../../config/bottleSizes';
 import { buildRackUrl } from '../../utils/rackNavigation';
-import safeUrl from '../../utils/safeUrl';
+import shopLink from '../../utils/shopLink';
 import RatingDisplay from '../RatingDisplay';
 import ContributePrompt from './ContributePrompt';
 import WineRecordSection from './WineRecordSection';
@@ -31,6 +31,7 @@ import { DOT } from '../../utils/dot';
 
 function ViewDetails({ bottle, rackInfo, cellarHasRacks = false, cellarId, vintageProfile, priceHistory, currentRelease, rates, userCurrency, canEdit, hasImage, onEdit, onRemove, onReportWine, suggestFixSignal = 0, wineDraft = null, onDraftChanged, onWineChanged, onBottleChange, draftNotice = null, recordFold = null, onChangeWine = null, onProposalsLoaded = null }) {
   const { t } = useTranslation();
+  const purchaseLink = shopLink(bottle.purchaseUrl);
   const { user, apiFetch } = useAuth();
   const reviewed = useContributionReviewed();
   const anchorYear = bottleAnchorYear(bottle);
@@ -361,9 +362,9 @@ function ViewDetails({ bottle, rackInfo, cellarHasRacks = false, cellarId, vinta
               <span>{formatDay(bottle.purchaseDate)}</span>
             )}
             {bottle.purchaseLocation && <span>{bottle.purchaseLocation}</span>}
-            {safeUrl(bottle.purchaseUrl) && (
-              <a href={safeUrl(bottle.purchaseUrl)} target="_blank" rel="noreferrer" className="bd-purchase-link">
-                <Icon icon={ExternalLink} size="sm" /> {t('bottleDetail.purchaseLink', 'Link')}
+            {purchaseLink && (
+              <a href={purchaseLink.href} target="_blank" rel="noreferrer" className="bd-purchase-link">
+                <Icon icon={ExternalLink} size="sm" /> {t('bottleDetail.purchaseLink', 'Link')}: {purchaseLink.host}
               </a>
             )}
           </div>

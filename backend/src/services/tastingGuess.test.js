@@ -138,6 +138,10 @@ describe('what a guess earns', () => {
   test('which wine of the line-up it is', () => {
     expect(share('wine', { wine: WINE })).toBe(1);
     expect(share('wine', { wine: OTHER_WINE })).toBe(0);
+    // Where the same wine stands in two glasses, naming either is right for both.
+    const row = [{ _id: OTHER_WINE }, barolo];
+    expect([WINE, OTHER_WINE, NEBBIOLO, null].map((wine) => shareOf('wine', barolo, { wine }, null, row))).toEqual([1, 1, 0, 0]);
+    expect(scoreGuess([{ field: 'wine', points: 10 }], barolo, { wine: OTHER_WINE }, null, row)).toMatchObject({ points: 10, of: 10 });
   });
 
   test('a field the wine has no answer for earns nobody anything, and is not counted', () => {

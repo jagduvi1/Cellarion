@@ -39,8 +39,7 @@ const BULK_ACTIONS = [
   { key: 'window',   icon: Hourglass, label: 'bulk.windowAction' },
   // The bottles go on a pick list that shows where each one sits.
   { key: 'pick',     icon: ListPlus, label: 'bulk.pickAction' },
-  // A wine list takes bottles only from cellars its maker owns (routes/wineLists).
-  { key: 'list',     icon: ClipboardList, label: 'bulk.listAction', ownerOnly: true },
+  { key: 'list',     icon: ClipboardList, label: 'bulk.listAction' },
   { key: 'delete',   icon: Trash2, label: 'bulk.deleteAction', danger: true },
 ];
 
@@ -53,10 +52,10 @@ export const listItemBottleIds = (item) => (Array.isArray(item?.bottles) ? item.
 // grouped ({ key, count, bottles }) in both views — cross-cellar groups never
 // span two cellars — with a flat-bottle fallback for ungrouped responses.
 // `canBulkMove` (owner or editor of this one cellar) enables select mode and
-// its bulk actions, `canAddToList` (owner) the ones marked ownerOnly; `onBulkDone` refreshes the parent's list, stats and racks after
+// its bulk actions; `onBulkDone` refreshes the parent's list, stats and racks after
 // one; `onSelectModeChange` tells the parent to hide the FAB meanwhile, and
 // `onSelectionChange` which bottles are ticked (null outside select mode).
-export default function BottlesList({ bottles, rackMap, cellarId, hasMore, loadingMore, onLoadMore, multi = false, rackKnown = false, placesKnown = false, canBulkMove = false, canAddToList = false, canConsume = false, onBulkDone, onSelectModeChange, onSelectionChange, onTakenOut }) {
+export default function BottlesList({ bottles, rackMap, cellarId, hasMore, loadingMore, onLoadMore, multi = false, rackKnown = false, placesKnown = false, canBulkMove = false, canConsume = false, onBulkDone, onSelectModeChange, onSelectionChange, onTakenOut }) {
   const { t, i18n } = useTranslation();
   const taxonomyNames = useTaxonomyNames();
   const navigate = useNavigate();
@@ -301,7 +300,7 @@ export default function BottlesList({ bottles, rackMap, cellarId, hasMore, loadi
             </button>
           </div>
           <div className="bulk-bar-actions">
-            {BULK_ACTIONS.filter(a => !a.ownerOnly || canAddToList).map(a => (
+            {BULK_ACTIONS.map(a => (
               <button
                 key={a.key}
                 type="button"

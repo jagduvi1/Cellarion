@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const sharp = require('sharp');
+const { imageFormatOf, acceptedImageFormat, PHOTO_FORMATS } = require('../utils/imageFormat');
 
 /**
  * Strips privacy-sensitive metadata from uploaded images by re-encoding
@@ -25,7 +26,17 @@ const MAX_PIXELS = 8000 * 8000;
 // extension — the extension comes from the client-declared Content-Type and
 // can lie (a PNG uploaded as image/jpeg must stay PNG, or a JPEG encode
 // would flatten its alpha channel onto black).
-const SUPPORTED_FORMATS = new Set(['jpeg', 'png', 'webp']);
+const SUPPORTED_FORMATS = new Set(PHOTO_FORMATS);
+
+// The format is read from the first bytes before sharp is given them: bytes
+// that name anything but a supported format are refused here, so sharp never
+// opens them.
+function requireSupportedFormat(input) {
+  const format = imageFormatOf(input);
+  if (!SUPPORTED_FORMATS.has(format)) {
+    throw new Error(`Unsupported image format: ${format || 'unknown'}`);
+  }
+}
 
 /**
  * Re-encode an image file in place, dropping all metadata.
@@ -54,6 +65,7 @@ async function stripImageMetadata(filePath) {
   // (notably for WebP), which breaks the overwrite on Windows. Uploads are
   // capped at 10MB, so buffering is fine.
   const input = await fs.promises.readFile(filePath);
+  requireSupportedFormat(input);
 
   const meta = await sharp(input, { limitInputPixels: MAX_PIXELS }).metadata();
   if (!SUPPORTED_FORMATS.has(meta.format)) {
@@ -99,6 +111,7 @@ async function stripImageMetadata(filePath) {
  * buffer. Throwing callers should respond 400.
  */
 async function sanitizeImageBuffer(input) {
+  requireSupportedFormat(input);
   const meta = await sharp(input, { limitInputPixels: MAX_PIXELS }).metadata();
   if (!SUPPORTED_FORMATS.has(meta.format)) {
     throw new Error(`Unsupported image format: ${meta.format || 'unknown'}`);
@@ -116,27 +129,26 @@ async function sanitizeImageBuffer(input) {
 }
 
 /**
- * Detect the actual format of an image buffer from its magic bytes.
- * Returns 'jpeg' | 'png' | 'webp' | null. sanitizeImageBuffer() preserves the
- * DECODED format (it never converts), so callers that persist or label its
- * output use this to pick a file extension / MIME type that matches the real
- * bytes rather than trusting a client-declared type or archive filename.
+ * Detect the actual format of an image buffer from its magic bytes
+ * (utils/imageFormat). Returns 'jpeg' | 'png' | 'webp' | null.
+ * sanitizeImageBuffer() preserves the DECODED format (it never converts), so
+ * callers that persist or label its output use this to pick a file extension
+ * / MIME type that matches the real bytes rather than trusting a
+ * client-declared type or archive filename.
  */
 function detectImageFormat(buf) {
-  if (!Buffer.isBuffer(buf) || buf.length < 12) return null;
-  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpeg';
-  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return 'png';
-  if (buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') return 'webp';
-  return null;
+  return acceptedImageFormat(buf);
 }
 
 /**
  * True when the file carries metadata worth stripping. Used by the backfill
  * script to skip already-clean files — re-encoding is lossy for JPEG, so a
- * re-run must not put clean files through another generation.
+ * re-run must not put clean files through another generation. Throws for a
+ * file that is not a supported image.
  */
 async function hasStrippableMetadata(filePath) {
   const input = await fs.promises.readFile(filePath);
+  requireSupportedFormat(input);
   const meta = await sharp(input, { limitInputPixels: MAX_PIXELS }).metadata();
   return !!(meta.exif || meta.xmp || meta.iptc || (meta.orientation && meta.orientation !== 1));
 }
@@ -148,6 +160,7 @@ async function hasStrippableMetadata(filePath) {
  * photo that still has its background. Unreadable counts as opaque.
  */
 async function hasTransparency(buf) {
+  if (!acceptedImageFormat(buf)) return false;
   try {
     const { isOpaque } = await sharp(buf, { limitInputPixels: MAX_PIXELS }).stats();
     return !isOpaque;

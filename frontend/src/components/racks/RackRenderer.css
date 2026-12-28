@@ -112,6 +112,15 @@
 }
 
 /* While a bottle is being dragged: no text selection, grabbing cursor */
+/* The number of a row or shelf, on the frame left of its first slot. */
+.rack-row-number {
+  font-size: 11px; /* type-scale: exception: SVG text, in drawing units that scale with the rack */
+  font-family: system-ui, -apple-system, sans-serif; /* type-scale: exception: SVG text, in drawing units that scale with the rack */
+  font-weight: 600;
+  fill: #7a5c34;
+  pointer-events: none;
+}
+
 .rack-svg--dragging {
   user-select: none;
   -webkit-user-select: none;

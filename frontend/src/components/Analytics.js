@@ -21,13 +21,20 @@ import { Helmet } from 'react-helmet-async';
 //
 // Query strings and fragments are never reported (data-exclude-search /
 // data-exclude-hash): password-reset and e-mail-verification links carry a
-// one-time token in the query, and the OAuth consent page carries the request.
-// Those routes are also excluded outright below, so the
-// tracker is not even loaded on them.
+// one-time token in the query, and the two OAuth consent pages, an AI
+// assistant's and an add-on's, carry the request. Those routes are also
+// excluded outright below, so the tracker is not even loaded on them.
 //
-// Tastings are excluded whole. A join link carries its code in the path,
-// which no attribute strips, and the code lets anyone in as a guest; a guest
-// has no account and is told that only a name is stored.
+// The list below only says whether the tracker is loaded at all, by the page a
+// visit starts on. Once loaded it follows every page after it, so it also asks,
+// before each report, whether that one may go (data-before-send → beforeReport).
+// It may not for:
+//  - tastings, whole: a join link carries its code in the path, which no
+//    attribute strips, and the code lets anyone in as a guest; a guest has no
+//    account and is told that only a name is stored;
+//  - the approve screen of an add-on: a visit does not always start on it. A
+//    sign-in with Google comes back on /login/callback, which loads the
+//    tracker, and goes on to it.
 
 const EXCLUDED_PREFIXES = [
   '/admin',
@@ -39,8 +46,28 @@ const EXCLUDED_PREFIXES = [
   '/verify-email',
   '/delete-account',
   '/connect-ai/authorize',
+  '/add-ons/connect',
   '/tastings',
 ];
+
+// The page an address opens, as the router reads it: the case of a letter and
+// how it is escaped make no difference to it.
+const pageOf = (address) => decodeURIComponent(new URL(address, window.location.origin).pathname).toLowerCase();
+const isUnreported = (address) => {
+  try { return /^\/(tastings|add-ons\/connect)(\/|$)/.test(pageOf(address)); } catch { return true; }
+};
+
+/**
+ * What the tracker asks before it reports anything: a page view or an event of
+ * a tasting page or of an add-on's approve screen is not sent (null), and the
+ * page after one does not say where the visitor came from.
+ */
+export function beforeReport(type, payload) {
+  if (!payload || isUnreported(payload.url || window.location.pathname)) return null;
+  return payload.referrer && isUnreported(payload.referrer) ? { ...payload, referrer: '' } : payload;
+}
+// The tracker finds it by its name on the window.
+const ASKS = 'cellarionBeforeSend';
 
 export default function Analytics() {
   const url = import.meta.env.VITE_UMAMI_URL;
@@ -68,9 +95,14 @@ export default function Analytics() {
     return null;
   }
 
-  const path = window.location.pathname;
-  if (EXCLUDED_PREFIXES.some(prefix => path.startsWith(prefix))) return null;
+  try {
+    const path = pageOf(window.location.href);
+    if (EXCLUDED_PREFIXES.some(prefix => path.startsWith(prefix))) return null;
+  } catch {
+    return null;
+  }
 
+  window[ASKS] = beforeReport;
   return (
     <Helmet>
       <script
@@ -80,6 +112,7 @@ export default function Analytics() {
         data-website-id={websiteId}
         data-exclude-search="true"
         data-exclude-hash="true"
+        data-before-send={ASKS}
       />
     </Helmet>
   );

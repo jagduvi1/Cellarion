@@ -310,6 +310,18 @@
   color: var(--color-text-secondary, #777);
 }
 
+/* A long address or name without a space breaks instead of running out of the row.
+   Only on the card of the connected add-ons: in the narrow rows of the other cards a
+   short key or name would break into one letter a line. */
+.add-on-list .api-token-info {
+  overflow-wrap: anywhere;
+}
+
+/* In the Remove dialog our sentences follow the add-on's lines. */
+.add-on-list + p {
+  margin-top: 0.75rem;
+}
+
 /* The routes-going-away warning on a token: the shared .alert-warning
    colours (both themes), sized to sit inside the row. */
 .api-token-deprecated {

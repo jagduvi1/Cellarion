@@ -20,6 +20,11 @@ const LandingPage     = lazy(() => import('./pages/LandingPage'));
 const Login           = lazy(() => import('./pages/Login'));
 const OAuthCallback   = lazy(() => import('./pages/OAuthCallback'));
 const ConnectAiAuthorize = lazy(() => import('./pages/ConnectAiAuthorize'));
+const ConnectAddOn    = lazy(() => import('./pages/ConnectAddOn'));
+const AddOns          = lazy(() => import('./pages/AddOns'));
+const AddOnPage       = lazy(() => import('./pages/AddOnPage'));
+const AddOnsBuild     = lazy(() => import('./pages/AddOnsBuild'));
+const AddOnBuilder    = lazy(() => import('./pages/AddOnBuilder'));
 const VerifyEmail     = lazy(() => import('./pages/VerifyEmail'));
 const ResetPassword   = lazy(() => import('./pages/ResetPassword'));
 const PrivacyPolicy   = lazy(() => import('./pages/PrivacyPolicy'));
@@ -72,6 +77,7 @@ const AdminBlog            = lazy(() => import('./pages/AdminBlog'));
 const AdminStats           = lazy(() => import('./pages/AdminStats'));
 const AdminMcp             = lazy(() => import('./pages/AdminMcp'));
 const AdminBridge          = lazy(() => import('./pages/AdminBridge'));
+const AdminAddOns          = lazy(() => import('./pages/AdminAddOns'));
 const AdminBlogEditor      = lazy(() => import('./pages/AdminBlogEditor'));
 const NfcRedirect          = lazy(() => import('./pages/NfcRedirect'));
 const Wishlist             = lazy(() => import('./pages/Wishlist'));
@@ -80,8 +86,10 @@ const PickLists            = lazy(() => import('./pages/PickLists'));
 const PickList             = lazy(() => import('./pages/PickList'));
 const Tastings             = lazy(() => import('./pages/tastings/Tastings'));
 const Tasting              = lazy(() => import('./pages/tastings/Tasting'));
+const TastingGroup         = lazy(() => import('./pages/tastings/TastingGroup'));
 const TastingGuest         = lazy(() => import('./pages/tastings/TastingGuest'));
 const TastingJoin          = lazy(() => import('./pages/tastings/TastingJoin'));
+const TastingWriteup       = lazy(() => import('./pages/tastings/TastingWriteup'));
 const CuratorQuestion      = lazy(() => import('./pages/CuratorQuestion'));
 const CuratorQuestions     = lazy(() => import('./pages/CuratorQuestions'));
 const Unsubscribed         = lazy(() => import('./pages/Unsubscribed'));
@@ -141,9 +149,20 @@ function AppRoutes() {
             account yet (backend services/mailgun sendCellarInviteEmail). */}
         <Route path="/register" element={<Navigate to="/login?mode=register" replace />} />
         {/* OAuth 2.1 consent for MCP AI connectors. NOT ProtectedRoute — the page
-            renders an inline login when logged out so the OAuth params survive
-            (a /login bounce would drop them). */}
+            renders an inline login when logged out, so signing in and answering
+            happen on one screen. */}
         <Route path="/connect-ai/authorize" element={<ConnectAiAuthorize />} />
+        {/* Approving an add-on (GET /api/mcp/oauth/authorize sends the browser
+            here for one). Protected: signing in brings the member back with the
+            whole address. Without the menu: there is one question to answer. */}
+        <Route path="/add-ons/connect" element={<ProtectedRoute><ConnectAddOn /></ProtectedRoute>} />
+        {/* The list everybody can look through, one add-on in it, the ones a member
+            builds, and the page of one of those. The addresses `connect` and `build` are no
+            add-on's (backend config/builtInAddOn RESERVED_SLUGS). */}
+        <Route path="/add-ons" element={<Layout><AddOns /></Layout>} />
+        <Route path="/add-ons/build" element={<ProtectedRoute><Layout><AddOnsBuild /></Layout></ProtectedRoute>} />
+        <Route path="/add-ons/build/:id" element={<ProtectedRoute><Layout><AddOnBuilder /></Layout></ProtectedRoute>} />
+        <Route path="/add-ons/:slug" element={<Layout><AddOnPage /></Layout>} />
         <Route path="/verify-email" element={<VerifyEmail />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/privacy" element={<PrivacyPolicy />} />
@@ -312,7 +331,9 @@ function AppRoutes() {
         />
         {/* Tastings. One tasting sits outside Layout: at the table it is the
             whole screen, and it must stay on screen when the phone goes
-            offline. The join page and the guest's page need no account. */}
+            offline. The join page, the guest's page and a published write-up
+            need no account. The list and the page of a group are read like any
+            other page. */}
         <Route
           path="/tastings"
           element={
@@ -321,8 +342,17 @@ function AppRoutes() {
             </ProtectedRoute>
           }
         />
+        <Route
+          path="/tastings/groups/:id"
+          element={
+            <ProtectedRoute>
+              <Layout><TastingGroup /></Layout>
+            </ProtectedRoute>
+          }
+        />
         <Route path="/tastings/join/:code" element={<TastingJoin />} />
         <Route path="/tastings/guest/:id" element={<TastingGuest />} />
+        <Route path="/tastings/writeup/:token" element={<TastingWriteup />} />
         <Route
           path="/tastings/:id"
           element={
@@ -654,6 +684,14 @@ function AppRoutes() {
           element={
             <ProtectedRoute requireAdmin>
               <Layout><AdminBridge /></Layout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/add-ons"
+          element={
+            <ProtectedRoute requireAdmin>
+              <Layout><AdminAddOns /></Layout>
             </ProtectedRoute>
           }
         />

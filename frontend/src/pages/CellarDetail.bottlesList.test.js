@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 
 // The cellar page's bottle list: the row of view buttons, the select-mode
@@ -164,14 +164,16 @@ describe('select mode', () => {
     expect(list.cards()).toMatchSnapshot('cards');
   });
 
-  test('an editor of a shared cellar selects too, without adding to a wine list', async () => {
+  test('an editor of a shared cellar has every action the owner has, adding to a wine list included', async () => {
     cellar = { ...CELLAR, userRole: 'editor' };
     const list = await enterSelectMode();
 
-    const bar = within(list.bulkBar());
-    expect(bar.getByText('bulk.moveAction')).toBeTruthy();
-    expect(bar.getByText('bulk.deleteAction')).toBeTruthy();
-    expect(bar.queryByText('bulk.listAction')).toBeNull(); // a wine list takes only the maker's own bottles
+    const actions = (bar) => within(bar).getAllByRole('button').map((b) => b.textContent);
+    const editors = actions(list.bulkBar());
+    expect(editors).toContain('bulk.listAction');
+    cleanup();
+    cellar = CELLAR;
+    expect(actions((await enterSelectMode()).bulkBar())).toEqual(editors);
   });
 
   test('a viewer gets no select mode', async () => {

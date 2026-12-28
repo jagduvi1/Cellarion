@@ -29,6 +29,7 @@ jest.mock('../models/User', () => ({ exists: jest.fn(() => Promise.resolve(true)
 const express = require('express');
 const http = require('http');
 const jwt = require('jsonwebtoken');
+const sharp = require('sharp');
 const receiptScan = require('../services/receiptScan');
 const { tryDebitAi } = require('../services/aiBudget');
 const { logAudit } = require('../services/audit');
@@ -63,9 +64,9 @@ beforeEach(() => {
   tryDebitAi.mockResolvedValue({ ok: true, refund });
 });
 
-const post = (files = 1, headers = { Authorization: `Bearer ${token()}` }) => {
+const post = (files = 1, headers = { Authorization: `Bearer ${token()}` }, bytes = Buffer.from('fake-image')) => {
   const fd = new FormData();
-  for (let i = 0; i < files; i++) fd.append('files', new Blob([Buffer.from('fake-image')], { type: 'image/jpeg' }), `r${i}.jpg`);
+  for (let i = 0; i < files; i++) fd.append('files', new Blob([bytes], { type: 'image/jpeg' }), `r${i}.jpg`);
   return fetch(`${baseUrl}/api/bottles/import/receipt`, { method: 'POST', headers, body: fd });
 };
 
@@ -105,6 +106,18 @@ test('requires a signed-in, non-demo account', async () => {
 test('an unreadable upload costs nothing', async () => {
   receiptScan.prepareReceiptContent.mockRejectedValue(Object.assign(new Error('The photo could not be read.'), { status: 400, code: 'unreadable_image' }));
   const res = await post();
+  expect(res.status).toBe(400);
+  expect((await res.json()).code).toBe('unreadable_image');
+  expect(tryDebitAi).not.toHaveBeenCalled();
+});
+
+test('a photo whose pixels do not decode is a 400 that costs nothing', async () => {
+  const { prepareReceiptContent } = jest.requireActual('../services/receiptScan');
+  receiptScan.prepareReceiptContent.mockImplementation(prepareReceiptContent);
+  const heif = await sharp({ create: { width: 64, height: 64, channels: 3, background: '#fff' } }).avif().toBuffer();
+  heif.fill(0, heif.indexOf('mdat') + 4); // the header still reads, the picture data is gone
+  expect((await sharp(heif).metadata()).format).toBe('heif');
+  const res = await post(1, undefined, heif);
   expect(res.status).toBe(400);
   expect((await res.json()).code).toBe('unreadable_image');
   expect(tryDebitAi).not.toHaveBeenCalled();

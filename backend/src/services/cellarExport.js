@@ -424,6 +424,7 @@ async function buildCellarDataExport(userId, scope) {
         rows: r.rows,
         cols: r.cols,
         ...(r.typeConfig ? { typeConfig: r.typeConfig } : {}),
+        ...(r.shelfOneAt ? { shelfOneAt: r.shelfOneAt } : {}),
         ...(Array.isArray(r.disabledPositions) && r.disabledPositions.length > 0
           ? { disabledPositions: r.disabledPositions }
           : {}),

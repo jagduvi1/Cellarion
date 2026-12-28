@@ -9,18 +9,22 @@ import {
   deleteReply,
   banUser
 } from '../api/discussions';
+import { takeDownTastingWriteup } from '../api/tastings';
 import ConfirmModal from '../components/ConfirmModal';
 import { authorDisplayName } from '../utils/deletedUser';
 import './AdminModerationReports.css';
 import { formatDate } from '../utils/appLocale';
+import { friendlyError, messageForResponse } from '../utils/friendlyError';
 
-// Moderation queue for discussion/reply reports.
+// Moderation queue for the reports on discussions, on replies and on the
+// published write-ups of tastings.
 //
 // The UI for the moderation endpoints:
 //   GET   /api/discussions/moderation/reports            — list reports by status
 //   PATCH /api/discussions/moderation/reports/:reportId  — mark resolved / dismissed
 //   POST  /api/discussions/moderation/ban                — ban the content author
-// plus the mod-capable content deletes (DELETE discussion / reply).
+// plus the mod-capable content deletes (DELETE discussion / reply), and
+//   POST  /api/tastings/:id/writeup/takedown             — take a write-up's page down
 //
 // Accessible to moderators AND admins — mirrors the backend's
 // requireModeratorOrAdmin (roles include 'moderator' or 'admin').
@@ -59,14 +63,16 @@ function AdminModerationReports() {
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmTakeDown, setConfirmTakeDown] = useState(false);
   const [confirmBan, setConfirmBan] = useState(false);
   const [banDuration, setBanDuration] = useState('1d');
 
-  const fetchReports = useCallback(async () => {
+  /** Resolves to the reports now on the page (or on the one asked for), or to undefined where they could not be read. */
+  const fetchReports = useCallback(async (at = page) => {
     setLoading(true);
     setLoadError(null);
     try {
-      const params = new URLSearchParams({ page, limit: LIMIT, status: statusFilter });
+      const params = new URLSearchParams({ page: at, limit: LIMIT, status: statusFilter });
       const res = await getModerationReports(apiFetch, params.toString());
       const data = await res.json();
       if (!res.ok) {
@@ -76,6 +82,7 @@ function AdminModerationReports() {
       setReports(data.reports || []);
       setTotal(data.total || 0);
       setPages(data.pages || 1);
+      return data.reports || [];
     } catch {
       setLoadError(t('moderationReports.networkError'));
     } finally {
@@ -85,15 +92,18 @@ function AdminModerationReports() {
 
   useEffect(() => { fetchReports(); }, [fetchReports]);
 
+  // With null: none is open, and what was said about the last one goes too.
   const openReport = (report) => {
     setSelected(report);
     setError(null);
     setSuccess(null);
     setConfirmDelete(false);
+    setConfirmTakeDown(false);
     setConfirmBan(false);
   };
 
-  // The reported content: either the discussion itself or one of its replies.
+  // The reported content: the discussion itself, one of its replies, or the
+  // published write-up of a tasting (one that is published no more comes without it).
   const targetInfo = (report) => {
     if (report.discussion) {
       return {
@@ -112,26 +122,56 @@ function AdminModerationReports() {
         link: report.reply.discussion ? `/community/discussions/${report.reply.discussion}` : null
       };
     }
+    if (report.tasting) {
+      const { name, host, writeup } = report.tasting;
+      return {
+        type: 'writeup',
+        // A page without a text still has what its host called the tasting.
+        preview: writeup.text || name,
+        author: host,
+        link: `/tastings/writeup/${writeup.token}`,
+        linkText: name,
+        editedSince: Boolean(writeup.editedAt) && new Date(writeup.editedAt) > new Date(report.createdAt)
+      };
+    }
     // Content deleted since the report was filed
     return { type: null, preview: null, author: null, link: null };
   };
 
-  // PATCH — mark the report resolved or dismissed.
+  // After a refusal: the report that is open, as the queue has it now. It is on this
+  // page, or on the first one, since new words put it at the front of the queue. One
+  // that is on neither closes: what it says here may be so no more. A queue that
+  // could not be read closes nothing.
+  const readAgain = async () => {
+    const { _id: id } = selected;
+    const isOpen = (report) => report._id === id;
+    let queue = await fetchReports();
+    if (queue && page > 1 && !queue.some(isOpen)) {
+      queue = await fetchReports(1);
+      if (queue) setPage(1);
+    }
+    if (queue) setSelected((prev) => (prev?._id === id ? queue.find(isOpen) || null : prev));
+  };
+
+  // PATCH — mark the report resolved or dismissed. Refused where it has new words
+  // since it was read here: those are there to read first.
   const handleResolve = async (status) => {
     setSubmitting(true);
     setError(null);
     setSuccess(null);
     try {
-      const res = await resolveReport(apiFetch, selected._id, status);
-      const data = await res.json();
+      const res = await resolveReport(apiFetch, selected._id, status, { createdAt: selected.createdAt });
+      const data = await res.json().catch(() => null);
       if (!res.ok) {
-        setError(data.error || t('moderationReports.failedAction'));
+        setError(messageForResponse(res, data, t('moderationReports.failedAction'), t));
+        if (data?.code === 'report_changed') await readAgain();
         return;
       }
       setSuccess(status === 'resolved'
         ? t('moderationReports.successResolved')
         : t('moderationReports.successDismissed'));
-      setSelected(prev => ({ ...prev, ...data.report, discussion: prev.discussion, reply: prev.reply, user: prev.user }));
+      // The answer has ids where the list had what is reported and who sent it.
+      setSelected(prev => ({ ...prev, ...data.report, discussion: prev.discussion, reply: prev.reply, tasting: prev.tasting, user: prev.user }));
       fetchReports();
     } catch {
       setError(t('moderationReports.networkError'));
@@ -190,6 +230,39 @@ function AdminModerationReports() {
     }
   };
 
+  // Take the page of a write-up down. The server resolves the reports on it, and
+  // refuses where the host has changed the text since this queue was loaded: then
+  // the new text is there to read first.
+  const handleTakeDown = async () => {
+    const { _id: id, writeup } = selected.tasting;
+    setSubmitting(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const res = await takeDownTastingWriteup(apiFetch, id, { shown: { editedAt: writeup.editedAt || null } });
+      if (res.ok) {
+        setSuccess(t('moderationReports.successTakenDown'));
+        setSelected((prev) => ({ ...prev, status: 'resolved', resolvedAt: new Date().toISOString(), tasting: null }));
+        fetchReports();
+      } else {
+        setError(messageForResponse(res, await res.json().catch(() => null), t('moderationReports.failedAction'), t));
+        await readAgain();
+      }
+    } catch (err) {
+      setError(friendlyError(err, t));
+    } finally {
+      setSubmitting(false);
+      setConfirmTakeDown(false);
+    }
+  };
+
+  // What kind of content it is; nothing for one that is gone, of which nobody knows it any more.
+  const typeText = (type) => {
+    if (type === 'writeup') return t('moderationReports.typeWriteup');
+    if (type === 'reply') return t('moderationReports.typeReply');
+    return type === 'discussion' ? t('moderationReports.typeDiscussion') : null;
+  };
+
   const selectedTarget = selected ? targetInfo(selected) : null;
   const selectedAuthorName = selectedTarget?.author
     ? authorDisplayName(selectedTarget.author, t, t('common.unknown'))
@@ -206,7 +279,7 @@ function AdminModerationReports() {
             <button
               key={s}
               className={statusFilter === s ? 'active' : ''}
-              onClick={() => { setStatusFilter(s); setPage(1); setSelected(null); }}
+              onClick={() => { setStatusFilter(s); setPage(1); openReport(null); }}
             >
               {t(`moderationReports.status.${s}`)}
             </button>
@@ -237,11 +310,7 @@ function AdminModerationReports() {
                   <span className={`badge amr-badge reason-${report.reason}`}>
                     {t(REASON_KEYS[report.reason] || 'discussions.other')}
                   </span>
-                  <span className="badge amr-badge amr-badge-type">
-                    {target.type === 'reply'
-                      ? t('moderationReports.typeReply')
-                      : t('moderationReports.typeDiscussion')}
-                  </span>
+                  {typeText(target.type) && <span className="badge amr-badge amr-badge-type">{typeText(target.type)}</span>}
                   <span className={`badge amr-badge status-${report.status}`}>
                     {t(`moderationReports.status.${report.status}`)}
                   </span>
@@ -276,11 +345,7 @@ function AdminModerationReports() {
           ) : (
             <>
               <div className="amr-detail-header">
-                <h2>
-                  {selectedTarget.type === 'reply'
-                    ? t('moderationReports.typeReply')
-                    : t('moderationReports.typeDiscussion')}
-                </h2>
+                <h2>{typeText(selectedTarget.type) || t('moderationReports.reportedContent')}</h2>
                 <div className="amr-detail-badges">
                   <span className={`badge amr-badge reason-${selected.reason}`}>
                     {t(REASON_KEYS[selected.reason] || 'discussions.other')}
@@ -311,7 +376,12 @@ function AdminModerationReports() {
                     {t('moderationReports.author')}: <strong>{selectedAuthorName}</strong>
                   </p>
                 )}
-                {selectedTarget.link && (
+                {selectedTarget.editedSince && <p className="amr-content-removed">{t('moderationReports.editedSince')}</p>}
+                {selectedTarget.type === 'writeup' && (
+                  // In a tab of its own: the queue stays where it is. What the tasting is called is public text too.
+                  <a href={selectedTarget.link} target="_blank" rel="noopener" className="amr-thread-link">{selectedTarget.linkText} →</a>
+                )}
+                {selectedTarget.link && selectedTarget.type !== 'writeup' && (
                   <Link to={selectedTarget.link} className="amr-thread-link">
                     {t('moderationReports.viewThread')} →
                   </Link>
@@ -346,10 +416,10 @@ function AdminModerationReports() {
                     {selectedTarget.preview && (
                       <button
                         className="btn btn-danger btn-small"
-                        onClick={() => setConfirmDelete(true)}
+                        onClick={() => (selectedTarget.type === 'writeup' ? setConfirmTakeDown(true) : setConfirmDelete(true))}
                         disabled={submitting}
                       >
-                        {t('moderationReports.deleteContent')}
+                        {selectedTarget.type === 'writeup' ? t('moderationReports.takeDown') : t('moderationReports.deleteContent')}
                       </button>
                     )}
                   </div>
@@ -386,11 +456,11 @@ function AdminModerationReports() {
                   })}
                 </p>
               )}
-
-              {error && <p className="amr-error">{error}</p>}
-              {success && <p className="amr-success">{success}</p>}
             </>
           )}
+          {/* Also where the report it is about has closed. */}
+          {error && <p className="amr-error">{error}</p>}
+          {success && <p className="amr-success">{success}</p>}
         </div>
       </div>
 
@@ -404,6 +474,16 @@ function AdminModerationReports() {
           confirmLabel={t('moderationReports.deleteContent')}
           onConfirm={handleDeleteContent}
           onCancel={() => setConfirmDelete(false)}
+        />
+      )}
+
+      {confirmTakeDown && selected?.tasting && (
+        <ConfirmModal
+          title={t('moderationReports.takeDown')}
+          message={t('moderationReports.takeDownConfirm')}
+          confirmLabel={t('moderationReports.takeDown')}
+          onConfirm={handleTakeDown}
+          onCancel={() => setConfirmTakeDown(false)}
         />
       )}
 

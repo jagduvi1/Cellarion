@@ -17,8 +17,10 @@ import { friendlyError, httpError } from '../utils/friendlyError';
 import ApiTokensSection from '../components/ApiTokensSection';
 import LanguagePicker from '../components/LanguagePicker';
 import AiConnectSection from '../components/AiConnectSection';
+import ConnectedAddOnsSection from '../components/ConnectedAddOnsSection';
 import SelfHostedBridgeSection from '../components/SelfHostedBridgeSection';
 import RegistryAppKeysSection from '../components/RegistryAppKeysSection';
+import BuildAddOnLink from '../components/BuildAddOnLink';
 import RegistryConnectionSection from '../components/RegistryConnectionSection';
 import { isHostedOrigin } from '../utils/mcpConnect';
 import { PASSWORD_POLICY } from '../utils/accountRules';
@@ -479,10 +481,16 @@ function Settings() {
       </div>
 
       {/* ── Set-password card: SSO-only accounts (no password) get the email
-             set-password flow instead of a change form they can't fill ── */}
+             set-password flow instead of a change form they can't fill. An
+             account that cannot be given one (canSetPassword false) is told
+             so by SetPasswordNotice, under a title that offers nothing ── */}
       {!user?.isDemo && user?.hasPassword === false && (
       <div className="card settings-card">
-        <h2 className="settings-section-title">{t('settings.setPassword.title', 'Set a password')}</h2>
+        <h2 className="settings-section-title">
+          {user?.canSetPassword === false
+            ? t('admin.staffAccount.passwordTitle')
+            : t('settings.setPassword.title', 'Set a password')}
+        </h2>
         <SetPasswordNotice text={t('settings.setPassword.hint',
           'You sign in with Google. Setting a password also lets you log in with email + password, and unlocks actions that ask for a password as extra confirmation (API tokens, climate devices).')} />
       </div>
@@ -923,6 +931,8 @@ function Settings() {
         {/* Tokens first: Connect your AI tells you to create one "above" */}
         <ApiTokensSection />
         <AiConnectSection />
+        {/* The add-ons this member has connected (hides itself when there are none) */}
+        <ConnectedAddOnsSection />
         {/* Recent AI activity (self-hides when the ledger is empty) */}
         <McpActivitySection />
         {/* Registry Bridge: on cellarion.app the card issues keys to self-hosters;
@@ -930,6 +940,8 @@ function Settings() {
         {isHostedOrigin(window.location.origin) ? <SelfHostedBridgeSection /> : <RegistryConnectionSection />}
         {/* App keys for the Registry API are issued by cellarion.app, like bridge keys */}
         {isHostedOrigin(window.location.origin) && <RegistryAppKeysSection />}
+        {/* Shows itself only while the feature is on */}
+        <BuildAddOnLink />
         <ClimateDevicesSection />
         <LightControllersSection />
       </SettingsGroup>

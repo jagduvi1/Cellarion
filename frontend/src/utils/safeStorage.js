@@ -16,6 +16,14 @@ export function writeStored(key, value, area = 'local') {
   try { storageArea(area).setItem(key, value); } catch { /* not remembered */ }
 }
 
+/** The names of everything stored that start with `prefix`; none with storage blocked. */
+export function storedKeys(prefix, area = 'local') {
+  try {
+    const store = storageArea(area);
+    return Array.from({ length: store.length }, (_, i) => store.key(i)).filter((key) => key !== null && key.startsWith(prefix));
+  } catch { return []; }
+}
+
 export function removeStored(key, area = 'local') {
   try { storageArea(area).removeItem(key); } catch { /* nothing stored to remove */ }
 }

@@ -1,4 +1,5 @@
-const { registerTool, toolsForScopes, scopeSatisfies, allTools } = require('./registry');
+const z = require('zod');
+const { registerTool, toolsForScopes, describedNow, scopeSatisfies, allTools } = require('./registry');
 require('./tools'); // register the real tools (get_source_info, …)
 
 describe('MCP registry — scope gating (the security-relevant logic)', () => {
@@ -66,6 +67,41 @@ describe('MCP registry — scope gating (the security-relevant logic)', () => {
     }
   });
 
+  test('what a tool says about a flagged feature is told only while that is on', () => {
+    const featureFlags = require('../config/featureFlags');
+    const def = (featureText) => ({ name: 'unit_test_feature_text', description: 'Always.', scope: 'read', featureText, handler: async () => ({}) });
+    expect(() => registerTool(def({ tasting: 'No such flag.' }))).toThrow(/featureText/);
+    registerTool(def({ tastings: 'With tastings.' }));
+    const told = () => describedNow(allTools().find((t) => t.name === 'unit_test_feature_text'));
+    const before = featureFlags.get('tastings').state;
+    try {
+      featureFlags.set({});
+      expect(told()).toBe('Always.');
+      featureFlags.set({ tastings: { state: 'beta' } });
+      expect(told()).toBe('Always. With tastings.');
+    } finally {
+      featureFlags.set(before === 'off' ? {} : { tastings: { state: before } });
+    }
+  });
+
+  test('with every flag off no listed tool tells of tastings or add-ons', () => {
+    const featureFlags = require('../config/featureFlags');
+    const before = featureFlags.get('tastings').state;
+    try {
+      featureFlags.set({});
+      const listed = toolsForScopes(['read', 'consume', 'write'], ['somm', 'admin'])
+        // capture_tasting_note is a member's own note on a wine they tasted, not the feature.
+        .filter((t) => !t.name.startsWith('unit_test') && t.name !== 'capture_tasting_note');
+      expect(listed.length).toBeGreaterThan(100);
+      // The schema goes out as well: a list of values there would name them just the same.
+      const outward = (t) => `${describedNow(t)} ${JSON.stringify(z.toJSONSchema(z.object(t.inputSchema)))}`;
+      const telling = listed.filter((t) => /\b(?:a|the|this) tasting\b(?! (?:note|journal|profile))|\btastings\b|\badd-?ons?\b/i.test(outward(t)));
+      expect(telling.map((t) => t.name)).toEqual([]);
+    } finally {
+      featureFlags.set(before === 'off' ? {} : { tastings: { state: before } });
+    }
+  });
+
   test('a tool of a flagged feature refuses to run while its flag is off, also on a session that listed it earlier', async () => {
     const featureFlags = require('../config/featureFlags');
     const ran = jest.fn(async () => ({ content: [{ type: 'text', text: '{"summary":"ran"}' }] }));
@@ -94,6 +130,14 @@ describe('MCP registry — scope gating (the security-relevant logic)', () => {
     } finally {
       featureFlags.set(before === 'off' ? {} : { tastings: { state: before } });
     }
+  });
+
+  test('what is open to the caller decides, where the server says so: the tools of a feature and the words about it', () => {
+    registerTool({ name: 'unit_test_for_one', description: 'Always.', scope: 'read', feature: 'tastings', featureText: { addOns: 'With add-ons.' }, handler: async () => ({}) });
+    const toldTo = (...isOpen) => toolsForScopes(['read'], [], ...isOpen).filter((t) => t.name === 'unit_test_for_one').map((t) => describedNow(t, ...isOpen));
+    expect(toldTo()).toEqual([]);
+    expect(toldTo((key) => key === 'tastings')).toEqual(['Always.']);
+    expect(toldTo(() => true)).toEqual(['Always. With add-ons.']);
   });
 
   test('a tool without a flag keeps the handler it was registered with', () => {

@@ -69,9 +69,9 @@ const SIGNIN_ACTIONS = ['auth.login.success', 'auth.oauth.success'];
 // its owner's key, written once an hour while it runs (middleware/
 // bridgeKeyAuth): the install, not its owner, is the one showing up.
 //
-// The token's origin ('personal' PAT vs 'oauth' connected AI) is NOT used to
-// tell machines from people, because it does not: a personal token can serve
-// an AI client and an OAuth token can equally be automated. The rule is
+// The token's origin ('personal' PAT vs 'oauth' connected AI or add-on) is NOT
+// used to tell machines from people, because it does not: a personal token can
+// serve an AI client and an OAuth token can equally be automated. The rule is
 // simpler and explains itself in one sentence — presence counts things a
 // person DID, plus signing in.
 //

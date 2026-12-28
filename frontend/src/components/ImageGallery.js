@@ -202,7 +202,7 @@ const ImageGallery = forwardRef(function ImageGallery({ bottleId, wineDefinition
         currentUserId={user?._id || user?.id}
         onDelete={setPendingDelete}
         onReport={setPendingReport}
-        onAdjustLabel={setLabelImage}
+        onAdjustLabel={user ? setLabelImage : undefined}
         onSetSide={setSide}
         canCurate={canCurate}
       />

@@ -25,6 +25,7 @@ const { requireNonDemo } = require('../middleware/auth');
 const { releaseKey } = require('../middleware/idempotency');
 const asyncHandler = require('../utils/asyncHandler');
 const { logger } = require('../services/audit');
+const { errorBody } = require('../config/errorCodes');
 const { isValidId } = require('../utils/validation');
 const { apiBottleInput, addApiBottle } = require('../services/apiBottleAdd');
 const { newWineAllowance, BULK_ADD_MAX } = require('../services/apiNewWines');
@@ -598,7 +599,7 @@ router.post('/bulk-add', requireNonDemo, asyncHandler(async (req, res) => {
   // The same checks and answers as the single add, made once: a cellar the
   // caller cannot add to is refused before any registry work.
   const cellarDoc = await Cellar.findById(cellar);
-  if (!cellarDoc || cellarDoc.deletedAt) return res.status(404).json({ error: 'Cellar not found' });
+  if (!cellarDoc || cellarDoc.deletedAt) return res.status(404).json(errorBody('cellar_not_found'));
   const role = getCellarRole(cellarDoc, req.user.id);
   if (!role || role === 'viewer') return res.status(403).json({ error: 'Not authorized to add bottles to this cellar' });
 

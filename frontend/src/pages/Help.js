@@ -5,7 +5,8 @@ import { getHelpContent } from '../api/help';
 import SEOHead from '../components/SEOHead';
 import SITE_URL from '../config/siteUrl';
 import scrollBelowNavbar from '../utils/scrollBelowNavbar';
-import { SECTION_KEYS, sectionKeyFor } from '../utils/helpSections';
+import { SECTION_FEATURES, SECTION_KEYS, sectionKeyFor } from '../utils/helpSections';
+import { useFeature } from '../utils/featureFlags';
 import './Help.css';
 import { ChevronDown } from 'lucide-react';
 import Icon from '../components/Icon';
@@ -25,6 +26,7 @@ function Help() {
   const [search, setSearch] = useState('');
   const [openSection, setOpenSection] = useState(linked);
   const [routes, setRoutes] = useState({});
+  const tastingsOn = useFeature(SECTION_FEATURES.tastings);
 
   // Fetch route mappings from backend (for "Go to" links)
   useEffect(() => {
@@ -50,7 +52,7 @@ function Help() {
     requestAnimationFrame(() => scrollBelowNavbar(document.getElementById(linked)));
   }, [linked, hash]);
 
-  const sections = useMemo(() => SECTION_KEYS.map(key => {
+  const sections = useMemo(() => SECTION_KEYS.filter(key => key !== 'tastings' || tastingsOn).map(key => {
     const prefix = `help.sections.${key}`;
     const name = t(`${prefix}.title`);
     const summary = t(`${prefix}.summary`);
@@ -67,7 +69,7 @@ function Help() {
     // backend/src/data/helpContent.js).
     const route = routes[key] || null;
     return { key, name, title: name, summary, details, route };
-  }), [t, routes]);
+  }), [t, routes, tastingsOn]);
 
   const filtered = search.trim()
     ? sections.filter(s => {

@@ -61,7 +61,7 @@ const COPIED_PAYLOAD = {
   occasion: 'Anniversary case',
 };
 
-const ok = () => ({ ok: true, json: async () => ({ bottle: { _id: 'new' } }) });
+const ok = (id = 'new') => ({ ok: true, json: async () => ({ bottle: { _id: id } }) });
 const fail = (error) => ({ ok: false, json: async () => ({ error }) });
 
 const countInput = () => screen.getByLabelText('bottleDetail.addMore.countLabel');
@@ -86,6 +86,12 @@ test('renders the count input (default 1), a ticked copy checkbox and the unplac
   expect(vintageInput()).toHaveValue('2016');
 });
 
+test('where the slots come next, the text says so', () => {
+  renderModal({ placesNext: true });
+  expect(screen.getByText('racks.addMoreNote')).toBeInTheDocument();
+  expect(screen.queryByText('bottleDetail.addMore.unplacedNote')).toBeNull();
+});
+
 test('the count input clamps to 1–24', () => {
   renderModal();
   fireEvent.change(countInput(), { target: { value: '99' } });
@@ -104,7 +110,7 @@ test('submit fires one create per bottle with the copied payload and reports the
   fireEvent.change(countInput(), { target: { value: '3' } });
   fireEvent.click(submitBtn(3));
 
-  await waitFor(() => expect(onAdded).toHaveBeenCalledWith(3, '2016'));
+  await waitFor(() => expect(onAdded).toHaveBeenCalledWith(3, '2016', ['new', 'new', 'new']));
   expect(createBottle).toHaveBeenCalledTimes(3);
   // Exact match — proves rating / drink window / dateAdded never travel.
   expect(createBottle).toHaveBeenLastCalledWith(apiFetch, COPIED_PAYLOAD);
@@ -118,7 +124,7 @@ test('unticking "copy details" sends only wine, cellar, vintage, size and curren
   fireEvent.click(screen.getByRole('checkbox'));
   fireEvent.click(submitBtn(1));
 
-  await waitFor(() => expect(onAdded).toHaveBeenCalledWith(1, '2016'));
+  await waitFor(() => expect(onAdded).toHaveBeenCalledWith(1, '2016', ['new']));
   // Currency still travels — a blank copy must not fall back to the backend's
   // USD default for a non-USD user.
   expect(createBottle).toHaveBeenCalledWith(apiFetch, {
@@ -140,7 +146,7 @@ test('copyDetailsDefault={false} starts unticked and sends a blank copy; ticking
 
   expect(screen.getByRole('checkbox')).not.toBeChecked();
   fireEvent.click(submitBtn(1));
-  await waitFor(() => expect(onAdded).toHaveBeenCalledWith(1, '2016'));
+  await waitFor(() => expect(onAdded).toHaveBeenCalledWith(1, '2016', ['new']));
   expect(createBottle).toHaveBeenCalledWith(apiFetch, {
     cellar: 'c1', wineDefinition: 'w1', vintage: '2016', bottleSize: '750ml', currency: 'EUR',
   });
@@ -148,8 +154,8 @@ test('copyDetailsDefault={false} starts unticked and sends a blank copy; ticking
 
 test('a mid-batch failure reports created/total, locks the batch shape, and a retry adds only the remainder', async () => {
   createBottle
-    .mockResolvedValueOnce(ok())
-    .mockResolvedValueOnce(ok())
+    .mockResolvedValueOnce(ok('n1'))
+    .mockResolvedValueOnce(ok('n2'))
     .mockResolvedValueOnce(fail('boom'));
   const onAdded = vi.fn();
   renderModal({ onAdded });
@@ -172,7 +178,7 @@ test('a mid-batch failure reports created/total, locks the batch shape, and a re
   createBottle.mockResolvedValue(ok());
   fireEvent.click(submitBtn(4));
 
-  await waitFor(() => expect(onAdded).toHaveBeenCalledWith(4, '2016'));
+  await waitFor(() => expect(onAdded).toHaveBeenCalledWith(4, '2016', ['n1', 'n2', 'new', 'new']));
   // 3 calls before + only the 2 missing bottles on retry, never 4 again.
   expect(createBottle).toHaveBeenCalledTimes(5);
 });
@@ -196,7 +202,7 @@ test('everything is disabled and the modal cannot be closed while the batch runs
   expect(onClose).not.toHaveBeenCalled();
 
   release(ok());
-  await waitFor(() => expect(onAdded).toHaveBeenCalledWith(1, '2016'));
+  await waitFor(() => expect(onAdded).toHaveBeenCalledWith(1, '2016', ['new']));
 });
 
 // Another year of the same wine, without searching the wine again in Add Bottle.
@@ -208,7 +214,7 @@ test('a changed vintage adds bottles of that year, and says which year it added'
   fireEvent.change(vintageInput(), { target: { value: '2019' } });
   fireEvent.click(submitBtn(1));
 
-  await waitFor(() => expect(onAdded).toHaveBeenCalledWith(1, '2019'));
+  await waitFor(() => expect(onAdded).toHaveBeenCalledWith(1, '2019', ['new']));
   expect(createBottle).toHaveBeenCalledWith(apiFetch, {
     cellar: 'c1',
     wineDefinition: 'w1',
@@ -226,7 +232,7 @@ test('non-vintage typed as a word is stored as NV', async () => {
   fireEvent.change(vintageInput(), { target: { value: 'nv' } });
   fireEvent.click(submitBtn(1));
 
-  await waitFor(() => expect(onAdded).toHaveBeenCalledWith(1, 'NV'));
+  await waitFor(() => expect(onAdded).toHaveBeenCalledWith(1, 'NV', ['new']));
   expect(createBottle.mock.calls[0][1].vintage).toBe('NV');
 });
 
@@ -244,7 +250,7 @@ test('another vintage unticks "copy details"; back to the bottle\'s own vintage 
 
   fireEvent.change(vintageInput(), { target: { value: '2019' } });
   fireEvent.click(submitBtn(1));
-  await waitFor(() => expect(onAdded).toHaveBeenCalledWith(1, '2019'));
+  await waitFor(() => expect(onAdded).toHaveBeenCalledWith(1, '2019', ['new']));
   expect(createBottle).toHaveBeenCalledWith(apiFetch, {
     cellar: 'c1', wineDefinition: 'w1', vintage: '2019', bottleSize: '750ml', currency: 'EUR',
   });
@@ -261,7 +267,7 @@ test('a box the member ticked for another vintage stays ticked and copies the de
   expect(screen.getByRole('checkbox')).toBeChecked();
 
   fireEvent.click(submitBtn(1));
-  await waitFor(() => expect(onAdded).toHaveBeenCalledWith(1, '2020'));
+  await waitFor(() => expect(onAdded).toHaveBeenCalledWith(1, '2020', ['new']));
   expect(createBottle).toHaveBeenCalledWith(apiFetch, { ...COPIED_PAYLOAD, vintage: '2020' });
 });
 
@@ -275,7 +281,7 @@ test.each([[''], [null]])('a bottle stored without a vintage (%j) starts at NV a
   expect(screen.getByRole('checkbox')).toBeChecked();
   fireEvent.click(submitBtn(1));
 
-  await waitFor(() => expect(onAdded).toHaveBeenCalledWith(1, 'NV'));
+  await waitFor(() => expect(onAdded).toHaveBeenCalledWith(1, 'NV', ['new']));
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   expect(createBottle).toHaveBeenCalledWith(apiFetch, { ...COPIED_PAYLOAD, vintage: 'NV' });
 });

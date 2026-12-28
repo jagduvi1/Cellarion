@@ -1,5 +1,6 @@
 import { render, screen, waitFor, fireEvent, act } from '@testing-library/react';
 import AdminBridge from './AdminBridge';
+import en from '../locales/en/translation.json';
 
 /**
  * Admin → Registry Bridge.
@@ -17,6 +18,7 @@ vi.mock('react-i18next', () => ({
     t: (key, opts) => {
       if (opts && opts.count !== undefined) return `${key}:${opts.count}`;
       if (opts && opts.name !== undefined) return `${key}:${opts.name}`;
+      if (opts && opts.addOn !== undefined) return `${key}:${opts.addOn}`;
       return key;
     },
   }),
@@ -66,7 +68,7 @@ const KEYS = {
 const READERS = {
   days: 7,
   today: '2026-09-08',
-  thresholds: { anonymousDailyDistinct: 300, memberAlertDistinct: 1000 },
+  thresholds: { anonymousDailyDistinct: 300, memberAlertDistinct: 1000, addOnAlertDistinct: 200 },
   readers: [
     { readerKey: 'ip:203.0.113.9', kind: 'ip', label: null, owner: null, keyId: null, revoked: false, reads: 900, distinctMax: 301, distinctSum: 301, distinctToday: 0, days: 1, blockedDays: 1, overAlert: true },
     { readerKey: `key:${K1}`, kind: 'key', label: 'Home NAS (cellar.example.org)', owner: 'nasowner', keyId: K1, revoked: false, reads: 30, distinctMax: 12, distinctSum: 20, distinctToday: 2, days: 3, blockedDays: 0, overAlert: false },
@@ -103,6 +105,20 @@ test('renders keys with owner, install and spend, and the readers with the over-
   // Stat cards carry the totals.
   expect(screen.getByText('adminBridge.activeKeys').previousSibling).toHaveTextContent('1');
   expect(screen.getByText('adminBridge.fetches').previousSibling).toHaveTextContent('12');
+});
+
+// An add-on is reported from a level of its own, far below a member's: without
+// that level and its kind, the red row looks like an address over the limit.
+test('an add-on among the readers is named as one, and the level it is reported from is told', async () => {
+  const addOn = { ...READERS.readers[0], readerKey: 'addon:planner', kind: 'addon', label: 'Shelf Planner', owner: 'builder', distinctMax: 201, blockedDays: 0 };
+  getReaders.mockResolvedValue(jsonRes({ ...READERS, readers: [READERS.readers[0], addOn] }));
+  render(<AdminBridge />);
+  const row = (await screen.findByText('Shelf Planner')).closest('tr');
+  expect(row).toHaveTextContent('builder');
+  expect(row).toHaveTextContent('adminBridge.kindAddOn');
+  expect(screen.getByText(/adminBridge\.readersIntroAddOns:200$/)).toBeInTheDocument();
+  expect(en.adminBridge.readersIntroAddOns).toMatch(/Add-ons over \{\{addOn\}\}/);
+  expect(en.adminBridge.kindAddOn).toBe('add-on');
 });
 
 // An app on the Registry API is told apart from a self-hosted install: a pill

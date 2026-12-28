@@ -139,6 +139,7 @@ router.patch('/rate-limits', async (req, res) => {
     if (registryRead !== undefined) {
       requireIntInRange('registryRead.anonymousDailyDistinct', registryRead.anonymousDailyDistinct, 20, 20_000);
       requireIntInRange('registryRead.memberAlertDistinct',    registryRead.memberAlertDistinct,    50, 50_000);
+      requireIntInRange('registryRead.addOnAlertDistinct',     registryRead.addOnAlertDistinct,     50, 50_000);
     }
 
     // Registry Bridge quotas per key per UTC day, plus the per-minute burst
@@ -205,6 +206,7 @@ router.patch('/rate-limits', async (req, res) => {
       registryRead: {
         anonymousDailyDistinct: registryRead?.anonymousDailyDistinct ?? previous.registryRead?.anonymousDailyDistinct ?? rateLimitsConfig.defaults.registryRead.anonymousDailyDistinct,
         memberAlertDistinct:    registryRead?.memberAlertDistinct    ?? previous.registryRead?.memberAlertDistinct    ?? rateLimitsConfig.defaults.registryRead.memberAlertDistinct,
+        addOnAlertDistinct:     registryRead?.addOnAlertDistinct     ?? previous.registryRead?.addOnAlertDistinct     ?? rateLimitsConfig.defaults.registryRead.addOnAlertDistinct,
       },
       bridge: {
         enabled:        bridge?.enabled        ?? previous.bridge?.enabled        ?? rateLimitsConfig.defaults.bridge.enabled,
@@ -362,19 +364,20 @@ const IMPORT_POLICY_FIELDS = ['aiLookup', 'checkNewWines'];
 // updatedAt, canChange, reviewOn, checking, waiting, aiAvailable }: the two
 // switches, whether this admin may change them, whether the server reviews
 // contributions at all (checkNewWines does nothing without it), whether new
-// wines are in fact held back, how many wines wait for a check now, and
-// whether an AI provider is configured (aiLookup does nothing without one).
+// wines are in fact held back, how many wines the curators' queue lists as
+// waiting for a check now, and whether an AI provider is configured (aiLookup
+// does nothing without one).
 router.get('/import-policy', asyncHandler(async (req, res) => {
   const importPolicy = require('../../config/importPolicy');
   const contributionReview = require('../../config/contributionReview');
-  const WineDefinition = require('../../models/WineDefinition');
+  const { countWaitingForCheck } = require('../../services/pendingWineOps');
   const User = require('../../models/User');
   let canChange = true;
   if (superAdminConfigured()) {
     const me = await User.findById(req.user.id).select('email').lean();
     canChange = !!me && checkIsSuperAdmin(req, me.email);
   }
-  const waiting = await WineDefinition.countDocuments({ uncheckedIdentity: true, identityUnavailable: { $ne: true }, draft: { $ne: true }, nonWine: { $ne: true } });
+  const waiting = await countWaitingForCheck();
   res.json({
     ...importPolicy.get(), canChange, reviewOn: contributionReview.isOn(), checking: importPolicy.checksNewWines(), waiting,
     // Whether there is an AI provider to look anything up with at all.

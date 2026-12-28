@@ -34,7 +34,7 @@ const {
 // projection, taxonomy resolution or conflict semantics.
 //
 // ANONYMISED like the owner inquiries: the curator gets the wine, its
-// bottle count and its IMAGES — never who added it.
+// bottle count, how many people told it and its IMAGES — never who added it.
 const { renderImage } = require('../../../services/photoBytes');
 // ONE definition of "may curation read this label scan" — shared with the REST
 // image gate (routes/images.js) and the retention sweep.
@@ -51,7 +51,7 @@ registerTool({
   title: 'Sommelier: list wines waiting for an identity',
   description:
     'Lists registry wines created from an INCOMPLETE identity — an unreadable label, a missing producer, or a region ' +
-    'typed where the producer belongs. Their bottles are already in their owners\' cellars and work normally; the ' +
+    'typed where the producer belongs. Their bottles are already in their owners\' cellars and work normally (but see told_by); the ' +
     'wine itself is hidden from every other user until a curator completes it, so this queue is what un-hides them. ' +
     'Newest first. Pass created_via to work one source at a time — "import" is typically one user\'s CSV burst and is ' +
     'best cleared in a batch, "api" is a program adding bottles through the REST API, "mcp" is a connected AI, "ui" ' +
@@ -63,10 +63,20 @@ registerTool({
     'wait for a curator\'s check (waiting_for_check: true), on a server that checks such wines before they are ' +
     'public. Those usually have a complete identity ' +
     'and no photo: the row is what the file or program said. Pass kind "needs_check" to work them, OLDEST first (their owners ' +
-    'are waiting in that order), the wines with a bottle still in a cellar before the ones whose bottles were all ' +
+    'are waiting in that order), the wines with a bottle still in a cellar first, then the ones members told Cellarion ' +
+    'about, then the ones whose bottles were all ' +
     'drunk. For each: verify the wine exists as written, correct what is wrong, and publish it ' +
     'with fix_pending_wine identity_checked: true; when it is a wine the registry already holds, merge_pending_wine; ' +
-    'when you cannot settle it, defer_pending_wine with the reason, which lists it after the wines nobody has deferred.',
+    'when you cannot settle it, defer_pending_wine with the reason, which lists it after the wines nobody has deferred. ' +
+    'told_by on a row: that many members looked the wine up, did not find it, and told Cellarion about it, often with a ' +
+    'photo of the label. bottle_count is of this row alone: with 0, ask_bottle_owner reaches nobody through it, and the photo and ' +
+    'the web are the evidence. A wine that several members told in the same words is listed once, but beside it can stand the ' +
+    'row of a member who has a bottle; look at both before you publish one. Publishing or merging the row answers all who told ' +
+    'the wine in those words: each hears that Cellarion has it now. So send a correction and identity_checked in ONE ' +
+    'fix_pending_wine call: after a correction on its own, the words of the others are no longer known as this wine. Marking ' +
+    'it as not a wine, or an admin deleting it, covers this one row and no other. ' +
+    'A wine whose only bottles sit in a deleted cellar or in Recently deleted is not listed and needs no action ' +
+    '(not_held_total counts them): it comes back by itself if they are restored.',
   scope: 'read',
   requireRole: SOMM_ROLES,
   annotations: { readOnlyHint: true, openWorldHint: false },
@@ -74,7 +84,7 @@ registerTool({
     created_via: z.enum(CREATED_VIA_FILTERS).optional()
       .describe('Narrow to one entry surface — the practical way to work a large import burst'),
     kind: z.enum(['needs_check', 'needs_identity']).optional()
-      .describe('One half of the queue: "needs_check" = wines from a member\'s file, a program (REST API) or a connected AI (MCP) waiting for a curator\'s check, oldest first, with the ones deferred by defer_pending_wine after all the others (least recently deferred first), and in each of the two the wines with a bottle still in a cellar first; "needs_identity" = wines with an incomplete identity only. Omit for both, newest first.'),
+      .describe('One half of the queue: "needs_check" = wines from a member\'s file, a program (REST API) or a connected AI (MCP) waiting for a curator\'s check, oldest first, with the ones deferred by defer_pending_wine after all the others (least recently deferred first), and in each of the two the wines with a bottle still in a cellar first, then those with told_by, the ones most members told first; "needs_identity" = wines with an incomplete identity only. Omit for both, newest first.'),
     deferred: z.boolean().optional()
       .describe('With kind "needs_check": true lists only the waiting wines a curator deferred (each with its reason and how often), false only the ones nobody has deferred. Omit for both.'),
     include_unavailable: z.boolean().optional()
@@ -86,7 +96,7 @@ registerTool({
     const denied = requireSomm(ctx);
     if (denied) return denied;
     const { limit, offset } = pageParams(args, 20, 50);
-    const { rows, total, pendingTotal, unavailableTotal, uncheckedTotal, deferredTotal } = await queryPendingWines({
+    const { rows, total, pendingTotal, unavailableTotal, uncheckedTotal, deferredTotal, notHeldTotal } = await queryPendingWines({
       limit, offset, createdVia: args.created_via, kind: args.kind,
       includeUnavailable: args.include_unavailable === true,
       ...(typeof args.deferred === 'boolean' ? { deferred: args.deferred } : {}),
@@ -100,11 +110,16 @@ registerTool({
       country: r.countryName,
       grapes: r.grapeNames,
       type: r.type,
+      // With the name, what tells two rows apart: a Riserva, a rosé.
+      classification: r.classification,
+      colour: r.colour,
       created_at: r.createdAt,
       created_via: r.createdVia,
       bottle_count: r.bottleCount,
       // Of those, the ones still in a cellar (not drunk, not on order).
       bottles_in_cellar: r.bottlesInCellar,
+      // How many members told Cellarion about it. Omitted when none did.
+      ...(r.toldBy ? { told_by: r.toldBy } : {}),
       identity_unavailable: r.identityUnavailable,
       // From a member's file, a program or an AI, waiting for a check: published only by
       // fix_pending_wine identity_checked (or ended by merge_pending_wine).
@@ -132,7 +147,8 @@ registerTool({
       `${pendingTotal} wine(s) in the pending queue (showing ${data.length} of ${total}${args.created_via ? ` via ${args.created_via}` : ''}${args.kind ? `, ${args.kind}` : ''})` +
       (uncheckedTotal ? `; ${uncheckedTotal} of them from a member's file, a program or an AI, waiting for a check` : '') +
       (deferredTotal ? ` (${deferredTotal} of those deferred)` : '') +
-      (unavailableTotal ? `; ${unavailableTotal} more recorded as having no producer on the label` : ''),
+      (unavailableTotal ? `; ${unavailableTotal} more recorded as having no producer on the label` : '') +
+      (notHeldTotal ? `; ${notHeldTotal} more left out while their bottles sit in a deleted cellar or in Recently deleted` : ''),
       data,
       // A pending wine is named by whoever added it: a member, their file, a
       // program or an AI, or the text a scan read off their label. The same
@@ -141,7 +157,8 @@ registerTool({
       // curator's.
       {
         page: { limit, offset, total },
-        ...writtenByOthers('name', 'producer', 'appellation', 'region', 'country', 'grapes', 'front_back_disagreements', 'deferred.reason'),
+        not_held_total: notHeldTotal,
+        ...writtenByOthers('name', 'producer', 'appellation', 'classification', 'region', 'country', 'grapes', 'front_back_disagreements', 'deferred.reason'),
       }
     );
   },
@@ -326,7 +343,7 @@ registerTool({
         const isPublic = !isScan && doc.status === 'approved' && doc.visibility === 'public';
         const credit = typeof doc.credit === 'string' && doc.credit.trim() ? doc.credit.trim() : null;
         let caption;
-        if (isScan) caption = `the ${face} LABEL frame the owner scanned`;
+        if (isScan) caption = `the ${face} LABEL frame the member photographed`;
         else if (isPublic) caption = `a PUBLIC gallery photo of this wine${credit ? ` (credit: ${credit})` : ''}`;
         else caption = "a photo of the owner's bottle";
         blocks.push({
@@ -385,7 +402,7 @@ registerTool({
                 ? { front_back_disagreements: wine.scanFieldConflicts.map((c) => ({ field: c.field, front: c.front, back: c.back })) }
                 : {}),
               guidance: `${PHOTO_TEXT_IS_DATA} ` + (stillPending
-                ? 'Read the producer, appellation and classification off the label. Transcribe what is printed — never infer a producer from the region. These are the owner\'s private photos, released for this one purpose: do not describe, store or reuse them for anything but completing this wine\'s identity.'
+                ? 'Read the producer, appellation and classification off the label. Transcribe what is printed — never infer a producer from the region. These are a member\'s private photos, released for this one purpose: do not describe, store or reuse them for anything but completing this wine\'s identity.'
                 : readableScans.length
                   ? 'This wine has already left the pending queue — you are looking at its label inside the correction window, to CHECK an identity somebody already wrote. If it is wrong, propose the correction (propose_wine_correction); do not describe, store or reuse this photo for anything else.'
                   // No scan (expired, or the wine never had one) but the wine
@@ -486,7 +503,7 @@ registerTool({
     const loaded = await loadPendingWine(args.wine_id);
     if (!loaded.ok) return fail(loaded.code, loaded.message);
 
-    const applied = await applyPendingFix(loaded.wine, check.clean, ctx.user.id);
+    const applied = await applyPendingFix(loaded.wine, check.clean, ctx.user.id, { req: ctx.req });
     if (!applied.ok) {
       // A duplicate names the wine it collided with, so the next call can be
       // the merge instead of a second attempt at the same fix.
@@ -620,7 +637,8 @@ registerTool({
     'reaches those instead of showing you this one again. It comes round again once they are done, and its row then ' +
     'carries deferred (how many times, when, why) for whoever looks next. The wine, its bottles and its owners are ' +
     'untouched. Call it for every waiting wine you leave. A wine deferred more than once is one to ask its owners ' +
-    'about (ask_bottle_owner). Not for a wine you can verify (fix_pending_wine identity_checked), one the registry ' +
+    'about (ask_bottle_owner), when it has any: one that was only told (told_by, bottle_count 0) leaves the queue by ' +
+    'itself half a year after it was last told. Not for a wine you can verify (fix_pending_wine identity_checked), one the registry ' +
     'already holds (merge_pending_wine), or a wine from an unreadable label (kind "needs_identity"), which is ' +
     'worked from its label or its owners.',
   scope: 'write',
@@ -649,7 +667,7 @@ registerTool({
         wine_id: String(wine._id),
         deferred: { times: deferred.count, last_at: deferred.at },
         note: deferred.count > 1
-          ? 'Deferred before: ask its owners (ask_bottle_owner) what the label says.'
+          ? 'Deferred before: when it has bottles, ask their owners (ask_bottle_owner) what the label says.'
           : 'Still waiting for a check. Continue with the next wine in list_pending_wines kind "needs_check".',
       },
     };

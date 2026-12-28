@@ -285,7 +285,7 @@ router.put('/regions/:id', async (req, res) => {
   try {
     if (!isValidId(req.params.id)) return res.status(400).json({ error: 'Invalid ID' });
     const { name, parentRegion, classification, styles, synonyms,
-            agingRules, prestigeLevel, typicalGrapes, permittedGrapes, description } = req.body;
+            agingRules, prestigeLevel, typicalGrapes, permittedGrapes, description, place } = req.body;
 
     const region = await Region.findById(req.params.id);
     if (!region) {
@@ -297,6 +297,14 @@ router.put('/regions/:id', async (req, res) => {
       // minted correctly could be renamed to anything afterwards.
       region.name = sanitizeTaxonomyName(name);
       region.normalizedName = normalizeString(name);
+    }
+
+    // Where its dot is on the map of the statistics: { lat, lng }, or null for none.
+    if (place !== undefined) {
+      const isPoint = place && Number.isFinite(place.lat) && Number.isFinite(place.lng) && Math.abs(place.lat) <= 90 && Math.abs(place.lng) <= 180;
+      if (place !== null && !isPoint) return res.status(400).json({ error: 'Invalid place: latitude from -90 to 90, longitude from -180 to 180' });
+      region.place = isPoint ? { lat: place.lat, lng: place.lng } : undefined;
+      region.placeByHand = true;
     }
 
     if (parentRegion) {
@@ -337,7 +345,7 @@ router.put('/regions/:id', async (req, res) => {
     await region.populate('permittedGrapes', 'name');
     logAudit(req, 'admin.taxonomy.update',
       { type: 'region', id: region._id },
-      { name: region.name }
+      { name: region.name, ...(place !== undefined ? { place } : {}) }
     );
 
     // Resync the registry index if the name changed (denormalized data).

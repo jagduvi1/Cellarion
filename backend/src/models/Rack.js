@@ -8,6 +8,7 @@ const mongoose = require('mongoose');
 // rules of an edit: utils/wallGeometry.js.
 const RACK_TYPES = ['grid', 'x-rack', 'hex', 'triangle', 'stack', 'cube', 'shelf', 'cabinet', 'wall'];
 const { BOX_KINDS, WALL_MAX_PER_SECTION, WALL_MAX_BOX_DIM } = require('../utils/wallGeometry');
+const { SHELF_ONE_AT } = require('../utils/rackGeometry');
 
 const slotSchema = new mongoose.Schema({
   position: { type: Number, required: true },
@@ -229,6 +230,15 @@ const rackSchema = new mongoose.Schema({
       validate: { validator: (v) => !v || v.length <= 400, message: 'A wall cannot have more than 400 boxes' },
     }
   },
+  // Shelf and cabinet racks only: which shelf the app calls shelf 1. Only the
+  // number written beside a shelf follows it (utils/rackGeometry.shelfNumber);
+  // slot positions, the drawing and the `shelf` of the public API do not, so
+  // changing it is no change of the shape. A field of its own, because
+  // typeConfig is replaced whole when the shape changes. Absent means
+  // 'bottom', and there is no default: a rack stored without it stays so.
+  // New racks are given a value by the code that creates them
+  // (services/rackOps.createGridRack, services/importRacks).
+  shelfOneAt: { type: String, enum: SHELF_ONE_AT },
   // Modular rack fields (used when isModular is true)
   isModular: { type: Boolean, default: false },
   modules:   { type: [rackModuleSchema], default: [] },

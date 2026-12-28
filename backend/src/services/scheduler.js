@@ -125,7 +125,8 @@ function startScheduler() {
   });
 
   // Tastings: daily at 04:50 UTC. Closes the tastings nobody closed, and
-  // deletes the guests of tastings closed 30 days ago (services/
+  // deletes the guests of tastings closed 30 days ago, the old invitations to
+  // tasting groups and the old reports on write-ups (services/
   // tastingRetentionJob says which and why).
   cron.schedule('50 4 * * *', async () => {
     try {

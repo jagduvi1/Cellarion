@@ -33,6 +33,8 @@ require('./somm/profileReads');
 require('./somm/heldProfiles');
 // propose_wine_correction
 require('./somm/corrections');
+// The names of a producer: connect two, take one back, list them.
+require('./somm/producerNames');
 // ask_bottle_owner, list_owner_inquiries, resolve_owner_inquiry
 require('./somm/ownerInquiries');
 // list_wine_reports, respond_to_wine_report

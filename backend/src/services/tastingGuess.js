@@ -7,7 +7,8 @@
  * and the bottle when the wine joins the flight, and the host can correct it.
  *
  * What earns points:
- *   wine         the right wine of the line-up: all
+ *   wine         the right wine of the line-up: all, for every glass of a wine
+ *                that is poured twice (services/tastingLineup)
  *   country      the right country: all
  *   region       the right region: all; another region of the right country: half
  *   appellation  the same appellation, however it was spelled and with or
@@ -19,23 +20,26 @@
  *   producer     the same producer, however it was written: all
  *   price        within 15%: all; within 30%: half. Judged in the tasting's
  *                currency: a price on record in another one is no answer
- * A field the wine has no answer for earns nobody anything, and says so.
+ * A field the wine has no answer for earns nobody anything, and says so. So does
+ * every field of a wine whose bottle was faulty (services/tastingFaulty): what is
+ * in the glass is then no fair question.
  *
  * Pure but for the taxonomy lists handed in (services/tastingVocabulary).
  * Read by services/tastingEntryOps (a guess being saved), tastingOps (an
- * answer being set) and tastingView (points, once a wine is revealed).
+ * answer being set) and tastingGuessTable (points, once a wine is revealed).
  */
 const { normalizeString, normalizeAppellation, normalizeAppellationKey, normalizeProducerKey } = require('../utils/normalize');
 const { parseAndValidateVintage, isValidId, scalarOf } = require('../utils/validation');
-const { stripHtml } = require('../utils/sanitize');
+const { plainText } = require('../utils/plainText');
 const { GUESS_FIELDS, GUESS_POINTS, LIMITS } = require('../config/tastings');
+const { round2 } = require('./tastingTally');
 
 const fail = (message) => ({ error: message });
 const text = (raw, what) => {
   if (raw === undefined || raw === null) return { value: '' };
   if (typeof raw !== 'string') return fail(`${what} must be text`);
-  const value = stripHtml(raw).trim();
-  return value.length > LIMITS.labelText ? fail(`${what} too long (max ${LIMITS.labelText} characters)`) : { value };
+  const value = plainText(raw, LIMITS.labelText);
+  return value === null ? fail(`${what} too long (max ${LIMITS.labelText} characters)`) : { value };
 };
 // A year or a price arrives as text or as a number (scalarOf); a body value of
 // any other kind is refused before anything is made of it.
@@ -142,9 +146,20 @@ function isEmptyGuess(guess) {
     || guess.appellation || guess.vintage || guess.producer || (guess.price !== null && guess.price !== undefined));
 }
 
-/** A taster is done with a glass once they scored it or guessed at it. */
-function isDone(entry) {
-  return Boolean(entry && ((entry.score !== null && entry.score !== undefined) || !isEmptyGuess(entry.guess)));
+/**
+ * Is a taster done with a glass? Once they scored it or guessed at it. Where the
+ * tasting has a grid (`grid`) only once they scored it: there the grid comes
+ * first, then the guess, and the score last, so somebody who has given the first
+ * two is still at it. Where the wines are ranked (`ranked`) only once it has its
+ * place: an order counts when it is whole. A reveal that did not wait for a
+ * score or a place that is still to come would lose it for good, while the name
+ * of somebody who means to give none only stands in the question the host is
+ * asked.
+ */
+function isDone(entry, { ranked = false, grid = false } = {}) {
+  const given = (value) => value !== null && value !== undefined;
+  if (!entry) return false;
+  return given(entry.rank) || (!ranked && (given(entry.score) || (!grid && !isEmptyGuess(entry.guess))));
 }
 
 /**
@@ -203,25 +218,40 @@ function parseGuessFields(raw) {
 
 const sameNamed = (a, b) => Boolean(a && b && (a.id && b.id ? String(a.id) === String(b.id) : normalizeString(a.name) === normalizeString(b.name)));
 const yearOf = (vintage) => (/^\d{4}$/.test(String(vintage || '')) ? Number(vintage) : null);
-const sameProducer = (a, b) => {
-  const [x, y] = [normalizeProducerKey(a) || normalizeString(a), normalizeProducerKey(b) || normalizeString(b)];
-  return Boolean(x && y && x === y);
-};
+// Every screen at a table asks for the points of every guess again each time the
+// tasting moves, and a table names the same few dozen producers and appellations:
+// what a text comes to is remembered, by the text alone, and the one remembered
+// longest goes when there are too many.
+const REMEMBERED = 5000;
+function remembering(keyOf) {
+  const known = new Map();
+  return (text) => {
+    if (known.has(text)) return known.get(text);
+    const key = keyOf(text);
+    if (known.size >= REMEMBERED) known.delete(known.keys().next().value);
+    known.set(text, key);
+    return key;
+  };
+}
+const producerKey = remembering((producer) => normalizeProducerKey(producer) || normalizeString(producer));
 // The registry's own canonical form: "Barolo DOCG" and "Barolo" are one appellation.
-const appellationKey = (appellation) => normalizeAppellationKey(normalizeAppellation(appellation));
+const appellationKey = remembering((appellation) => normalizeAppellationKey(normalizeAppellation(appellation)));
+const sameProducer = (a, b) => Boolean(producerKey(a) && producerKey(a) === producerKey(b));
 const sameCurrency = (a, b) => String(a || '').toUpperCase() === String(b || '').toUpperCase();
 
 /**
  * The share (0 to 1) of a field's points this guess earns, or null when the
  * wine has no answer for it. `currency` is the tasting's: the tasters guess a
- * price in it, so a price on record in another currency is no answer.
+ * price in it, so a price on record in another currency is no answer. `row` is
+ * the wine's row of the line-up, the wines that are the same as it with itself
+ * among them: a "which wine" guess that names any of them is right.
  */
-function shareOf(field, wine, guess, currency) {
+function shareOf(field, wine, guess, currency, row = [wine]) {
   const answer = wine.answer || {};
   const g = guess || {};
   switch (field) {
     case 'wine':
-      return g.wine && String(g.wine) === String(wine._id) ? 1 : 0;
+      return g.wine && row.some((same) => String(same._id) === String(g.wine)) ? 1 : 0;
     case 'country':
       return answer.country ? Number(sameNamed(answer.country, g.country)) : null;
     case 'region': {
@@ -262,20 +292,19 @@ function shareOf(field, wine, guess, currency) {
   }
 }
 
-const round2 = (n) => Math.round(n * 100) / 100;
-
 /**
  * What one guess earns on one wine of a tasting whose prices are in
- * `currency`. → { points, of, fields: { [field]: { points, of, known } } }:
- * `of` is what could be earned, and a field the wine has no answer for is in
- * neither sum (known: false).
+ * `currency`; `row` is the wine's row of the line-up, as in shareOf.
+ * → { points, of, fields: { [field]: { points, of, known } } }: `of` is what
+ * could be earned, and a field the wine has no answer for is in neither sum
+ * (known: false), like all of them where its bottle was faulty.
  */
-function scoreGuess(guessFields, wine, guess, currency) {
+function scoreGuess(guessFields, wine, guess, currency, row) {
   const fields = {};
   let points = 0;
   let of = 0;
   for (const { field, points: worth } of guessFields || []) {
-    const share = shareOf(field, wine, guess, currency);
+    const share = wine.faulty ? null : shareOf(field, wine, guess, currency, row);
     if (share === null) {
       fields[field] = { points: 0, of: 0, known: false };
       continue;
@@ -287,4 +316,4 @@ function scoreGuess(guessFields, wine, guess, currency) {
   return { points: round2(points), of: round2(of), fields };
 }
 
-module.exports = { parseGuess, parseAnswer, parseGuessFields, isEmptyGuess, isDone, scoreGuess, shareOf };
+module.exports = { parseGuess, parseAnswer, parseGuessFields, isEmptyGuess, isDone, scoreGuess, shareOf, sameCurrency };

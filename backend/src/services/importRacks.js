@@ -7,8 +7,8 @@
 
 const Rack = require('../models/Rack');
 const { RACK_TYPES } = require('../models/Rack');
-const { getMaxPosition, fitCabinetTypeConfig } = require('../utils/rackGeometry');
-const { planRackCreations, placeBottlesInRack } = require('../utils/rackImport');
+const { getMaxPosition, fitCabinetTypeConfig, hasNumberedShelves } = require('../utils/rackGeometry');
+const { planRackCreations, placeBottlesInRack, countsFromBottom } = require('../utils/rackImport');
 const { logAudit } = require('./audit');
 
 /**
@@ -16,13 +16,16 @@ const { logAudit } = require('./audit');
  * What the user chose in the review (`rackConfigs`, from
  * utils/rackImport.sanitizeRackConfigs) wins over the dimensions the file
  * implies; a rack marked skip is not created. A created rack belongs to the
- * cellar's owner and gets a `rack.create` audit row.
+ * cellar's owner and gets a `rack.create` audit row. `positionAnchor` is the
+ * corner the file numbers its slots from: a shelf or a cabinet from a file that
+ * counts from the bottom (Oeno's does) shows the file's own shelf numbers, any
+ * other counts from the top like every new rack.
  *
  * Never throws: a rack that cannot be created leaves its bottles unplaced,
  * it does not fail the import. Returns the created racks as
  * [{ name, type, rows, cols, typeConfig }]. Caller: POST /api/bottles/import/confirm.
  */
-async function createImportRacks({ req, cellar, cellarId, items, rackConfigs }) {
+async function createImportRacks({ req, cellar, cellarId, items, rackConfigs, positionAnchor }) {
   const createdRacks = [];
   try {
     const rackPlan = planRackCreations(items);
@@ -59,6 +62,7 @@ async function createImportRacks({ req, cellar, cellarId, items, rackConfigs }) 
         if (safeType === 'cabinet') {
           rackData.typeConfig = fitCabinetTypeConfig(rows, cols, rackData.typeConfig);
         }
+        if (hasNumberedShelves(rackData)) rackData.shelfOneAt = countsFromBottom(positionAnchor) ? 'bottom' : 'top';
         const rack = new Rack(rackData);
         // Disabled positions beyond the created geometry address cells that
         // don't exist — drop them rather than storing dead entries.

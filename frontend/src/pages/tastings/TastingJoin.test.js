@@ -55,9 +55,16 @@ test('a visitor without an account sees what the tasting is, what is stored, and
   expect(await screen.findByRole('heading', { name: 'Friday flight' })).toBeTruthy();
   expect(screen.getByText('Hosted by Hanna')).toBeTruthy();
   expect(screen.getByText(/deleted 30 days after it closes/)).toBeTruthy();
-  // Told before they write: what they score and note is shown to the whole table at the reveal.
-  expect(screen.getByText(/Your score and note for a wine are shown to everyone in the tasting when the host reveals it/)).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Privacy Policy' }).getAttribute('href')).toBe('/privacy');
+  // Told before they write: what they enter is shown to the whole table at the reveal, and kept with their name.
+  // In words that hold whether the wines are scored or ranked, which the link does not say.
+  const told = screen.getByText(/What you enter for a wine is shown to everyone in the tasting when the host reveals it\. Your name and what you entered are kept with this tasting/);
+  expect(told.textContent).not.toMatch(/scores?\b/i);
+  // Nor is it all deleted with them: a wine that was poured stays in the others' results.
+  expect(told.textContent).toContain('If you bring a bottle, what you write about it stays with the tasting, without your name.');
+  // The part about tastings, in a tab of its own: the name already typed is still there.
+  const policy = screen.getByRole('link', { name: 'Privacy Policy' });
+  expect(policy.getAttribute('href')).toBe('/privacy#tastings');
+  expect(policy.getAttribute('target')).toBe('_blank');
 
   const join = screen.getByRole('button', { name: 'Join the tasting' });
   expect(join.disabled).toBe(true);
@@ -74,13 +81,70 @@ test('a visitor without an account sees what the tasting is, what is stored, and
   expect(auth.apiFetch).not.toHaveBeenCalled();
 });
 
+test('where each taster brings a bottle the link says so before anybody joins, and says nothing of it elsewhere', async () => {
+  const first = renderPage();
+  await screen.findByRole('heading', { name: 'Friday flight' });
+  expect(screen.queryByText('Each taster brings a bottle')).toBeNull();
+  first.unmount();
+  fetchMock.mockImplementation(async () => answer({ invite: { ...INVITE.invite, bring: true } }));
+  renderPage();
+  expect(await screen.findByText('Each taster brings a bottle')).toBeTruthy();
+});
+
+test('where every seat is taken the link says that a yes is a place in the line, to a guest and to a member, and seats are not spoken of elsewhere', async () => {
+  const first = renderPage();
+  await screen.findByRole('heading', { name: 'Friday flight' });
+  expect(screen.queryByText(/seat/)).toBeNull();
+  first.unmount();
+  const full = async (url, options = {}) => (options.method === 'POST'
+    ? answer({ tastingId: 'tasting1', guestKey: KEY, tasting: {} }, 201)
+    : answer({ invite: { ...INVITE.invite, offer: 'waiting' } }));
+  fetchMock.mockImplementation(full);
+  const asGuest = renderPage();
+  expect(await screen.findByText('Every seat is taken. If you join, you wait in line for a seat.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Join the tasting' })).toBeNull();
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Carla' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Join the waiting list' }));
+  // Their place is told by the page a guest with a seat lands on too, and the key to it is kept.
+  await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/tastings/guest/tasting1'));
+  expect(readGuestKey('tasting1')).toBe(KEY);
+  asGuest.unmount();
+
+  auth = { user: { id: 'u1', username: 'anna', displayName: 'Anna' }, loading: false, apiFetch: vi.fn(async () => answer({ tasting: { id: 'tasting1' }, waiting: true })) };
+  renderPage();
+  fireEvent.click(await screen.findByRole('button', { name: 'Join the waiting list' }));
+  await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/tastings/tasting1'));
+});
+
+test('where a yes would get nothing, not even a place in the line, a visitor reads so and is not asked for their name', async () => {
+  const none = async (url, options = {}) => (options.method === 'POST'
+    ? answer({ error: 'This tasting is full.', code: 'tasting_full' }, 409)
+    : answer({ invite: { ...INVITE.invite, offer: 'none' } }));
+  fetchMock.mockImplementation(none);
+  const asGuest = renderPage();
+  expect(await screen.findByText('This tasting is full.')).toBeTruthy();
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Join/ })).toBeNull();
+  // They may hold an invitation with their account, which counts among the people already.
+  expect(screen.getByRole('link', { name: 'Sign in to join with it' })).toBeTruthy();
+  asGuest.unmount();
+
+  auth = { user: { id: 'u1', username: 'anna', displayName: 'Anna' }, loading: false, apiFetch: vi.fn(none) };
+  renderPage();
+  expect(await screen.findByText('This tasting is full.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Join the tasting' }));
+  // The refusal says the same: it is said once.
+  expect((await screen.findByRole('alert')).textContent).toBe('This tasting is full.');
+  expect(screen.getAllByText('This tasting is full.')).toHaveLength(1);
+});
+
 test('a signed-in member joins with their account, and no guest is made', async () => {
   auth = { user: { id: 'u1', username: 'anna', displayName: 'Anna' }, loading: false, apiFetch: vi.fn(async () => answer({ tasting: { id: 'tasting1' } })) };
   renderPage();
   expect(await screen.findByText('You are signed in as Anna.')).toBeTruthy();
   expect(screen.queryByRole('textbox')).toBeNull();
   // Told before they join, like a guest: a tasting that is running takes them straight to the table.
-  expect(screen.getByText('Your score and note for a wine are shown to everyone in the tasting when the host reveals it.')).toBeTruthy();
+  expect(screen.getByText('What you enter for a wine is shown to everyone in the tasting when the host reveals it.')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Join the tasting' }));
   await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/tastings/tasting1'));
   expect(auth.apiFetch).toHaveBeenCalledWith('/api/tastings/join', expect.objectContaining({ method: 'POST', body: JSON.stringify({ code: CODE }) }));

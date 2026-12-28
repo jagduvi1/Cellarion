@@ -88,9 +88,10 @@ async function markTokenDeprecatedUse(token, req, res, now = new Date()) {
 
     const mark = token.deprecatedUse;
     const current = forSunset(mark);
-    // Personal, active tokens only: an OAuth token never reaches a deprecated
-    // route (it is confined to the MCP endpoint), and a token revoked since
-    // the request began is left alone.
+    // Personal, active tokens only. No OAuth token reaches a deprecated route:
+    // an AI connection's is confined to the MCP endpoint, and no add-on right
+    // has a deprecated rule. A token revoked since the request began is left
+    // alone.
     const target = { _id: token._id, revokedAt: null, origin: { $ne: 'oauth' } };
     const addUse = () => ApiToken.updateOne(
       { ...target, 'deprecatedUse.sunset': SUNSET },

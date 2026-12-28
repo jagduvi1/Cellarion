@@ -34,6 +34,7 @@
 const fs = require('fs');
 const path = require('path');
 const { IMMUTABLE_CACHE } = require('../middleware/uploadsStatic');
+const { acceptedFileFormat } = require('../utils/imageFormat');
 
 const THUMB_MAX_WIDTH = 400;
 const THUMB_MAX_HEIGHT = 640; // photos are tall — bound by height, not a square box
@@ -104,7 +105,11 @@ function createThumbnailService({ uploadsRoot = '/app/uploads', sharp: sharpImpl
   async function render(dir, sourceName) {
     await acquire();
     try {
-      const buf = await getSharp()(path.join(sourceDirOf(dir), sourceName), { limitInputPixels: MAX_INPUT_PIXELS })
+      const source = path.join(sourceDirOf(dir), sourceName);
+      // A photo file is a JPEG, PNG or WebP by its first bytes, whatever its
+      // name says: read before sharp is given the path.
+      if (!(await acceptedFileFormat(source))) throw new Error('not a JPEG, PNG or WebP');
+      const buf = await getSharp()(source, { limitInputPixels: MAX_INPUT_PIXELS })
         .rotate()
         .resize({ width: THUMB_MAX_WIDTH, height: THUMB_MAX_HEIGHT, fit: 'inside', withoutEnlargement: true })
         .webp({ quality: THUMB_QUALITY, alphaQuality: 80 })

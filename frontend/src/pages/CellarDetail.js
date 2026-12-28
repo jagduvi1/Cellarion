@@ -24,6 +24,7 @@ import OpenNowStrip from '../components/OpenNowStrip';
 import BottleAddedNotice from '../components/BottleAddedNotice';
 import LoadError from '../components/LoadError';
 import BottlesList, { listItemBottleIds } from '../components/cellar/BottlesList';
+import EmptyCellar from '../components/cellar/EmptyCellar';
 import { useListLights } from '../components/cellar/useListLights';
 import LightsLensSwitch, { LightsLensNote } from '../components/racks/LightsLensSwitch';
 import './CellarDetail.css';
@@ -229,6 +230,8 @@ function CellarDetail() {
   // ticked bottles, pulse on this cellar's lights. Never in the all-cellars view.
   const [pickedIds, setPickedIds] = useState(null);
   const narrowed = listNarrowed(filters);
+  // Nothing in this cellar, and it is not a search or a failed load that says so.
+  const nothingHere = !loading && !bottlesLoading && !error && bottles.length === 0 && !narrowed && !multiScope;
   const foundIds = useMemo(
     () => (narrowed && !dataIsMulti ? bottles.flatMap(listItemBottleIds) : null),
     [narrowed, dataIsMulti, bottles],
@@ -700,15 +703,13 @@ function CellarDetail() {
                         <Icon icon={Share2} /> {t('cellarDetail.share')}
                       </button>
                     )}
-                    {cellar.userRole === 'owner' && (
-                      <Link
-                        to={`/cellars/${id}/wine-lists`}
-                        className="more-menu-item"
-                        onClick={() => setMoreOpen(false)}
-                      >
-                        <Icon icon={ClipboardList} /> {t('cellarDetail.wineLists')}
-                      </Link>
-                    )}
+                    <Link
+                      to={`/cellars/${id}/wine-lists`}
+                      className="more-menu-item"
+                      onClick={() => setMoreOpen(false)}
+                    >
+                      <Icon icon={ClipboardList} /> {t('cellarDetail.wineLists')}
+                    </Link>
                     {(canEdit || cellar.userRole === 'owner') && <div className="more-menu-divider" />}
                     {canEdit && (
                       <Link
@@ -827,16 +828,14 @@ function CellarDetail() {
               </div>
               <Icon icon={ChevronRight} />
             </Link>
-            {cellar.userRole === 'owner' && (
-              <Link to={`/cellars/${id}/wine-lists`} className="overview-link-card">
-                <span className="overview-link-icon"><Icon icon={ClipboardList} size={20} /></span>
-                <div>
-                  <strong>{t('cellarDetail.wineLists')}</strong>
-                  <span>{t('cellarDetail.wineListsDesc')}</span>
-                </div>
-                <Icon icon={ChevronRight} />
-              </Link>
-            )}
+            <Link to={`/cellars/${id}/wine-lists`} className="overview-link-card">
+              <span className="overview-link-icon"><Icon icon={ClipboardList} size={20} /></span>
+              <div>
+                <strong>{t('cellarDetail.wineLists')}</strong>
+                <span>{t('cellarDetail.wineListsDesc')}</span>
+              </div>
+              <Icon icon={ChevronRight} />
+            </Link>
             <Link to={`/cellars/${id}/history`} className="overview-link-card">
               <span className="overview-link-icon"><Icon icon={HistoryIcon} size={20} /></span>
               <div>
@@ -917,7 +916,9 @@ function CellarDetail() {
 
             return (
               <>
-                <div className="search-row">
+                {/* Nothing to search or sort yet. With other cellars the row
+                    stays: it holds the way to see them together. */}
+                {!(nothingHere && allCellars.length < 2) && <div className="search-row">
                   <SearchInput
                     placeholder={t('cellarDetail.searchPlaceholder')}
                     value={filters.search}
@@ -964,7 +965,7 @@ function CellarDetail() {
                     />
                   )}
                   <LightsLensSwitch lights={listLights} />
-                </div>
+                </div>}
                 <LightsLensNote lights={listLights} />
 
                 {activeChips.length > 0 && (
@@ -1045,24 +1046,11 @@ function CellarDetail() {
                   </p>
                 )}
               </div>
+            ) : canEdit ? (
+              <EmptyCellar cellarId={id} />
             ) : (
               <div className="empty-state">
                 <p>{t('cellarDetail.noBottles')}</p>
-                {canEdit && (
-                  <Link to={`/cellars/${id}/add-bottle`} state={{ cameFrom: `/cellars/${id}` }} className="btn btn-primary">
-                    {t('cellarDetail.addFirstBottle')}
-                  </Link>
-                )}
-                {/* Import is how big collections arrive (and who loads one
-                    stays), but it lived only in the ⋯ menu — say it here,
-                    where someone with a collection elsewhere actually is. */}
-                {canEdit && (
-                  <p className="empty-state-import">
-                    <Link to={`/cellars/${id}/import`}>
-                      {t('cellarDetail.importInstead', 'Or import your collection from CellarTracker, Vivino or a spreadsheet')}
-                    </Link>
-                  </p>
-                )}
               </div>
             )
           ) : (
@@ -1076,7 +1064,6 @@ function CellarDetail() {
               multi={dataIsMulti}
               rackKnown={!dataIsMulti && hasRacks === true}
               canBulkMove={!dataIsMulti && canEdit}
-              canAddToList={cellar?.userRole === 'owner'}
               canConsume={!dataIsMulti && canEdit}
               onBulkDone={() => { fetchCellarData(0); fetchStatistics(); fetchRacks(); }}
               onSelectModeChange={setSelecting}

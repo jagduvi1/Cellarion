@@ -20,6 +20,7 @@ const { conflictingStyleTerms } = require('../utils/styleTerms');
 const { statedColourConflict, isStyleType } = require('../utils/wineColour');
 const { wineVisibilityFilter } = require('./wineVisibility');
 const { normalizeString, normalizeWineName, generateWineKey } = require('../utils/normalize');
+const { currentProducerName } = require('./producerNames');
 const { escapeRegex } = require('../utils/sanitize');
 const { IMPORT_FUZZY_THRESHOLD } = require('../config/constants');
 
@@ -90,12 +91,17 @@ async function findExactRegistryWine(item) {
     .populate(WINE_READ_POPULATE);
   if (rawHit) return rawHit;
 
+  // The producer may have another name now (services/producerNames). The name of the wine
+  // can hold the one that was typed, so that is what is stripped.
+  const producer = await currentProducerName(item.producer, { countryName: item.country });
   const stripped = stripProducerPrefix(item.wineName, item.producer);
-  if (!stripped) return null;
-  const strippedKey = generateWineKey(stripped, item.producer, item.appellation);
-  if (strippedKey === rawKey) return null; // same key — nothing new to try
-  return WineDefinition.findOne({ normalizedKey: strippedKey })
-    .populate(WINE_READ_POPULATE);
+  for (const name of [producer === item.producer ? null : item.wineName, stripped].filter(Boolean)) {
+    const key = generateWineKey(name, producer, item.appellation);
+    if (key === rawKey) continue; // same key — nothing new to try
+    const hit = await WineDefinition.findOne({ normalizedKey: key }).populate(WINE_READ_POPULATE);
+    if (hit) return hit;
+  }
+  return null;
 }
 
 // Longest producer prefix tried against the registry, in tokens. Real

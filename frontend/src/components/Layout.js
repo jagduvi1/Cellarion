@@ -7,12 +7,12 @@ import { useTheme } from '../contexts/ThemeContext';
 import { planName } from '../config/plans';
 import Icon from './Icon';
 import NotificationBell from './NotificationBell';
+import useSignOut from '../hooks/useSignOut';
 import useUnreadBlog from '../hooks/useUnreadBlog';
 import InstallPrompt from './InstallPrompt';
 import AnnouncementBanner from './AnnouncementBanner';
 import DemoBanner from './DemoBanner';
 import OfflineBanner from './OfflineBanner';
-import { getQueueStatus } from '../utils/offlineQueue';
 import OfflinePageNotice from './OfflinePageNotice';
 import OfflinePrompt from './OfflinePrompt';
 import { useOfflineNow, isOfflineCapablePage } from '../utils/useOfflineNow';
@@ -36,7 +36,9 @@ function Layout({ children }) {
   const { t } = useTranslation();
   const yearInWineOn = useFeature('yearInWine');
   const tastingsOn = useFeature('tastings');
-  const { user, logout, updatePreferences } = useAuth();
+  const addOnsOn = useFeature('addOns');
+  const { user, updatePreferences } = useAuth();
+  const signOut = useSignOut();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
@@ -55,13 +57,7 @@ function Layout({ children }) {
   };
 
   const handleLogout = () => {
-    // Offline mode: logging out deletes changes made offline that
-    // haven't reached the server yet — say so before they are lost.
-    const { pending, attention } = getQueueStatus();
-    const waiting = pending + attention;
-    if (waiting > 0 && !window.confirm(t('offline.logoutConfirm', { count: waiting }))) return;
-    logout();
-    navigate('/login');
+    if (signOut()) navigate('/login');
   };
 
   const isActive = (path) => {
@@ -200,6 +196,14 @@ function Layout({ children }) {
                 >
                   {t('nav.cellarChat')}
                 </Link>
+                {addOnsOn && (
+                  <Link
+                    to="/add-ons"
+                    className={`nav-link ${isActive('/add-ons') ? 'active' : ''}`}
+                  >
+                    {t('addOns.list.title', 'Add-ons')}
+                  </Link>
+                )}
                 <Link
                   to="/blog"
                   className={`nav-link ${isActive('/blog') ? 'active' : ''}`}
@@ -275,6 +279,7 @@ function Layout({ children }) {
                     <Link to="/admin/stats" className={`nav-link nav-link--admin ${isActive('/admin/stats') ? 'active' : ''}`}>{t('nav.adminStats')}</Link>
                     <Link to="/admin/mcp" className={`nav-link nav-link--admin ${isActive('/admin/mcp') ? 'active' : ''}`}>{t('nav.adminMcp')}</Link>
                     <Link to="/admin/bridge" className={`nav-link nav-link--admin ${isActive('/admin/bridge') ? 'active' : ''}`}>{t('nav.adminBridge')}</Link>
+                    <Link to="/admin/add-ons" className={`nav-link nav-link--admin ${isActive('/admin/add-ons') ? 'active' : ''}`}>{t('adminAddOns.title', 'Add-ons')}</Link>
                   </>
                 )}
 
@@ -351,6 +356,7 @@ function Layout({ children }) {
               <Link to="/wine-requests" className={`mobile-menu-link ${isActive('/wine-requests') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.myRequests')}</Link>
               <Link to="/wine-drafts" className={`mobile-menu-link ${isActive('/wine-drafts') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.myDrafts', 'My Drafts')}</Link>
               <Link to="/cellar-chat" className={`mobile-menu-link ${isActive('/cellar-chat') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.cellarChat')}</Link>
+              {addOnsOn && <Link to="/add-ons" className={`mobile-menu-link ${isActive('/add-ons') ? 'active' : ''}`} onClick={closeMenu}>{t('addOns.list.title', 'Add-ons')}</Link>}
               <Link to="/blog" className={`mobile-menu-link ${isActive('/blog') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.blog')}{blogBadge}</Link>
               <Link to="/supporter" className={`mobile-menu-link ${isActive('/supporter') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.supporter')}</Link>
               <Link to="/support" className={`mobile-menu-link ${isActive('/support') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.support')}</Link>
@@ -380,6 +386,7 @@ function Layout({ children }) {
                 <Link to="/admin/stats" className={`mobile-menu-link ${isActive('/admin/stats') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.adminStats')}</Link>
                 <Link to="/admin/mcp" className={`mobile-menu-link ${isActive('/admin/mcp') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.adminMcp')}</Link>
                 <Link to="/admin/bridge" className={`mobile-menu-link ${isActive('/admin/bridge') ? 'active' : ''}`} onClick={closeMenu}>{t('nav.adminBridge')}</Link>
+                <Link to="/admin/add-ons" className={`mobile-menu-link ${isActive('/admin/add-ons') ? 'active' : ''}`} onClick={closeMenu}>{t('adminAddOns.title', 'Add-ons')}</Link>
               </div>
             )}
 

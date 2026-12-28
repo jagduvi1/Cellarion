@@ -7,6 +7,8 @@ const { logAudit } = require('../services/audit');
 const eventBus = require('../services/eventBus');
 const { passwordConfirmLimiter } = require('../middleware/passwordConfirmLimiter');
 const { deprecatedUseView } = require('../services/apiDeprecationNotices');
+const { noPasswordError } = require('../utils/staffAccount');
+const { ADDON_SCOPES, API_AUDIENCE } = require('../config/addOnRights');
 
 const { TOKEN_SCOPES, DEVICE_SCOPES, MAX_ACTIVE_TOKENS_PER_USER } = ApiToken;
 
@@ -21,8 +23,10 @@ const authLimiter = passwordConfirmLimiter;
 // by POST /api/climate/devices (a ClimateDevice), scope 'lights' by
 // POST /api/lights/controllers (a LightController). Minted here it would
 // belong to no device and be refused everywhere, so neither scope is
-// user-mintable via this route.
-const USER_MINTABLE_SCOPES = TOKEN_SCOPES.filter(s => !DEVICE_SCOPES.includes(s));
+// user-mintable via this route. Nor is an add-on right: it exists only on a
+// key the member granted an add-on on the consent screen (routes/mcpOAuth.js).
+const OTHER_KEY_SCOPES = [...DEVICE_SCOPES, ...ADDON_SCOPES];
+const USER_MINTABLE_SCOPES = TOKEN_SCOPES.filter(s => !OTHER_KEY_SCOPES.includes(s));
 
 // NOTE: of these routes only DELETE /self appears in the API-token scope
 // allowlist (middleware/apiTokenAuth.js) — a token may end ITSELF and nothing
@@ -53,13 +57,14 @@ router.post('/', requireAuth, requireNonDemo, authLimiter, async (req, res) => {
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
     }
-    // SSO-only accounts have no password at all — comparePassword would return
-    // a truthful-but-misleading "incorrect". Tell them the actual fix (the UI
-    // keys on the code to show the set-password flow instead of the field).
+    // An account without a password has nothing to confirm with, and
+    // comparePassword would answer a misleading "incorrect". It is told what
+    // holds for it (noPasswordError): set one first, or that none can be
+    // added. The app shows SetPasswordNotice in place of the field.
     if (!user.password) {
       logAudit(req, 'token.create_failed', { type: 'user', id: user._id }, { reason: 'no_password' });
       return res.status(403).json({
-        error: 'This account signs in with Google and has no password yet. Set one first (Settings → Set a password), then create the token.',
+        error: noPasswordError(user, 'This account signs in with Google and has no password yet. Set one first (Settings → Set a password), then create the token.'),
         code: 'no_password',
       });
     }
@@ -74,9 +79,10 @@ router.post('/', requireAuth, requireNonDemo, authLimiter, async (req, res) => {
       return res.status(403).json({ error: 'Password is incorrect' });
     }
 
-    // The person's own tokens only: a device token is bounded by the cap of
-    // its device kind and takes none of these places.
-    const activeCount = await ApiToken.countDocuments({ user: req.user.id, revokedAt: null, scopes: { $nin: DEVICE_SCOPES } });
+    // A device token and an add-on's key take none of these places: each is
+    // bounded by the cap of its own kind. An AI connection does take one,
+    // because it carries the same scopes as the tokens made here.
+    const activeCount = await ApiToken.countDocuments({ user: req.user.id, revokedAt: null, scopes: { $nin: OTHER_KEY_SCOPES } });
     if (activeCount >= MAX_ACTIVE_TOKENS_PER_USER) {
       return res.status(400).json({ error: `Maximum of ${MAX_ACTIVE_TOKENS_PER_USER} active tokens reached — revoke one first` });
     }
@@ -105,12 +111,16 @@ router.post('/', requireAuth, requireNonDemo, authLimiter, async (req, res) => {
   }
 });
 
-// GET /api/tokens — list the caller's active tokens (metadata only).
+// GET /api/tokens — list the caller's active tokens (metadata only): their own,
+// the devices' and the AI connections'. The add-ons they connected have a list
+// of their own, GET /api/add-ons/connected; DELETE /api/tokens/:id still ends
+// the key of one.
 // deprecatedUse: the routes on their way out this token still called lately,
 // and when they stop answering — or null (services/apiDeprecationNotices).
 router.get('/', requireAuth, async (req, res) => {
   try {
-    const tokens = await ApiToken.find({ user: req.user.id, revokedAt: null })
+    // $ne: only an add-on's key carries an audience at all.
+    const tokens = await ApiToken.find({ user: req.user.id, revokedAt: null, audience: { $ne: API_AUDIENCE } })
       .sort({ createdAt: -1 })
       .select('name scopes lastUsedAt createdAt deprecatedUse')
       .lean();
@@ -134,7 +144,8 @@ router.get('/', requireAuth, async (req, res) => {
 // "delete integration") holds only its own bearer token — no session login
 // and no token id — so this is the one way it can clean up after itself.
 // Any scope may call it (middleware/apiTokenAuth.js allow-lists exactly this
-// route for every token); a JWT session has no "self" token and is told to
+// route for every token but an AI connection's, which ends itself at
+// /api/mcp/oauth/revoke); a JWT session has no "self" token and is told to
 // use DELETE /api/tokens/:id. Declared BEFORE /:id so "self" never casts.
 router.delete('/self', requireAuth, async (req, res) => {
   try {

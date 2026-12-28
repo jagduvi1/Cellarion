@@ -233,6 +233,25 @@
   vertical-align: top;
 }
 
+/* A cell with sentences in it (Admin → Add-ons): it takes several lines, and
+   leaves the other columns their room. */
+.admin-bridge-table td.admin-bridge-text {
+  white-space: normal;
+  min-width: 14rem;
+  max-width: 26rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-bridge-table td.admin-bridge-text ul {
+  margin: 0.2rem 0;
+  padding-left: 1.1rem;
+}
+
+.admin-bridge-buttons .btn {
+  display: block;
+  margin-bottom: 0.35rem;
+}
+
 /* Status pills: what a key is right now. */
 .admin-bridge-pill {
   font-weight: 600;

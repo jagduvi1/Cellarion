@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef, Suspense } from 'react';
 import { lazy } from '../utils/lazyWithReload';
 import { useParams, useLocation, Link } from 'react-router-dom';
+import AddedMoreNote from '../components/AddedMoreNote';
 import BottleUndoNotice, { bottleNoticeName } from '../components/BottleUndoNotice';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
@@ -929,11 +930,9 @@ function CellarVintage() {
           <AddMoreBottlesModal
             bottle={addTemplate}
             onClose={() => setModal(null)}
-            onAdded={(n, vintage) => {
+            onAdded={(n, vintage, ids) => {
               setModal(null);
-              setNotice(vintage && vintage !== addTemplate.vintage
-                ? t('bottleDetail.addMore.successOtherVintage', { count: n, vintage: formatVintage(vintage, t) })
-                : t('bottleDetail.addMore.success', { count: n }));
+              setNotice(<AddedMoreNote count={n} vintage={vintage} ownVintage={addTemplate.vintage} ids={ids} cellarId={id} hasRacks={placements.length > 0} />);
               load();
             }}
           />

@@ -54,7 +54,7 @@ const EXCLUDED = {
   WineEmbedding: 'no user reference (references WineDefinition only)',
   WineNotDuplicate: 'no user reference (admin-confirmed distinct wine pairs; actor in AuditLog)',
   ClimateReading: 'no user reference (telemetry keyed by meta.device; purged + exported via the ClimateDevice entry)',
-  OAuthClient: 'no user reference (a DCR-registered connector, not personal data — it is registered pre-login and shared across whoever connects it; the per-user tokens it mints live on ApiToken)',
+  OAuthClient: 'no user reference (an app\'s registration, shared across whoever connects it: a connector registers itself before anyone logs in and is not personal data; an add-on\'s row is exported and erased through the AddOn entry; the per-user tokens live on ApiToken)',
   McpUsageStat: 'no user reference (aggregate per-day MCP usage counters, 180-day TTL)',
   BackupStatus: 'no user reference (singleton backup health/status doc, not personal data)',
   CommunityWinePrice: 'no user reference (k-anonymised aggregate community prices; never an individual\'s purchase)',

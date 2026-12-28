@@ -9,13 +9,15 @@ const Discussion = require('../models/Discussion');
 const { rateLimitKey } = require('../utils/clientIp');
 const { siteBaseUrl } = require('../utils/siteUrl');
 const { registryCopyFilter } = require('../services/registryCopy');
+const { isOpen } = require('../config/featureFlags');
+const { listDirectory } = require('../services/addOnDirectory');
 const { countWinesBy } = require('./taxonomy');
 
 /**
  * The XML sitemap, as an index of smaller files.
  *
  *   /sitemap.xml                         → sitemap index (the URL robots.txt names)
- *   /sitemap.xml?part=pages              → site pages, blog posts, taxonomy pages
+ *   /sitemap.xml?part=pages              → site pages, blog posts, add-ons, taxonomy pages
  *   /sitemap.xml?part=wines-N            → public wine pages, URLS_PER_FILE per file
  *   /sitemap.xml?part=discussions-N      → open community threads, same paging
  *
@@ -118,6 +120,12 @@ async function buildPages() {
   ]);
 
   const entries = staticPages.map(url);
+  if (isOpen('addOns')) {
+    entries.push(url({ loc: '/add-ons', changefreq: 'weekly', priority: '0.7' }));
+    for (const { slug, checkedAt } of (await listDirectory()).addOns) {
+      entries.push(url({ loc: `/add-ons/${slug}`, lastmod: day(checkedAt), changefreq: 'monthly', priority: '0.6' }));
+    }
+  }
   for (const post of posts) {
     entries.push(url({ loc: `/blog/${post.slug}`, lastmod: day(post.updatedAt || post.publishedAt), changefreq: 'monthly', priority: '0.7' }));
   }

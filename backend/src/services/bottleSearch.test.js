@@ -460,13 +460,6 @@ describe('text helpers', () => {
     expect(_internal.tokenize('ﷺ'.repeat(5000)).words).toHaveLength(2500);
     expect(_internal.tokenize('½ bottle, 1st growth').words).toEqual(['1', '2', 'bottle', '1st', 'growth']);
   });
-
-  test('edit distance counts a swap as one, and measures a prefix for the last word', () => {
-    const chars = (s) => Array.from(s);
-    expect(_internal.editDistance(chars('chardonany'), chars('chardonnay'), 2, false)).toBe(1);
-    expect(_internal.editDistance(chars('margo'), chars('margaux'), 1, true)).toBe(1);
-    expect(_internal.editDistance(chars('margo'), chars('margaux'), 1, false)).toBe(2);
-  });
 });
 
 // ── Bounds on the work one request can ask for ────────

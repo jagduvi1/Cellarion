@@ -5,7 +5,8 @@ const mongoose = require('mongoose');
  *
  * One row per mutating MCP tool call. Powers three things:
  *  1. Idempotency: a retrying/looping agent that resends the same
- *     idempotency_key gets the ORIGINAL result back instead of acting twice.
+ *     idempotency_key gets the ORIGINAL result back instead of acting twice
+ *     (create_tasting: the tasting it made, as it is now).
  *  2. undo_last: the newest un-reversed action is what "undo" undoes; `prev`
  *     snapshots whatever the reverse operation needs (e.g. the consumed-*
  *     fields so undoing a restore can re-consume identically).
@@ -26,8 +27,9 @@ const mcpActionLogSchema = new mongoose.Schema({
   // reserved atomically BEFORE the mutation runs, overwritten with the real
   // action on success. Never shown in the timeline, never undo-eligible.
   action: { type: String, enum: ['pending', 'consume', 'restore', 'add', 'update', 'lot_update', 'undo_add', 'bulk_preview', 'bulk_add', 'somm_maturity', 'somm_maturity_remove', 'somm_wine_profile', 'somm_price', 'somm_price_decline', 'somm_proposal', 'somm_grape', 'cellar_create', 'rack_create', 'place', 'unplace', 'move', 'arrange_preview', 'arrange', 'tasting_note', 'attach_image', 'winelist_add', 'winelist_price', 'open', 'pour', 'close', 'personal_data',
-    // A bottle on order marked as arrived (mark_arrived), and its undo.
-    'arrive', 'unarrive',
+    // Bottles on order marked as arrived (mark_arrived: one bottle, or a
+    // delivery of several as one row), and their undo.
+    'arrive', 'arrive_bulk', 'unarrive',
     // Irreversible writes that reach a human queue or the shared registry:
     // recorded so an idempotency_key can replay them after an ambiguous
     // transport failure. Never undo-eligible.
@@ -42,8 +44,12 @@ const mcpActionLogSchema = new mongoose.Schema({
     // fix_pending_wine, merge_pending_wine, review_image): notifications or a
     // registry write are already out, so never undo-eligible. Nor is
     // defer_pending_wine or defer_maturity_row: deferring again is the only
-    // follow-up either needs.
-    'somm_owner_inquiry_resolve', 'somm_wine_report_close', 'somm_pending_fix', 'somm_pending_merge', 'somm_pending_defer', 'somm_maturity_defer', 'somm_image_review',
+    // follow-up either needs; nor check_photo_label, which set_photo_label
+    // corrects.
+    'somm_owner_inquiry_resolve', 'somm_wine_report_close', 'somm_pending_fix', 'somm_pending_merge', 'somm_pending_defer', 'somm_maturity_defer', 'somm_image_review', 'somm_label_check',
+    // Whatever a tasting tool changed (mcp/tools/tastings, tastingGroups, tastingWriteup): final by design, or
+    // changed back with another call of the same tool, so never undo-eligible.
+    'tasting',
     // Bottle corrections: delete_bottle (reversible from the
     // snapshot in prev), change_bottle_wine and set_bottle_default_image
     // (reversible); delete_bottle_image (the file is gone) and a wine change
@@ -59,7 +65,9 @@ const mcpActionLogSchema = new mongoose.Schema({
   // Client-supplied replay guard; unique per user when present.
   idempotencyKey: { type: String, default: null },
   // The ok()-envelope body originally returned — replayed verbatim on an
-  // idempotent retry so the caller can't tell the difference.
+  // idempotent retry so the caller can't tell the difference. Not in a
+  // 'tasting' row: that one keeps its line for the timeline and the tasting's
+  // id, and create_tasting makes the retry's answer from it (mcp/tastingTrail).
   result: { type: mongoose.Schema.Types.Mixed, default: null },
   // True while this row is an idempotency claim whose mutation has not yet
   // completed (the claim is taken atomically BEFORE the write, so a concurrent

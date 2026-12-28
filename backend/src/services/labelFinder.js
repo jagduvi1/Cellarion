@@ -28,6 +28,8 @@
 // A photo with no transparency (its background kept) is left whole: it is
 // usually already a picture of the label.
 
+const { acceptedImageFormat, acceptedFileFormat } = require('../utils/imageFormat');
+
 const ANALYSIS_H = 600;
 const MIN_CONFIDENCE = 0.30;
 // Bumped whenever the method changes, so the automatic crops it made can be
@@ -312,9 +314,12 @@ function findLabel({ data, width: w, height: h }) {
 /**
  * Decode an image file (or buffer) with sharp at analysis size and find its
  * label. Returns findLabel's answer. Used by services/labelCrop for a new
- * photo, the backfill and "detect again".
+ * photo, the backfill and "detect again". Throws for what is not a JPEG, PNG
+ * or WebP by its first bytes, before sharp is given it.
  */
 async function findLabelInImage(input, sharpImpl = require('sharp')) {
+  const format = Buffer.isBuffer(input) ? acceptedImageFormat(input) : await acceptedFileFormat(input);
+  if (!format) throw new Error('not a JPEG, PNG or WebP image');
   const { data, info } = await sharpImpl(input, { limitInputPixels: 8000 * 8000 })
     .rotate()
     .resize({ height: ANALYSIS_H, withoutEnlargement: true, kernel: 'linear' })

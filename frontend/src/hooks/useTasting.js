@@ -15,7 +15,8 @@ const NOTHING = { tasting: null, error: null, gone: false, seatGone: false, offl
  * `session` is how this person reaches it (utils/tastingSession): a member's
  * or a guest's. ONE loop asks: while the page is visible, at once when it
  * becomes visible again or the connection comes back, and not at all once
- * the tasting is closed or gone. There is never more than one request on its
+ * the tasting is closed or gone: a closed one only until a request for it that
+ * did not get through has been answered. There is never more than one request on its
  * way; whoever asks meanwhile (a reload, the page becoming visible) waits
  * for that one. A request that hangs is given up by the session, which the
  * page shows as no connection.
@@ -45,6 +46,8 @@ export default function useTasting(session, id) {
   const unconfirmed = useRef(false);
   // Gone: nothing more is asked.
   const over = useRef(false);
+  // The last request did not get through.
+  const failed = useRef(false);
   const aborter = useRef(null);
   const onItsWay = useRef(null);
   const queued = useRef(null);
@@ -55,6 +58,7 @@ export default function useTasting(session, id) {
     version.current = tasting.version;
     status.current = tasting.status;
     unconfirmed.current = false;
+    failed.current = false;
     // An answer already in hand is newer than any poll still on its way.
     seq.current += 1;
     setState({ ...NOTHING, tasting });
@@ -77,6 +81,7 @@ export default function useTasting(session, id) {
       const res = await session.load(id, { version: all ? undefined : version.current, signal });
       const body = await res.json().catch(() => null);
       if (!latest()) return;
+      failed.current = !res.ok;
       // A member's 401 is a session that ran out, which the app handles
       // itself: here it is a request that did not get through. A guest has
       // no session: their key was not taken, and never will be.
@@ -107,6 +112,7 @@ export default function useTasting(session, id) {
       }
     } catch (err) {
       if (!latest() || err?.name === 'AbortError') return;
+      failed.current = true;
       setState((s) => (s.tasting ? { ...s, offline: true } : { ...s, error: friendlyError(err, t) }));
     }
   }, [session, id, t]);
@@ -140,6 +146,7 @@ export default function useTasting(session, id) {
     status.current = null;
     unconfirmed.current = false;
     over.current = false;
+    failed.current = false;
     onItsWay.current = null;
     queued.current = null;
     setState(NOTHING);
@@ -148,7 +155,7 @@ export default function useTasting(session, id) {
     let timer = null;
     let stopped = false;
 
-    const rest = () => stopped || over.current || status.current === 'closed';
+    const rest = () => stopped || over.current || (status.current === 'closed' && !failed.current);
     const turn = () => {
       timer = null;
       if (rest()) return;

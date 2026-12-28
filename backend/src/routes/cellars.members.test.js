@@ -43,6 +43,7 @@ jest.mock('../models/AuditLog', () => ({}));
 jest.mock('../models/PendingShare', () => ({ findOne: jest.fn(), countDocuments: jest.fn(), create: jest.fn() }));
 jest.mock('../models/ClimateDevice', () => ({ updateMany: jest.fn() }));
 jest.mock('../services/lightControllerOps', () => ({ detachFromCellar: jest.fn() }));
+jest.mock('../services/personalData', () => ({ ...jest.requireActual('../services/personalData'), dropWordsOfFormerMember: jest.fn() }));
 jest.mock('../models/WineRequest', () => ({}));
 jest.mock('../models/Country', () => ({}));
 jest.mock('../models/Region', () => ({}));
@@ -73,6 +74,7 @@ const User = require('../models/User');
 const PendingShare = require('../models/PendingShare');
 const ClimateDevice = require('../models/ClimateDevice');
 const { detachFromCellar } = require('../services/lightControllerOps');
+const { dropWordsOfFormerMember } = require('../services/personalData');
 const { logAudit } = require('../services/audit');
 const { createNotification } = require('../services/notifications');
 const { sendCellarInviteEmail } = require('../services/mailgun');
@@ -456,6 +458,9 @@ describe('DELETE /api/cellars/:id/members/:userId', () => {
     expect(ClimateDevice.updateMany).toHaveBeenCalledWith({ cellar: CELLAR_ID, user: MEMBER_ID }, { $set: { cellar: null } });
     // Their light controllers leave the cellar dark and their light maps in it go.
     expect(detachFromCellar).toHaveBeenCalledWith({ req: expect.objectContaining({ method: 'DELETE' }) }, CELLAR_ID, MEMBER_ID);
+    // What they wrote goes off the cellar's wine lists, once they are out.
+    expect(dropWordsOfFormerMember).toHaveBeenCalledWith(MEMBER_ID, CELLAR_ID);
+    expect(dropWordsOfFormerMember.mock.invocationCallOrder[0]).toBeGreaterThan(cellar.save.mock.invocationCallOrder[0]);
     expect(auditOf('cellar.share.remove')[0].slice(2)).toEqual([CELLAR_REF, { removedUserId: MEMBER_ID }]);
   });
 
@@ -466,6 +471,7 @@ describe('DELETE /api/cellars/:id/members/:userId', () => {
     expect(cellar.members).toEqual([{ user: MEMBER_ID, role: 'editor' }]);
     expect(auditOf('cellar.share.remove')).toHaveLength(1);
     expect(detachFromCellar).toHaveBeenCalledWith(expect.anything(), CELLAR_ID, OTHER_MEMBER_ID);
+    expect(dropWordsOfFormerMember).toHaveBeenCalledWith(OTHER_MEMBER_ID, CELLAR_ID);
   });
 
   test('a member cannot remove another member, and neither can a stranger', async () => {

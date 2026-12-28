@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
-import { approveOAuthConnection } from '../api/mcp';
+import { approveOAuthConnection, getAiClient } from '../api/mcp';
 import './Login.css';
 import './ConnectAiAuthorize.css';
 
@@ -47,7 +47,6 @@ function ConnectAiAuthorize() {
   const scope = params.get('scope') || '';
   const state = params.get('state') || '';
   const resource = params.get('resource') || '';
-  const clientName = params.get('client_name') || '';
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
@@ -63,6 +62,20 @@ function ConnectAiAuthorize() {
   // The request is unusable without these three — show a hard error rather than
   // POSTing something the backend will reject.
   const requestValid = clientId && redirectUri && codeChallenge && codeChallengeMethod === 'S256';
+
+  // Who is asking, from the server: { name } (null when it has none to show, or
+  // could not be asked), { unknown: true }, or null until it has answered.
+  const [client, setClient] = useState(null);
+  const asks = !!requestValid && !!user && !user.isDemo;
+  useEffect(() => {
+    if (!asks) return undefined;
+    let current = true;
+    const answer = (who) => { if (current) setClient(who); };
+    getAiClient(apiFetch, clientId)
+      .then(async (res) => answer(res.status === 404 ? { unknown: true } : { name: res.ok ? (await res.json()).name : null }))
+      .catch(() => answer({ name: null }));
+    return () => { current = false; };
+  }, [asks, apiFetch, clientId]);
 
   // The scopes we'll actually grant (mirror of the server's grantedScopes:
   // intersect requested with the grantable set; read is the floor).
@@ -125,7 +138,7 @@ function ConnectAiAuthorize() {
     </div>
   );
 
-  if (!requestValid) {
+  if (!requestValid || client?.unknown) {
     return shell(
       <div className="alert alert-error">
         {t('oauthConsent.invalidRequest', 'This authorization link is invalid or incomplete. Start the connection again from your AI assistant.')}
@@ -182,8 +195,12 @@ function ConnectAiAuthorize() {
     );
   }
 
+  if (!client) {
+    return shell(<p className="oauth-consent-muted">{t('common.loading', 'Loading…')}</p>);
+  }
+
   // Consent.
-  const who = clientName || t('oauthConsent.anAiAssistant', 'An AI assistant');
+  const who = client.name || t('oauthConsent.anAiAssistant', 'An AI assistant');
   return shell(
     <>
       <h1 className="oauth-consent-title">

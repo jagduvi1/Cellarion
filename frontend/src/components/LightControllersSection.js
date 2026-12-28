@@ -343,8 +343,8 @@ export default function LightControllersSection() {
               </div>
               {user?.hasPassword === false ? (
                 // An account that signs in through a provider has no password
-                // to confirm with: offer the set-password email, not a field
-                // it cannot fill in.
+                // to confirm with: the notice offers the set-password email, or
+                // says that none can be set, not a field it cannot fill in.
                 <SetPasswordNotice />
               ) : (
                 <div className="form-group">

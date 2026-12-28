@@ -25,6 +25,16 @@ test('read once for a session, however many places ask', async () => {
   expect(session.vocabulary).toHaveBeenCalledTimes(1);
 });
 
+test('the flavours offered are a list of their own, read once too', async () => {
+  const FLAVOURS = { lang: 'en', words: [{ name: 'cherry' }] };
+  const session = { vocabulary: vi.fn(async () => answer(VOCAB)), flavourWords: vi.fn(async () => answer(FLAVOURS)) };
+  const guess = setup(session);
+  const flavours = [1, 2].map(() => renderHook(() => useTastingVocabulary(session, 'tasting1', true, 'flavourWords')));
+  await tick(0);
+  expect([guess.result.current, ...flavours.map((one) => one.result.current)]).toEqual([VOCAB, FLAVOURS, FLAVOURS]);
+  expect([session.vocabulary.mock.calls, session.flavourWords.mock.calls]).toEqual([[['tasting1']], [['tasting1']]]);
+});
+
 test('a tasting without guessing never asks', async () => {
   const session = { vocabulary: vi.fn(async () => answer(VOCAB)) };
   const { result } = setup(session, false);

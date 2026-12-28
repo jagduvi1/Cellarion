@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { AuthProvider, useAuth, REFRESH_WAIT_MAX_MS } from './AuthContext';
+import { announceSignOut } from '../utils/signedOut';
 
 // A reload in the middle of a refresh must not sign the user out: the request
 // is keepalive (its rotated cookie still lands after the page is gone), and a
@@ -83,4 +84,19 @@ it('a garbage marker is ignored', async () => {
   render(<AuthProvider><Probe /></AuthProvider>);
   expect(await screen.findByText('user:anna')).toBeInTheDocument();
   expect(refreshCalls[0].at - t0).toBeLessThan(500);
+});
+
+it('a page that is still starting stays signed out when another tab signs out meanwhile', async () => {
+  let answerMe;
+  vi.stubGlobal('fetch', vi.fn((url) => {
+    const path = new URL(String(url), 'http://localhost').pathname;
+    if (path === '/api/auth/refresh') return Promise.resolve(json(200, { token: 'T1' }));
+    if (path === '/api/auth/me') return new Promise((resolve) => { answerMe = () => resolve(json(200, { user: USER })); });
+    return Promise.resolve(json(404, {}));
+  }));
+  render(<AuthProvider><Probe /></AuthProvider>);
+  await waitFor(() => expect(answerMe).toBeDefined());
+  await act(async () => { announceSignOut(); });
+  await act(async () => { answerMe(); });
+  expect(await screen.findByText('no user')).toBeInTheDocument();
 });

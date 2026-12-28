@@ -96,6 +96,16 @@ describe('changeFlag', () => {
     expect((await changeFlag('tableEdit', { state: 'later' }, ADMIN)).error.status).toBe(400);
   });
 
+  test('a feature that only the super admin has is announced to nobody, on the way in or back; beta after it is announced once', async () => {
+    featureFlags.set({ tableEdit: { state: 'off' } });
+    const move = async (state) => (await changeFlag('tableEdit', { state }, ADMIN)).notified;
+    const nobody = { announced: 0, thanked: 0 };
+    expect([await move('superadmin'), await move('off'), await move('superadmin')]).toEqual([nobody, nobody, nobody]);
+    expect(featureFlags.get('tableEdit')).toMatchObject({ state: 'superadmin', betaAt: null, releasedAt: null, betaNotifiedAt: null });
+    expect(createNotifications).not.toHaveBeenCalled();
+    expect([await move('beta'), await move('superadmin'), await move('beta')]).toEqual([{ announced: 2, thanked: 0 }, nobody, nobody]);
+  });
+
   test('the counts report what was really created, not who was addressed', async () => {
     // A refused insert comes back as fewer rows (createNotifications catches
     // it); the panel and the audit row must not claim everyone was told.

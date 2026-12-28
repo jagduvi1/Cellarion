@@ -3,6 +3,8 @@ import { HelmetProvider } from 'react-helmet-async';
 
 let mockTheme = 'light';
 vi.mock('../contexts/ThemeContext', () => ({ useTheme: () => ({ theme: mockTheme }) }));
+let mockAuth = {};
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => mockAuth }));
 
 const { default: Developers, REDOC_SRC, SPEC_URL, leaveDevelopers } = await import('./Developers');
 
@@ -21,6 +23,7 @@ afterEach(() => {
   delete window.Redoc;
   document.head.querySelectorAll('script[src*="/developers/redoc/"]').forEach((s) => s.remove());
   mockTheme = 'light';
+  mockAuth = {};
   if (realLocation) Object.defineProperty(window, 'location', realLocation);
 });
 
@@ -37,6 +40,34 @@ describe('Developers', () => {
     expect(typeof opts.scrollYOffset).toBe('function');
     expect(el).toHaveClass('developers-redoc');
     await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+  });
+
+  describe('while only the super admin has add-ons', () => {
+    const shown = async (superAdminFeatures, answer, props) => {
+      const apiFetch = vi.fn(answer);
+      mockAuth = { user: { superAdminFeatures }, apiFetch };
+      window.Redoc = { init: vi.fn((spec, opts, el, done) => done()) };
+      render(<HelmetProvider><Developers {...props} /></HelmetProvider>);
+      await waitFor(() => expect(window.Redoc.init).toHaveBeenCalledTimes(1));
+      return { spec: window.Redoc.init.mock.calls[0][0], asked: apiFetch.mock.calls.flat() };
+    };
+    const guide = { openapi: '3.1.0', info: { title: 'With add-ons' } };
+
+    test('they read the document that has the chapter Settings links to', async () => {
+      expect(await shown(['addOns'], async () => ({ ok: true, json: async () => guide }))).toEqual({ spec: guide, asked: ['/api/add-ons/guide'] });
+    });
+
+    test('and the public one when theirs does not come', async () => {
+      expect((await shown(['addOns'], async () => ({ ok: false, status: 404 }))).spec).toBe(SPEC_URL);
+    });
+
+    test('nobody else asks for it', async () => {
+      expect(await shown(['tastings'], async () => ({ ok: true, json: async () => guide }))).toEqual({ spec: SPEC_URL, asked: [] });
+    });
+
+    test('nor does the Registry API page', async () => {
+      expect(await shown(['addOns'], async () => ({ ok: true, json: async () => guide }), { page: 'registry' })).toEqual({ spec: '/api/registry/openapi.json', asked: [] });
+    });
   });
 
   test('injects the viewer script once, from its versioned path, until it loads', async () => {

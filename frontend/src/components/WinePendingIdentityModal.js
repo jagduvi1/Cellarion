@@ -285,6 +285,7 @@ function WinePendingIdentityModal({ apiFetch, onClose }) {
         <span style={{ fontSize: '0.85rem', color: 'var(--color-text-secondary, #666)' }}>
           {t('admin.wines.pendingIdentity.intro')}
           {(wines || []).some(w => w.unchecked) && <> {t('admin.wines.pendingIdentity.uncheckedIntro')}</>}
+          {(wines || []).some(w => w.toldBy > 0) && <> {t('admin.wines.pendingIdentity.toldIntro')}</>}
         </span>
         <label style={{ fontSize: '0.85rem' }}>
           {t('admin.wines.pendingIdentity.sourceLabel')}:{' '}
@@ -392,7 +393,7 @@ function WinePendingIdentityModal({ apiFetch, onClose }) {
                           <strong>{w.name}</strong>
                           <div style={{ fontSize: '0.8rem', color: 'var(--color-text-secondary, #666)' }}>
                             {w.producer || <em>{t('admin.wines.pendingIdentity.noProducer')}</em>}
-                            {w.appellation ? ` · ${w.appellation}` : ''}
+                            {[w.appellation, w.classification].filter(Boolean).map((part) => ` · ${part}`).join('')}
                           </div>
                           {w.identityUnavailable && (
                             <div style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary, #888)' }}>
@@ -402,6 +403,11 @@ function WinePendingIdentityModal({ apiFetch, onClose }) {
                           {w.unchecked && (
                             <div style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary, #888)' }}>
                               {t('admin.wines.pendingIdentity.uncheckedBadge')}
+                            </div>
+                          )}
+                          {w.toldBy > 0 && (
+                            <div style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary, #888)' }}>
+                              {t('admin.wines.pendingIdentity.toldBy', { count: w.toldBy })}
                             </div>
                           )}
                           {/* What the front and back labels disagreed about at
@@ -445,7 +451,7 @@ function WinePendingIdentityModal({ apiFetch, onClose }) {
                         <span style={{ fontSize: '0.85rem' }}>
                           {[w.countryName, w.regionName].filter(Boolean).join(' · ') || '—'}
                           <div style={{ fontSize: '0.8rem', color: 'var(--color-text-secondary, #666)' }}>
-                            {w.type ? t(`statistics.typeLabels.${w.type}`, w.type) : <em>{t('admin.wines.pendingIdentity.noType')}</em>}
+                            {w.type ? [w.type, w.colour].filter(Boolean).map((v) => t(`statistics.typeLabels.${v}`, v)).join(' · ') : <em>{t('admin.wines.pendingIdentity.noType')}</em>}
                           </div>
                         </span>
                       )}

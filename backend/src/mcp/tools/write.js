@@ -34,10 +34,11 @@ const { lookupBarcode } = require('../../services/barcodeLookup');
 const registryBridge = require('../../services/registryBridge');
 const { adoptRegistryWine } = require('../../services/registryAdoptOps');
 const {
-  ok, fail, objectId, MSG_CELLAR_NOT_FOUND, MSG_BOTTLE_NOT_FOUND,
+  ok, fail, objectId, MSG_CELLAR_NOT_FOUND, MSG_BOTTLE_NOT_FOUND, MAX_BULK_ITEMS,
   resolveCellarAccess, resolveBottleAccess, wineSummary, FIELD_DESCRIPTIONS, sharedRegistryWineOut,
 } = require('../toolUtil');
 const { logAction, replay, releaseClaim } = require('../actionLedger');
+const { arriveMany, arriveErrorCode } = require('../arriveBatch');
 
 const NEW_WINE_SHAPE = {
   name: z.string().trim().min(1).max(200).describe('Wine name WITHOUT the producer in it (e.g. "Sauvignon Blanc", not "Cloudy Bay Sauvignon Blanc")'),
@@ -605,28 +606,47 @@ registerTool({
 // Shared with tools/bulk.js so batch items validate identically to singles.
 module.exports = { NEW_WINE_SHAPE, resolveMcpBottleSize, SIZE_HELP, isRealDay };
 
-// A bottle bought but not delivered yet has arrived — the MCP twin of the
-// On order page's "Mark as arrived" (bottleOps.markArrived, the same rules).
-// Undoable: undo_last puts it back on order while it is still simply in the
-// cellar it arrived in (not placed, opened, drunk or moved since).
+// Bottles bought but not delivered yet have arrived — the MCP twin of the
+// On order page's "Mark as arrived" and of POST /api/bottles/bulk
+// { action: 'arrive' } (bottleOps.markArrived, the same rules).
+// Undoable: undo_last puts them back on order while each is still simply in
+// the cellar it arrived in (not placed, opened, drunk or moved since).
+//
+// bottle_id names one bottle and answers with that bottle. bottle_ids names a
+// delivery of several: it answers bottle by bottle (arriveBatch.js) and is one
+// undo unit. Both stay, so a client wired to bottle_id keeps working
+// (docs/mcp-versioning.md: a new field must be optional).
 registerTool({
   name: 'mark_arrived',
-  title: 'Mark a bottle on order as arrived',
+  title: 'Mark bottles on order as arrived',
   description:
-    'A bottle bought but not delivered yet (add_bottle on_order:true; search_bottles status on_order lists them) has ' +
-    'arrived: it enters its cellar UNPLACED and from then on counts like any bottle (racks, statistics, suggestions). ' +
-    'arrived_on is the day it came (YYYY-MM-DD; default today; not in the future, not before it was ordered). One ' +
-    'bottle per call — for a delivery of several, call it for each. Confirm with the user first. Reversible via undo_last.',
+    'Bottles bought but not delivered yet (add_bottle on_order:true; search_bottles status on_order lists them) have ' +
+    'arrived: they enter their cellar UNPLACED and from then on count like any bottle (racks, statistics, suggestions). ' +
+    'arrived_on is the day it came (YYYY-MM-DD; default today; not in the future, not before it was ordered). ' +
+    'Send bottle_id for one bottle, or bottle_ids (1 to ' + MAX_BULK_ITEMS + ') for a delivery of several: ONE call ' +
+    'with all its ids, never a call per bottle; arrived_on is then one day for all. bottle_ids answers bottle by ' +
+    'bottle in data.results (arrived, already_arrived or failed with its reason) and exact counts: a bottle that is ' +
+    'unknown or not on order does not stop the others, and sending the same ids again is safe. Use bottle_ids, even ' +
+    'for one bottle, when the call may be retried. Confirm with the user first. Reversible via undo_last, which undoes ' +
+    'a whole delivery at once.',
   scope: 'write',
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   inputSchema: {
-    bottle_id: objectId,
+    bottle_id: objectId.optional().describe('One bottle on order that has arrived. For several, use bottle_ids instead'),
+    bottle_ids: z.array(objectId).min(1).max(MAX_BULK_ITEMS).optional()
+      .describe(`Up to ${MAX_BULK_ITEMS} bottle ids that were delivered together (instead of bottle_id)`),
     arrived_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('The day it arrived, YYYY-MM-DD (default today)'),
     idempotency_key: z.string().max(100).optional(),
   },
   handler: async (args, ctx) => {
+    if ((args.bottle_id === undefined) === (args.bottle_ids === undefined)) {
+      return fail('invalid_input', 'Send bottle_id for one bottle, or bottle_ids for several — one of the two.');
+    }
     const replayed = await replay(ctx, args.idempotency_key, 'mark_arrived');
     if (replayed) return replayed;
+    if (args.bottle_ids) {
+      return arriveMany(args.bottle_ids, { arrivedOn: args.arrived_on, idempotencyKey: args.idempotency_key }, ctx);
+    }
     const access = await resolveBottleAccess(ctx.user.id, args.bottle_id, 'editor');
     if (!access) {
       await releaseClaim(ctx, args.idempotency_key, 'mark_arrived');
@@ -639,7 +659,7 @@ registerTool({
     const result = await markArrived(bottle, { arrivedAt: args.arrived_on }, ctx.req);
     if (result.error) {
       await releaseClaim(ctx, args.idempotency_key, 'mark_arrived');
-      return fail(result.error.code === 'not_on_order' ? 'conflict' : 'invalid_input', result.error.message);
+      return fail(arriveErrorCode(result.error), result.error.message);
     }
     const arrived = result.bottle;
     const envelope = {

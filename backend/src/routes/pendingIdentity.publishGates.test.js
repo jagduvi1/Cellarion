@@ -9,9 +9,9 @@
  * act of publishing, so not even the pending row's own creator may do it.
  *
  * Wine lists do not share this gate.
- * A list is the owner's own menu and prints only menu fields, so
- * the owner's own pending rows go on like any other wine — the owner rule in
- * services/wineListData.ownerWineFilter decides what renders, pinned in
+ * A list is a cellar's own menu and prints only menu fields, so the pending rows
+ * of the people of that cellar go on like any other wine — the rule in
+ * services/wineListData.listableWineFilter decides which, pinned in
  * services/wineListData.pendingIdentity.test.js.
  */
 

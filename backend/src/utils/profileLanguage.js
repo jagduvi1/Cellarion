@@ -14,7 +14,8 @@
  *
  * (services/enrichmentJob writes it). Only the member screens that show the
  * prose read it — the wine page, the bottle page and the vintage page, through
- * displayProfile() — and only while it is fresh: written in the language set
+ * displayProfile(), and the results of a tasting its flavours (services/
+ * tastingFlavours) — and only while it is fresh: written in the language set
  * now, from the English text stored now (its generatedAt equals
  * aiProfile.generatedAt). Any rewrite of the English therefore retires the
  * copy by itself, and English shows again. Every other reader gets the

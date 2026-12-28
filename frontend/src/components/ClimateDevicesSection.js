@@ -263,8 +263,9 @@ function ClimateDevicesSection() {
                 {cellarSelect(cellarId, setCellarId, 'climate-device-cellar')}
               </div>
               {user?.hasPassword === false ? (
-                // SSO-only account: nothing to confirm with — offer the email
-                // set-password flow instead of a field they can't fill.
+                // SSO-only account: nothing to confirm with — the notice offers
+                // the set-password email, or says that none can be set, instead
+                // of a field they can't fill.
                 <SetPasswordNotice />
               ) : (
                 <div className="form-group">

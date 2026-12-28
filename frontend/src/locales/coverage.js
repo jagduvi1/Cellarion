@@ -23,7 +23,7 @@ export const isStaffKey = (key) => /^admin/.test(key) || key.startsWith('moderat
 
 // Below this share of user-facing units a language is still selectable, but
 // labelled beta and never auto-selected from the browser's language list.
-export const BETA_BELOW = 0.9;
+export const BETA_BELOW = 0.85;
 
 // Languages whose first pass was drafted in bulk rather than typed by a
 // speaker. They stay beta at any percentage until a human review pass clears

@@ -8,7 +8,7 @@ const { isHostedCellarion } = require('../config/hostedInstance');
 const { registerResource } = require('./registry');
 const { accessibleCellars, countBottlesByCellar, writtenByOthers } = require('./toolUtil');
 const { getCellarRole } = require('../utils/cellarAccess');
-const { buildBottleDetail } = require('./tools/bottles');
+const { buildBottleDetail, othersWordsIn } = require('./tools/bottles');
 const { buildStats } = require('./tools/stats');
 
 const json = (uri, body) => ({
@@ -96,7 +96,7 @@ registerResource({
   scope: 'read',
   handler: async (uri, params, ctx) => {
     const r = await buildBottleDetail(ctx.user.id, String(params.id || ''));
-    return json(uri, r.error ? { error: r.error } : { summary: r.summary, data: r.data });
+    return json(uri, r.error ? { error: r.error } : { summary: r.summary, data: r.data, ...othersWordsIn(r.data) });
   },
 });
 

@@ -21,7 +21,9 @@ const mongoose = require('mongoose');
  * same body, or it is a different request and refused (422).
  *
  * Scoped per user: a key is only ever looked up together with its owner, so one
- * account can never read or collide with another's outcome. `status: null`
+ * account can never read or collide with another's outcome. The key of a write
+ * an add-on sent starts with the add-on's client id (middleware/idempotency
+ * ledgerKeyOf), which keeps it apart from the member's own. `status: null`
  * marks a write still in progress. Rows expire 8 days after creation (TTL). The
  * offline queue keeps a change for up to 90 days (frontend utils/offlineQueue),
  * so a change sent after its record has expired is guarded by its own

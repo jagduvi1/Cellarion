@@ -9,6 +9,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 vi.mock('../api/wineLists', () => ({
   getWineList: vi.fn(),
   getCellarWines: vi.fn(),
+  getWineListOwnFields: vi.fn(async () => ({ ok: true, json: async () => ({ keys: [] }) })),
   updateWineList: vi.fn(async () => ({ ok: true, json: async () => ({}) })),
   publishWineList: vi.fn(),
   unpublishWineList: vi.fn(),
@@ -38,7 +39,7 @@ const WINES = [
   { wine: { _id: 'w2', name: 'Rioja', producer: 'Muga', type: 'red', country: { name: 'Spain' }, region: { name: 'Rioja' }, grapes: [] }, vintage: 'NV', bottleSize: '750ml', stock: 3, avgPrice: 20 },
 ];
 const LIST = {
-  _id: 'l1', name: 'Hemma', structureMode: 'auto', language: 'en',
+  _id: 'l1', __v: 0, userRole: 'owner', name: 'Hemma', structureMode: 'auto', language: 'en',
   autoGrouping: { groupBy: 'type', withinGroup: 'name' },
   autoGroupEntries: [
     { wine: 'w1', vintage: '2018', bottleSize: '750ml', listPrice: 95, sortOrder: 0 },

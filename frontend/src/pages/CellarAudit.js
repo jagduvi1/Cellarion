@@ -296,6 +296,7 @@ function CellarAudit() {
                   <div className="cellar-audit-meta">
                     <span className="cellar-audit-user">
                       {log.actor?.userId?.username || t('cellarAudit.anonymous')}
+                      {log.detail?.addOn?.name && ` ${t('cellarAudit.withAddOn', '(with the add-on {{name}})', { replace: { name: log.detail.addOn.name } })}`}
                     </span>
                     <span className="cellar-audit-sep">·</span>
                     <span className="cellar-audit-time">

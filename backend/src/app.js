@@ -4,7 +4,6 @@ const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const cookieParser = require('cookie-parser');
-const { rateLimitKey } = require('./utils/clientIp');
 const { requireAuth } = require('./middleware/auth');
 const { uploadsGuard, uploadsCacheHeaders, convertedPhotoFallback, isPublicUploadRead, allowCrossOriginEmbedding } = require('./middleware/uploadsStatic');
 const { thumbnailHandler } = require('./services/thumbnails');
@@ -37,6 +36,7 @@ const ownerInquiriesRoute = require('./routes/ownerInquiries');
 const adminStatsRoute = require('./routes/admin/stats');
 const adminMcpRoute = require('./routes/admin/mcp');
 const adminBridgeRoute = require('./routes/admin/bridge');
+const adminAddOnsRoute = require('./routes/admin/addOns');
 const aiBudgetRoute = require('./routes/aiBudget');
 const adminAiBudgetRequestsRoute = require('./routes/admin/aiBudgetRequests');
 const supportRoute = require('./routes/support');
@@ -83,12 +83,15 @@ const pickListsRoute = require('./routes/pickLists');
 const wineListPublicRoute = require('./routes/wineListPublic');
 const tastingsRoute = require('./routes/tastings');
 const tastingGuestRoute = require('./routes/tastingGuest');
+const tastingGroupsRoute = require('./routes/tastingGroups');
+const tastingWriteupsRoute = require('./routes/tastingWriteups');
 const sitemapRoute = require('./routes/sitemap');
 const ogRoute = require('./routes/og');
 const taxonomyRoute = require('./routes/taxonomy');
 const exchangeRatesRoute = require('./routes/exchangeRates');
 const stripeRoute = require('./routes/stripe');
 const tokensRoute = require('./routes/tokens');
+const addOnsRoute = require('./routes/addOns');
 const bridgeKeysRoute = require('./routes/bridgeKeys');
 const bridgeV1Route = require('./routes/bridgeV1');
 const bridgeLocalRoute = require('./routes/bridge');
@@ -99,8 +102,11 @@ const lightsDeviceRoute = require('./routes/lightsDevice');
 const mcpRoute = require('./routes/mcp');
 const mcpOAuthRoute = require('./routes/mcpOAuth');
 const wellKnownOAuthRoute = require('./routes/wellKnownOAuth');
+const securityTxtRoute = require('./routes/securityTxt');
 const rateLimitsConfig = require('./config/rateLimits');
 const { logAudit, logger } = require('./services/audit');
+const { errorBody } = require('./config/errorCodes');
+const { trafficKey, totalPerAddOn } = require('./services/addOnTraffic');
 const { drainingConnectionClose } = require('./services/shutdown');
 
 const app = express();
@@ -163,6 +169,14 @@ app.use(/^\/api\/admin\/wines\/[^/]+\/image$/, express.json({ limit: '2mb' }));
 app.use('/api/wines/scan-label-back', express.json({ limit: '600kb' }));
 app.use('/api/wines/scan-label', express.json({ limit: '300kb' }));
 app.use('/api/wines/find-or-create', express.json({ limit: '5mb' }));
+// What a phone read off a label (utils/labelRanking LIMITS): 40 lines of 120
+// letters pass 10 kB where a script takes three bytes for each, and one that
+// is escaped takes six.
+app.use('/api/wines/check', express.json({ limit: '32kb' }));
+app.use('/api/wines/check-list', express.json({ limit: '128kb' }));
+// A wine that is told may bring one photo of its label, a JPEG of 1280 px on the
+// long side: at most 600 kB, which is 800 in base64, beside the description.
+app.use('/api/wines/tell', express.json({ limit: '900kb' }));
 app.use('/api/bottles/import/sessions', express.json({ limit: '5mb' }));
 // /confirm posts the whole selected batch in one request (rack placement is
 // coordinated batch-wide), so the limit must hold a large import — up to
@@ -177,8 +191,18 @@ app.use('/api/bottles/bulk-add', express.json({ limit: '1mb' }));
 // passes the 10kb default. No images ever ride here. AFTER the /import rules
 // (first express.json to parse wins), so the import limits keep applying.
 app.use('/api/bottles', express.json({ limit: '64kb' }));
+// A wish within the limits of its fields (2,000-character notes, a shop link,
+// a described wine) passes 10 kB once its letters take two or three bytes each.
+app.use('/api/wishlist', express.json({ limit: '32kb' }));
+// A question to Cellar Chat brings the conversation so far: the last turns at
+// 2,000 characters each and 6,000 of the wines they were about (routes/chat),
+// up to three bytes a character. The page sends no more than that.
+app.use('/api/chat', express.json({ limit: '256kb' }));
 app.use('/api/blog/admin/posts', express.json({ limit: '2mb' }));
 app.use('/api/wine-lists', express.json({ limit: '1mb' }));
+// The write-up of a tasting: 4,000 characters pass the 10 kb default where a
+// script takes two or three bytes for each.
+app.use('/api/tastings/:id/writeup', express.json({ limit: '32kb' }));
 // Pick lists: up to 500 bottle ids per request (~14 kB of JSON) — past the
 // 10 kb default.
 app.use('/api/pick-lists', express.json({ limit: '32kb' }));
@@ -217,6 +241,9 @@ app.use(['/api/bridge/v1/requests', '/api/registry/v1/requests'], express.json({
 // A contributed wine carries one label photo inline under the same cap, plus
 // its identity and up to 30 drink windows (services/registryContributionIntake).
 app.use(['/api/bridge/v1/contributions', '/api/registry/v1/contributions'], express.json({ limit: '700kb' }));
+// The page of an add-on in every language (services/addOnPage): a text of 2,000
+// characters and a sentence of 200 for each, up to three bytes a character.
+app.use(/^\/api\/add-ons\/[^/]+\/page$/, express.json({ limit: '96kb' }));
 // A climate post may carry 100 readings (routes/climate INGEST_MAX_READINGS):
 // with timestamps and long channel names that passes 10 kB.
 app.use('/api/climate/ingest', express.json({ limit: '32kb' }));
@@ -243,15 +270,20 @@ app.use('/api/wine-lists/public', wineListPublicRoute);
 
 // Tastings — before the rate limiters: a table of tasters shares one address,
 // so both routers count each member and each guest instead (middleware/
-// tastingLimits). The guest router is the one place a person without an
-// account writes; both are closed while the `tastings` flag is off.
+// tastingLimits). A person without an account writes in the guest router, and
+// may report a published write-up in the third one, which has limits by address
+// of its own. All three are closed while the `tastings` flag is off.
 app.use('/api/tastings', tastingsRoute);
 app.use('/api/tasting-guest', tastingGuestRoute);
+app.use('/api/tasting-writeups', tastingWriteupsRoute);
 
 // Sitemap, OG & IndexNow — before rate limiter so crawlers are never blocked
 app.use('/sitemap.xml', sitemapRoute);
 app.use('/api/sitemap.xml', sitemapRoute);
 app.use('/api/og', ogRoute);
+
+// Where to report a security problem (RFC 9116).
+app.use('/.well-known/security.txt', securityTxtRoute);
 
 // OAuth discovery documents (RFC 8414 + RFC 9728) for the MCP connector flow.
 // MUST be at the issuer origin root and never rate-limited/blocked, so they are
@@ -340,12 +372,13 @@ const lightSetUpStep = (req) => {
 const LIGHT_SCENE = /^\/api\/cellars\/[a-f0-9]{24}\/lights\/scene$/;
 const isLightScene = (req) => req.method === 'POST' && LIGHT_SCENE.test(req.originalUrl.split('?')[0]);
 
-// Global API rate limiter — default 200 requests per 15 min per IP (admin-configurable).
+// Global API rate limiter — default 200 requests per 15 min per IP (admin-configurable),
+// or for each member an add-on calls for (services/addOnTraffic trafficKey).
 // Reads of the public uploads mount don't count (isPublicUploadRead says why).
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: () => rateLimitsConfig.get().api.max,
-  keyGenerator: (req) => rateLimitKey(req),
+  keyGenerator: trafficKey,
   standardHeaders: true,
   legacyHeaders: false,
   skip: (req) => isStripeWebhook(req) || isMcp(req) || isPublicUploadRead(req) || lightSetUpStep(req) === 'probe' || isLightScene(req),
@@ -355,6 +388,19 @@ const apiLimiter = rateLimit({
   }
 });
 app.use('/api/', apiLimiter);
+// What one add-on may ask for all its members together. After the limit above, so that
+// what one member is refused there does not use up what the others share. It writes no
+// RateLimit headers: those a program reads are the member's.
+app.use('/api/', rateLimit({
+  ...totalPerAddOn,
+  standardHeaders: false,
+  legacyHeaders: false,
+  handler: (req, res, next, { windowMs }) => {
+    logAudit(req, 'system.rate_limit_exceeded', {}, { limiter: 'addon', limit: totalPerAddOn.max });
+    const seconds = Math.ceil((req.rateLimit.resetTime ? req.rateLimit.resetTime - Date.now() : windowMs) / 1000);
+    res.set('Retry-After', String(Math.max(1, seconds))).status(429).json(errorBody('addon_busy'));
+  },
+}));
 
 // A session probe with no refresh cookie is not a write: the app sends one on
 // every cold start to learn whether a session exists, so every signed-out
@@ -366,18 +412,26 @@ app.use('/api/', apiLimiter);
 const isCookielessRefresh = (req) =>
   req.method === 'POST' && req.originalUrl.split('?')[0] === '/api/auth/refresh' && !req.cookies?.refreshToken;
 
+// An add-on that sorts a rack sends one request for each bottle. It has a limit of its own
+// for a day (services/addOnUsage `changes`), and each counts as a request (apiLimiter).
+const ADD_ON_CHANGE = /^\/add-ons\/bottles\/[a-f0-9]{24}(\/place)?$/i;
+const isAddOnChange = (req) => ['PATCH', 'PUT'].includes(req.method) && ADD_ON_CHANGE.test(req.path);
+
 // Stricter limiter for write operations (POST/PUT/DELETE/PATCH) — default 60 per 15 min
 const writeLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: () => rateLimitsConfig.get().write.max,
-  keyGenerator: (req) => rateLimitKey(req),
+  keyGenerator: trafficKey,
   standardHeaders: true,
   legacyHeaders: false,
-  // /api/analytics/query is a READ that uses POST for its body: counting it
-  // here would let a dashboard's widget fan-out burn the shared write budget
-  // until real writes 429. It stays under apiLimiter like every other read.
+  // /api/analytics/query and /api/wines/check are READS that use POST for
+  // their body: counting them here would let a dashboard's widget fan-out, or
+  // an add-on's server asking about wines for all its members, burn the shared
+  // write budget until real writes 429. They stay under apiLimiter like every
+  // other read, and a check has a daily limit of its own (services/addOnUsage).
   skip: (req) => isStripeWebhook(req) || isMcp(req) || req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS'
-    || (req.method === 'POST' && req.path === '/analytics/query')
+    || (req.method === 'POST' && ['/analytics/query', '/wines/check', '/wines/check-list'].includes(req.path))
+    || isAddOnChange(req)
     || lightSetUpStep(req) !== null || isLightScene(req)
     || isCookielessRefresh(req),
   handler: (req, res) => {
@@ -387,7 +441,8 @@ const writeLimiter = rateLimit({
 });
 app.use('/api/', writeLimiter);
 
-// Serve uploaded images — no auth required (filenames are random UUIDs).
+// Serve uploaded images — no auth required (filenames are random UUIDs), but a
+// label photo asks for an address made for its viewer (utils/labelPhotoAddress).
 // Long cache for a file that EXISTS (setHeaders runs only on a hit); a miss
 // stays no-store, so a 404 can never be cached by a CDN — see uploadsStatic.
 // Card-size WebP thumbnails of processed photos, rendered on first request
@@ -444,6 +499,7 @@ app.use('/api/owner-inquiries', ownerInquiriesRoute);
 app.use('/api/admin/stats', adminStatsRoute);
 app.use('/api/admin/mcp', adminMcpRoute);
 app.use('/api/admin/bridge', adminBridgeRoute);
+app.use('/api/admin/add-ons', adminAddOnsRoute);
 app.use('/api/ai-budget', aiBudgetRoute);
 app.use('/api/admin/ai-budget-requests', adminAiBudgetRequestsRoute);
 app.use('/api/support', supportRoute);
@@ -490,12 +546,15 @@ app.use('/api/exchange-rates', exchangeRatesRoute);
 app.use('/api/wishlist', wishlistRoute);
 app.use('/api/recommendations', recommendationsRoute);
 app.use('/api/journal', journalRoute);
+// The groups people taste in. A tasting itself is mounted above the limiters.
+app.use('/api/tasting-groups', tastingGroupsRoute);
 app.use('/api/restock-alerts', restockAlertsRoute);
 app.use('/api/help', helpRoute);
 app.use('/api/wine-lists', wineListsRoute);
 app.use('/api/pick-lists', pickListsRoute);
 app.use('/api/stripe', stripeRoute);
 app.use('/api/tokens', tokensRoute);
+app.use('/api/add-ons', addOnsRoute);
 app.use('/api/bridge/keys', bridgeKeysRoute);
 app.use('/api/bridge/v1', bridgeV1Route);
 // The Registry API for other apps: the same protocol, where an app key's
@@ -534,10 +593,12 @@ app.use((err, req, res, next) => {
   // never req.body/headers.
   //
   // A body that failed to parse IS the request's content (a password at
-  // sign-in, a client secret or refresh token at the OAuth token endpoint):
-  // the body parser hands it back on the error as `body`, and the parse
-  // error's message quotes a piece of it. Neither is logged.
-  const logged = err && err.type === 'entity.parse.failed'
+  // sign-in, a client secret or refresh token at the OAuth token endpoint, the
+  // text of a label at the wine check): the body parser hands it back on the
+  // error as `body`, and the parse error's message quotes a piece of it.
+  // Neither is logged, nor answered: a program may log the errors it gets.
+  const unparsed = Boolean(err) && err.type === 'entity.parse.failed';
+  const logged = unparsed
     ? { type: err.name, parser: err.type, message: 'request body could not be parsed' }
     : err;
   logger.error({ err: logged, method: req.method, path: req.path, status: err.status || err.statusCode || 500 }, 'Unhandled request error');
@@ -550,7 +611,7 @@ app.use((err, req, res, next) => {
   const message = process.env.NODE_ENV === 'production' && status >= 500
     ? 'Internal server error'
     : (err.message || 'Internal server error');
-  res.status(status).json({ error: message });
+  res.status(status).json({ error: unparsed ? 'The request body is not valid JSON' : message });
 });
 
 module.exports = app;

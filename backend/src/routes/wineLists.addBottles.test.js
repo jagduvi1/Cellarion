@@ -4,11 +4,11 @@
  *
  * Pinned: entries collapse on wine + vintage + size (a case of twelve is one
  * line; a second identical bottle is skipped as already_on_list), a wine
- * already on the ACTIVE container is skipped, a pendingIdentity wine the
- * caller holds goes on like any other (it is the owner's wine; what
- * renders is decided by services/wineListData), a bottle
- * in a cellar the caller does not own reads as not_found, and a
- * custom-structured list needs a section unless it has exactly one.
+ * already on the ACTIVE container is skipped, a wine the caller may not list
+ * (services/wineListData.addableWineFilter) reads as no_wine, a bottle in a
+ * cellar the caller cannot edit reads as not_found, and a custom-structured
+ * list needs a section unless it has exactly one. Who may do it at all is
+ * wineLists.access.mongo.test.js.
  */
 const express = require('express');
 const http = require('http');
@@ -16,8 +16,9 @@ const jwt = require('jsonwebtoken');
 
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret';
 
-jest.mock('../models/WineList', () => ({ findOne: jest.fn(), find: jest.fn() }));
-jest.mock('../models/Cellar', () => ({ findOne: jest.fn() }));
+jest.mock('../models/WineList', () => ({}));
+jest.mock('../models/Cellar', () => ({ find: jest.fn() }));
+jest.mock('../services/wineListAccess', () => ({ wineListAccess: jest.fn() }));
 jest.mock('../models/WineDefinition', () => ({ find: jest.fn() }));
 jest.mock('../models/Bottle', () => ({ find: jest.fn() }));
 jest.mock('../services/audit', () => ({ logAudit: jest.fn() }));
@@ -27,13 +28,16 @@ jest.mock('../services/imageSanitizer', () => ({ stripImageMetadata: jest.fn() }
 // duplicate set from them; only the DB-backed loaders are stubbed.
 jest.mock('../services/wineListData', () => {
   const actual = jest.requireActual('../services/wineListData');
-  return { loadWineMap: jest.fn(), loadCellarWines: jest.fn(), entryKey: actual.entryKey, allEntries: actual.allEntries };
+  return {
+    loadWineMap: jest.fn(), loadCellarWines: jest.fn(), entryKey: actual.entryKey, allEntries: actual.allEntries,
+    addableWineFilter: jest.fn(async (userId, wineIds) => ({ userId, wineIds })),
+  };
 });
 jest.mock('../services/wineListLogos', () => ({
   LOGO_DIR: '/tmp/logos', ensureLogoDir: jest.fn(), deleteLogoFile: jest.fn(), copyLogoFile: jest.fn(),
 }));
 
-const WineList = require('../models/WineList');
+const { wineListAccess } = require('../services/wineListAccess');
 const Cellar = require('../models/Cellar');
 const WineDefinition = require('../models/WineDefinition');
 const Bottle = require('../models/Bottle');
@@ -44,7 +48,7 @@ jest.setTimeout(20000);
 
 const USER = '64b000000000000000000001';
 const LIST = '64b0000000000000000000a1';
-const OWNED = '64b0000000000000000000c1';
+const EDITABLE = '64b0000000000000000000c1';
 const FOREIGN = '64b0000000000000000000c2';
 const W1 = '64b0000000000000000000e1';
 const W2 = '64b0000000000000000000e2';
@@ -81,17 +85,19 @@ function postJson(a, path, body) {
 }
 
 const makeList = (over = {}) => ({
-  _id: LIST, name: 'Menu', user: USER, cellar: OWNED, structureMode: 'auto',
+  _id: LIST, name: 'Menu', user: USER, cellar: EDITABLE, structureMode: 'auto',
   autoGroupEntries: [{ wine: W3, vintage: '2018', bottleSize: '750ml', sortOrder: 0 }],
   sections: [],
   save: jest.fn().mockResolvedValue(undefined),
   ...over,
 });
 
+const given = (list) => wineListAccess.mockResolvedValue(list && { wineList: list, cellar: { _id: EDITABLE, user: USER }, role: 'owner', allowed: true });
+
 beforeEach(() => {
   jest.clearAllMocks();
-  // Ownership: only OWNED belongs to USER.
-  Cellar.findOne.mockImplementation(async (q) => (String(q._id) === OWNED ? { _id: OWNED, user: USER } : null));
+  // USER can edit EDITABLE and nothing else.
+  Cellar.find.mockReturnValue({ distinct: async () => [EDITABLE] });
   WineDefinition.find.mockReturnValue(selectLean([
     { _id: W1, pendingIdentity: false },
     { _id: W2, pendingIdentity: true },
@@ -102,15 +108,15 @@ beforeEach(() => {
 describe('POST /api/wine-lists/:id/add-bottles', () => {
   test('auto list: adds one line per wine+vintage+size, and reports every skip with its reason', async () => {
     const list = makeList();
-    WineList.findOne.mockResolvedValue(list);
+    given(list);
     Bottle.find.mockReturnValue(selectLean([
-      { _id: B(1), cellar: OWNED, wineDefinition: W1, vintage: '2019', bottleSize: '750ml' },
-      { _id: B(2), cellar: OWNED, wineDefinition: W1, vintage: '2019', bottleSize: '750ml' }, // same line as B1
-      { _id: B(3), cellar: OWNED, wineDefinition: W2, vintage: '2020', bottleSize: '750ml' }, // pending identity — the caller's own wine, listed like any other
-      { _id: B(4), cellar: OWNED, wineDefinition: null, vintage: 'NV', bottleSize: '750ml' },  // no registry wine
-      { _id: B(5), cellar: FOREIGN, wineDefinition: W1, vintage: '2019', bottleSize: '750ml' }, // not my cellar
-      { _id: B(6), cellar: OWNED, wineDefinition: W3, vintage: '2018', bottleSize: '750ml' }, // already on the list
-      { _id: B(7), cellar: OWNED, wineDefinition: W1, vintage: '2019', bottleSize: '1500ml' }, // magnum = its own line
+      { _id: B(1), cellar: EDITABLE, wineDefinition: W1, vintage: '2019', bottleSize: '750ml' },
+      { _id: B(2), cellar: EDITABLE, wineDefinition: W1, vintage: '2019', bottleSize: '750ml' }, // same line as B1
+      { _id: B(3), cellar: EDITABLE, wineDefinition: W2, vintage: '2020', bottleSize: '750ml' }, // pending identity — a wine the caller may list like any other
+      { _id: B(4), cellar: EDITABLE, wineDefinition: null, vintage: 'NV', bottleSize: '750ml' },  // no registry wine
+      { _id: B(5), cellar: FOREIGN, wineDefinition: W1, vintage: '2019', bottleSize: '750ml' }, // not a cellar of mine to edit
+      { _id: B(6), cellar: EDITABLE, wineDefinition: W3, vintage: '2018', bottleSize: '750ml' }, // already on the list
+      { _id: B(7), cellar: EDITABLE, wineDefinition: W1, vintage: '2019', bottleSize: '1500ml' }, // magnum = its own line
     ]));
 
     const { status, body } = await postJson(app(), `/api/wine-lists/${LIST}/add-bottles`, {
@@ -127,6 +133,8 @@ describe('POST /api/wine-lists/:id/add-bottles', () => {
       { id: B(8), reason: 'not_found' },
     ]);
     expect(body.list).toEqual({ _id: LIST, name: 'Menu' });
+    expect(Cellar.find.mock.calls[0][0]._id).toEqual({ $in: [EDITABLE, FOREIGN] });
+    expect(WineDefinition.find).toHaveBeenCalledWith({ userId: USER, wineIds: [W1, W2, W3] });
     expect(list.autoGroupEntries).toHaveLength(4);
     expect(list.autoGroupEntries[1]).toMatchObject({ wine: W1, vintage: '2019', bottleSize: '750ml', sortOrder: 1 });
     expect(list.autoGroupEntries[2]).toMatchObject({ wine: W2, vintage: '2020', bottleSize: '750ml', sortOrder: 2 });
@@ -143,11 +151,11 @@ describe('POST /api/wine-lists/:id/add-bottles', () => {
         { title: 'Whites', sortOrder: 1, entries: [{ wine: W1, vintage: '2019', bottleSize: '750ml', sortOrder: 0 }] },
       ],
     });
-    WineList.findOne.mockResolvedValue(twoSections);
+    given(twoSections);
     Bottle.find.mockReturnValue(selectLean([
-      { _id: B(1), cellar: OWNED, wineDefinition: W1, vintage: '2019', bottleSize: '750ml' }, // already under Whites
-      { _id: B(2), cellar: OWNED, wineDefinition: W3, vintage: '2018', bottleSize: '750ml' },
-      { _id: B(3), cellar: OWNED, wineDefinition: W1, vintage: '2020', bottleSize: '750ml' },
+      { _id: B(1), cellar: EDITABLE, wineDefinition: W1, vintage: '2019', bottleSize: '750ml' }, // already under Whites
+      { _id: B(2), cellar: EDITABLE, wineDefinition: W3, vintage: '2018', bottleSize: '750ml' },
+      { _id: B(3), cellar: EDITABLE, wineDefinition: W1, vintage: '2020', bottleSize: '750ml' },
     ]));
 
     let res = await postJson(app(), `/api/wine-lists/${LIST}/add-bottles`, { bottleIds: [B(1), B(2)] });
@@ -170,12 +178,12 @@ describe('POST /api/wine-lists/:id/add-bottles', () => {
   });
 
   test('an unknown list is 404; nothing is saved when every bottle is skipped', async () => {
-    WineList.findOne.mockResolvedValue(null);
+    given(null);
     let res = await postJson(app(), `/api/wine-lists/${LIST}/add-bottles`, { bottleIds: [B(1)] });
     expect(res.status).toBe(404);
 
     const list = makeList();
-    WineList.findOne.mockResolvedValue(list);
+    given(list);
     Bottle.find.mockReturnValue(selectLean([]));
     res = await postJson(app(), `/api/wine-lists/${LIST}/add-bottles`, { bottleIds: [B(1)] });
     expect(res.status).toBe(200);

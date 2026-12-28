@@ -30,3 +30,16 @@ export function normalizeCurrency(code) {
 }
 
 export const getCurrencySymbol = (code) => CURRENCY_SYMBOLS[normalizeCurrency(code)] || '$';
+
+/**
+ * What a wine list in this currency stores: the code its purchase prices are
+ * converted into and the symbol it prints. Always both: with one alone it would
+ * print one currency's prices as another's. Nothing for no code.
+ */
+export const listCurrency = (code) => (code ? { currency: code, currencySymbol: getCurrencySymbol(code) } : {});
+
+/**
+ * The currencies of the symbols that stand for one only. Not $, kr or ¥: several
+ * countries print those. Mirrors backend/src/services/wineListCurrency.js.
+ */
+export const CURRENCY_OF_SYMBOL = { '€': 'EUR', '£': 'GBP' };

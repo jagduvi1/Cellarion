@@ -45,7 +45,8 @@ jest.mock('fs', () => ({
     unlink: jest.fn().mockResolvedValue(undefined),
   },
 }));
-jest.mock('../config/upload', () => ({ ORIGINALS_DIR: '/app/uploads/originals' }));
+jest.mock('../config/upload', () => ({ ORIGINALS_DIR: '/app/uploads/originals', SCANS_DIR: '/app/uploads/scans' }));
+jest.mock('./labelPhotoFolder', () => ({ moveLabelPhotos: jest.fn() }));
 
 const fs = require('fs');
 const BottleImage = require('../models/BottleImage');
@@ -74,7 +75,9 @@ describe('persistLabelScan', () => {
       visibility: 'private',     // never public, never a gallery entry
       kind: 'label-scan',
     });
-    expect(doc.originalUrl).toMatch(/^\/api\/uploads\/originals\/.+\.jpg$/);
+    // In the folder that opens only to an address made for the viewer.
+    expect(doc.originalUrl).toMatch(/^\/api\/uploads\/scans\/.+\.jpg$/);
+    expect(String(fs.promises.rename.mock.calls[0][1]).replace(/\\/g, '/')).toMatch(/^\/app\/uploads\/scans\/.+\.jpg$/);
     // Background removal is the SCAN flow's job on a copy; the stored frame
     // must stay untouched, so no processing is kicked off here.
     expect(processImage).not.toHaveBeenCalled();

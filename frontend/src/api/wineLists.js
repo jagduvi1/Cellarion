@@ -13,9 +13,19 @@ export const createWineList = (apiFetch, data) =>
 export const getWineList = (apiFetch, id) =>
   apiFetch(`/api/wine-lists/${id}`);
 
-export const getCellarWines = (apiFetch, cellarId) =>
-  apiFetch(`/api/wine-lists/cellar-wines?cellar=${cellarId}`);
+/** The own data fields of the cellar's members that the list's editor can offer: { keys }. */
+export const getWineListOwnFields = (apiFetch, id) =>
+  apiFetch(`/api/wine-lists/${id}/own-fields`);
 
+/** The wines of a cellar to pick for a list, `avgPrice` in `currency`: the list's own. */
+export const getCellarWines = (apiFetch, cellarId, currency) =>
+  apiFetch(`/api/wine-lists/cellar-wines?cellar=${cellarId}&currency=${encodeURIComponent(currency)}`);
+
+/**
+ * Saves a list. `data.expectVersion`, the `__v` of the list as it was read or as
+ * the last save answered it, makes the server refuse (409 wine_list_changed) a
+ * save that would write over what somebody else changed.
+ */
 export const updateWineList = (apiFetch, id, data) =>
   apiFetch(`/api/wine-lists/${id}`, {
     method: 'PUT',

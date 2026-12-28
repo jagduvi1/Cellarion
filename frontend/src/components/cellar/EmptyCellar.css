@@ -1,0 +1,74 @@
+.empty-cellar {
+  max-width: 34rem;
+  margin: 1.5rem auto;
+  text-align: center;
+}
+
+.empty-cellar > p {
+  margin: 0.35rem 0 1.25rem;
+  color: var(--color-text-secondary);
+}
+
+.empty-cellar > .empty-cellar-guide {
+  margin: 1.25rem 0 0;
+  font: var(--text-meta);
+}
+
+.empty-cellar-ways {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.empty-cellar-way {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.9rem 1rem;
+  text-align: left;
+  text-decoration: none;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.empty-cellar-way:hover {
+  border-color: var(--color-primary);
+  box-shadow: var(--shadow-card-hover);
+}
+
+.empty-cellar-way > svg {
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+}
+
+.empty-cellar-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  color: var(--color-primary);
+  background: var(--color-primary-light);
+  border-radius: var(--radius-sm);
+}
+
+.empty-cellar-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.empty-cellar-text strong {
+  display: block;
+  font: var(--text-ui);
+  font-weight: 600;
+}
+
+.empty-cellar-text span {
+  font: var(--text-meta);
+  color: var(--color-text-muted);
+}
