@@ -1,6 +1,6 @@
 /**
- * Three ways of calling Mongoose that fail when the code runs, not when it is
- * written: this reads the source of every module and names each one it finds.
+ * Four ways of calling Mongoose that go wrong when the code runs, not when it
+ * is written: this reads the source of every module and names each one it finds.
  *
  * - A pre hook that takes `next`. Mongoose passes none, so `next()` throws and
  *   the save it guards never happens. A hook returns, or throws, instead.
@@ -10,6 +10,10 @@
  *   action does nothing.
  * - The option `new` (or `returnOriginal`). It still works and prints a warning
  *   on every call: `returnDocument: 'after'` or `'before'` says the same.
+ * - A cursor in the server that does not say how many documents it fetches at
+ *   a time. The driver sends no batch size of its own, and MongoDB then fills
+ *   each answer up to 16 MB: a job that was written to hold a thousand rows
+ *   holds eight times as many.
  *
  * An update that is built somewhere else (a variable, the answer of a function)
  * cannot be judged here. For those the suites on a real MongoDB are the check,
@@ -61,9 +65,18 @@ function onDriverCollection(callee) {
   return on.type === 'CallExpression' && on.callee.type === 'MemberExpression' && on.callee.property.name === 'collection';
 }
 
-/** What one file does of the three, as { hooks, pipelines, options }: lists of line numbers. */
+/** Whether a `.batchSize(n)` stands somewhere in the chain a call ends. */
+function chainSaysBatchSize(node) {
+  for (let at = node; at; at = at.type === 'CallExpression' ? at.callee : at.object) {
+    if (at.type === 'CallExpression' && at.callee.type === 'MemberExpression' && at.callee.property.name === 'batchSize') return true;
+    if (at.type !== 'CallExpression' && at.type !== 'MemberExpression') return false;
+  }
+  return false;
+}
+
+/** What one file does of the four, as { hooks, pipelines, options, cursors }: lists of line numbers. */
 function findingsIn(file) {
-  const found = { hooks: [], pipelines: [], options: [] };
+  const found = { hooks: [], pipelines: [], options: [], cursors: [] };
   const ast = parse(fs.readFileSync(file, 'utf8'), {
     sourceType: 'unambiguous', errorRecovery: true, allowReturnOutsideFunction: true, allowAwaitOutsideFunction: true,
   });
@@ -78,6 +91,11 @@ function findingsIn(file) {
       const hook = args[args.length - 1];
       const takesNext = isFunction(hook) && hook.params.some((param) => param.name === 'next');
       if (takesNext || args.some((arg) => arg.type === 'BooleanLiteral')) found.hooks.push(line);
+    }
+
+    if (callee.property.name === 'cursor') {
+      const says = args[0] && args[0].type === 'ObjectExpression' && hasKey(args[0], 'batchSize');
+      if (!says && !chainSaysBatchSize(callee.object)) found.cursors.push(line);
     }
 
     if (!UPDATES.has(callee.property.name)) return;
@@ -119,6 +137,11 @@ describe('how the code calls Mongoose', () => {
     expect(named('options')).toEqual([]);
   });
 
+  test('every cursor of the server says how many documents it fetches at a time', () => {
+    // A script is run by hand and once: one answer of 16 MB at a time is no harm there.
+    expect(named('cursors').filter((where) => !where.startsWith('scripts/'))).toEqual([]);
+  });
+
   test('it finds each of them in code written the old way', () => {
     const sample = path.join(require('os').tmpdir(), `mongoose-usage-${process.pid}.js`);
     fs.writeFileSync(sample, [
@@ -131,9 +154,12 @@ describe('how the code calls Mongoose', () => {
       "db.collection('rows').updateMany({}, [{ $set: { a: 1 } }]);",
       'Model.findOneAndUpdate({}, { $set: { a: 1 } }, { new: true });',
       "Model.findOneAndUpdate({}, { $set: { a: 1 } }, { returnDocument: 'after' });",
+      'for await (const row of Model.find().lean().cursor()) use(row);',
+      'for await (const row of Model.find().lean().cursor({ batchSize: 500 })) use(row);',
+      'for await (const row of Model.find().batchSize(50).lean().cursor()) use(row);',
     ].join('\n'));
     try {
-      expect(findingsIn(sample)).toEqual({ hooks: [1, 2], pipelines: [4], options: [8] });
+      expect(findingsIn(sample)).toEqual({ hooks: [1, 2], pipelines: [4], options: [8], cursors: [10] });
     } finally {
       fs.unlinkSync(sample);
     }

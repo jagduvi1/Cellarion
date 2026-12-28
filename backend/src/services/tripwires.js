@@ -45,7 +45,7 @@ async function resolve(marks) {
   if (resolved?.key === key) return resolved.ids;
   const wanted = new Map(marks.map((m) => [m.mark, m]));
   const ids = new Map();
-  for await (const account of User.find({}).select('_id').lean().cursor()) {
+  for await (const account of User.find({}).select('_id').lean().cursor({ batchSize: 1000 })) {
     const hit = wanted.get(markOf(account._id));
     if (!hit) continue;
     ids.set(String(account._id), hit);
