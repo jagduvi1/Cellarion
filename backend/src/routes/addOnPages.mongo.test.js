@@ -186,7 +186,7 @@ describeWithMongo('the page of an add-on (real MongoDB)', () => {
     const { slug } = ok(await sayYes(addOn));
     expect(slug).toBe('menu-match');
     expect(await news('addon_check_answered', addOn.builder)).toEqual(['"Menu Match" is now in the list of add-ons, where everybody can see it.']);
-    expect(await names()).toEqual(['Menu Match', DEJA_BU.name]);
+    expect(await names()).toEqual([DEJA_BU.name, 'Menu Match']);
     const shown = ok(await seen('menu-match')).addOn;
     expect(shown).toEqual({
       slug: 'menu-match', clientId: addOn.clientId, name: 'Menu Match', operator: 'Example Studio',
@@ -198,7 +198,7 @@ describeWithMongo('the page of an add-on (real MongoDB)', () => {
     expect(JSON.stringify(shown)).not.toContain('builder@menu.example');
   });
 
-  test('our own app stands among the others, by the alphabet in its half of the list, with a page of its own', async () => {
+  test('our own app stands among the others, by the alphabet, with the mark and a page of its own', async () => {
     const page = ok(await seen(DEJA_BU_PAGE.slug)).addOn;
     expect(page).toMatchObject({ name: 'Déjà Bu', clientId: DEJA_BU.clientId, isFree: true, pictures: expect.any(Array), rights: expect.arrayContaining(['identity', 'wine_tell']), builtIn: true });
     expect([page.languages, page.texts]).toEqual([['en', 'de', 'fr'], DEJA_BU_PAGE.texts]);
@@ -206,10 +206,9 @@ describeWithMongo('the page of an add-on (real MongoDB)', () => {
     await addOn.fillIn();
     ok(await addOn.ask());
     ok(await sayYes(addOn));
-    // Ours is not out yet, so it stands after those that are.
-    expect(DEJA_BU_PAGE.comingSoon).toBe(true);
-    expect(await names()).toEqual(['Cork Counter', 'Menu Match', DEJA_BU.name]);
-    expect([page.comingSoon, page.checkedAt, page.getUrl]).toEqual([true, null, null]);
+    expect(DEJA_BU_PAGE.getUrl).toBe('https://play.google.com/store/apps/details?id=app.cellarion.scan');
+    expect(await names()).toEqual(['Cork Counter', DEJA_BU.name, 'Menu Match']);
+    expect([page.comingSoon, page.checkedAt, page.getUrl]).toEqual([false, DEJA_BU_PAGE.checkedAt, DEJA_BU_PAGE.getUrl]);
   });
 
   test('one that is not out yet is shown as coming soon, without the mark, until it is checked', async () => {
@@ -224,7 +223,7 @@ describeWithMongo('the page of an add-on (real MongoDB)', () => {
     const now = await addOn.now();
     expect(now.check).toMatchObject({ state: 'coming', isShown: true, isChecked: false });
     expect(now.members.max).toBe(ADDON_LIMITS.membersUnchecked);
-    expect((await names()).slice(-2)).toEqual([DEJA_BU.name, 'Wine Clock']);
+    expect((await names()).at(-1)).toBe('Wine Clock');
     expect(ok(await seen('wine-clock')).addOn).toMatchObject({ comingSoon: true, checkedAt: null, getUrl: null });
     // Whoever helps to try it reads that it is not checked.
     const helper = await newMember('helper-clock');
@@ -254,6 +253,8 @@ describeWithMongo('the page of an add-on (real MongoDB)', () => {
     expect(refusal(await seen('slow-clock'))).toEqual([404, 'addon_not_found']);
     ok(await addOn.edit({ operator: 'Example Studio' }));
     expect(ok(await seen('slow-clock')).addOn.comingSoon).toBe(true);
+    // Behind Wine Clock, which is out, whatever the alphabet says.
+    expect((await names()).at(-1)).toBe('Slow Clock');
     ok(await asAdmin('DELETE', addOn, '/check', { reason: REASON }));
     expect((await addOn.now()).check).toMatchObject({ state: 'refused', isShown: false });
     expect(refusal(await seen('slow-clock'))).toEqual([404, 'addon_not_found']);
