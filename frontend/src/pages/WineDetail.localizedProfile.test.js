@@ -66,7 +66,8 @@ test('a visitor sees the translated description (the tier sends no lists)', asyn
   };
   renderPage();
   expect(await screen.findByText('Fest und duftig.')).toBeInTheDocument();
-  expect(screen.getByText('Full-bodied, high tannin')).toBeInTheDocument();
+  // The one structure line reads through the same labels as the fields a member gets.
+  expect(screen.getByText('Somm.profile.structure.body.full, somm.profile.structure.tannin.high')).toBeInTheDocument();
 });
 
 test('a copy made of an older English text: the English', async () => {

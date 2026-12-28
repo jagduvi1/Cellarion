@@ -1,4 +1,6 @@
-import { structureLabels } from './structureLabels';
+import { structureLabels, styleLabel } from './structureLabels';
+import en from '../locales/en/translation.json';
+import sv from '../locales/sv/translation.json';
 import { AXES, LEVEL_AXES, wordOfLevel } from './profileLevels';
 
 // Each level is a key of its own, so a language can agree the adjective with
@@ -80,4 +82,24 @@ test('every key the helper asks for exists in the English source', async () => {
     const value = key.split('.').reduce((o, part) => (o ? o[part] : undefined), en);
     expect(typeof value, key).toBe('string');
   }
+});
+
+describe('the one line a visitor gets', () => {
+  const wordsOf = (locale) => (key) => key.split('.').reduce((o, k) => o[k], locale);
+
+  test('reads in the language of the reader, as one line', () => {
+    expect(styleLabel('full-bodied, high tannin, high acidity, dry', wordsOf(sv))).toBe('Fyllig, hög tanninhalt, hög syra, torr');
+    expect(styleLabel('light-bodied, medium acidity, off-dry', wordsOf(sv))).toBe('Lätt, medelhög syra, halvtorr');
+  });
+
+  test('says the same in English as the line that was sent', () => {
+    for (const line of ['full-bodied, high tannin, high acidity, dry', 'medium-bodied, low tannin, medium acidity, off-dry', 'high acidity, sweet', 'dry']) {
+      expect(styleLabel(line, wordsOf(en))).toBe(line.charAt(0).toUpperCase() + line.slice(1));
+    }
+  });
+
+  test('a line with a part that is not known stays the English it is', () => {
+    expect(styleLabel('full-bodied, firm tannin, dry', wordsOf(sv))).toBe('Full-bodied, firm tannin, dry');
+    expect(styleLabel('full-bodied, dry, dry', wordsOf(sv))).toBe('Full-bodied, dry, dry');
+  });
 });
