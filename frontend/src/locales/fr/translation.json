@@ -5836,12 +5836,6 @@
       "editOne": "Modifier la bouteille : {{place}}",
       "selectAll": "Tout sélectionner",
       "selectOne": "Sélectionner : {{place}}",
-      "purchase": "Renseigner les détails d'achat",
-      "purchaseHint": "Renseigner le prix, le lieu ou la date d'achat de plusieurs bouteilles à la fois",
-      "purchaseTick": "Décochez les bouteilles achetées ailleurs.",
-      "purchaseFor_one": "Renseigner pour {{count}} bouteille",
-      "purchaseFor_many": "Renseigner pour {{count}} bouteilles",
-      "purchaseFor_other": "Renseigner pour {{count}} bouteilles",
       "shared": "Toutes les bouteilles : {{values}}",
       "boughtIn": "achetées en {{date}}"
     }

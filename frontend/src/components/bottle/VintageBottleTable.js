@@ -1,4 +1,4 @@
-import { useState, Suspense } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { lazy } from '../../utils/lazyWithReload';
@@ -9,7 +9,7 @@ import { formatDay, formatPrice } from '../../utils/appLocale';
 import { DOT } from '../../utils/dot';
 import { isReserved, reservationSummary } from '../../utils/reservation';
 import { glassesLeft, daysLeft, freshnessStatus } from '../../utils/openBottle';
-import { Bookmark, Receipt, SquarePen, Wine } from 'lucide-react';
+import { Bookmark, SquarePen, Wine } from 'lucide-react';
 
 const BulkPurchaseModal = lazy(() => import('../BulkPurchaseModal'));
 
@@ -31,10 +31,11 @@ const COLUMNS = [
  * Its own note shows when the bottles do not share one. On a narrow screen
  * each row becomes two lines (CellarVintage.css), so nothing scrolls
  * sideways. The place opens the bottle's page; the pencil opens it straight
- * in its edit form, which returns here once saved. With more than one bottle,
- * "Set purchase details" ticks every bottle and sets the purchase details of
- * the ticked ones in one go, through the cellar list's Purchase form (the
- * same Receipt icon) and the same bulk route. `rowMenu(bottle, linkState)`
+ * in its edit form, which returns here once saved. With more than one bottle, a
+ * link sets the purchase details of several in one go, through the cellar
+ * list's Purchase form and the same bulk route: "Change" after the values the
+ * bottles share, or under the bottles what is missing ("Add shop"). Every
+ * bottle starts ticked. `rowMenu(bottle, linkState)`
  * puts a menu of what can be done with the bottle in place of the pencil, for
  * a viewer too.
  */
@@ -43,6 +44,16 @@ export default function VintageBottleTable({ id, bottles, cellarId, fromPath, ce
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState(() => new Set());
   const [purchaseOpen, setPurchaseOpen] = useState(false);
+  // Choosing starts at the top of the list, wherever its link stood: the
+  // keyboard goes there with it, and back to the link when it ends.
+  const nextRef = useRef(null);
+  const linkRef = useRef(null);
+  const wasSelecting = useRef(false);
+  useEffect(() => {
+    if (selecting) nextRef.current?.focus();
+    else if (wasSelecting.current) linkRef.current?.focus();
+    wasSelecting.current = selecting;
+  }, [selecting]);
 
   const canSelect = canEdit && bottles.length > 1;
   // Compared as shown, so "25 USD" twice is shared even if stored differently.
@@ -71,36 +82,50 @@ export default function VintageBottleTable({ id, bottles, cellarId, fromPath, ce
   const startSelecting = () => { setSelected(new Set(bottles.map((b) => b._id))); setSelecting(true); };
   const stopSelecting = () => { setSelecting(false); setSelected(new Set()); };
 
+  // What the link offers: to add what a bottle is still without, else to change
+  // what is there.
+  const without = {
+    price: bottles.some((b) => !filled(b.price)),
+    shop: bottles.some((b) => !filled(b.purchaseLocation)),
+    date: bottles.some((b) => !b.purchaseDate),
+  };
+  const missing = without.price && without.shop ? t('cellarVintage.table.addPriceAndShop', 'Add price and shop')
+    : without.price ? t('cellarVintage.table.addPrice', 'Add price')
+      : without.shop ? t('cellarVintage.table.addShop', 'Add shop')
+        : without.date ? t('cellarVintage.table.addDate', 'Add purchase date') : null;
+  const linkInLine = canSelect && !selecting && !missing && shared.length > 0;
+  const purchaseLink = (words) => (
+    <button
+      ref={linkRef}
+      type="button"
+      className="cvb-inline-link"
+      aria-label={missing || t('cellarVintage.table.purchaseChange', 'Change purchase details')}
+      onClick={startSelecting}
+    >
+      {words}
+    </button>
+  );
+
   const empty = <span className="cvt-empty" aria-label={t('cellarVintage.table.none', 'None')}>—</span>;
 
   return (
     <div id={id} className={selecting ? 'cvt is-selecting' : 'cvt'}>
-      {canSelect && (
+      {selecting && (
         <div className="cvt-toolbar">
-          {selecting ? (
-            <>
-              <span className="cvt-count">{t('cellarVintage.table.purchaseTick', 'Untick the bottles bought elsewhere.')}</span>
-              <button type="button" className="btn btn-primary btn-small" disabled={selected.size === 0} onClick={() => setPurchaseOpen(true)}>
-                {t('cellarVintage.table.purchaseFor', { count: selected.size })}
-              </button>
-              <button type="button" className="btn btn-secondary btn-small" onClick={stopSelecting}>
-                {t('common.cancel', 'Cancel')}
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              className="btn btn-secondary btn-small"
-              title={t('cellarVintage.table.purchaseHint', 'Set the price, shop or purchase date of several bottles at once')}
-              onClick={startSelecting}
-            >
-              <Icon icon={Receipt} size="sm" /> {t('cellarVintage.table.purchase', 'Set purchase details')}
-            </button>
-          )}
+          <span className="cvt-count">{t('cellarVintage.table.purchaseWhich', 'Which bottles do you want to change?')}</span>
+          <button ref={nextRef} type="button" className="btn btn-primary btn-small" disabled={selected.size === 0} onClick={() => setPurchaseOpen(true)}>
+            {t('cellarVintage.table.purchaseContinue', { count: selected.size })}
+          </button>
+          <button type="button" className="btn btn-secondary btn-small" onClick={stopSelecting}>
+            {t('common.cancel', 'Cancel')}
+          </button>
         </div>
       )}
       {shared.length > 0 && (
-        <p className="cvt-shared">{t('cellarVintage.table.shared', 'Every bottle: {{values}}', { values: shared.join(DOT) })}</p>
+        <p className="cvt-shared">
+          {t('cellarVintage.table.shared', 'Every bottle: {{values}}', { values: shared.join(DOT) })}
+          {linkInLine && <>{DOT}{purchaseLink(t('cellarVintage.table.purchaseChangeShort', 'Change'))}</>}
+        </p>
       )}
       <div className="cvt-scroll">
         <table className="cvt-table">
@@ -194,10 +219,14 @@ export default function VintageBottleTable({ id, bottles, cellarId, fromPath, ce
           </tbody>
         </table>
       </div>
+      {canSelect && !selecting && !linkInLine && (
+        <p className="cvt-more">{purchaseLink(missing || t('cellarVintage.table.purchaseChange', 'Change purchase details'))}</p>
+      )}
       {purchaseOpen && (
         <Suspense fallback={null}>
           <BulkPurchaseModal
             bottleIds={[...selected]}
+            bottles={bottles.filter((b) => selected.has(b._id))}
             onClose={() => setPurchaseOpen(false)}
             onDone={() => { setPurchaseOpen(false); stopSelecting(); onPurchaseSaved?.(); }}
           />

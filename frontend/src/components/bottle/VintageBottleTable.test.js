@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, within, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import VintageBottleTable from './VintageBottleTable';
 
@@ -98,4 +98,51 @@ test('the spare width goes to the note, or else to an empty column', () => {
   const spacer = rows()[0].querySelector('.cvt-fill');
   expect(spacer).toHaveAttribute('aria-hidden', 'true');
   expect(spacer).toBeEmptyDOMElement();
+});
+
+describe('the way to the purchase details of several bottles', () => {
+  const link = () => document.querySelector('.cvb-inline-link');
+
+  test('all filled in and shared: a quiet "Change" at the end of what they share', () => {
+    renderTable([bottle('b1'), bottle('b2')]);
+    expect(sharedLine()).toContainElement(link());
+    expect(link()).toHaveTextContent('cellarVintage.table.purchaseChangeShort');
+    expect(link()).toHaveAccessibleName('cellarVintage.table.purchaseChange');
+    expect(document.querySelector('.cvt-toolbar')).toBeNull();
+  });
+
+  test('all filled in but nothing shared: under the bottles', () => {
+    renderTable([bottle('b1'), bottle('b2', { price: 30, purchaseLocation: 'Other', purchaseDate: '2025-01-01T00:00:00.000Z' })]);
+    expect(sharedLine()).toBeNull();
+    expect(document.querySelector('.cvt-more')).toHaveTextContent('cellarVintage.table.purchaseChange');
+  });
+
+  test.each([
+    ['addPriceAndShop', { price: null, purchaseLocation: '' }],
+    ['addPrice', { price: null }],
+    ['addShop', { purchaseLocation: null }],
+    ['addDate', { purchaseDate: null }],
+  ])('something missing on a bottle: %s, under the bottles', (key, over) => {
+    renderTable([bottle('b1'), bottle('b2', over)]);
+    expect(document.querySelector('.cvt-more')).toContainElement(link());
+    expect(link()).toHaveTextContent(`cellarVintage.table.${key}`);
+  });
+
+  test('choosing starts at the top with every bottle ticked, and the keyboard follows there and back', () => {
+    renderTable([bottle('b1'), bottle('b2', { price: 30 })]);
+    fireEvent.click(link());
+    expect(screen.getByText('cellarVintage.table.purchaseWhich')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'cellarVintage.table.purchaseContinue:{"count":2}' })).toHaveFocus();
+    expect(link()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'common.cancel' }));
+    expect(link()).toHaveFocus();
+  });
+
+  test('one bottle, or a viewer: no link', () => {
+    const { unmount } = renderTable([bottle('b1', { price: null })]);
+    expect(link()).toBeNull();
+    unmount();
+    renderTable([bottle('b1', { price: null }), bottle('b2')], { canEdit: false });
+    expect(link()).toBeNull();
+  });
 });

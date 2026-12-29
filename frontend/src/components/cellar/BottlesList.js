@@ -127,6 +127,11 @@ export default function BottlesList({ bottles, rackMap, cellarId, hasMore, loadi
   const closeAction = () => setBulkAction(null);
   const finishAction = () => { setBulkAction(null); setSelectMode(false); setSelectedIds(new Set()); onBulkDone?.(); };
   const allLoadedIds = bottles.flatMap(idsOf);
+  // The ticked bottles themselves, or null when one of them is not loaded.
+  const selectedBottles = () => {
+    const found = bottles.flatMap((item) => item.bottles || [item]).filter((b) => selectedIds.has(b._id));
+    return found.length === selectedIds.size ? found : null;
+  };
   const isSelected = (ids) => ids.length > 0 && ids.every(x => selectedIds.has(x));
   const toggleIds = (ids) => {
     setSelectedIds(prev => {
@@ -417,7 +422,7 @@ export default function BottlesList({ bottles, rackMap, cellarId, hasMore, loadi
           <MoveBottleModal bottleIds={[...selectedIds]} currentCellarId={cellarId} onClose={closeAction} onMoved={finishAction} />
         )}
         {bulkAction === 'purchase' && (
-          <BulkPurchaseModal bottleIds={[...selectedIds]} onClose={closeAction} onDone={finishAction} />
+          <BulkPurchaseModal bottleIds={[...selectedIds]} bottles={selectedBottles()} onClose={closeAction} onDone={finishAction} />
         )}
         {bulkAction === 'consume' && (
           <BulkConsumeModal bottleIds={[...selectedIds]} onClose={closeAction} onDone={finishAction} />

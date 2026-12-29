@@ -6045,13 +6045,8 @@
       "editOne": "Redigera flaskan på {{place}}",
       "selectAll": "Välj alla",
       "selectOne": "Välj {{place}}",
-      "purchase": "Ange inköpsuppgifter",
       "shared": "Varje flaska: {{values}}",
-      "boughtIn": "köpt {{date}}",
-      "purchaseHint": "Ange pris, butik eller inköpsdatum för flera flaskor på en gång",
-      "purchaseTick": "Avmarkera flaskorna som köpts på annat håll.",
-      "purchaseFor_one": "Ange för {{count}} flaska",
-      "purchaseFor_other": "Ange för {{count}} flaskor"
+      "boughtIn": "köpt {{date}}"
     }
   },
   "rackView": {
