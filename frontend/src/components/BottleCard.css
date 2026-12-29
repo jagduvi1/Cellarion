@@ -229,13 +229,6 @@
   border: 1px solid var(--color-warning-border);
 }
 
-/* Reserved ("spoken for") — the bottle is being held for someone/something. */
-.reserved-badge {
-  background: var(--color-warning-bg);
-  color: var(--color-warning);
-  border-color: var(--color-warning-border);
-}
-
 /* "your window" source chip — the status next to it came from the bottle's
    own drinkFrom/drinkTo, not the sommelier profile */
 .maturity-badge--personal {
@@ -419,26 +412,6 @@
     2px 2px 0 0 var(--color-surface), 2px 2px 0 1px var(--color-border),
     4px 4px 0 0 var(--color-surface), 4px 4px 0 1px var(--color-border),
     var(--shadow-sm);
-}
-
-/* Open-bottle (Coravin / preservation) badge */
-/* Theme-aware semantic tokens (adapt in dark mode). */
-.open-bottle-badge--ok {
-  background: var(--color-info-bg);
-  color: var(--color-info);
-  border: 1px solid var(--color-info-border);
-}
-
-.open-bottle-badge--soon {
-  background: var(--color-warning-bg);
-  color: var(--color-warning);
-  border: 1px solid var(--color-warning-border);
-}
-
-.open-bottle-badge--past {
-  background: var(--color-danger-bg);
-  color: var(--color-danger);
-  border: 1px solid var(--color-danger-border);
 }
 
 /* ── Select mode (bulk "Move to cellar") ──

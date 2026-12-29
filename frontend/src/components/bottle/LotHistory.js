@@ -183,8 +183,9 @@ function VintagePageHistory({ thisLot, otherLots, cellarId, fromPath = null, con
 // a DRUNK bottle too — once the last bottle of a vintage is gone the cellar
 // list has no group to open it from, and this card is where the history of
 // that vintage already lives.
-// `vintagePage` ({ cellarId, fromPath, consumedCount }): rendered ON the
-// vintage page — see VintagePageHistory above.
+// `vintagePage` ({ cellarId, fromPath, consumedCount, drunkOnly }): rendered ON
+// the vintage page — see VintagePageHistory above. `drunkOnly`: the page has
+// buttons for the other vintages, so the card leaves them out.
 export default function LotHistory({ apiFetch, bottleId, vintage, isOwner = true, vintageHref = null, vintagePage = null }) {
   const { t } = useTranslation();
   const [lots, setLots] = useState(null);
@@ -223,7 +224,7 @@ export default function LotHistory({ apiFetch, bottleId, vintage, isOwner = true
     return (
       <VintagePageHistory
         thisLot={thisLot}
-        otherLots={otherLots}
+        otherLots={vintagePage.drunkOnly ? [] : otherLots}
         cellarId={vintagePage.cellarId}
         fromPath={vintagePage.fromPath}
         consumedCount={vintagePage.consumedCount}

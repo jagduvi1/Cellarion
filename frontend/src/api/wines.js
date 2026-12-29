@@ -128,6 +128,10 @@ export const getAiWineInfo = (apiFetch, query) =>
     body: JSON.stringify({ query }),
   });
 
+/** The vintages of a wine in the signed-in member's own cellars: { vintages: [...] }. */
+export const getOwnVintages = (apiFetch, wineId) =>
+  apiFetch(`/api/wines/${wineId}/own-vintages`);
+
 /**
  * Public-readable list of community discussions linked to a wine. Used by the
  * WineDetail "Discussions about this wine" panel.

@@ -24,3 +24,7 @@ test('the wine type pills are coloured in one place', () => {
 test('the drink-window phases are coloured in one place', () => {
   expect(filesWith(/^\.maturity-badge--(not-ready|early|peak|late|declining|none|pending)\b\s*[{,]/m)).toEqual(['components/Layout.css']);
 });
+
+test('an open and a reserved bottle are coloured in one place', () => {
+  expect(filesWith(/^\.(open-bottle-badge--(ok|soon|past)|reserved-badge)\s*[{,]/m)).toEqual(['components/Layout.css']);
+});

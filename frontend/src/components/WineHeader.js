@@ -30,7 +30,7 @@ import './WineHeader.css';
  * The type pill is the shared one (Layout.css); .page-kind is in
  * BottleDetail.css, which both pages import.
  *
- *   backTo, backState, backLabel — the back link
+ *   backTo, backState, backLabel — the back link; none without backTo
  *   actions        — the page's action buttons, beside the back link
  *   title          — the name and vintage (the h1)
  *   titleExtra     — a node after the h1 (the share button)
@@ -39,6 +39,7 @@ import './WineHeader.css';
  *   kind           — "Vintage" or "Bottle"
  *   wine           — for the type pill and the drawn bottle
  *   vintage        — for the drawn bottle
+ *   phase          — where it is in its drink window (a pill), or nothing
  *   line           — the last line (a node), or nothing
  *   photoSrc       — the photo to show, by the page's own rule
  *   onOpenPhoto    — open the gallery; without it the photo is not a button
@@ -46,7 +47,7 @@ import './WineHeader.css';
  */
 export default function WineHeader({
   backTo, backState = RETURNING, backLabel, actions,
-  title, titleExtra, userColor, origin, kind, wine, vintage, line,
+  title, titleExtra, userColor, origin, kind, wine, vintage, phase, line,
   photoSrc, onOpenPhoto, loading,
 }) {
   const { t } = useTranslation();
@@ -64,10 +65,12 @@ export default function WineHeader({
   return (
     <header className="wine-header">
       <div className="wine-header-top">
-        <Link to={backTo} state={backState} className="back-link">
-          <Icon icon={ChevronLeft} />
-          {backLabelText(backLabel)}
-        </Link>
+        {backTo && (
+          <Link to={backTo} state={backState} className="back-link">
+            <Icon icon={ChevronLeft} />
+            {backLabelText(backLabel)}
+          </Link>
+        )}
         {actions && <div className="wine-header-actions">{actions}</div>}
       </div>
       {loading ? (
@@ -95,8 +98,9 @@ export default function WineHeader({
             <div className="wine-header-pills">
               {kind && <span className="badge page-kind">{kind}</span>}
               {(wine?.type || wine?.nonWine) && <span className={`badge wine-type-pill ${swatchType(wine)}`}>{wineTypeLabel(wine, t)}</span>}
+              {phase}
             </div>
-            {line && <p className="wine-header-line">{line}</p>}
+            {line && <div className="wine-header-line">{line}</div>}
           </div>
         </div>
       )}

@@ -226,6 +226,9 @@ const HISTORY_SORTS = ['-consumedAt', 'consumedAt', '-rating', 'rating', 'name',
 const COLLAPSIBLE_BLOCKS = [
   'vintage.wine', 'vintage.vintage', 'vintage.bottles',
   'vintage.tasting', 'vintage.record', 'vintage.personal', 'vintage.history', 'vintage.reviews',
+  // Blocks that start folded on the new pages (flag winePages): listed once
+  // the member has opened them.
+  'vintage.recordOpen', 'vintage.priceOpen',
 ];
 
 // ─── Label sweetness ─────────────────────────────────────────────────────────

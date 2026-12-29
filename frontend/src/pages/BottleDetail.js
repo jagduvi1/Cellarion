@@ -27,6 +27,12 @@ import ConsumedDetails from '../components/bottle/ConsumedDetails';
 import EditForm from '../components/bottle/EditForm';
 import ViewDetails from '../components/bottle/ViewDetails';
 import BottlePlace from '../components/bottle/BottlePlace';
+import DraftWineBanner from '../components/bottle/DraftWineBanner';
+import BottleFacts from '../components/winePages/BottleFacts';
+import MaturityPill from '../components/winePages/MaturityPill';
+import { useFeature } from '../utils/featureFlags';
+import { bottlePhase } from '../utils/bottlePhase';
+import { getMyWineProposals } from '../api/wineProposals';
 import BottleJourney from '../components/BottleJourney';
 import OwnerInquiryCard from '../components/bottle/OwnerInquiryCard';
 import DeclinedFixCard from '../components/bottle/DeclinedFixCard';
@@ -46,6 +52,7 @@ import { producerOnLabel, otherProducerWords } from '../utils/producerNames';
 import useTaxonomyNames from '../hooks/useTaxonomyNames';
 import { taxonomyName } from '../utils/taxonomyName';
 import './BottleDetail.css';
+import '../components/winePages/winePages.css';
 import { isSafeInternalPath } from '../utils/postLoginRedirect';
 import { backPlaceLabel, cellarListFrom, RETURNING } from '../utils/useBackHere';
 import { keepSweetnessReading } from '../utils/sweetnessCategory';
@@ -66,7 +73,8 @@ function BottleDetail() {
   const taxonomyNames = useTaxonomyNames();
   const { id: cellarId, bottleId } = useParams();
   const { apiFetch, user } = useAuth();
-  // Early access: the shared top of the vintage and bottle pages.
+  // The short page: only what belongs to this bottle.
+  const newPages = useFeature('winePages');
   const [photosOpen, setPhotosOpen] = useState(false);
   const [photoAddOpen, setPhotoAddOpen] = useState(false);
   // Whether "Add a photo" says a curator reviews the photo or that it is
@@ -141,6 +149,20 @@ function BottleDetail() {
   // The viewer's own suggested fixes for this wine, as the wine record
   // section read them, with the wine they are about.
   const [myProposals, setMyProposals] = useState({ wineId: null, rows: [] });
+  // The short page (flag winePages) has no wine record section to bring them.
+  const loadedWineId = bottle?.wineDefinition?._id || null;
+  useEffect(() => {
+    if (!newPages || !loadedWineId || user?.isDemo) return undefined;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await getMyWineProposals(apiFetch, loadedWineId);
+        const body = await res.json();
+        if (!cancelled && res.ok) setMyProposals({ wineId: loadedWineId, rows: body.proposals || [] });
+      } catch { /* the page works without them */ }
+    })();
+    return () => { cancelled = true; };
+  }, [newPages, loadedWineId, apiFetch, user?.isDemo]);
   const [bdMoreOpen, setBdMoreOpen] = useState(false); // ⋮ overflow (Move, Added by mistake)
   const [restoreBusy, setRestoreBusy] = useState(false);
   const [arriveBusy, setArriveBusy] = useState(false);
@@ -154,7 +176,7 @@ function BottleDetail() {
   // page. The SAME block names as there: the same card folded on
   // one page is folded on the other — "the stuff I don't want to see" is not
   // per page. Remembered on the account (preferences.collapsedBlocks).
-  const { isCollapsed, toggle: toggleBlock, expand: expandBlocks } = useCollapsedBlocks();
+  const { isCollapsed, toggle: toggleBlock, expand: expandBlocks } = useCollapsedBlocks({ startFolded: newPages });
   const blockProps = (blockId, label) => ({ id: blockId, label, collapsed: isCollapsed(blockId), onToggle: () => toggleBlock(blockId) });
   // What the last draft publish / attach did; survives the refetch that
   // unmounts the draft banner.
@@ -553,6 +575,19 @@ function BottleDetail() {
     }
   };
 
+  // What the last publish or attach of a private draft did, kept through the
+  // reload that takes the draft banner away.
+  const takeDraftChange = (notice) => { setDraftNotice(typeof notice === 'string' ? notice : null); fetchBottle(); };
+
+  // Personal typed key/value data: a content card, rendered once. Demo
+  // visitors are left out: writes are requireNonDemo and their ephemeral
+  // accounts would orphan rows a shared cellar can see.
+  const personalCard = !user?.isDemo && (
+    <CollapsibleBlock {...blockProps('vintage.personal', t('personalData.title', 'Your wine data'))}>
+      <PersonalDataCard key={wine?._id || 'no-wine'} apiFetch={apiFetch} bottleId={bottleId} currentUserId={user?.id} wineId={wine?._id} vintage={bottle?.vintage} />
+    </CollapsibleBlock>
+  );
+
   // The page's actions beside the back link (desktop; a phone has the bar).
   const headerActions = !loading && !editing ? (
     <div className="bd-header-actions">
@@ -611,6 +646,8 @@ function BottleDetail() {
   // rule; its gallery opens in a window.
   const vintageWords = bottle?.vintage && String(bottle.vintage).toLowerCase() !== 'unknown' ? formatVintage(bottle.vintage, t) : '';
   const headerPhoto = defaultImage || pendingImage || vintageImage?.url || wine?.image || otherVintageImage;
+  const vintageHref = wine?._id ? `/cellars/${cellarId}/vintages/${wine._id}/${encodeURIComponent(bottle?.vintage || 'NV')}` : null;
+  const phase = bottlePhase(bottle, vintageProfile);
   const wineHeader = (
     <WineHeader
       backTo={backTo}
@@ -638,10 +675,11 @@ function BottleDetail() {
       kind={t('bottleDetail.kind', 'Bottle')}
       wine={wine}
       vintage={bottle?.vintage}
-      line={bottle && !isConsumed && !onOrderNow ? <>
-        <BottlePlace bottle={bottle} rackInfo={rackInfo} cellarHasRacks={cellarHasRacks} cellarId={cellarId} canEdit={canEdit} />
-        {wine?._id && (
-          <Link to={`/cellars/${cellarId}/vintages/${wine._id}/${encodeURIComponent(bottle.vintage || 'NV')}`}>
+      phase={newPages && !isConsumed ? <MaturityPill {...phase} /> : null}
+      line={bottle && (newPages || (!isConsumed && !onOrderNow)) ? <>
+        {!isConsumed && !onOrderNow && <BottlePlace bottle={bottle} rackInfo={rackInfo} cellarHasRacks={cellarHasRacks} cellarId={cellarId} canEdit={canEdit} />}
+        {vintageHref && (
+          <Link to={vintageHref}>
             {t('bottleDetail.allOfVintage', 'All bottles of this vintage')} ›
           </Link>
         )}
@@ -652,7 +690,7 @@ function BottleDetail() {
   );
 
   return (
-    <div className="bottle-detail-page">
+    <div className={`bottle-detail-page${newPages ? ' wp-page' : ''}`}>
       {error && (
         <div className="alert alert-error" role="alert">
           {error}
@@ -791,6 +829,31 @@ function BottleDetail() {
           onImageUploaded={(url) => setPendingImage(url)}
           onMovedToOther={markWineOther}
         />
+      ) : newPages ? (
+        // The short page (flag winePages): this bottle on the left, what the
+        // member keeps about it and its history on the right. What it shares
+        // with its vintage is on the vintage page.
+        <div className="wp-grid">
+          <div className="wp-col">
+            {draftNotice && <div className="alert alert-success" role="status">{draftNotice}</div>}
+            {wine?.draft === true && (
+              <DraftWineBanner wine={wine} wineDraft={bottle.wineDraft || null} onChanged={takeDraftChange} />
+            )}
+            <BottleFacts
+              bottle={bottle}
+              currentRelease={currentRelease}
+              rates={rates}
+              userCurrency={user?.preferences?.currency || 'USD'}
+              phase={(phase.own || phase.sommelier)?.status || null}
+              vintageHref={vintageHref}
+              linkState={cellarList ? { cellarList } : undefined}
+            />
+          </div>
+          <div className="wp-col">
+            {personalCard}
+            <div className="card wp-card wp-journey"><BottleJourney bottle={bottle} /></div>
+          </div>
+        </div>
       ) : (
         <ViewDetails
           bottle={bottle}
@@ -807,7 +870,7 @@ function BottleDetail() {
           onRemove={() => setConsumeOpen(true)}
           onReportWine={(reason) => { setReportWineOpen(true); setReportDefaultReason(typeof reason === 'string' ? reason : null); }}
           wineDraft={bottle.wineDraft || null}
-          onDraftChanged={(notice) => { setDraftNotice(typeof notice === 'string' ? notice : null); fetchBottle(); }}
+          onDraftChanged={takeDraftChange}
           onWineChanged={fetchBottle}
           onChangeWine={openChangeWine}
           // Kept as it is when the same list for the same wine comes again.
@@ -817,14 +880,8 @@ function BottleDetail() {
         />
       )}
 
-      {/* ── Personal typed key/value data — content card, renders once.
-          Demo visitors are excluded: writes are requireNonDemo and their
-          ephemeral accounts would orphan shared-visible rows. ── */}
-      {!user?.isDemo && (
-        <CollapsibleBlock {...blockProps('vintage.personal', t('personalData.title', 'Your wine data'))}>
-          <PersonalDataCard key={wine?._id || 'no-wine'} apiFetch={apiFetch} bottleId={bottleId} currentUserId={user?.id} wineId={wine?._id} vintage={bottle?.vintage} />
-        </CollapsibleBlock>
-      )}
+      {!newPages && <>
+      {personalCard}
 
       {/* ── The viewer's other bottles of this wine, and what happened to the
           ones already drunk. Hides itself when
@@ -836,7 +893,7 @@ function BottleDetail() {
           bottleId={bottleId}
           vintage={bottle?.vintage}
           isOwner={userRole === 'owner'}
-          vintageHref={wine?._id ? `/cellars/${cellarId}/vintages/${wine._id}/${encodeURIComponent(bottle?.vintage || 'NV')}` : null}
+          vintageHref={vintageHref}
         />
       </CollapsibleBlock>
 
@@ -854,6 +911,7 @@ function BottleDetail() {
       <CollapsibleBlock {...blockProps('vintage.reviews', t('reviews.communityReviews', 'Reviews'))}>
         <WineReviewsCard wine={wine} vintage={bottle?.vintage} communityRating={wine?.communityRating} refreshKey={reviewsVersion} />
       </CollapsibleBlock>
+      </>}
 
       </>}
 
@@ -939,7 +997,7 @@ function BottleDetail() {
       )}
 
       {/* ── Cellar journey: discreet history footer (added → moved → consumed) ── */}
-      {!editing && <BottleJourney bottle={bottle} />}
+      {!editing && !newPages && <BottleJourney bottle={bottle} />}
 
       <Suspense fallback={null}>
         {/* The shared top's photo: the gallery with "Set as default", the

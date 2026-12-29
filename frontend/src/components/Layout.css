@@ -167,6 +167,13 @@
 .maturity-badge--none,
 .maturity-badge--pending   { background: var(--color-surface-raised); color: var(--color-text-muted); border-color: var(--color-border); }
 
+/* An open bottle, by how long it keeps, and one held for someone or something:
+   on the cards, the vintage page's rows and the bottle page. */
+.open-bottle-badge--ok   { background: var(--color-info-bg); color: var(--color-info); border-color: var(--color-info-border); }
+.open-bottle-badge--soon { background: var(--color-warning-bg); color: var(--color-warning); border-color: var(--color-warning-border); }
+.open-bottle-badge--past { background: var(--color-danger-bg); color: var(--color-danger); border-color: var(--color-danger-border); }
+.reserved-badge          { background: var(--color-warning-bg); color: var(--color-warning); border-color: var(--color-warning-border); }
+
 /* One shape for every chip (clickable or removable: filters, picks, prompts,
    links to related pages). Like a badge, a chip's own class sets only its
    colours and states. */

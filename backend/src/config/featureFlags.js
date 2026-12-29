@@ -111,6 +111,16 @@ const FEATURES = Object.freeze([
     defaultState: 'off',
     since: '2026-12-27',
   }),
+  // The wine, vintage and bottle pages with one job each and one look: the
+  // vintage page as the main one, a short bottle page, and the wine page under
+  // the same top with the vintages the member has (components/winePages).
+  // Everything on them is saved through the routes the ordinary pages use.
+  Object.freeze({
+    key: 'winePages',
+    title: 'Wine, vintage and bottle pages with one job each',
+    defaultState: 'off',
+    since: '2026-12-29',
+  }),
 ]);
 
 const FEATURE_KEYS = Object.freeze(FEATURES.map((f) => f.key));

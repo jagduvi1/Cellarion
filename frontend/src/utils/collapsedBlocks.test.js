@@ -18,8 +18,26 @@ describe('collapsedBlocks', () => {
   });
 
   it('mirrors the server\'s list of blocks', () => {
-    expect(COLLAPSIBLE_BLOCKS).toHaveLength(8);
+    expect(COLLAPSIBLE_BLOCKS).toHaveLength(10);
     expect(COLLAPSIBLE_BLOCKS.every((b) => b.startsWith('vintage.'))).toBe(true);
+  });
+
+  it('startFolded: the wine record and the price are folded until opened, and that is what is remembered', async () => {
+    auth.user = { preferences: { collapsedBlocks: ['vintage.record'] } };
+    auth.updatePreferences = vi.fn().mockResolvedValue({ success: true });
+    const { result } = renderHook(() => useCollapsedBlocks({ startFolded: true }));
+    expect(['vintage.record', 'vintage.price', 'vintage.tasting'].map(result.current.isCollapsed)).toEqual([true, true, false]);
+
+    act(() => result.current.toggle('vintage.price'));
+    expect(result.current.isCollapsed('vintage.price')).toBe(false);
+    await waitFor(() => expect(auth.updatePreferences).toHaveBeenLastCalledWith({ collapsedBlocks: ['vintage.record', 'vintage.priceOpen'] }));
+
+    // "Suggest a fix" opens the record it is about.
+    act(() => result.current.expand('vintage.wine', 'vintage.record'));
+    expect(result.current.isCollapsed('vintage.record')).toBe(false);
+    act(() => result.current.toggle('vintage.record'));
+    expect(result.current.isCollapsed('vintage.record')).toBe(true);
+    __resetCollapsedSessionForTest();
   });
 
   it('useCollapsedBlocks: starts from the account, saves every change as the whole list', async () => {

@@ -34,9 +34,11 @@ const COLUMNS = [
  * in its edit form, which returns here once saved. With more than one bottle,
  * "Set purchase details" ticks every bottle and sets the purchase details of
  * the ticked ones in one go, through the cellar list's Purchase form (the
- * same Receipt icon) and the same bulk route.
+ * same Receipt icon) and the same bulk route. `rowMenu(bottle, linkState)`
+ * puts a menu of what can be done with the bottle in place of the pencil, for
+ * a viewer too.
  */
-export default function VintageBottleTable({ id, bottles, cellarId, fromPath, cellarList, showNote, canEdit, onPurchaseSaved }) {
+export default function VintageBottleTable({ id, bottles, cellarId, fromPath, cellarList, showNote, canEdit, onPurchaseSaved, rowMenu = null }) {
   const { t } = useTranslation();
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState(() => new Set());
@@ -120,7 +122,7 @@ export default function VintageBottleTable({ id, bottles, cellarId, fromPath, ce
               ))}
               {showNote && <th scope="col" className="cvt-fill">{t('cellarVintage.table.note', 'Note')}</th>}
               {spacer && <td className="cvt-fill" aria-hidden="true" />}
-              {canEdit && <th scope="col" className="cvt-edit" aria-label={t('cellarVintage.table.edit', 'Edit this bottle')} />}
+              {(rowMenu || canEdit) && <th scope="col" className="cvt-edit" aria-label={rowMenu ? t('winePages.actions', 'Actions') : t('cellarVintage.table.edit', 'Edit this bottle')} />}
             </tr>
           </thead>
           <tbody>
@@ -172,7 +174,8 @@ export default function VintageBottleTable({ id, bottles, cellarId, fromPath, ce
                   })}
                   {showNote && <td className={`cvt-text cvt-note cvt-fill${note ? '' : ' cvt-unset'}`}>{note || empty}</td>}
                   {spacer && <td className="cvt-fill" aria-hidden="true" />}
-                  {canEdit && (
+                  {rowMenu && <td className="cvt-edit">{rowMenu(b, linkState())}</td>}
+                  {!rowMenu && canEdit && (
                     <td className="cvt-edit">
                       <Link
                         to={`/cellars/${cellarId}/bottles/${b._id}`}

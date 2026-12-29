@@ -7201,6 +7201,11 @@
         "name": "Your wines on the map",
         "description": "A map with a dot on every region you have wine from, bigger the more bottles there are. Choose a part of the world or a country to come closer, and tap a dot to see the bottles.",
         "where": "On the Statistics page."
+      },
+      "winePages": {
+        "name": "New wine, vintage and bottle pages",
+        "description": "Three pages with one job each and the same look. The vintage page is the main one: all your bottles of a wine and year, with a menu on each to open, drink, show in the rack or edit it. The bottle page is short, with only what belongs to that bottle. The wine page shows which vintages you have.",
+        "where": "Tap a wine in your cellar."
       }
     }
   },
@@ -8304,5 +8309,27 @@
     "isOriginal": "The original English.",
     "showOriginal": "Show original",
     "showTranslation": "Show translation"
+  },
+  "winePages": {
+    "inYourCellar": "In your cellar",
+    "yourVintages": "Your vintages of this wine",
+    "bottles_one": "{{count}} bottle",
+    "bottles_other": "{{count}} bottles",
+    "onOrder_one": "{{count}} on order",
+    "onOrder_other": "{{count}} on order",
+    "drunk": "drunk",
+    "actions": "Actions",
+    "rowMenu": "Actions for the bottle at {{place}}",
+    "showInRack": "Show in the rack",
+    "details": "About this bottle",
+    "thisBottle": "This bottle",
+    "servingToday": "Serving today",
+    "bought": "Bought",
+    "toVintage": "The vintage page",
+    "toVintageHint": "All your bottles of it, the drink window, tasting profile, price and reviews",
+    "toWine": "The wine page",
+    "toWineHint": "Where it comes from, similar wines and discussions",
+    "kindWine": "Wine",
+    "facts": "The wine"
   }
 }

@@ -15,7 +15,13 @@ import { useAuth } from '../contexts/AuthContext';
 export const COLLAPSIBLE_BLOCKS = [
   'vintage.wine', 'vintage.vintage', 'vintage.bottles',
   'vintage.tasting', 'vintage.record', 'vintage.personal', 'vintage.history', 'vintage.reviews',
+  'vintage.recordOpen', 'vintage.priceOpen',
 ];
+
+// Blocks that start folded on the pages of the flag winePages (`startFolded`),
+// with the name the list carries once the member has opened them. The list
+// can then say "opened" about a block that is folded for everyone else.
+const OPENED = { 'vintage.record': 'vintage.recordOpen', 'vintage.price': 'vintage.priceOpen' };
 
 /** The folded blocks stored on the account — known names only. */
 export function storedCollapsed(user) {
@@ -60,7 +66,7 @@ export function __resetCollapsedSessionForTest() { session = null; }
  * two quick ones never overwrite each other, and saves are queued, so they
  * reach the server in order.
  */
-export function useCollapsedBlocks() {
+export function useCollapsedBlocks({ startFolded = false } = {}) {
   const { user, updatePreferences } = useAuth();
   const [collapsed, setCollapsed] = useState(() => startingList(user));
   const userRef = useRef(user);
@@ -88,13 +94,15 @@ export function useCollapsedBlocks() {
       })
       .catch(() => {});
   }, [updatePreferences]);
-  const isCollapsed = useCallback((id) => collapsed.includes(id), [collapsed]);
-  const toggle = useCallback((id) => commit(toggledCollapsed(latest.current, id)), [commit]);
+  const opened = useCallback((id) => (startFolded ? OPENED[id] : undefined), [startFolded]);
+  const isCollapsed = useCallback((id) => (opened(id) ? !collapsed.includes(opened(id)) : collapsed.includes(id)), [collapsed, opened]);
+  const toggle = useCallback((id) => commit(toggledCollapsed(latest.current, opened(id) || id)), [commit, opened]);
   // Unfold blocks something on the page needs open (e.g. "Suggest a fix"
   // opening the wine record's form).
   const expand = useCallback((...ids) => {
     const next = latest.current.filter((b) => !ids.includes(b));
-    if (next.length !== latest.current.length) commit(next);
-  }, [commit]);
+    for (const id of ids) if (opened(id) && !next.includes(opened(id))) next.push(opened(id));
+    if (!sameList(next, latest.current)) commit(next);
+  }, [commit, opened]);
   return { isCollapsed, toggle, expand };
 }
