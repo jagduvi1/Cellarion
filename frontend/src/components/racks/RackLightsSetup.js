@@ -16,7 +16,8 @@ import './RackLightsSetup.css';
 // MAX_NUDGE).
 const MAX_LED = 2047;
 const MAX_NUDGE = 20;
-const LEDS_PER_PLACE = [1, 2, 3];
+const MAX_SIZE_NUDGE = 3;
+const LEDS_PER_PLACE = [1, 2, 3, 4];
 
 const isLed = (v) => Number.isInteger(v) && v >= 0 && v <= MAX_LED;
 const sameId = (a, b) => a != null && b != null && String(a) === String(b);
@@ -36,6 +37,7 @@ function startingDraft(data, here) {
       .filter((r) => rowsNow.has(r.row))
       .map((r) => [r.row, { ledFirst: r.ledFirst, ledLast: r.ledLast, marked: true }])),
     nudges: Object.fromEntries((map ? map.nudges : []).map((n) => [n.place, n.by])),
+    sizes: Object.fromEntries((map ? map.nudges : []).filter((n) => n.size).map((n) => [n.place, n.size])),
   };
 }
 
@@ -62,9 +64,10 @@ export default function RackLightsSetup({ rack, onClose }) {
 
   const [controllerId, setControllerId] = useState('');
   const [output, setOutput] = useState(0);
-  const [ledsPerPlace, setLedsPerPlace] = useState(1); // 1, 2, 3 or null (automatic)
+  const [ledsPerPlace, setLedsPerPlace] = useState(1); // 1 to 4, or null (the whole cell)
   const [marks, setMarks] = useState({}); // row → { ledFirst, ledLast, marked }
   const [nudges, setNudges] = useState({}); // place → by
+  const [sizes, setSizes] = useState({}); // place → LEDs wider (or narrower)
   const [led, setLed] = useState(0);
   const [place, setPlace] = useState(null);
   const [placeLeds, setPlaceLeds] = useState(null); // { first, count } of the lit place
@@ -111,6 +114,7 @@ export default function RackLightsSetup({ rack, onClose }) {
         setLedsPerPlace(draft.ledsPerPlace);
         setMarks(draft.marks);
         setNudges(draft.nudges);
+        setSizes(draft.sizes);
       }
     } catch (err) {
       if (latest()) setLoadError(friendlyError(err, t));
@@ -141,9 +145,9 @@ export default function RackLightsSetup({ rack, onClose }) {
   const markedRow = (row) => marks[row]?.marked && isLed(marks[row].ledFirst) && isLed(marks[row].ledLast);
   const canGuess = layoutRows.length > 2 && markedRow(1) && markedRow(2);
 
-  // What the server is sent: the complete rows, and the nudges of the places
-  // those rows hold.
-  const draftWith = (nextNudges) => {
+  // What the server is sent: the complete rows, and the nudges (moves and
+  // widenings) of the places those rows hold.
+  const draftWith = (nextNudges, nextSizes = sizes) => {
     const done = new Set(completeRows.map((r) => r.row));
     const places = new Set(layoutRows.filter((r) => done.has(r.row)).flatMap((r) => r.places));
     return {
@@ -151,9 +155,9 @@ export default function RackLightsSetup({ rack, onClose }) {
       output,
       ledsPerPlace,
       rows: completeRows,
-      nudges: Object.entries(nextNudges)
-        .map(([p, by]) => ({ place: Number(p), by }))
-        .filter((n) => n.by && places.has(n.place)),
+      nudges: [...new Set([...Object.keys(nextNudges), ...Object.keys(nextSizes)])]
+        .map((p) => ({ place: Number(p), by: nextNudges[p] || 0, ...(nextSizes[p] ? { size: nextSizes[p] } : {}) }))
+        .filter((n) => (n.by || n.size) && places.has(n.place)),
     };
   };
 
@@ -180,10 +184,10 @@ export default function RackLightsSetup({ rack, onClose }) {
     if (canLight) probe({ controllerId, output, led: next }, answered('led'));
   };
 
-  const lightPlace = (p, nextNudges = nudges) => {
+  const lightPlace = (p, nextNudges = nudges, nextSizes = sizes) => {
     setPlace(p);
     setPlaceLeds(null);
-    if (canLight && completeRows.length) probe({ draft: draftWith(nextNudges), place: p }, answered('place'));
+    if (canLight && completeRows.length) probe({ draft: draftWith(nextNudges, nextSizes), place: p }, answered('place'));
   };
 
   const nudge = (by) => {
@@ -191,7 +195,15 @@ export default function RackLightsSetup({ rack, onClose }) {
     const next = { ...nudges, [place]: Math.max(-MAX_NUDGE, Math.min(MAX_NUDGE, (nudges[place] || 0) + by)) };
     if (!next[place]) delete next[place];
     setNudges(next);
-    lightPlace(place, next);
+    lightPlace(place, next, sizes);
+  };
+
+  const widen = (by) => {
+    if (place == null) return;
+    const next = { ...sizes, [place]: Math.max(-MAX_SIZE_NUDGE, Math.min(MAX_SIZE_NUDGE, (sizes[place] || 0) + by)) };
+    if (!next[place]) delete next[place];
+    setSizes(next);
+    lightPlace(place, nudges, next);
   };
 
   const mark = (row, key, value) => setMarks((m) => ({ ...m, [row]: { ...(m[row] || {}), [key]: value, marked: true } }));
@@ -227,7 +239,7 @@ export default function RackLightsSetup({ rack, onClose }) {
     setBusy('save');
     setNotice(null);
     try {
-      const res = await saveRackLightMap(apiFetch, rackId, draftWith(nudges));
+      const res = await saveRackLightMap(apiFetch, rackId, draftWith(nudges, sizes));
       const data = await res.json().catch(() => null);
       if (!alive.current) return;
       if (!res.ok) { failed(res, data); return; }
@@ -251,6 +263,7 @@ export default function RackLightsSetup({ rack, onClose }) {
       if (!res.ok) { failed(res, data); return; }
       setMarks({});
       setNudges({});
+      setSizes({});
       setGuess(null);
       setPlace(null);
       setPlaceLeds(null);
@@ -402,10 +415,12 @@ export default function RackLightsSetup({ rack, onClose }) {
               place={place}
               placeLeds={placeLeds}
               nudges={nudges}
+              sizes={sizes}
               ready={completeRows.length > 0}
               canLight={canLight && completeRows.length > 0}
               onPick={lightPlace}
               onNudge={nudge}
+              onWiden={widen}
               left={info.layout ? info.layout.left.length : 0}
             />
           </>

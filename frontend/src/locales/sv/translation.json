@@ -185,7 +185,6 @@
       "lights_map_invalid": "Ljuskartan är inte komplett, eller så passar den inte stället. Kontrollera raderna och försök igen.",
       "lights_map_past_strip": "Rad {{row}} går förbi slutet av slingan, som har {{count}} lysdioder. Kontrollera radens första och sista lysdiod.",
       "lights_map_row_too_short": "Rad {{row}} behöver minst en lysdiod för varje plats mellan sin första och sista lysdiod.",
-      "lights_map_leds_too_wide": "Platserna i rad {{row}} sitter för tätt för {{count}} lysdioder var. Välj färre lysdioder per flaska.",
       "lights_map_rows_overlap": "Rad {{row}} och {{otherRow}} använder samma lysdioder. Kontrollera deras första och sista lysdioder.",
       "lights_map_overlaps_rack": "Rad {{row}} använder lysdioder som belysningen för {{rack}} redan använder på samma slinga. Kontrollera radens första och sista lysdiod.",
       "lights_suggest_needs_rows": "Markera först den första och den sista lysdioden i rad 1 och 2.",

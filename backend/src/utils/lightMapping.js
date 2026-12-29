@@ -7,18 +7,24 @@
  *
  *   { output, ledFirst, ledLast, places: [[1], [2], …], shares? }
  *
- * ledFirst is the LED behind the middle of the first entry of `places`,
- * ledLast the LED behind the middle of the last. The entries in between are
- * spread evenly. A run that walks down the strip (a snake's return row) has
+ * ledFirst and ledLast are the outer LEDs of the row: the first LED of the
+ * first entry of `places` and the last LED of the last. The span between them
+ * is cut into one cell for each entry, evenly; a cell runs from one border
+ * to the next, both LEDs included, and the LED on a border belongs to both
+ * neighbours. A border halfway between two LEDs goes to the one further from
+ * ledFirst, so a row looks the same whichever way it runs. A run that walks
+ * down the strip (a snake's return row) has
  * ledFirst > ledLast; nothing else marks its direction.
  *
  * An entry of `places` is a list because places can share LEDs (the front
  * and the back bottle of a two-deep shelf). The second and later places of
  * an entry are "behind".
  *
- * How many LEDs light behind one place is the map's `ledsPerPlace`: 1, 2 or
- * 3, as people count them; null lights about 60 % of the LEDs between two
- * places, at least one.
+ * How many LEDs light behind one place is the map's `ledsPerPlace`: 1 to 4,
+ * centred in the place's cell; null lights the whole cell. A nudge moves one
+ * place along the strip (`by`) and/or makes its window wider or narrower
+ * (`size`, in LEDs): the window may then reach into a neighbour's LEDs, but
+ * never past the run's own ledFirst and ledLast, nor past the strip.
  *
  * Pure functions, no I/O. These sums run on the server only: the set-up
  * screen sends its draft and asks the server to light a place
@@ -27,40 +33,36 @@
  */
 const { LIMITS } = require('./lightFrames');
 
-const LEDS_PER_PLACE = Object.freeze([1, 2, 3]);
-// The share of a place's LEDs lit when ledsPerPlace is null.
-const AUTO_SHARE = 0.6;
-// A run of one place has no neighbour to measure a step against.
-const SINGLE_ENTRY_WIDTH = 3;
+const LEDS_PER_PLACE = Object.freeze([1, 2, 3, 4]);
 const MAX_OUTPUTS = LIMITS.outputs;
 const MAX_NUDGE = 20;
+const MAX_SIZE_NUDGE = 3;
 
 const isLedsPerPlace = (v) => v === null || v === undefined || LEDS_PER_PLACE.includes(v);
 
-/** Step between two places and the number of LEDs one place lights. */
-function runGeometry(run, ledsPerPlace = null) {
+/** The number of places of a run, its signed span and the LEDs between two borders. */
+function runGeometry(run) {
   const n = run.places.length;
   const span = run.ledLast - run.ledFirst;
-  const step = n > 1 ? Math.abs(span) / (n - 1) : 0;
-  let width;
-  if (ledsPerPlace) width = ledsPerPlace;
-  else if (n > 1) width = Math.max(1, Math.round(AUTO_SHARE * step));
-  else width = SINGLE_ENTRY_WIDTH;
-  return { n, span, step, width };
+  return { n, span, step: Math.abs(span) / n };
 }
 
-/** The LED behind the middle of entry `i` (may be a fraction). */
-function centreOf(run, i) {
-  const n = run.places.length;
-  if (n <= 1) return run.ledFirst;
-  return run.ledFirst + ((run.ledLast - run.ledFirst) * i) / (n - 1);
+/** The cell of entry `i`: its lowest and highest LED, borders included. */
+function cellOf(run, i) {
+  const { n, span } = runGeometry(run);
+  const dir = Math.sign(span);
+  const reach = Math.abs(span);
+  const a = run.ledFirst + dir * Math.round((reach * i) / n);
+  const b = run.ledFirst + dir * Math.round((reach * (i + 1)) / n);
+  return { low: Math.min(a, b), high: Math.max(a, b) };
 }
 
 /** The LEDs entry `i` of a run lights: { output, first, count }. */
-function ledsForEntry(run, i, ledsPerPlace = null, nudge = 0) {
-  const { width } = runGeometry(run, ledsPerPlace);
-  const first = Math.round(centreOf(run, i) - (width - 1) / 2) + nudge;
-  return { output: run.output, first, count: width };
+function ledsForEntry(run, i, ledsPerPlace = null, nudge = 0, widen = 0) {
+  const { low, high } = cellOf(run, i);
+  const size = high - low + 1;
+  const count = Math.max(1, (ledsPerPlace || size) + widen);
+  return { output: run.output, first: low + Math.floor((size - count) / 2) + nudge, count };
 }
 
 /** place → { run, entry, depth } for every place a map names. */
@@ -90,7 +92,13 @@ function ledsForPlace(map, place, ledCounts = null, index = null) {
   if (!at) return null;
   const run = map.runs[at.run];
   const nudge = (map.nudges || []).find((n) => n.place === place);
-  let { output, first, count } = ledsForEntry(run, at.entry, map.ledsPerPlace ?? null, nudge ? nudge.by : 0);
+  let { output, first, count } = ledsForEntry(run, at.entry, map.ledsPerPlace ?? null, nudge ? nudge.by : 0, nudge ? nudge.size || 0 : 0);
+  // Whatever the window, the nudge or the width say, a place stays within its
+  // own row: the LEDs past ledFirst and ledLast belong to the next row.
+  const row = runExtent(run);
+  const last = Math.min(first + count - 1, row.high);
+  first = Math.max(first, row.low);
+  count = last - first + 1;
   if (first < 0) { count += first; first = 0; }
   const reported = ledCounts && Number.isInteger(ledCounts[output]) ? ledCounts[output] : null;
   const limit = reported === null ? LIMITS.leds : Math.min(reported, LIMITS.leds);
@@ -99,14 +107,9 @@ function ledsForPlace(map, place, ledCounts = null, index = null) {
   return { output, first, count, behind: at.depth > 0 };
 }
 
-/** The lowest and highest LED a run can light (its widths included). */
-function runExtent(run, ledsPerPlace = null) {
-  const a = ledsForEntry(run, 0, ledsPerPlace);
-  const b = ledsForEntry(run, run.places.length - 1, ledsPerPlace);
-  return {
-    low: Math.min(a.first, b.first),
-    high: Math.max(a.first + a.count - 1, b.first + b.count - 1),
-  };
+/** The lowest and highest LED a run can light: its two outer LEDs. */
+function runExtent(run) {
+  return { low: Math.min(run.ledFirst, run.ledLast), high: Math.max(run.ledFirst, run.ledLast) };
 }
 
 const isIndex = (v) => Number.isInteger(v) && v >= 0;
@@ -145,22 +148,16 @@ function validateMap(map, { ledCounts = null, maxPlace = null } = {}) {
     if (limit !== null && (run.ledFirst >= limit || run.ledLast >= limit)) {
       add('past_strip', `${label}: the strip on output ${run.output} has ${limit} LEDs`, { run: r, output: run.output, leds: limit });
     }
-    const { n, step } = runGeometry(run, ledsPerPlace);
+    const { n, step } = runGeometry(run);
     if (n > 1 && run.ledFirst === run.ledLast) add('same_led', `${label}: the first and the last place are on the same LED`, { run: r });
     else if (n > 1 && step < 1) add('too_dense', `${label}: ${n} places on ${Math.abs(run.ledLast - run.ledFirst) + 1} LEDs, fewer than one LED for each place`, { run: r });
-    // Neighbours start whole LEDs apart, floor(step) at the closest: more LEDs
-    // than that for each place and two neighbours share one, so two lit
-    // bottles side by side read as one. The automatic share never does.
-    else if (n > 1 && ledsPerPlace && ledsPerPlace > Math.floor(step)) {
-      add('too_wide', `${label}: places ${Math.floor(step)} LEDs apart cannot light ${ledsPerPlace} LEDs each`, { run: r, count: ledsPerPlace });
-    }
   });
 
   // Two runs on one output may not light the same LEDs, unless one says it
   // shares (the upper layer of a double-height row lies in the valleys of
   // the row below).
   if (problems.length === 0) {
-    const extents = map.runs.map((run) => ({ run, ...runExtent(run, ledsPerPlace) }));
+    const extents = map.runs.map((run) => ({ run, ...runExtent(run) }));
     for (let a = 0; a < extents.length; a++) {
       for (let b = a + 1; b < extents.length; b++) {
         const x = extents[a]; const y = extents[b];
@@ -175,6 +172,7 @@ function validateMap(map, { ledCounts = null, maxPlace = null } = {}) {
   for (const nudge of map.nudges || []) {
     if (!seen.has(nudge.place)) add('nudge_not_in_map', `Nudge for place ${nudge.place}, which is not in the map`, { place: nudge.place });
     if (!Number.isInteger(nudge.by) || Math.abs(nudge.by) > MAX_NUDGE) add('nudge_range', `Nudge for place ${nudge.place} must be a whole number within ±${MAX_NUDGE}`, { place: nudge.place });
+    if (nudge.size !== undefined && (!Number.isInteger(nudge.size) || Math.abs(nudge.size) > MAX_SIZE_NUDGE)) add('nudge_size_range', `Nudge size for place ${nudge.place} must be a whole number within ±${MAX_SIZE_NUDGE}`, { place: nudge.place });
   }
   return problems;
 }
@@ -239,7 +237,7 @@ function gridPlaces(row, cols) {
 }
 
 module.exports = {
-  LEDS_PER_PLACE, AUTO_SHARE, MAX_OUTPUTS, MAX_NUDGE,
-  isLedsPerPlace, runGeometry, centreOf, ledsForEntry, indexPlaces, ledsForPlace, runExtent,
+  LEDS_PER_PLACE, MAX_OUTPUTS, MAX_NUDGE, MAX_SIZE_NUDGE,
+  isLedsPerPlace, runGeometry, cellOf, ledsForEntry, indexPlaces, ledsForPlace, runExtent,
   validateMap, suggestRows, gridPlaces,
 };

@@ -158,7 +158,6 @@ const ERROR_CODES = {
   lights_map_invalid: 'The light map is not complete, or it does not fit the rack.',
   lights_map_past_strip: 'Row {{row}} goes past the end of the strip, which has {{count}} LEDs.',
   lights_map_row_too_short: 'Row {{row}} needs at least one LED for each place between its first and its last LED.',
-  lights_map_leds_too_wide: 'The places of row {{row}} are too close together for {{count}} LEDs each. Choose fewer LEDs for each bottle.',
   lights_map_rows_overlap: 'Rows {{row}} and {{otherRow}} use the same LEDs.',
   lights_map_overlaps_rack: 'Row {{row}} uses LEDs that the lights of {{rack}} already use on the same strip.',
   lights_suggest_needs_rows: 'Mark the first and the last LED of rows 1 and 2 first.',

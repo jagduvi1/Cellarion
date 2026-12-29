@@ -29,7 +29,7 @@ const { getCellarRole } = require('../utils/cellarAccess');
 const { isValidId } = require('../utils/validation');
 const { getMaxPosition } = require('../utils/rackGeometry');
 const { LIMITS } = require('../utils/lightFrames');
-const { validateMap, suggestRows, ledsForPlace, indexPlaces, runExtent, isLedsPerPlace, MAX_NUDGE } = require('../utils/lightMapping');
+const { validateMap, suggestRows, ledsForPlace, indexPlaces, runExtent, isLedsPerPlace, MAX_NUDGE, MAX_SIZE_NUDGE } = require('../utils/lightMapping');
 const { lightRows, rackShape, sameShape } = require('../utils/rackLightRows');
 const { errorBody } = require('../config/errorCodes');
 const { logAudit } = require('./audit');
@@ -146,8 +146,8 @@ async function heldByAnother(map, rack, userId, cellar) {
 /**
  * What a draft says, checked for shape: { draft, problems }. The draft is
  * { controllerId, output, ledsPerPlace, rows: [{ row, ledFirst, ledLast }],
- * nudges: [{ place, by }] }; rows not given are left out of the map, a nudge
- * of 0 is dropped.
+ * nudges: [{ place, by, size? }] }; rows not given are left out of the map, a
+ * nudge that moves and widens nothing is dropped.
  */
 function parseDraft(body, layout) {
   if (!isObject(body)) return { draft: null, problems: ['The map must be a JSON object'] };
@@ -158,7 +158,7 @@ function parseDraft(body, layout) {
   if (!(Number.isInteger(output) && output >= 0 && output < LIMITS.outputs)) problems.push(`output must be 0 to ${LIMITS.outputs - 1}`);
 
   const ledsPerPlace = body.ledsPerPlace === undefined ? DEFAULT_LEDS_PER_PLACE : body.ledsPerPlace;
-  if (!isLedsPerPlace(ledsPerPlace)) problems.push('ledsPerPlace must be 1, 2, 3 or null');
+  if (!isLedsPerPlace(ledsPerPlace)) problems.push('ledsPerPlace must be 1, 2, 3, 4 or null');
 
   const rows = [];
   if (!Array.isArray(body.rows) || body.rows.length === 0 || body.rows.length > rowCount) {
@@ -184,13 +184,14 @@ function parseDraft(body, layout) {
   } else {
     const seen = new Set();
     for (const n of given) {
-      if (!isObject(n) || !Number.isInteger(n.place) || n.place < 1 || !Number.isInteger(n.by) || Math.abs(n.by) > MAX_NUDGE) {
-        problems.push(`Each nudge is { place, by: a whole number within ±${MAX_NUDGE} }`);
+      const sizeOk = n && (n.size === undefined || (Number.isInteger(n.size) && Math.abs(n.size) <= MAX_SIZE_NUDGE));
+      if (!isObject(n) || !Number.isInteger(n.place) || n.place < 1 || !Number.isInteger(n.by) || Math.abs(n.by) > MAX_NUDGE || !sizeOk) {
+        problems.push(`Each nudge is { place, by: a whole number within ±${MAX_NUDGE}, size?: a whole number within ±${MAX_SIZE_NUDGE} }`);
         break;
       }
       if (seen.has(n.place)) { problems.push(`Place ${n.place} is nudged twice`); break; }
       seen.add(n.place);
-      if (n.by !== 0) nudges.push({ place: n.place, by: n.by });
+      if (n.by !== 0 || n.size) nudges.push({ place: n.place, by: n.by, ...(n.size ? { size: n.size } : {}) });
     }
   }
   return { draft: { controllerId: body.controllerId, output, ledsPerPlace, rows, nudges }, problems };
@@ -238,7 +239,6 @@ function checkMap({ map, rowOfRun }, controller, rack) {
       case 'past_strip': return coded(400, errorBody('lights_map_past_strip', { row, count: p.leds }));
       case 'same_led':
       case 'too_dense': return coded(400, errorBody('lights_map_row_too_short', { row }));
-      case 'too_wide': return coded(400, errorBody('lights_map_leds_too_wide', { row, count: p.count }));
       case 'overlap': return coded(400, errorBody('lights_map_rows_overlap', { row, otherRow: rowOfRun[p.other] }));
       default: break;
     }
@@ -265,10 +265,10 @@ async function overlapsAnotherRack({ map, rowOfRun }, controller, rack) {
   for (const other of others) {
     if (!nameOf.has(String(other.rack))) continue;
     for (const [i, run] of map.runs.entries()) {
-      const mine = runExtent(run, map.ledsPerPlace ?? null);
+      const mine = runExtent(run);
       for (const theirs of other.runs) {
         if (theirs.output !== run.output) continue;
-        const them = runExtent(theirs, other.ledsPerPlace ?? null);
+        const them = runExtent(theirs);
         if (mine.low <= them.high && them.low <= mine.high) {
           return coded(400, errorBody('lights_map_overlaps_rack', { row: rowOfRun[i], rack: nameOf.get(String(other.rack)) }));
         }
@@ -345,7 +345,7 @@ function answer(rack, cellar, map, controller, userId) {
       rows: map.runs
         .map((run) => ({ row: rowOfPlace.get(run.places[0] && run.places[0][0]), ledFirst: run.ledFirst, ledLast: run.ledLast }))
         .filter((r) => r.row !== undefined),
-      nudges: (map.nudges || []).map((n) => ({ place: n.place, by: n.by })),
+      nudges: (map.nudges || []).map((n) => ({ place: n.place, by: n.by, ...(n.size ? { size: n.size } : {}) })),
       updatedAt: map.updatedAt || null,
     };
   }

@@ -40,8 +40,9 @@ export const testLightController = (apiFetch, id) =>
 // ── A rack's light map (which LEDs sit behind which place) ──────────────
 // The server works out every place and LED: the set-up screen sends its draft
 // and asks the server to light a place. A draft is { controllerId, output,
-// rows: [{ row, ledFirst, ledLast }], ledsPerPlace (1, 2 or 3), nudges:
-// [{ place, by }] }.
+// rows: [{ row, ledFirst, ledLast }], ledsPerPlace (1 to 4, or null), nudges:
+// [{ place, by, size? }] } (`by` moves a place along the strip, `size` makes
+// its window wider or narrower).
 
 // GET /api/racks/:id/light-map — { rack, supported, layout: { rows: [{ row,
 // places }], left } | null, bottles: [{ place, name, vintage, … }], disabled,

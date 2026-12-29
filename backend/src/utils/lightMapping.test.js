@@ -4,9 +4,8 @@
  * WHY THIS TEST EXISTS:
  * A map that puts a place on the wrong LEDs lights the wrong bottle, and the
  * map is stored, so a change in these sums would move the lights of every
- * rack already set up. Pinned here: the spread along a run, reversed runs,
- * that neighbours never share an LED at any density, LEDs for each place
- * (1, 2, 3 or the automatic share), clipping to the strip, the checks a map
+ * rack already set up. Pinned here: the cells along a run (ends exact, border LEDs shared), reversed runs,
+ * LEDs for each place (1 to 4, or the whole cell), clipping to the strip, the checks a map
  * must pass before it is saved, and the guess of the other rows from a few
  * marked ones.
  */
@@ -19,14 +18,27 @@ const row = (n, from = 1) => Array.from({ length: n }, (_, i) => [from + i]);
 const range = (l) => `${l.first}-${l.first + l.count - 1}`;
 
 describe('the spread along a run', () => {
-  test('ten places from LED 3 to LED 53, automatic share: three LEDs each, two or three dark between', () => {
-    const run = { output: 0, ledFirst: 3, ledLast: 53, places: row(10) };
-    const { step, width } = runGeometry(run);
-    expect(step.toFixed(2)).toBe('5.56');
-    expect(width).toBe(3);
-    const lit = run.places.map((_, i) => range(ledsForEntry(run, i)));
-    expect(lit.slice(0, 5)).toEqual(['2-4', '8-10', '13-15', '19-21', '24-26']);
-    expect(lit[9]).toBe('52-54');
+  test('ledFirst and ledLast are the outer LEDs: six places on 0 to 18 take 0-3, 3-6, 6-9 and so on, sharing the border LED', () => {
+    const run = { output: 0, ledFirst: 0, ledLast: 18, places: row(6) };
+    expect(runGeometry(run).step).toBe(3);
+    expect(run.places.map((_, i) => range(ledsForEntry(run, i)))).toEqual(['0-3', '3-6', '6-9', '9-12', '12-15', '15-18']);
+  });
+
+  test('a row of 18 LEDs for six places, walking down: the borders are rounded, the ends are exact', () => {
+    const run = { output: 0, ledFirst: 269, ledLast: 252, places: row(6) };
+    expect(run.places.map((_, i) => range(ledsForEntry(run, i)))).toEqual(['266-269', '263-266', '260-263', '258-260', '255-258', '252-255']);
+  });
+
+  test('a border halfway between two LEDs goes the same way along the row, whichever way the row runs', () => {
+    const up = { output: 0, ledFirst: 100, ledLast: 117, places: row(6) };
+    const down = { output: 0, ledFirst: 117, ledLast: 100, places: row(6) };
+    const offsets = (run) => run.places.map((_, i) => {
+      const cell = ledsForEntry(run, i);
+      return run.ledLast > run.ledFirst ? [cell.first - run.ledFirst, cell.first + cell.count - 1 - run.ledFirst]
+        : [run.ledFirst - (cell.first + cell.count - 1), run.ledFirst - cell.first];
+    });
+    expect(offsets(up)).toEqual([[0, 3], [3, 6], [6, 9], [9, 11], [11, 14], [14, 17]]);
+    expect(offsets(down)).toEqual(offsets(up));
   });
 
   test('a run that walks down the strip mirrors one that walks up', () => {
@@ -34,90 +46,106 @@ describe('the spread along a run', () => {
     const down = { output: 0, ledFirst: 117, ledLast: 67, places: row(10) };
     const a = up.places.map((_, i) => range(ledsForEntry(up, i)));
     const b = down.places.map((_, i) => range(ledsForEntry(down, i)));
-    expect(b[0]).toBe('116-118');
-    expect(b[9]).toBe('66-68');
-    // The same LEDs are used, at most one LED apart from rounding.
-    a.reverse().forEach((r, i) => {
-      expect(Math.abs(Number(r.split('-')[0]) - Number(b[i].split('-')[0]))).toBeLessThanOrEqual(1);
-    });
+    expect(b[0]).toBe('112-117');
+    expect(b[9]).toBe('67-72');
+    expect(b).toEqual([...a].reverse());
   });
 
-  test('neighbours never share an LED, at any density, with the automatic share', () => {
-    for (let n = 2; n <= 20; n++) {
-      for (let step = 1; step <= 12; step += 0.37) {
+  test('the cells fill the row from its first LED to its last, neighbours sharing only the border LED', () => {
+    for (let n = 1; n <= 20; n++) {
+      for (let span = Math.max(1, n); span <= 8 * n; span += 3) {
         for (const dir of [1, -1]) {
-          const span = Math.round(step * (n - 1));
           const run = dir === 1
             ? { output: 0, ledFirst: 5, ledLast: 5 + span, places: row(n) }
             : { output: 0, ledFirst: 5 + span, ledLast: 5, places: row(n) };
           const lit = run.places.map((_, i) => ledsForEntry(run, i)).sort((x, y) => x.first - y.first);
-          for (let i = 1; i < lit.length; i++) {
-            expect([n, span, dir, lit[i].first > lit[i - 1].first + lit[i - 1].count - 1]).toEqual([n, span, dir, true]);
-          }
+          const ends = (l) => l.first + l.count - 1;
+          expect([n, span, dir, lit[0].first, ends(lit[n - 1])]).toEqual([n, span, dir, 5, 5 + span]);
+          for (let i = 1; i < n; i++) expect([n, span, dir, lit[i].first]).toEqual([n, span, dir, ends(lit[i - 1])]);
         }
       }
     }
   });
 
-  test('at least one LED for every place, however sparse the strip', () => {
-    const run = { output: 0, ledFirst: 0, ledLast: 9, places: row(10) };
-    expect(runGeometry(run).width).toBe(1);
-  });
-
-  test('a single place lights three LEDs unless the map says how many', () => {
-    const run = { output: 1, ledFirst: 40, ledLast: 40, places: [[7]] };
-    expect(ledsForEntry(run, 0)).toEqual({ output: 1, first: 39, count: 3 });
-    expect(ledsForEntry(run, 0, 1)).toEqual({ output: 1, first: 40, count: 1 });
+  test('a single place takes the whole row', () => {
+    const run = { output: 1, ledFirst: 40, ledLast: 42, places: [[7]] };
+    expect(ledsForEntry(run, 0)).toEqual({ output: 1, first: 40, count: 3 });
+    expect(ledsForEntry(run, 0, 1)).toEqual({ output: 1, first: 41, count: 1 });
     expect(ledsForEntry(run, 0, 2)).toEqual({ output: 1, first: 40, count: 2 });
+    expect(ledsForEntry({ ...run, ledLast: 40 }, 0)).toEqual({ output: 1, first: 40, count: 1 });
   });
 });
 
 describe('LEDs for each place', () => {
-  // A row of seven places with three LEDs between neighbours, as on a strip
-  // of 30 LEDs a metre behind 75 mm bottles.
-  const run = { output: 0, ledFirst: 125, ledLast: 143, places: row(7) };
+  // Six places on 125 to 143: cells of four LEDs, 125-128, 128-131 and so on.
+  const run = { output: 0, ledFirst: 125, ledLast: 143, places: row(6) };
 
   test.each([
-    [1, ['125-125', '128-128', '131-131', '134-134', '137-137', '140-140', '143-143']],
-    [2, ['125-126', '128-129', '131-132', '134-135', '137-138', '140-141', '143-144']],
-    [3, ['124-126', '127-129', '130-132', '133-135', '136-138', '139-141', '142-144']],
-  ])('%i LED(s) for each place, centred on the place', (ledsPerPlace, expected) => {
+    [1, ['126-126', '129-129', '132-132', '135-135', '138-138', '141-141']],
+    [2, ['126-127', '129-130', '132-133', '135-136', '138-139', '141-142']],
+    [3, ['125-127', '128-130', '131-133', '134-136', '137-139', '140-142']],
+    [4, ['125-128', '128-131', '131-134', '134-137', '137-140', '140-143']],
+    [null, ['125-128', '128-131', '131-134', '134-137', '137-140', '140-143']],
+  ])('%s LED(s) for each place, centred in its cell', (ledsPerPlace, expected) => {
     expect(run.places.map((_, i) => range(ledsForEntry(run, i, ledsPerPlace)))).toEqual(expected);
   });
 
-  test('null is the automatic share: 60 % of the step, at least one', () => {
-    expect(runGeometry(run, null).width).toBe(2);
-    expect(runGeometry({ ...run, ledLast: 131 }, null).width).toBe(1);
+  test('more LEDs than the cell holds reach into the neighbours, centred on the cell', () => {
+    const tight = { output: 0, ledFirst: 0, ledLast: 3, places: row(3) };
+    expect(tight.places.map((_, i) => ledsForEntry(tight, i, 4))).toEqual([
+      { output: 0, first: -1, count: 4 }, { output: 0, first: 0, count: 4 }, { output: 0, first: 1, count: 4 },
+    ]);
+  });
+
+  test('a nudge moves a place (by) and widens or narrows its window (size), on top of the map\'s ledsPerPlace', () => {
+    const base = { runs: [run], ledsPerPlace: 2, nudges: [] };
+    expect(ledsForPlace(base, 2)).toEqual({ output: 0, first: 129, count: 2, behind: false });
+    const at = (nudge) => ledsForPlace({ ...base, nudges: [{ place: 2, ...nudge }] }, 2);
+    expect(at({ by: 0, size: 1 })).toEqual({ output: 0, first: 128, count: 3, behind: false });
+    expect(at({ by: 1, size: 1 })).toEqual({ output: 0, first: 129, count: 3, behind: false });
+    expect(at({ by: 0, size: -1 })).toEqual({ output: 0, first: 129, count: 1, behind: false });
+    // Never fewer than one LED.
+    expect(at({ by: 0, size: -3 }).count).toBe(1);
+    // Automatic: the size is added to the whole cell (128-131).
+    expect(ledsForPlace({ runs: [run], ledsPerPlace: null, nudges: [{ place: 2, by: 0, size: -2 }] }, 2))
+      .toEqual({ output: 0, first: 129, count: 2, behind: false });
+    // Other places are left alone.
+    expect(ledsForPlace({ ...base, nudges: [{ place: 2, by: 3, size: 2 }] }, 3)).toEqual(ledsForPlace(base, 3));
+  });
+
+  test('a place never lights past the first or last LED of its row, however wide or nudged', () => {
+    const at = (map, place) => ledsForPlace({ runs: [run], ...map }, place);
+    // Place 1 is 125-128: five LEDs centred there would start at 124.
+    expect(at({ ledsPerPlace: 4, nudges: [{ place: 1, by: 0, size: 1 }] }, 1)).toEqual({ output: 0, first: 125, count: 4, behind: false });
+    // Nudged off the row's end: cut at LED 143, and nothing left once wholly past it.
+    expect(at({ ledsPerPlace: 3, nudges: [{ place: 6, by: 3 }] }, 6)).toEqual({ output: 0, first: 143, count: 1, behind: false });
+    expect(at({ ledsPerPlace: 3, nudges: [{ place: 6, by: 10 }] }, 6)).toBeNull();
+    // The other way: the row's first LED, walking down.
+    const down = { runs: [{ output: 0, ledFirst: 143, ledLast: 125, places: row(6) }], ledsPerPlace: 4, nudges: [{ place: 1, by: 2 }] };
+    expect(ledsForPlace(down, 1)).toEqual({ output: 0, first: 142, count: 2, behind: false });
   });
 
   test('the map\'s own ledsPerPlace decides in ledsForPlace', () => {
-    expect(ledsForPlace({ runs: [run], ledsPerPlace: 1 }, 2)).toEqual({ output: 0, first: 128, count: 1, behind: false });
-    expect(ledsForPlace({ runs: [run], ledsPerPlace: 3 }, 2)).toEqual({ output: 0, first: 127, count: 3, behind: false });
-    expect(ledsForPlace({ runs: [run], ledsPerPlace: null }, 2)).toEqual({ output: 0, first: 128, count: 2, behind: false });
-    expect(ledsForPlace({ runs: [run] }, 2)).toEqual({ output: 0, first: 128, count: 2, behind: false });
+    expect(ledsForPlace({ runs: [run], ledsPerPlace: 1 }, 2)).toEqual({ output: 0, first: 129, count: 1, behind: false });
+    expect(ledsForPlace({ runs: [run], ledsPerPlace: 3 }, 2)).toEqual({ output: 0, first: 128, count: 3, behind: false });
+    expect(ledsForPlace({ runs: [run], ledsPerPlace: null }, 2)).toEqual({ output: 0, first: 128, count: 4, behind: false });
+    expect(ledsForPlace({ runs: [run] }, 2)).toEqual({ output: 0, first: 128, count: 4, behind: false });
   });
 
-  test('more LEDs for each place than lie between two places is refused: neighbours would share one', () => {
-    const tight = { output: 0, ledFirst: 0, ledLast: 12, places: row(7) };
-    expect(validateMap({ runs: [tight], ledsPerPlace: 1 })).toEqual([]);
-    expect(validateMap({ runs: [tight], ledsPerPlace: 2 })).toEqual([]);
-    expect(validateMap({ runs: [tight], ledsPerPlace: 3 })).toEqual([expect.objectContaining({ code: 'too_wide', run: 0, count: 3 })]);
-    // Three for each place on a step of three: neighbours touch, never share.
-    expect(validateMap({ runs: [run], ledsPerPlace: 3 })).toEqual([]);
-    expect(validateMap({ runs: [tight], ledsPerPlace: 4 }).map((p) => p.code)).toContain('leds_per_place');
+  test('any number of LEDs is fine as long as each place has one: a row with fewer LEDs than places is refused', () => {
+    const tight = { output: 0, ledFirst: 0, ledLast: 6, places: row(6) };
+    for (const ledsPerPlace of [1, 2, 3, 4, null]) expect(validateMap({ runs: [tight], ledsPerPlace })).toEqual([]);
+    expect(validateMap({ runs: [tight], ledsPerPlace: 5 }).map((p) => p.code)).toContain('leds_per_place');
+    expect(validateMap({ runs: [{ ...tight, ledLast: 3 }] }).map((p) => p.code)).toEqual(['too_dense']);
   });
 
-  test.each([1, 2, 3])('with %i LED(s) for each place, neighbours never share an LED wherever the check lets it through', (ledsPerPlace) => {
-    for (let n = 2; n <= 12; n++) {
-      for (let span = n - 1; span <= 6 * (n - 1); span++) {
-        const map = { runs: [{ output: 0, ledFirst: 10, ledLast: 10 + span, places: row(n) }], ledsPerPlace };
-        if (validateMap(map).length) continue;
-        const lit = map.runs[0].places.map((_, i) => ledsForEntry(map.runs[0], i, ledsPerPlace));
-        for (let i = 1; i < lit.length; i++) {
-          expect([n, span, lit[i].first > lit[i - 1].first + lit[i - 1].count - 1]).toEqual([n, span, true]);
-        }
-      }
-    }
+  test('a snake whose turns are one LED apart is fine: rows meet at the bend without sharing an LED', () => {
+    const rows = [
+      { output: 0, ledFirst: 269, ledLast: 252, places: row(6) },
+      { output: 0, ledFirst: 234, ledLast: 251, places: row(6, 7) },
+      { output: 0, ledFirst: 233, ledLast: 216, places: row(6, 13) },
+    ];
+    for (const ledsPerPlace of [1, 2, 3, 4, null]) expect(validateMap({ runs: rows, ledsPerPlace })).toEqual([]);
   });
 });
 
@@ -130,27 +158,26 @@ describe('ledsForPlace', () => {
       ],
       nudges: [{ place: 3, by: -1 }],
     };
-    expect(ledsForPlace(map, 1)).toEqual({ output: 0, first: 0, count: 3, behind: false });
+    expect(ledsForPlace(map, 1)).toEqual({ output: 0, first: 1, count: 6, behind: false });
     expect(ledsForPlace(map, 3).first).toBe(ledsForEntry(map.runs[0], 2).first - 1);
     expect(ledsForPlace(map, 21).behind).toBe(true);
     expect({ ...ledsForPlace(map, 21), behind: false }).toEqual(ledsForPlace(map, 11));
     expect(ledsForPlace(map, 99)).toBeNull();
-    // The strip ends at LED 52: the last place loses the LEDs past the end.
-    const clipped = ledsForPlace(map, 10, [52]);
-    expect(clipped.first + clipped.count).toBe(52);
+    // The strip ends at LED 49: the last place loses the LEDs past the end.
+    const clipped = ledsForPlace(map, 10, [49]);
+    expect(clipped.first + clipped.count).toBe(49);
     // Nothing of the place is on the strip.
     expect(ledsForPlace(map, 11, [50])).toBeNull();
   });
 
   test('a place before LED 0 is cut, never negative', () => {
-    const map = { runs: [{ output: 0, ledFirst: 0, ledLast: 50, places: row(10) }] };
-    expect(ledsForPlace(map, 1)).toEqual({ output: 0, first: 0, count: 2, behind: false });
+    const map = { runs: [{ output: 0, ledFirst: 0, ledLast: 50, places: row(10) }], nudges: [{ place: 1, by: -3 }] };
+    expect(ledsForPlace(map, 1)).toEqual({ output: 0, first: 0, count: 3, behind: false });
   });
 
   test('with no strip reported, the protocol\'s last LED is the end: every place a map saves is a range a frame may carry', () => {
     const asFrame = (leds) => validateFrame({ ttl: 60, layers: [{ color: 'FFFFFF', leds: [[leds.output, leds.first, leds.count]] }] });
-    // "Automatic" on a row from LED 0 to the protocol's last: the share is
-    // 1,228 LEDs, so the last place would run to LED 2,661.
+    // The whole cell of a long row: the last place runs to the protocol's last LED.
     const auto = { runs: [{ output: 0, ledFirst: 0, ledLast: LIMITS.leds - 1, places: row(2) }], ledsPerPlace: null, nudges: [] };
     expect(validateMap(auto)).toEqual([]);
     const last = ledsForPlace(auto, 2);
@@ -159,11 +186,11 @@ describe('ledsForPlace', () => {
     expect(asFrame(ledsForPlace(auto, 1))).toEqual([]);
 
     // A nudge that moves the last LED past the end: nothing of the place is left.
-    const nudged = { runs: [{ output: 7, ledFirst: 0, ledLast: LIMITS.leds - 1, places: row(2) }], ledsPerPlace: 1, nudges: [{ place: 2, by: 20 }] };
+    const nudged = { runs: [{ output: 7, ledFirst: LIMITS.leds - 1, ledLast: LIMITS.leds - 1, places: row(1) }], ledsPerPlace: 1, nudges: [{ place: 1, by: 20 }] };
     expect(validateMap(nudged)).toEqual([]);
-    expect(ledsForPlace(nudged, 2)).toBeNull();
-    // Three LEDs around the last one: the one past the end is cut.
-    expect(ledsForPlace({ ...nudged, ledsPerPlace: 3, nudges: [] }, 2)).toEqual({ output: 7, first: LIMITS.leds - 2, count: 2, behind: false });
+    expect(ledsForPlace(nudged, 1)).toBeNull();
+    // Three LEDs for a cell of one: the row has only the one.
+    expect(ledsForPlace({ ...nudged, ledsPerPlace: 3, nudges: [] }, 1)).toEqual({ output: 7, first: LIMITS.leds - 1, count: 1, behind: false });
     // A reported strip still ends where it ends.
     expect(ledsForPlace(auto, 2, [300])).toBeNull();
   });
@@ -207,6 +234,7 @@ describe('validateMap', () => {
     has({ runs: [{ output: 0, ledFirst: 0, ledLast: 50, places: row(10) }], ledsPerPlace: 0.6 }, {}, 'leds_per_place', 'ledsPerPlace');
     has({ runs: [{ output: 0, ledFirst: 0, ledLast: 50, places: row(10) }], nudges: [{ place: 44, by: 1 }] }, {}, 'nudge_not_in_map', 'not in the map');
     has({ runs: [{ output: 0, ledFirst: 0, ledLast: 50, places: row(10) }], nudges: [{ place: 4, by: 99 }] }, {}, 'nudge_range', 'within');
+    has({ runs: [{ output: 0, ledFirst: 0, ledLast: 50, places: row(10) }], nudges: [{ place: 4, by: 0, size: 4 }] }, {}, 'nudge_size_range', 'within');
   });
 
   test('a strip that has not reported its length is not checked against one', () => {

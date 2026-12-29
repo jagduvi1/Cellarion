@@ -137,7 +137,7 @@ describe('the 7 × 7 grid whose strip snakes up from the bottom left', () => {
     expect(logAudit).not.toHaveBeenCalled();
   });
 
-  test('saved with one LED for each place: the server builds the places, three LEDs apart, place 1 at LED 125', async () => {
+  test('saved with one LED for each place: the server builds the places, two or three LEDs apart, place 1 at LED 126', async () => {
     const { result } = await savedSnake();
     expect(result.error).toBeUndefined();
 
@@ -149,13 +149,14 @@ describe('the 7 × 7 grid whose strip snakes up from the bottom left', () => {
     expect(stored.shape).toEqual({ type: 'grid', rows: 7, cols: 7, isModular: false, renumberedAt: null, config: '{"doubleHeightRows":[]}' });
 
     const ledOf = (place) => ledsForPlace(stored, place, [145]);
-    expect(ledOf(1)).toEqual({ output: 0, first: 125, count: 1, behind: false });
-    expect(ledOf(8)).toEqual({ output: 0, first: 122, count: 1, behind: false });
-    expect(ledOf(43)).toEqual({ output: 0, first: 1, count: 1, behind: false });
+    expect(ledOf(1)).toEqual({ output: 0, first: 126, count: 1, behind: false });
+    expect(ledOf(8)).toEqual({ output: 0, first: 120, count: 1, behind: false });
+    expect(ledOf(43)).toEqual({ output: 0, first: 2, count: 1, behind: false });
     for (let row = 0; row < 7; row++) {
       for (let col = 1; col < 7; col++) {
         const place = row * 7 + col + 1;
-        expect([place, Math.abs(ledOf(place).first - ledOf(place - 1).first)]).toEqual([place, 3]);
+        const gap = Math.abs(ledOf(place).first - ledOf(place - 1).first);
+        expect([place, gap === 2 || gap === 3]).toEqual([place, true]);
       }
     }
     // No two places share an LED anywhere on the strip.
@@ -178,19 +179,31 @@ describe('the 7 × 7 grid whose strip snakes up from the bottom left', () => {
     ]);
   });
 
-  test('the walk-through lights a place of the draft for a minute: place 8 is LED 122, nudged one along', async () => {
+  test('the walk-through lights a place of the draft for a minute: place 8 is LED 120, nudged one along', async () => {
     const { rows } = await suggestLightRows({ req: REQ }, OWNER, RACK, { controllerId: OWNER_LC, marked: MARKED });
     const draft = draftFrom(rows.map(({ row, ledFirst, ledLast }) => ({ row, ledFirst, ledLast })), { nudges: [{ place: 8, by: 1 }] });
 
     const result = await probeLights({ req: REQ }, OWNER, RACK, { draft, place: 8 });
 
-    expect(result.leds).toEqual({ output: 0, first: 123, count: 1 });
+    expect(result.leds).toEqual({ output: 0, first: 121, count: 1 });
     expect(lightBus.setFrame).toHaveBeenCalledWith(OWNER_LC, {
-      layers: [{ color: '00FF40', effect: 'steady', level: 60, leds: [[0, 123, 1]] }], ttlS: 60,
+      layers: [{ color: '00FF40', effect: 'steady', level: 60, leds: [[0, 121, 1]] }], ttlS: 60,
     });
     // Nothing is stored by a step.
     expect(maps.size).toBe(0);
     expect(logAudit).not.toHaveBeenCalled();
+  });
+
+  test('a nudge of size alone is kept, saved and answered; one that moves and widens nothing is dropped', async () => {
+    const { rows } = await suggestLightRows({ req: REQ }, OWNER, RACK, { controllerId: OWNER_LC, marked: MARKED });
+    const draft = draftFrom(rows.map(({ row, ledFirst, ledLast }) => ({ row, ledFirst, ledLast })), {
+      nudges: [{ place: 1, by: 0, size: 1 }, { place: 2, by: -1 }, { place: 3, by: 0, size: 0 }, { place: 4, by: 0 }],
+    });
+    const result = await saveLightMap({ req: REQ }, OWNER, RACK, draft);
+    expect(result.error).toBeUndefined();
+    const expected = [{ place: 1, by: 0, size: 1 }, { place: 2, by: -1 }];
+    expect(maps.get(RACK).nudges).toEqual(expected);
+    expect(result.map.nudges).toEqual(expected);
   });
 
   test('saving audits it, with the caller named when it names itself', async () => {
@@ -457,18 +470,15 @@ describe('a map that does not fit is refused in the rack\'s rows', () => {
       .toEqual([400, 'lights_map_row_too_short']);
   });
 
-  test('more LEDs for each bottle than lie between two places', async () => {
-    const draft = draftFrom([{ row: 2, ledFirst: 10, ledLast: 22 }], { ledsPerPlace: 3 });
-    expect((await saveLightMap({ req: REQ }, OWNER, RACK, draft)).error).toMatchObject({ code: 'lights_map_leds_too_wide', row: 2, count: 3 });
-  });
-
   test.each([
     ['no rows', { rows: [] }],
     ['a row the rack does not have', { rows: [{ row: 8, ledFirst: 0, ledLast: 18 }] }],
     ['a row given twice', { rows: [MARKED[0], MARKED[0]] }],
     ['an LED that is not one', { rows: [{ row: 1, ledFirst: -1, ledLast: 18 }] }],
-    ['LEDs for each bottle that are not 1, 2 or 3', { ledsPerPlace: 4 }],
+    ['LEDs for each bottle that are not 1 to 4', { ledsPerPlace: 5 }],
     ['a nudge too far', { nudges: [{ place: 1, by: 21 }] }],
+    ['a nudge that widens too far', { nudges: [{ place: 1, by: 0, size: 4 }] }],
+    ['a nudge size that is not a whole number', { nudges: [{ place: 1, by: 0, size: 0.5 }] }],
     ['a nudge of a place no given row holds', { nudges: [{ place: 15, by: 1 }] }],
     ['a strip the controller does not have', { output: 1 }],
   ])('%s: the map is invalid, with the problems for developers', async (_, change) => {
@@ -555,7 +565,7 @@ describe('a set-up step lights only a connected controller', () => {
     expect((await saveLightMap({ req: REQ }, OWNER, RACK, long)).error).toBeUndefined();
 
     lightBus.setFrame.mockClear();
-    const nudged = draftFrom([{ row: 1, ledFirst: 0, ledLast: LIMITS.leds - 1 }], { nudges: [{ place: 7, by: 20 }] });
+    const nudged = draftFrom([{ row: 1, ledFirst: LIMITS.leds - 8, ledLast: LIMITS.leds - 1 }], { nudges: [{ place: 7, by: 20 }] });
     expect(codeOf(await probeLights({ req: REQ }, OWNER, RACK, { draft: nudged, place: 7 }))).toEqual([400, 'lights_probe_place_not_mapped']);
     expect(lightBus.setFrame).not.toHaveBeenCalled();
   });

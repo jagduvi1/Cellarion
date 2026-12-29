@@ -4,12 +4,13 @@ import { DOT } from '../../utils/dot';
 // The second half of "Set up lights" (RackLightsSetup): the rack's places as
 // Cellarion numbers them (place 1 top left, row by row), with what Cellarion
 // has in each. Tapping a place names its bottle and lights it the way the
-// rows above say, saved or not; a place that is off by an LED is nudged.
+// rows above say, saved or not; a place that is off by an LED is nudged, one
+// that lights too few or too many LEDs is made wider or narrower.
 
 const wineLabel = (b) => [b.name, b.vintage].filter(Boolean).join(' ');
 
 export default function RackLightsWalk({
-  rows, bottles, unusable, place, placeLeds, nudges, ready, canLight, onPick, onNudge, left,
+  rows, bottles, unusable, place, placeLeds, nudges, sizes, ready, canLight, onPick, onNudge, onWiden, left,
 }) {
   const { t } = useTranslation();
   const width = Math.max(1, ...rows.map((r) => r.places.length));
@@ -36,12 +37,14 @@ export default function RackLightsWalk({
   }
   const by = place != null ? nudges[place] || 0 : 0;
   const nudged = by ? t('rackLights.nudged', 'nudged {{by}}', { by: by > 0 ? `+${by}` : String(by) }) : null;
+  const size = place != null ? sizes[place] || 0 : 0;
+  const widened = size ? t('rackLights.widened', 'widened {{by}}', { by: size > 0 ? `+${size}` : String(size) }) : null;
 
   return (
     <section className="rack-lights-step">
       <h3>{t('rackLights.walkTitle', 'Walk through the places')}</h3>
       <p className="rack-lights-hint">
-        {t('rackLights.walkHint', 'Tap a place: it lights up the way the rows above say, saved or not. Nudge a place whose light is off by an LED.')}
+        {t('rackLights.walkHint', 'Tap a place: it lights up the way the rows above say, saved or not. Nudge a place whose light is off by an LED, or make it wider or narrower.')}
       </p>
       {!ready && (
         <p className="rack-lights-hint">{t('rackLights.walkNeedsRow', 'Mark the first and the last LED of a row to light its places.')}</p>
@@ -54,7 +57,7 @@ export default function RackLightsWalk({
           if (p === place) classes.push('is-current');
           return (
             <button key={p} type="button" className={classes.join(' ')} onClick={() => onPick(p)} title={label(p)} aria-label={label(p)} aria-pressed={p === place}>
-              {p}{nudges[p] ? '*' : ''}
+              {p}{nudges[p] || sizes[p] ? '*' : ''}
             </button>
           );
         }))}
@@ -72,10 +75,16 @@ export default function RackLightsWalk({
         <button type="button" className="btn btn-secondary btn-small" onClick={() => onNudge(1)} disabled={!canLight || place == null}>
           {t('rackLights.nudgeOn', 'Nudge +1')}
         </button>
+        <button type="button" className="btn btn-secondary btn-small" onClick={() => onWiden(-1)} disabled={!canLight || place == null}>
+          {t('rackLights.narrower', 'Narrower −1 LED')}
+        </button>
+        <button type="button" className="btn btn-secondary btn-small" onClick={() => onWiden(1)} disabled={!canLight || place == null}>
+          {t('rackLights.wider', 'Wider +1 LED')}
+        </button>
       </div>
       {place != null && (
         <p className="rack-lights-place" role="status">
-          {[label(place), lit, nudged].filter(Boolean).join(DOT)}
+          {[label(place), lit, nudged, widened].filter(Boolean).join(DOT)}
         </p>
       )}
       {left > 0 && (

@@ -167,7 +167,6 @@
       "lights_map_invalid": "Lysoppsettet er ikke fullstendig, eller det passer ikke til reolen. Sjekk radene og prøv igjen.",
       "lights_map_past_strip": "Rad {{row}} går forbi enden av listen, som har {{count}} LED-er. Sjekk første og siste LED i raden.",
       "lights_map_row_too_short": "Rad {{row}} trenger minst én LED for hver plass mellom første og siste LED.",
-      "lights_map_leds_too_wide": "Plassene i rad {{row}} står for tett til {{count}} LED-er hver. Velg færre LED-er per flaske.",
       "lights_map_rows_overlap": "Rad {{row}} og {{otherRow}} bruker de samme LED-ene. Sjekk første og siste LED i radene.",
       "lights_map_overlaps_rack": "Rad {{row}} bruker LED-er som lysene for {{rack}} allerede bruker på samme list. Sjekk første og siste LED i raden.",
       "lights_suggest_needs_rows": "Merk første og siste LED i rad 1 og 2 først.",

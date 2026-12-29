@@ -182,7 +182,6 @@
       "photo_not_ready": "Esta fotografia ainda está a ser processada. Tente novamente em um minuto.",
       "lights_map_past_strip": "A fila {{row}} ultrapassa o fim da faixa, que tem {{count}} LEDs. Verifique o seu primeiro e último LED.",
       "lights_map_row_too_short": "A fila {{row}} precisa de pelo menos um LED por cada local entre o seu primeiro e último LED.",
-      "lights_map_leds_too_wide": "Os locais da fila {{row}} estão muito juntos para cada {{count}} LEDs. Escolha menos LEDs para cada garrafa.",
       "lights_probe_led_invalid": "Escolha um LED de 0 até {{max}}.",
       "lights_scene_invalid": "As luzes não podem mostrar isso. Recarregue a página e tente novamente.",
       "tasting_no_wines": "Adicione pelo menos um vinho antes de começar.",

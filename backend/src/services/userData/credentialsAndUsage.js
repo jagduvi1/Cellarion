@@ -250,7 +250,7 @@ module.exports = [
             output: r.output, ledFirst: r.ledFirst, ledLast: r.ledLast, places: r.places, ...(r.shares ? { shares: true } : {}),
           })),
           ledsPerPlace: m.ledsPerPlace,
-          nudges: (m.nudges || []).map(n => ({ place: n.place, by: n.by })),
+          nudges: (m.nudges || []).map(n => ({ place: n.place, by: n.by, ...(n.size ? { size: n.size } : {}) })),
           createdAt: m.createdAt,
           updatedAt: m.updatedAt,
         })),

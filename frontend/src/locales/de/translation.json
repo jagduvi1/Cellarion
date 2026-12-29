@@ -189,7 +189,6 @@
       "lights_map_invalid": "Die Lichtzuordnung ist nicht vollständig oder passt nicht zum Regal. Prüfe die Reihen und versuche es erneut.",
       "lights_map_past_strip": "Reihe {{row}} reicht über das Ende des Streifens hinaus, der {{count}} LEDs hat. Prüfe ihre erste und ihre letzte LED.",
       "lights_map_row_too_short": "Reihe {{row}} braucht zwischen ihrer ersten und ihrer letzten LED mindestens eine LED für jeden Platz.",
-      "lights_map_leds_too_wide": "Die Plätze in Reihe {{row}} liegen zu dicht beieinander für je {{count}} LEDs. Wähle weniger LEDs pro Flasche.",
       "lights_map_rows_overlap": "Die Reihen {{row}} und {{otherRow}} nutzen dieselben LEDs. Prüfe ihre ersten und letzten LEDs.",
       "lights_map_overlaps_rack": "Reihe {{row}} nutzt LEDs, die die Beleuchtung von {{rack}} auf demselben Streifen schon nutzt. Prüfe ihre erste und ihre letzte LED.",
       "lights_suggest_needs_rows": "Markiere zuerst die erste und die letzte LED der Reihen 1 und 2.",

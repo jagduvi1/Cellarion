@@ -106,7 +106,7 @@ test('the set-up of a 7 × 7 rack whose strip snakes up: mark three rows, guess,
 
   const dialog = await screen.findByRole('dialog', { name: 'Lights for Rack A' });
   // Only the controllers placed in this rack's cellar are offered.
-  expect(within(dialog).getAllByRole('option').map((o) => o.textContent)).toEqual(['Rack lights', '1', '2', '3']);
+  expect(within(dialog).getAllByRole('option').map((o) => o.textContent)).toEqual(['Rack lights', '1', '2', '3', '4']);
   expect(screen.getByLabelText('LEDs for each bottle')).toHaveValue('1');
 
   // 1. The slider lights one LED, shown by its number.
@@ -161,6 +161,14 @@ test('the set-up of a 7 × 7 rack whose strip snakes up: mark three rows, guess,
   expect(await screen.findByText('Place 8: Domaine Fictif 2019 · LED 123 · nudged +1')).toBeInTheDocument();
   expect(bodies(apiFetch, 'POST /api/racks/r1/light-map/probe')[3].draft.nudges).toEqual([{ place: 8, by: 1 }]);
   expect(within(grid).getByRole('button', { name: 'Place 8: Domaine Fictif 2019' })).toHaveTextContent('8*');
+
+  // 5b. Wider adds a size to the nudge; narrower takes it away again.
+  fireEvent.click(screen.getByRole('button', { name: 'Wider +1 LED' }));
+  expect(await screen.findByText('Place 8: Domaine Fictif 2019 · LED 123 · nudged +1 · widened +1')).toBeInTheDocument();
+  expect(bodies(apiFetch, 'POST /api/racks/r1/light-map/probe')[4].draft.nudges).toEqual([{ place: 8, by: 1, size: 1 }]);
+  fireEvent.click(screen.getByRole('button', { name: 'Narrower −1 LED' }));
+  expect(await screen.findByText('Place 8: Domaine Fictif 2019 · LED 123 · nudged +1')).toBeInTheDocument();
+  expect(bodies(apiFetch, 'POST /api/racks/r1/light-map/probe')[5].draft.nudges).toEqual([{ place: 8, by: 1 }]);
 
   // 6. Save sends the draft; the server builds the places.
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));

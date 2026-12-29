@@ -196,7 +196,6 @@
       "lights_map_invalid": "Le plan d'éclairage est incomplet, ou il ne correspond pas au casier. Vérifiez les rangées et réessayez.",
       "lights_map_past_strip": "La rangée {{row}} dépasse la fin du ruban, qui compte {{count}} LED. Vérifiez sa première et sa dernière LED.",
       "lights_map_row_too_short": "La rangée {{row}} a besoin d'au moins une LED par emplacement entre sa première et sa dernière LED.",
-      "lights_map_leds_too_wide": "Les emplacements de la rangée {{row}} sont trop rapprochés pour {{count}} LED chacun. Choisissez moins de LED par bouteille.",
       "lights_map_rows_overlap": "Les rangées {{row}} et {{otherRow}} utilisent les mêmes LED. Vérifiez leurs premières et dernières LED.",
       "lights_map_overlaps_rack": "La rangée {{row}} utilise des LED que l'éclairage de {{rack}} utilise déjà sur le même ruban. Vérifiez sa première et sa dernière LED.",
       "lights_suggest_needs_rows": "Marquez d'abord la première et la dernière LED des rangées 1 et 2.",

@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 const { LIMITS } = require('../utils/lightFrames');
-const { LEDS_PER_PLACE, MAX_NUDGE } = require('../utils/lightMapping');
+const { LEDS_PER_PLACE, MAX_NUDGE, MAX_SIZE_NUDGE } = require('../utils/lightMapping');
 
 // A light map: which LEDs of a light controller sit behind which place of a
 // rack (docs/cellar-lights.md, "Setting up a rack"). One map for each rack,
@@ -53,6 +53,8 @@ const runSchema = new mongoose.Schema({
 const nudgeSchema = new mongoose.Schema({
   place: { type: Number, required: true, min: 1 },
   by: { type: Number, required: true, min: -MAX_NUDGE, max: MAX_NUDGE },
+  // LEDs more (or fewer) than the map's ledsPerPlace light behind this place.
+  size: { type: Number, min: -MAX_SIZE_NUDGE, max: MAX_SIZE_NUDGE, default: undefined },
 }, { _id: false });
 
 const rackLightMapSchema = new mongoose.Schema({
@@ -65,8 +67,8 @@ const rackLightMapSchema = new mongoose.Schema({
     type: [runSchema],
     validate: { validator: (list) => list.length >= 1 && list.length <= MAX_RUNS, message: `A light map holds 1 to ${MAX_RUNS} runs` },
   },
-  // LEDs lit behind one place: 1, 2 or 3; null lights a share of the LEDs
-  // between two places (utils/lightMapping).
+  // LEDs lit behind one place: 1 to 4; null lights the whole cell of the place
+  // (utils/lightMapping).
   ledsPerPlace: { type: Number, enum: [...LEDS_PER_PLACE, null], default: null },
   nudges: { type: [nudgeSchema], default: [] },
 }, { timestamps: true });
