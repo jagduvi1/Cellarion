@@ -4535,10 +4535,7 @@
     "explain_photographer": "Stärkster Bereich: angenommene Flaschenfotos.",
     "explain_critic": "Stärkster Bereich: Weinbewertungen.",
     "explain_community": "Stärkster Bereich: Diskussionen und Antworten.",
-    "explain_allrounder": "Trägt gleichmäßig zu Weindaten, Fotos, Bewertungen und Diskussionen bei.",
-    "explain_plan_supporter": "Hilft freiwillig, die Entwicklung von Cellarion zu finanzieren. Jede Funktion ist für alle kostenlos – Unterstützer steuern einfach etwas bei.",
-    "explain_plan_patron": "Finanziert die Entwicklung von Cellarion freiwillig in größerem Umfang. Jede Funktion ist für alle kostenlos.",
-    "explain_plan_benefactor": "Trägt freiwillig einen echten Teil der laufenden Kosten von Cellarion. Jede Funktion ist für alle kostenlos."
+    "explain_allrounder": "Trägt gleichmäßig zu Weindaten, Fotos, Bewertungen und Diskussionen bei."
   },
   "adminAiBudget": {
     "title": "KI-Budget-Anfragen",

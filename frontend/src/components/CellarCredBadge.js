@@ -17,15 +17,6 @@ const SPECIALTY_ICONS = {
   allrounder:   '🔄',
 };
 
-// Supporter-tier chips: one per paid plan, thanking the
-// people who fund development. Icons escalate as a celebration, never as a
-// rank — the /supporter page renders all tiers as equals and so do we.
-const PLAN_CONFIG = {
-  supporter:  { icon: '❤️', cls: 'cred-badge--plan-supporter' },
-  patron:     { icon: '🥂', cls: 'cred-badge--plan-patron' },
-  benefactor: { icon: '🍾', cls: 'cred-badge--plan-benefactor' },
-};
-
 /**
  * One compact chip: icon-only at rest, the text label revealed on hover or
  * keyboard focus, and a small popover with the label PLUS a one-line
@@ -84,48 +75,35 @@ function Chip({ cls, size, icons, label, explain }) {
 }
 
 /**
- * Subtle contribution + supporter badges for an author line.
+ * The Cellar Cred chip for an author line: the tier (contributor and above)
+ * with its optional specialty, icon-only until pressed or hovered.
  *
- * Renders up to two chips: the Cellar Cred tier (contributor and above, with
- * optional specialty) and the supporter plan (any paid tier). Both are
- * icon-only until pressed or hovered — the labels were crowding the
- * community cards.
+ * Paying for Cellarion never shows here. A supporter gets nothing in return,
+ * and the app stores count a mark for paying as something bought.
  *
- * Props: tier, specialty, plan, size ('sm' | 'md'), showSpecialty (default true)
+ * Props: tier, specialty, size ('sm' | 'md'), showSpecialty (default true)
  */
-function CellarCredBadge({ tier, specialty, plan, size = 'sm', showSpecialty = true }) {
+function CellarCredBadge({ tier, specialty, size = 'sm', showSpecialty = true }) {
   const { t } = useTranslation();
-  const cred = TIER_CONFIG[tier];       // newcomer or unknown → no cred chip
-  const paid = PLAN_CONFIG[plan];       // free or unknown → no supporter chip
-  if (!cred && !paid) return null;
+  const cred = TIER_CONFIG[tier];
+  if (!cred) return null;               // newcomer or unknown
 
-  let credLabel = null;
-  let credIcons = [];
-  let credExplain = null;
-  if (cred) {
-    const tierLabel = t(`cellarCred.${tier}`);
-    const specialtyLabel = specialty && showSpecialty ? t(`cellarCred.${specialty}`) : null;
-    credLabel = specialtyLabel ? `${tierLabel} · ${specialtyLabel}` : tierLabel;
-    credIcons = [cred.icon];
-    if (specialtyLabel && SPECIALTY_ICONS[specialty]) credIcons.push(SPECIALTY_ICONS[specialty]);
-    credExplain = t(`cellarCred.explain_${tier}`);
-    if (specialtyLabel) credExplain += ` ${t(`cellarCred.explain_${specialty}`)}`;
-  }
+  const tierLabel = t(`cellarCred.${tier}`);
+  const specialtyLabel = specialty && showSpecialty ? t(`cellarCred.${specialty}`) : null;
+  const icons = [cred.icon];
+  if (specialtyLabel && SPECIALTY_ICONS[specialty]) icons.push(SPECIALTY_ICONS[specialty]);
+  let explain = t(`cellarCred.explain_${tier}`);
+  if (specialtyLabel) explain += ` ${t(`cellarCred.explain_${specialty}`)}`;
 
   return (
     <span className="cred-badges">
-      {cred && (
-        <Chip cls={cred.cls} size={size} icons={credIcons} label={credLabel} explain={credExplain} />
-      )}
-      {paid && (
-        <Chip
-          cls={paid.cls}
-          size={size}
-          icons={[paid.icon]}
-          label={t(`cellarCred.plan_${plan}`)}
-          explain={t(`cellarCred.explain_plan_${plan}`)}
-        />
-      )}
+      <Chip
+        cls={cred.cls}
+        size={size}
+        icons={icons}
+        label={specialtyLabel ? `${tierLabel} · ${specialtyLabel}` : tierLabel}
+        explain={explain}
+      />
     </span>
   );
 }

@@ -1,4 +1,4 @@
-/* ── Cellar Cred + Supporter Badges ────────────────────────────────────────── */
+/* ── Cellar Cred badge ────────────────────────────────────────── */
 .cred-badges {
   display: inline-flex;
   align-items: center;
@@ -81,16 +81,6 @@
   background: var(--color-danger-bg);
   color: var(--color-danger);
   border: 1px solid var(--color-danger-border);
-}
-
-/* Supporter plan chips share the accent family — visually one "thank you"
-   colour across all three tiers; the icon (❤️ 🥂 🍾) tells them apart. */
-.cred-badge--plan-supporter,
-.cred-badge--plan-patron,
-.cred-badge--plan-benefactor {
-  background: var(--color-accent-light);
-  color: var(--color-accent);
-  border: 1px solid var(--color-accent);
 }
 
 /* Icon sizing */

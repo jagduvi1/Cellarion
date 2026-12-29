@@ -110,7 +110,7 @@ export default function ReviewCard({ review, showWine = true, onUpdate, onDelete
           <Link to={`/users/${author._id}`} className="review-card__author-link">
             {authorName}
           </Link>
-          <CellarCredBadge tier={author.contribution?.tier} specialty={author.contribution?.specialty} plan={author.plan} />
+          <CellarCredBadge tier={author.contribution?.tier} specialty={author.contribution?.specialty} />
           {review.vintage && (
             <span className="badge review-card__vintage">{formatVintage(review.vintage, t)}</span>
           )}

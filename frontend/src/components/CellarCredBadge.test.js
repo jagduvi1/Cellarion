@@ -7,9 +7,16 @@ vi.mock('react-i18next', () => ({
 }));
 
 describe('CellarCredBadge', () => {
-  test('newcomer on the free plan renders nothing', () => {
-    const { container } = render(<CellarCredBadge tier="newcomer" plan="free" />);
+  test('a newcomer gets no chip', () => {
+    const { container } = render(<CellarCredBadge tier="newcomer" />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  test.each(['supporter', 'patron', 'benefactor'])('paying (%s) shows nothing next to a name', (plan) => {
+    const { container, rerender } = render(<CellarCredBadge plan={plan} />);
+    expect(container).toBeEmptyDOMElement();
+    rerender(<CellarCredBadge tier="enthusiast" plan={plan} />);
+    expect(screen.getAllByRole('button')).toHaveLength(1);
   });
 
   test('cred chip carries tier and specialty in one accessible label', () => {
@@ -25,30 +32,8 @@ describe('CellarCredBadge', () => {
     expect(chip.querySelector('.cred-badge__label')).toHaveAttribute('aria-hidden', 'true');
   });
 
-  test.each([
-    ['supporter', '❤️'],
-    ['patron', '🥂'],
-    ['benefactor', '🍾'],
-  ])('paid plan %s renders its own chip with the %s icon', (plan, icon) => {
-    render(<CellarCredBadge plan={plan} />);
-    const chip = screen.getByRole('button', {
-      name: `cellarCred.plan_${plan}. cellarCred.explain_plan_${plan}`,
-    });
-    expect(chip).toHaveTextContent(icon);
-  });
-
-  test('an unknown or free plan adds no supporter chip next to the cred chip', () => {
-    render(<CellarCredBadge tier="ambassador" plan="free" />);
-    expect(screen.getAllByRole('button')).toHaveLength(1);
-  });
-
-  test('cred and supporter chips render side by side', () => {
-    render(<CellarCredBadge tier="enthusiast" plan="patron" />);
-    expect(screen.getAllByRole('button')).toHaveLength(2);
-  });
-
   test('tap toggles the label open and closed; blur closes it', () => {
-    render(<CellarCredBadge plan="supporter" />);
+    render(<CellarCredBadge tier="contributor" />);
     const chip = screen.getByRole('button');
     expect(chip).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(chip);
@@ -62,12 +47,12 @@ describe('CellarCredBadge', () => {
   });
 
   test('tap opens a popover explaining what the badge means', () => {
-    const { container } = render(<CellarCredBadge plan="patron" />);
+    const { container } = render(<CellarCredBadge tier="enthusiast" />);
     expect(container.querySelector('.cred-badge__pop')).toBeNull(); // closed at rest
     fireEvent.click(screen.getByRole('button'));
     const pop = container.querySelector('.cred-badge__pop');
-    expect(pop).toHaveTextContent('cellarCred.explain_plan_patron');
-    expect(pop.querySelector('.cred-badge__pop-title')).toHaveTextContent('cellarCred.plan_patron');
+    expect(pop).toHaveTextContent('cellarCred.explain_enthusiast');
+    expect(pop.querySelector('.cred-badge__pop-title')).toHaveTextContent('cellarCred.enthusiast');
   });
 
   test('the cred popover explains the tier AND the specialty — photographer included', () => {
@@ -81,10 +66,10 @@ describe('CellarCredBadge', () => {
   });
 
   test('the explanation always rides the accessible name, popover open or not', () => {
-    render(<CellarCredBadge plan="benefactor" />);
+    render(<CellarCredBadge tier="ambassador" />);
     expect(
       screen.getByRole('button', {
-        name: 'cellarCred.plan_benefactor. cellarCred.explain_plan_benefactor',
+        name: 'cellarCred.ambassador. cellarCred.explain_ambassador',
       })
     ).toBeInTheDocument();
   });
@@ -109,7 +94,7 @@ describe('popover viewport clamp', () => {
         : { left: 0, right: 0, width: 0 };
     });
     Object.defineProperty(window, 'innerWidth', { value: 400, configurable: true });
-    const { container } = render(<CellarCredBadge plan="supporter" />);
+    const { container } = render(<CellarCredBadge tier="contributor" />);
     fireEvent.click(screen.getByRole('button'));
     expect(container.querySelector('.cred-badge__pop').style.transform)
       .toBe('translateX(-116px)');
@@ -122,13 +107,13 @@ describe('popover viewport clamp', () => {
         : { left: 0, right: 0, width: 0 };
     });
     Object.defineProperty(window, 'innerWidth', { value: 400, configurable: true });
-    const { container } = render(<CellarCredBadge plan="patron" />);
+    const { container } = render(<CellarCredBadge tier="enthusiast" />);
     fireEvent.click(screen.getByRole('button'));
     expect(container.querySelector('.cred-badge__pop').style.transform).toBe('');
   });
 
   test('zero-size rects (jsdom default) leave the popover unshifted', () => {
-    const { container } = render(<CellarCredBadge plan="benefactor" />);
+    const { container } = render(<CellarCredBadge tier="ambassador" />);
     fireEvent.click(screen.getByRole('button'));
     const pop = container.querySelector('.cred-badge__pop');
     expect(pop.style.transform).toBe('');

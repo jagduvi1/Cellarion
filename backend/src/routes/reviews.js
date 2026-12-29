@@ -96,7 +96,7 @@ router.post('/', requireNonDemo, async (req, res) => {
 
     // Populate for response
     await review.populate([
-      { path: 'author', select: 'username displayName plan contribution.tier contribution.specialty' },
+      { path: 'author', select: 'username displayName contribution.tier contribution.specialty' },
       { path: 'wineDefinition', select: 'name producer type colour', populate: { path: 'country', select: 'name' } }
     ]);
 
@@ -148,7 +148,7 @@ router.get('/wine/:wineId', async (req, res) => {
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
-        .populate('author', 'username displayName plan contribution.tier contribution.specialty'),
+        .populate('author', 'username displayName contribution.tier contribution.specialty'),
       Review.countDocuments(filter)
     ]);
 
@@ -209,7 +209,7 @@ router.get('/user/:userId', asyncHandler(async (req, res) => {
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
-        .populate('author', 'username displayName plan contribution.tier contribution.specialty')
+        .populate('author', 'username displayName contribution.tier contribution.specialty')
         .populate(WINE_CARD),
       Review.countDocuments(filter)
     ]);
@@ -252,7 +252,7 @@ router.get('/feed', async (req, res) => {
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
-        .populate('author', 'username displayName plan contribution.tier contribution.specialty')
+        .populate('author', 'username displayName contribution.tier contribution.specialty')
         .populate(WINE_CARD),
       Review.countDocuments(feedFilter)
     ]);
@@ -303,7 +303,7 @@ router.get('/discover', async (req, res) => {
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
-        .populate('author', 'username displayName plan contribution.tier contribution.specialty')
+        .populate('author', 'username displayName contribution.tier contribution.specialty')
         .populate(WINE_CARD),
       Review.countDocuments(discoverFilter)
     ]);
@@ -375,7 +375,7 @@ router.put('/:id', async (req, res) => {
     logAudit(req, 'review.update', { type: 'review', id: review._id });
 
     await review.populate([
-      { path: 'author', select: 'username displayName plan contribution.tier contribution.specialty' },
+      { path: 'author', select: 'username displayName contribution.tier contribution.specialty' },
       { path: 'wineDefinition', select: 'name producer type colour', populate: { path: 'country', select: 'name' } }
     ]);
 

@@ -179,6 +179,12 @@ describe('unchanged paths', () => {
     expect(Discussion.exists).not.toHaveBeenCalled();
   });
 
+  test('a profile never says whether the member pays, not even a paying one', async () => {
+    mockUser({ profileVisibility: 'public', plan: 'patron' });
+    const { user } = await (await get(TARGET)).json();
+    expect(user).not.toHaveProperty('plan');
+  });
+
   test('a malformed id is still a 400', async () => {
     const res = await get('not-an-id');
     expect(res.status).toBe(400);
