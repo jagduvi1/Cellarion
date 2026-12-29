@@ -3335,18 +3335,6 @@
       "notReady": "Trop jeune",
       "noProfile": "Aucune donnée de maturité"
     },
-    "days": {
-      "overdue_one": "{{count}} j de retard",
-      "overdue_other": "{{count}} j de retard",
-      "overdue_many": "{{count}} j de retard",
-      "today": "Aujourd'hui",
-      "left_one": "{{count}} j restant",
-      "left_other": "{{count}} j restants",
-      "left_many": "{{count}} j restants",
-      "ago_one": "il y a {{count}} j",
-      "ago_other": "il y a {{count}} j",
-      "ago_many": "il y a {{count}} j"
-    },
     "donut": {
       "bottles": "bouteilles",
       "ariaLabel_one": "Diagramme en anneau : {{count}} bouteille au total",

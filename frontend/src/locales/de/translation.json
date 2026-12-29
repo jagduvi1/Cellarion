@@ -3233,15 +3233,6 @@
       "notReady": "Zu jung",
       "noProfile": "Keine Reifedaten"
     },
-    "days": {
-      "overdue_one": "{{count}} Tag überfällig",
-      "overdue_other": "{{count}} Tage überfällig",
-      "today": "Heute",
-      "left_one": "Noch {{count}} Tag",
-      "left_other": "Noch {{count}} Tage",
-      "ago_one": "Vor {{count}} Tag",
-      "ago_other": "Vor {{count}} Tagen"
-    },
     "donut": {
       "bottles": "Flaschen",
       "ariaLabel_one": "Donut-Diagramm: {{count}} Flasche insgesamt",

@@ -220,19 +220,20 @@ function curatedSortKey(status, w) {
   };
 }
 
+/** The sort key of one bottle, whichever window its `status` (classifyMaturity) came from. */
+function bottleSortKey(bottle, profileMap, status) {
+  const window = status ? resolveEffectiveWindow(bottle, profileMap) : null;
+  if (window?.source !== 'profile') return maturitySortKey(status, window);
+  const wdId = bottle.wineDefinition?._id?.toString() || bottle.wineDefinition?.toString();
+  return curatedSortKey(status, resolveWindowForBottle(profileMap.get(`${wdId}:${bottle.vintage}`), bottle));
+}
+
 /** Bottle id → sort key; `statusMap` (id → classifyMaturity) saves classifying twice. */
 function buildMaturitySortKeys(bottles, profileMap, statusMap = null) {
   const keys = new Map();
   for (const b of bottles) {
     const id = b._id.toString();
-    const status = statusMap ? statusMap.get(id) : classifyMaturity(b, profileMap);
-    const window = status ? resolveEffectiveWindow(b, profileMap) : null;
-    if (window?.source === 'profile') {
-      const wdId = b.wineDefinition?._id?.toString() || b.wineDefinition?.toString();
-      keys.set(id, curatedSortKey(status, resolveWindowForBottle(profileMap.get(`${wdId}:${b.vintage}`), b)));
-    } else {
-      keys.set(id, maturitySortKey(status, window));
-    }
+    keys.set(id, bottleSortKey(b, profileMap, statusMap ? statusMap.get(id) : classifyMaturity(b, profileMap)));
   }
   return keys;
 }
@@ -385,5 +386,5 @@ module.exports = {
   classifyMaturity, classifyPersonalWindow, buildProfileMap, maturityLabel,
   bottleAnchorYear, resolveWindow, resolveWindowForBottle, resolveEffectiveWindow,
   MATURITY_FILTER_VALUES, parseMaturityFilter, matchesMaturityFilter,
-  maturitySortKey, buildMaturitySortKeys, compareMaturitySortKeys,
+  maturitySortKey, bottleSortKey, buildMaturitySortKeys, compareMaturitySortKeys,
 };

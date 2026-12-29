@@ -18,6 +18,8 @@ jest.mock('../utils/maturityUtils', () => ({
   classifyMaturity: jest.fn(() => null),
   classifyPersonalWindow: jest.fn(() => null),
   resolveWindowForBottle: jest.fn(() => null),
+  bottleSortKey: jest.fn(() => ({ rank: 0, due: 2020, end: 2020 })),
+  compareMaturitySortKeys: jest.fn(() => 0),
 }));
 
 const { computeOverview } = require('./statsService');

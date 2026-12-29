@@ -112,6 +112,54 @@ describe('maturityCoverage.sommSet (BUG 5)', () => {
   });
 });
 
+describe('urgencyLadder order: time first, as the cellar\'s "Drink Soon→Later"; the price decides within a year', () => {
+  const own = (id, name, drinkTo, over = {}) => ({ _id: id, cellar: 'c1', vintage: '2010', drinkFrom: 2012, drinkTo, wineDefinition: { _id: `wd-${id}`, name }, ...over });
+
+  test('past the window first, the one that ended longest ago on top; then late, the first to end on top', async () => {
+    const { urgencyLadder } = await runOverview(
+      [
+        own('late-2029', 'Late B', 2029, { peakUntil: 2024, price: 900 }),
+        own('ended-2025', 'Ended B', 2025, { price: 500 }),
+        own('late-2027', 'Late A', 2027, { peakUntil: 2024, price: 5 }),
+        own('ended-2019', 'Ended A', 2019, { price: 10 }),
+        { _id: 'curated', cellar: 'c1', vintage: '2012', wineDefinition: { _id: 'wd9', name: 'Curated' } },
+      ],
+      [{ wineDefinition: 'wd9', vintage: '2012', status: 'reviewed', peakFrom: 2015, peakUntil: 2020, lateFrom: 2021, lateUntil: 2023 }],
+    );
+    expect(urgencyLadder.map((u) => [u.id, u.status, u.drinkUntil])).toEqual([
+      ['ended-2019', 'declining', 2019],
+      ['curated', 'declining', 2023],
+      ['ended-2025', 'declining', 2025],
+      ['late-2027', 'late', 2027],
+      ['late-2029', 'late', 2029],
+    ]);
+  });
+
+  test('windows that end the same year: the dearer bottle on top, one without a price last', async () => {
+    const { urgencyLadder } = await runOverview([
+      own('none', 'No price', 2024), own('cheap', 'Cheap', 2024, { price: 80 }), own('dear', 'Dear', 2024, { price: 900 }),
+      own('older', 'Older and cheap', 2023, { price: 40 }),
+    ]);
+    expect(urgencyLadder.map((u) => u.id)).toEqual(['older', 'dear', 'cheap', 'none']);
+  });
+
+  test('by time it is the order the cellar list sorts the same bottles in', async () => {
+    const { buildMaturitySortKeys, compareMaturitySortKeys } = require('../utils/maturityUtils');
+    const bottles = [own('a', 'A', 2024, { price: 90 }), own('b', 'B', 2018), own('c', 'C', 2028, { peakUntil: 2020, price: 700 }), own('d', 'D', 2022, { price: 300 })];
+    const keys = buildMaturitySortKeys(bottles, new Map());
+    const cellar = [...bottles].sort((x, y) => compareMaturitySortKeys(keys.get(x._id), keys.get(y._id))).map((b) => b._id);
+    expect((await runOverview(bottles)).urgencyLadder.map((u) => u.id)).toEqual(cellar);
+  });
+
+  test('a late stage with no last year has none, and comes after those that have one', async () => {
+    const { urgencyLadder } = await runOverview([
+      own('open', 'Open end', null, { peakUntil: 2024 }),
+      own('ends', 'Ends', 2030, { peakUntil: 2024 }),
+    ]);
+    expect(urgencyLadder.map((u) => [u.id, u.drinkUntil])).toEqual([['ends', 2030], ['open', null]]);
+  });
+});
+
 describe('urgencyLadder bottle id (HA consume support)', () => {
   test('urgency items carry the bottle id so API consumers can act on them', async () => {
     const stats = await runOverview([

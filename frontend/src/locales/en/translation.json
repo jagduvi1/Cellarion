@@ -3712,15 +3712,6 @@
       "notReady": "Not ready",
       "noProfile": "No maturity data"
     },
-    "days": {
-      "overdue_one": "{{count}}d overdue",
-      "overdue_other": "{{count}}d overdue",
-      "today": "Today",
-      "left_one": "{{count}}d left",
-      "left_other": "{{count}}d left",
-      "ago_one": "{{count}}d ago",
-      "ago_other": "{{count}}d ago"
-    },
     "donut": {
       "ariaLabel_one": "Donut chart: {{count}} bottle in total",
       "ariaLabel_other": "Donut chart: {{count}} bottles in total",
@@ -3758,7 +3749,9 @@
       "now": "now"
     },
     "urgency": {
-      "noUrgent": "No bottles need urgent attention — your cellar is well timed!"
+      "noUrgent": "No bottles need urgent attention — your cellar is well timed!",
+      "ended": "Ended {{year}}",
+      "until": "Until {{year}}"
     },
     "holdingTime": {
       "empty": "Take bottles out of the cellar to see your patience profile.",
