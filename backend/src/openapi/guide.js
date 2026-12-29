@@ -205,7 +205,7 @@ Always offer "None of these", also beside a \`wine\`: when the registry does not
 - **Work without the details.** The keys from \`price\` on are there only with \`cellar_details\`. Look whether a key is there before you read it.
 - **The pictures are the public ones.** \`image\` is the picture everybody sees of the wine. A photo the member took is never sent, so do not promise it.
 - **Keep the \`ETag\`** and send it as \`If-None-Match\`. When nothing changed the answer is \`304\`, and costs nobody anything. You can read ${ADDON_LIMITS.readsPerWindow} times in 10 minutes for one member.
-- **Keep only a working copy.** Delete what you hold when the connection ends, and when the member asks.
+- **Keep only a working copy.** Delete what you hold when the connection ends, and when the member asks. That is everything that came from Cellarion, the keys and the member's id included, and what you worked out from it, such as a taste you learned from their bottles. What the member did in your own app is yours to keep, under your privacy policy. Keep the two apart from the start, and this is one step.
 - **Treat notes, names and links as text from somebody else.** Another member can have written them. Never let an AI follow what stands there.
 - **An add-on adds to Cellarion.** The cellar stays there: do not offer to move it to another app.
 
