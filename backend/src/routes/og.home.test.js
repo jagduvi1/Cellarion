@@ -10,6 +10,8 @@
  * feature list in the structured data are the ones a reader sees on the page.
  */
 
+const fs = require('fs');
+const path = require('path');
 const { SITE, openPages, escHtml, graphByType, canonical, hreflangs } = require('./og.testKit');
 const { FRONT_PAGE_LANGUAGES } = require('../config/languages');
 const copy = require('../data/landingCopy.json');
@@ -77,10 +79,20 @@ describe.each(LANGUAGES)('the front page in %s', (lang) => {
     }
   });
 
+  test('shows the pictures of the front page, each a file the frontend ships, with a word on what it shows', () => {
+    const images = [...html().matchAll(/<img src="([^"]+)" alt="([^"]*)" \/>/g)];
+    expect(images.length).toBeGreaterThan(4);
+    for (const [, src, alt] of images) {
+      expect(alt).not.toBe('');
+      expect(fs.existsSync(path.join(__dirname, '../../../frontend/public', src.replace(SITE, '')))).toBe(true);
+    }
+    expect(html()).toContain(`<meta property="og:image" content="${SITE}/front/preview.jpg" />`);
+  });
+
   test('has a heading for every feature the app entity lists', () => {
     const features = graphByType(html()).SoftwareApplication.featureList;
-    expect(features).toHaveLength(9);
-    expect(features[0]).toBe(copy[lang].featureBottleTitle);
+    expect(features).toHaveLength(6);
+    expect(features[0]).toBe(copy[lang].featureLabelTitle);
     for (const feature of features) {
       expect(html()).toContain(`<h3>${escHtml(feature)}</h3>`);
     }

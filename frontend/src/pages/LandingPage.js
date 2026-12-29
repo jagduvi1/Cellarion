@@ -8,6 +8,7 @@ import { resolveLocaleCode } from '../i18n';
 import { FRONT_PAGE_ALTERNATES, frontPagePath, frontPageLanguageSwitch } from '../config/frontPages';
 import SEOHead from '../components/SEOHead';
 import DiscussionsFeedWidget from '../components/DiscussionsFeedWidget';
+import { DrinkWindowSection, MapSection, StorageSections } from '../components/landing/ShowSections';
 import SITE_URL from '../config/siteUrl';
 import { getPublicSettings } from '../api/settings';
 import { messageForCode } from '../utils/friendlyError';
@@ -66,18 +67,15 @@ export default function LandingPage({ pageLanguage = 'en' }) {
   };
 
   const features = [
-    { icon: '🍷', title: t('landing.featureBottleTitle'), desc: t('landing.featureBottleDesc') },
-    { icon: '🗄️', title: t('landing.featureCellarTitle'), desc: t('landing.featureCellarDesc') },
-    { icon: '⏰', title: t('landing.featureDrinkTitle'), desc: t('landing.featureDrinkDesc') },
-    { icon: '📊', title: t('landing.featureStatsTitle'), desc: t('landing.featureStatsDesc') },
-    { icon: '🔍', title: t('landing.featureSearchTitle'), desc: t('landing.featureSearchDesc') },
-    { icon: '🤝', title: t('landing.featureShareTitle'), desc: t('landing.featureShareDesc') },
     { icon: '📷', title: t('landing.featureLabelTitle'), desc: t('landing.featureLabelDesc') },
-    { icon: '📥', title: t('landing.featureImportTitle'), desc: t('landing.featureImportDesc') },
     {
       icon: '💬', title: t('landing.featureAiTitle'), desc: t('landing.featureAiDesc'),
       link: { to: '/connect-ai', text: t('landing.footerConnectAi'), onClick: () => track('connect-ai-opened', { via: 'front-page' }) },
     },
+    { icon: '🤝', title: t('landing.featureShareTitle'), desc: t('landing.featureShareDesc') },
+    { icon: '📊', title: t('landing.featureStatsTitle'), desc: t('landing.featureStatsDesc') },
+    { icon: '📥', title: t('landing.featureImportTitle'), desc: t('landing.featureImportDesc') },
+    { icon: '🍷', title: t('landing.featureBottleTitle'), desc: t('landing.featureBottleDesc') },
   ];
 
   const whyPoints = [
@@ -85,6 +83,7 @@ export default function LandingPage({ pageLanguage = 'en' }) {
     { icon: '📤', title: t('landing.whyExportTitle'), desc: t('landing.whyExportDesc') },
     { icon: '🔒', title: t('landing.whyPrivacyTitle'), desc: t('landing.whyPrivacyDesc') },
     { icon: '🇪🇺', title: t('landing.whyGdprTitle'), desc: t('landing.whyGdprDesc') },
+    { icon: '🔓', title: t('landing.whyOpenTitle'), desc: t('landing.whyOpenDesc') },
   ];
 
   // Visible Q&A on the page MUST match the FAQPage JSON-LD verbatim — Google penalises
@@ -191,6 +190,7 @@ export default function LandingPage({ pageLanguage = 'en' }) {
         path={frontPagePath(pageLanguage)}
         language={lang}
         hreflang={FRONT_PAGE_ALTERNATES}
+        image="/front/preview.jpg"
         jsonLd={jsonLd}
       />
 
@@ -213,55 +213,59 @@ export default function LandingPage({ pageLanguage = 'en' }) {
       </nav>
 
       {/* ── Hero ── */}
-      <section className="landing-hero">
-        <div className="landing-hero-glow" aria-hidden="true" />
-        <div className="landing-hero-content">
-          <div className="landing-logo-wrap">
-            <img src={theme === 'dark' ? LOGO_DARK : LOGO_LIGHT} alt="Cellarion" className="landing-hero-logo-img" />
-          </div>
-          <h1 className="landing-headline">
-            {t('landing.heroHeadline')}<br />
-            <span className="landing-headline-accent">{t('landing.heroAccent')}</span>
-          </h1>
-          <p className="landing-subline">
-            {t('landing.heroSubline')}
-          </p>
-          <div className="landing-cta-group">
-            {user ? (
-              <Link to="/cellars" className="btn-landing-primary btn-landing-large">
-                {t('landing.goToCellar')}
-              </Link>
-            ) : (
-              <>
-                <Link to="/login?mode=register" className="btn-landing-primary btn-landing-large">
-                  {t('landing.getStarted')}
+      <section className="landing-hero landing-hero--picture">
+        <div className="front-hero">
+          <div>
+            <h1 className="landing-headline">
+              {t('landing.heroHeadline')}<br />
+              <span className="landing-headline-accent">{t('landing.heroAccent')}</span>
+            </h1>
+            <p className="landing-subline">
+              {t('landing.heroSubline')}
+            </p>
+            <div className="landing-cta-group">
+              {user ? (
+                <Link to="/cellars" className="btn-landing-primary btn-landing-large">
+                  {t('landing.goToCellar')}
                 </Link>
-                {demoOffered && (
-                  <button
-                    type="button"
-                    className="btn-landing-ghost btn-landing-large"
-                    onClick={handleTryDemo}
-                    disabled={demoStarting}
-                  >
-                    {demoStarting ? t('demo.starting') : t('demo.tryDemo')}
-                  </button>
-                )}
-              </>
-            )}
+              ) : (
+                <>
+                  <Link to="/login?mode=register" className="btn-landing-primary btn-landing-large">
+                    {t('landing.getStarted')}
+                  </Link>
+                  {demoOffered && (
+                    <button
+                      type="button"
+                      className="btn-landing-ghost btn-landing-large"
+                      onClick={handleTryDemo}
+                      disabled={demoStarting}
+                    >
+                      {demoStarting ? t('demo.starting') : t('demo.tryDemo')}
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+            {demoError && <p className="landing-demo-error" role="alert">{demoError}</p>}
+            <ul className="front-promises">
+              <li>{t('landing.show.freeOpen')}</li>
+              <li>{t('landing.show.noLimit')}</li>
+              <li>{t('landing.show.noAds')}</li>
+            </ul>
           </div>
-          {demoError && <p className="landing-demo-error" role="alert">{demoError}</p>}
+          <img
+            src="/front/hero.webp"
+            width="960"
+            height="979"
+            fetchPriority="high"
+            alt={t('landing.show.heroAlt')}
+            className="front-hero-picture"
+          />
         </div>
       </section>
 
-      {/* ── What is Cellarion — AI-extractable definition block ── */}
-      <section className="landing-about">
-        <div className="landing-section-inner">
-          <h2 className="landing-section-title">{t('landing.aboutTitle')}</h2>
-          <p className="landing-about-text">
-            {t('landing.aboutText')}
-          </p>
-        </div>
-      </section>
+      <DrinkWindowSection />
+      <StorageSections />
 
       {/* ── Features ── */}
       <section className="landing-features">
@@ -282,6 +286,18 @@ export default function LandingPage({ pageLanguage = 'en' }) {
               </div>
             ))}
           </div>
+        </div>
+      </section>
+
+      <MapSection />
+
+      {/* ── What is Cellarion — AI-extractable definition block ── */}
+      <section className="landing-about">
+        <div className="landing-section-inner">
+          <h2 className="landing-section-title">{t('landing.aboutTitle')}</h2>
+          <p className="landing-about-text">
+            {t('landing.aboutText')}
+          </p>
         </div>
       </section>
 

@@ -22,8 +22,17 @@ const LANDING_COPY = require('../../data/landingCopy.json');
 // The cards in the order the app's landing page shows them (pages/LandingPage.js):
 // each name is the middle of a landing.feature<Name>Title / …Desc pair, and of
 // a landing.why<Name>Title / …Desc pair.
-const FEATURES = ['Bottle', 'Cellar', 'Drink', 'Stats', 'Search', 'Share', 'Label', 'Import', 'Ai'];
-const REASONS = ['Free', 'Export', 'Privacy', 'Gdpr'];
+const FEATURES = ['Label', 'Ai', 'Share', 'Stats', 'Import', 'Bottle'];
+const REASONS = ['Free', 'Export', 'Privacy', 'Gdpr', 'Open'];
+// The picture sections in the page's order (frontend components/landing/ShowSections.js):
+// the landing.show keys <name>Title and <name>Text, and the pictures of
+// frontend/public/front with the key of what each one shows.
+const SHOWN = [
+  ['drink', []],
+  ['rack', [['rack-flat', 'rackAlt'], ['racks-3d', 'rack3dAlt']]],
+  ['fridge', [['fridge-flat', 'fridgeFlatAlt'], ['fridge-open', 'fridgeAlt']]],
+  ['map', [['map', 'mapAlt']]],
+];
 
 const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=app.cellarion.twa';
 const SOURCE_URL = 'https://github.com/jagduvi1/Cellarion';
@@ -63,6 +72,8 @@ function frontPageHtml(lang) {
   const { text, features, reasons, faqs } = landingText(lang);
   const pageUrl = frontPageUrl(lang);
   const logo = `${SITE_URL}/cellarion-logo.jpg`;
+  const picture = (name) => `${SITE_URL}/front/${name}`;
+  const preview = picture('preview.jpg');
   const metaTitle = text('metaTitle');
   const metaDescription = text('metaDescription');
 
@@ -99,6 +110,7 @@ function frontPageHtml(lang) {
         // High-signal entity field for LLMs/Google — reuses the visible feature
         // names so the structured data never diverges from the page copy.
         featureList: features.map(([title]) => title),
+        screenshot: ['hero', ...SHOWN.flatMap(([, pictures]) => pictures.map(([name]) => name))].map((name) => picture(`${name}.webp`)),
         offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
       },
       {
@@ -117,6 +129,12 @@ function frontPageHtml(lang) {
   };
 
   const cards = (list) => list.map(([title, desc]) => `<h3>${esc(title)}</h3><p>${esc(desc)}</p>`).join('\n      ');
+  const image = (name, altKey) => `<img src="${esc(picture(`${name}.webp`))}" alt="${esc(text(`show.${altKey}`))}" />`;
+  const shown = SHOWN.map(([name, pictures]) => `<section>
+      <h2>${esc(text(`show.${name}Title`))}</h2>
+      <p>${esc(text(`show.${name}Text`))}</p>
+      ${pictures.map(([file, altKey]) => image(file, altKey)).join('\n      ')}
+    </section>`).join('\n    ');
   const alternates = FRONT_PAGE_ALTERNATES
     .map(([hreflang, href]) => `  <link rel="alternate" hreflang="${hreflang}" href="${esc(href)}" />`)
     .join('\n');
@@ -130,13 +148,13 @@ function frontPageHtml(lang) {
   <meta property="og:type" content="website" />
   <meta property="og:title" content="${esc(metaTitle)}" />
   <meta property="og:description" content="${esc(metaDescription)}" />
-  <meta property="og:image" content="${esc(logo)}" />
+  <meta property="og:image" content="${esc(preview)}" />
   <meta property="og:url" content="${esc(pageUrl)}" />
   <meta property="og:site_name" content="Cellarion" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="${esc(metaTitle)}" />
   <meta name="twitter:description" content="${esc(metaDescription)}" />
-  <meta name="twitter:image" content="${esc(logo)}" />
+  <meta name="twitter:image" content="${esc(preview)}" />
   <link rel="canonical" href="${esc(pageUrl)}" />
 ${alternates}
   <script type="application/ld+json">${serializeJsonLd(jsonLd)}</script>
@@ -145,16 +163,18 @@ ${alternates}
   <header>
     <h1>${esc(`${text('heroHeadline')} ${text('heroAccent')}`)}</h1>
     <p>${esc(text('heroSubline'))}</p>
+    ${image('hero', 'heroAlt')}
   </header>
   <main>
-    <section>
-      <h2>${esc(text('aboutTitle'))}</h2>
-      <p>${esc(text('aboutText'))}</p>
-    </section>
+    ${shown}
     <section>
       <h2>${esc(text('featuresTitle'))}</h2>
       <p>${esc(text('featuresSub'))}</p>
       ${cards(features)}
+    </section>
+    <section>
+      <h2>${esc(text('aboutTitle'))}</h2>
+      <p>${esc(text('aboutText'))}</p>
     </section>
     <section>
       <h2>${esc(text('whyTitle'))}</h2>

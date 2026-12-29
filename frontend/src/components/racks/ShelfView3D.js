@@ -17,8 +17,10 @@ import './ShelfView3D.css';
  * `pullOut={false}` makes it a look-only preview: shelves and bays stay put
  * and every free cell shows its ring, which is what the create-rack form
  * wants (a closed cabinet hides its empty cells by design).
+ *
+ * `hint` replaces the line that says how to handle it (the front page has its own).
  */
-export default function ShelfView3D({ rack, activePosition, highlightPos, onSlotClick, pullOut = true }) {
+export default function ShelfView3D({ rack, activePosition, highlightPos, onSlotClick, pullOut = true, hint }) {
   const orbitRef = useRef();
 
   // The rack's real size, from the helpers RackMesh and RoomScene use, so the
@@ -62,11 +64,11 @@ export default function ShelfView3D({ rack, activePosition, highlightPos, onSlot
     <div className="shelf-view-3d">
       <div className="shelf-view-3d-toolbar">
         <div className="shelf-view-hint">
-          {!pullOut
+          {hint || (!pullOut
             ? 'Drag to rotate · scroll to zoom'
             : isCabinet
               ? 'Drag to rotate · scroll to zoom · click the door handle to open the door · click a shelf handle to slide it out'
-              : 'Drag to rotate · scroll to zoom · click the wooden handle to slide a shelf out'}
+              : 'Drag to rotate · scroll to zoom · click the wooden handle to slide a shelf out')}
         </div>
       </div>
       <div className="shelf-view-3d-canvas">
