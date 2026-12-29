@@ -2464,15 +2464,6 @@
       "notReady": "Ikke klar",
       "noProfile": "Ingen modenhetsdata"
     },
-    "days": {
-      "overdue_one": "{{count}} dag på overtid",
-      "overdue_other": "{{count}} dager på overtid",
-      "today": "I dag",
-      "left_one": "{{count}} dag igjen",
-      "left_other": "{{count}} dager igjen",
-      "ago_one": "for {{count}} dag siden",
-      "ago_other": "for {{count}} dager siden"
-    },
     "donut": {
       "bottles": "flasker",
       "ariaLabel_one": "Kakediagram: {{count}} flaske totalt",

@@ -1330,16 +1330,6 @@
   text-overflow: ellipsis;
 }
 
-.urgency-source-badge {
-  font: var(--text-badge);
-  background: rgba(var(--color-primary-rgb), 0.15);
-  color: var(--color-primary);
-  padding: 0.1rem 0.4rem;
-  border-radius: 3px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
 .urgency-right {
   display: flex;
   flex-direction: column;

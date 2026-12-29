@@ -1,11 +1,13 @@
 import { Link } from 'react-router-dom';
 import { useBackHere } from '../../utils/useBackHere';
 import { useTranslation } from 'react-i18next';
-import { TYPE_COLORS, fmtDays, fmtCurrency } from './chartHelpers';
+import { TYPE_COLORS, fmtCurrency } from './chartHelpers';
 import { formatVintage } from '../../utils/vintage';
 
 /**
- * "Drink These Now" — the urgency ladder.
+ * "Drink These Now" — the urgency ladder: the window that ends first on top,
+ * the dearer bottle first within a year (services/statsService). Each row says
+ * the last year of its window.
  *
  * Each row links to its bottle when the payload carries BOTH ids, which is
  * where the owner finds the two things they actually need next: which rack and
@@ -44,7 +46,6 @@ function UrgencyLadder({ bottles, currency }) {
                 <div className="urgency-name" title={b.name}>{b.name}</div>
                 <div className="urgency-meta">
                   {b.producer}{b.producer && b.vintage ? ' \u00b7 ' : ''}{formatVintage(b.vintage, t)}
-                  {b.source === 'somm' && <span className="urgency-source-badge">somm</span>}
                 </div>
               </Link>
             ) : (
@@ -52,16 +53,17 @@ function UrgencyLadder({ bottles, currency }) {
                 <div className="urgency-name" title={b.name}>{b.name}</div>
                 <div className="urgency-meta">
                   {b.producer}{b.producer && b.vintage ? ' \u00b7 ' : ''}{formatVintage(b.vintage, t)}
-                  {b.source === 'somm' && <span className="urgency-source-badge">somm</span>}
                 </div>
               </div>
             )}
             <div className="urgency-right">
-              <span className="urgency-days" style={{ color }}>
-                {isDeclining
-                  ? t('statistics.days.ago', { count: Math.abs(b.daysRemaining || 0) })
-                  : fmtDays(b.daysRemaining, t)}
-              </span>
+              {b.drinkUntil && (
+                <span className="urgency-days" style={{ color }}>
+                  {isDeclining
+                    ? t('statistics.urgency.ended', 'Ended {{year}}', { year: b.drinkUntil })
+                    : t('statistics.urgency.until', 'Until {{year}}', { year: b.drinkUntil })}
+                </span>
+              )}
               {b.price > 0 && (
                 <span className="urgency-price">{fmtCurrency(b.price, currency)}</span>
               )}

@@ -1,7 +1,9 @@
 const { getOrCreateDailySnapshot } = require('../utils/exchangeRates');
 const { paidPriceConverter } = require('../utils/paidPrice');
 const { toNormalized, bottleRating, RATING_BANDS, emptyBands, ratingBand } = require('../utils/ratingUtils');
-const { classifyMaturity, classifyPersonalWindow, buildProfileMap, resolveWindowForBottle } = require('../utils/maturityUtils');
+const {
+  classifyMaturity, classifyPersonalWindow, buildProfileMap, resolveWindowForBottle, bottleSortKey, compareMaturitySortKeys,
+} = require('../utils/maturityUtils');
 const { thumbPath } = require('../utils/thumbPath');
 
 // The type a bottle is counted under: 'other' for a drink that is not wine
@@ -228,7 +230,8 @@ async function computeOverview({ activeBottles, consumedBottles, cellars, target
     if (maturityStatus === 'declining' || maturityStatus === 'late') {
       // No rate for the bottle's currency means no price, not a price of 0.
       const paid = paidIn(b);
-      urgencyArr.push({
+      const sortKey = bottleSortKey(b, profileMap, maturityStatus);
+      urgencyArr.push({ sortKey, row: {
         // Bottle id lets API consumers (e.g. the Home Assistant card) act on the
         // item — consume via POST /api/bottles/:id/consume. Optional-chained so a
         // missing _id omits the field instead of crashing (clients treat absence
@@ -244,13 +247,16 @@ async function computeOverview({ activeBottles, consumedBottles, cellars, target
         type:          statType(wd),
         price:         paid != null ? Math.round(paid * 100) / 100 : null,
         status:        maturityStatus,
+        // The last year of the window: for these two stages, the year the
+        // stage's sort goes by.
+        drinkUntil:    sortKey.due,
         // The registry photo only, never the owner's own upload: the Home
         // Assistant card keeps this list in a state attribute every user of
         // that Home Assistant can read. thumbPath() gives null for an inline
         // data: URI or another host's URL, so neither reaches the MCP stats
         // and insight answers that return this ladder too.
         image:         thumbPath(wd?.image),
-      });
+      } });
     }
 
     const cid = b.cellar.toString();
@@ -384,10 +390,13 @@ async function computeOverview({ activeBottles, consumedBottles, cellars, target
 
   const maturityForecast = forecastYears.map(y => ({ year: y, count: forecastCounts[y] || 0, isCurrent: y === currentYear }));
 
-  urgencyArr.sort((a, b) => {
-    if (a.status !== b.status) return a.status === 'declining' ? -1 : 1;
-    return (b.price || 0) - (a.price || 0);
-  });
+  // Time first, as the cellar's "Maturity (Drink Soon→Later)" sort: past the
+  // window, then the late stage, and in each the window that ends (or ended)
+  // first. Between windows that end the same year the dearer bottle is the
+  // more urgent one: there is more to lose.
+  urgencyArr.sort((a, b) => compareMaturitySortKeys(a.sortKey, b.sortKey)
+    || (b.row.price || 0) - (a.row.price || 0)
+    || a.row.name.localeCompare(b.row.name));
 
   const holdingTime = HOLD_BUCKETS.map(bucket => ({
     bucket,
@@ -482,7 +491,7 @@ async function computeOverview({ activeBottles, consumedBottles, cellars, target
       maturity: c.maturity, regretIndex: regretIndexOf(c.maturity),
     })).sort((a, b) => b.bottleCount - a.bottleCount),
     maturityForecast,
-    urgencyLadder: urgencyArr.slice(0, 10),
+    urgencyLadder: urgencyArr.slice(0, 10).map(({ row }) => row),
     holdingTime,
     joyPerDollar,
     regretSignal,

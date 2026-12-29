@@ -3504,15 +3504,6 @@
       "notReady": "Inte redo",
       "noProfile": "Ingen mognadsdata"
     },
-    "days": {
-      "overdue_one": "{{count}}d försenad",
-      "overdue_other": "{{count}}d försenad",
-      "today": "Idag",
-      "left_one": "{{count}}d kvar",
-      "left_other": "{{count}}d kvar",
-      "ago_one": "{{count}}d sedan",
-      "ago_other": "{{count}}d sedan"
-    },
     "donut": {
       "bottles": "flaskor",
       "ariaLabel_one": "Munkdiagram: {{count}} flaska totalt",

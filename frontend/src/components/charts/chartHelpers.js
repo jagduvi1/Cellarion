@@ -150,10 +150,3 @@ export function filteredBottlesUrl(params, { cellarId, scope } = {}) {
   }
   return `/bottles?${qs.toString()}`;
 }
-
-export function fmtDays(days, t) {
-  if (days === null || days === undefined) return '\u2014';
-  if (days < 0) return t('statistics.days.overdue', { count: Math.abs(days) });
-  if (days === 0) return t('statistics.days.today');
-  return t('statistics.days.left', { count: days });
-}
