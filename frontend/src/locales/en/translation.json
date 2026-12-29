@@ -5083,10 +5083,7 @@
     "explain_photographer": "Their strongest area: approved bottle photos.",
     "explain_critic": "Their strongest area: wine reviews.",
     "explain_community": "Their strongest area: discussions and replies.",
-    "explain_allrounder": "Contributes evenly across wine data, photos, reviews and discussions.",
-    "explain_plan_supporter": "Voluntarily helps fund Cellarion’s development. Every feature is free for everyone — supporters simply chip in.",
-    "explain_plan_patron": "Voluntarily funds Cellarion’s development at a higher level. Every feature is free for everyone.",
-    "explain_plan_benefactor": "Voluntarily covers a real share of Cellarion’s running costs. Every feature is free for everyone."
+    "explain_allrounder": "Contributes evenly across wine data, photos, reviews and discussions."
   },
   "adminAiBudget": {
     "title": "AI Budget Requests",

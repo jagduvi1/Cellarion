@@ -4806,10 +4806,7 @@
     "explain_photographer": "Starkaste område: godkända flaskfoton.",
     "explain_critic": "Starkaste område: vinrecensioner.",
     "explain_community": "Starkaste område: diskussioner och svar.",
-    "explain_allrounder": "Bidrar jämnt till vinuppgifter, foton, recensioner och diskussioner.",
-    "explain_plan_supporter": "Bidrar frivilligt till att finansiera Cellarions utveckling. Alla funktioner är gratis för alla – stödjare bidrar bara ekonomiskt.",
-    "explain_plan_patron": "Finansierar frivilligt Cellarions utveckling på en högre nivå. Alla funktioner är gratis för alla.",
-    "explain_plan_benefactor": "Täcker frivilligt en verklig del av Cellarions löpande kostnader. Alla funktioner är gratis för alla."
+    "explain_allrounder": "Bidrar jämnt till vinuppgifter, foton, recensioner och diskussioner."
   },
   "adminAiBudget": {
     "title": "AI-budgetförfrågningar",

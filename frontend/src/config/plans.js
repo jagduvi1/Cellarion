@@ -53,8 +53,7 @@ export const PAID_PLAN_NAMES = PLAN_NAMES.filter((p) => PLANS[p].price > 0);
 
 /**
  * The plan's name in the reader's language. `label` stays the English name
- * (the backend mirror and the help text use it). The keys are the ones the
- * supporter badge shows, so a tier carries one name everywhere.
+ * (the backend mirror and the help text use it).
  */
 export function planName(plan, t) {
   const key = PLANS[plan] ? plan : 'free';

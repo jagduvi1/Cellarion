@@ -145,7 +145,7 @@ router.get('/', optionalAuth, async (req, res) => {
         }
 
         const docs = await Discussion.find({ _id: { $in: ids } })
-          .populate('author', 'username displayName roles plan contribution.tier contribution.specialty')
+          .populate('author', 'username displayName roles contribution.tier contribution.specialty')
           .populate({ path: 'wineDefinition', select: 'name producer type colour', populate: { path: 'country', select: 'name' } });
 
         // Preserve Meilisearch relevance ordering
@@ -192,7 +192,7 @@ router.get('/', optionalAuth, async (req, res) => {
         .sort(sortObj)
         .skip(skip)
         .limit(limit)
-        .populate('author', 'username displayName roles plan contribution.tier contribution.specialty')
+        .populate('author', 'username displayName roles contribution.tier contribution.specialty')
         .populate({ path: 'wineDefinition', select: 'name producer type colour', populate: { path: 'country', select: 'name' } }),
       Discussion.countDocuments(filter)
     ]);
@@ -417,7 +417,7 @@ router.get('/:idOrSlug', optionalAuth, async (req, res) => {
       : { slug: String(idOrSlug).toLowerCase() };
 
     const discussion = await Discussion.findOne(filter)
-      .populate('author', 'username displayName roles plan contribution.tier contribution.specialty')
+      .populate('author', 'username displayName roles contribution.tier contribution.specialty')
       .populate({ path: 'wineDefinition', select: 'name producer type colour', populate: { path: 'country', select: 'name' } });
 
     if (!discussion) return res.status(404).json({ error: 'Discussion not found' });
@@ -560,7 +560,7 @@ router.post('/', requireAuth, requireNonDemo, async (req, res) => {
     // The thread is stored. Nothing after this line may answer 500: a retry
     // of a stored thread creates a second one.
     try {
-      await discussion.populate('author', 'username displayName roles plan contribution.tier contribution.specialty');
+      await discussion.populate('author', 'username displayName roles contribution.tier contribution.specialty');
     } catch (err) {
       console.error('[discussions] author populate failed after the thread was saved:', err.message);
     }
@@ -699,7 +699,7 @@ router.get('/:idOrSlug/replies', optionalAuth, async (req, res) => {
         .sort({ createdAt: 1 })
         .skip(skip)
         .limit(limit)
-        .populate('author', 'username displayName roles plan contribution.tier contribution.specialty')
+        .populate('author', 'username displayName roles contribution.tier contribution.specialty')
         .populate({ path: 'wineDefinition', select: 'name producer type colour', populate: { path: 'country', select: 'name' } }),
       DiscussionReply.countDocuments({ discussion: discussionId })
     ]);
@@ -993,7 +993,7 @@ router.post('/:idOrSlug/replies', requireAuth, requireNonDemo, async (req, res) 
     logAudit(req, 'discussion_reply.create', { type: 'discussion_reply', id: reply._id }, { discussion: discussion._id });
 
     try {
-      await reply.populate('author', 'username displayName roles plan contribution.tier contribution.specialty');
+      await reply.populate('author', 'username displayName roles contribution.tier contribution.specialty');
       await reply.populate({ path: 'wineDefinition', select: 'name producer type colour', populate: { path: 'country', select: 'name' } });
     } catch (err) {
       console.error('[discussions] reply populate failed after the reply was saved:', err.message);
@@ -1036,7 +1036,7 @@ router.put('/:discussionId/replies/:replyId', requireAuth, async (req, res) => {
     // reply content. Fire-and-forget; never blocks the response.
     searchService.indexDiscussion(reply.discussion);
 
-    await reply.populate('author', 'username displayName roles plan contribution.tier contribution.specialty');
+    await reply.populate('author', 'username displayName roles contribution.tier contribution.specialty');
     res.json({ reply });
   } catch (err) {
     console.error('Update reply error:', err);

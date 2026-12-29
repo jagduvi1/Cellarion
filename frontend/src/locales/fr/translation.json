@@ -4674,10 +4674,7 @@
     "explain_photographer": "Son point fort : les photos de bouteilles approuvées.",
     "explain_critic": "Son point fort : les avis sur les vins.",
     "explain_community": "Son point fort : les discussions et les réponses.",
-    "explain_allrounder": "Contribue de façon équilibrée aux données de vins, aux photos, aux avis et aux discussions.",
-    "explain_plan_supporter": "Aide volontairement à financer le développement de Cellarion. Toutes les fonctionnalités sont gratuites pour tout le monde — les membres soutien participent simplement.",
-    "explain_plan_patron": "Finance volontairement le développement de Cellarion à un niveau supérieur. Toutes les fonctionnalités sont gratuites pour tout le monde.",
-    "explain_plan_benefactor": "Couvre volontairement une part réelle des frais de fonctionnement de Cellarion. Toutes les fonctionnalités sont gratuites pour tout le monde."
+    "explain_allrounder": "Contribue de façon équilibrée aux données de vins, aux photos, aux avis et aux discussions."
   },
   "adminAiBudget": {
     "title": "Demandes de budget IA",
