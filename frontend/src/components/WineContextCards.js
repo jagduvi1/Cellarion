@@ -23,10 +23,7 @@ const WINDOWS_SHOWN = 6;
 function TypePill({ wine }) {
   const { t } = useTranslation();
   if (!wine.type) return null;
-  // Its own class (styled in WineDetail.css): .wine-type-pill lives in a page
-  // stylesheet that may not have loaded. ASCII class name for rosé.
-  const swatch = String(swatchType(wine)).replace('é', 'e');
-  return <span className={`badge wd-ctx-pill wd-ctx-pill--${swatch}`}>{wineTypeLabel(wine, t)}</span>;
+  return <span className={`badge wine-type-pill wd-ctx-pill ${swatchType(wine, 'unknown')}`}>{wineTypeLabel(wine, t)}</span>;
 }
 
 // "→" after a link's words is decoration: screen readers skip it.

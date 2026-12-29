@@ -8,7 +8,7 @@
  * default view is pixel-identical to the pre-lens behavior.
  *
  * All fills are chosen to read against the wood rack background (#DCC8A4).
- * Maturity hues match the .maturity-badge--* colors in BottleCard.css so the
+ * Maturity hues match the .maturity-badge--* colors in Layout.css so the
  * rack speaks the same color language as the bottle list.
  *
  * The cellar's lights show the same views (backend config/lightPalette.js):

@@ -59,6 +59,7 @@ const { slotPlacer, RACK_PLACE_FIELDS } = require('../utils/rackGeometry');
 const { sweetnessQueryValue, attachSweetnessCategoriesIfReadable } = require('../services/sweetnessCategory');
 // Which picture each card of a bottle list shows.
 const { attachBottleImageUrls } = require('../services/bottleImageUrls');
+const { withRegionalGrapeNames } = require('../services/regionalGrapeNames');
 
 const router = express.Router();
 
@@ -459,7 +460,7 @@ router.get('/:id/history', async (req, res) => {
 // their own routes, as on the bottle page.
 const VINTAGE_PAGE_LIMIT = 500;
 const VINTAGE_SHARED_FIELDS = ['notes', 'drinkFrom', 'drinkTo', 'peakFrom', 'peakUntil'];
-const VINTAGE_PROFILE_SELECT = ['description', 'body', 'tannin', 'acidity', 'sweetness', ...PROFILE_LEVEL_FIELDS, 'flavors', 'foodPairings', 'source']
+const VINTAGE_PROFILE_SELECT = ['description', 'body', 'tannin', 'acidity', 'sweetness', ...PROFILE_LEVEL_FIELDS, 'flavors', 'foodPairings', 'servingTempMin', 'servingTempMax', 'needsAir', 'source']
   .map((f) => `aiProfile.${f}`).join(' ');
 router.get('/:id/vintages/:wineId/:vintage', async (req, res) => {
   try {
@@ -528,6 +529,7 @@ router.get('/:id/vintages/:wineId/:vintage', async (req, res) => {
     }
     // The wine record's Sweetness row shows the category the wine reads as.
     await attachSweetnessCategoriesIfReadable(wine, 'vintage page');
+    wine = await withRegionalGrapeNames(wine);
 
     // Rack slots, answered here like the bottle page does: the page must not
     // download every rack to place a few bottles.

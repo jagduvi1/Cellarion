@@ -14,7 +14,8 @@ vi.mock('react-i18next', () => {
 });
 // The page's cards are beside the point here.
 vi.mock('../components/bottle/HeroImage', () => ({ default: () => null }));
-vi.mock('../components/bottle/ViewDetails', () => ({ default: ({ rackInfo }) => <div data-testid="rack">{rackInfo ? `${rackInfo.rackName}:${rackInfo.position}` : 'unplaced'}</div> }));
+vi.mock('../components/bottle/ViewDetails', () => ({ default: () => null }));
+vi.mock('../components/bottle/BottlePlace', () => ({ default: ({ rackInfo }) => <div data-testid="rack">{rackInfo ? `${rackInfo.rackName}:${rackInfo.position}` : 'unplaced'}</div> }));
 vi.mock('../components/bottle/EditForm', () => ({ default: () => null }));
 vi.mock('../components/BottleJourney', () => ({ default: () => null }));
 vi.mock('../components/bottle/OwnerInquiryCard', () => ({ default: () => null }));

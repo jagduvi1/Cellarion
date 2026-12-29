@@ -293,15 +293,6 @@
   flex-shrink: 0;
 }
 
-/* ── Maturity badges (shared with BottleDetail via identical class names) ── */
-
-.maturity-badge--not-ready { background: var(--color-info-bg); color: var(--color-info); border: 1px solid var(--color-info-border); }
-.maturity-badge--early     { background: var(--color-warning-bg); color: var(--color-accent); border: 1px solid var(--color-warning-border); }
-.maturity-badge--peak      { background: var(--color-success-bg); color: var(--color-success); border: 1px solid var(--color-success-border); }
-.maturity-badge--late      { background: #1e1814; color: #9A8474; border: 1px solid #3a2a20; }
-.maturity-badge--declining { background: var(--color-danger-bg); color: var(--color-danger); border: 1px solid var(--color-danger-border); }
-.maturity-badge--pending   { background: var(--color-border-light); color: var(--color-text-muted); border: 1px solid var(--color-border); }
-
 .somm-set-by {
   font: var(--text-meta);
   color: var(--color-text-muted);

@@ -118,6 +118,14 @@
   color: var(--color-text-secondary);
 }
 
+/* Where the bottle sits (components/bottle/BottlePlace). */
+.wine-header-line .bd-place {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.1rem 0.3rem;
+}
+
 .wine-header-skeleton {
   height: var(--font-size-600);
   width: 60%;

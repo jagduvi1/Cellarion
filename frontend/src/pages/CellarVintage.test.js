@@ -365,6 +365,18 @@ test('"Change barcode" when the bottles of the size share one; no barcode item w
   expect(screen.queryByText('barcodeScan.titleChange')).toBeNull();
 });
 
+test('how to serve the vintage today, by the window the page shows: the bottles\' own first, then the sommelier\'s', async () => {
+  const { unmount } = renderPage();
+  // The bottles share 2025–2045 with no peak: inside the window reads as peak.
+  expect(await screen.findByText(/serving\.temperature.*serving\.air\./)).toBeInTheDocument();
+  unmount();
+
+  page = { ...page, wine: { ...WINE, nonWine: true } };
+  renderPage();
+  await screen.findByText('cellarVintageBeta.wineTitle');
+  expect(screen.queryByText(/serving\.temperature/)).toBeNull();
+});
+
 test('a priced vintage shows its price history and no tracking request', async () => {
   const base = api.getMockImplementation();
   api.mockImplementation(async (url, opts) => (url.startsWith('/api/somm/prices/lookup')

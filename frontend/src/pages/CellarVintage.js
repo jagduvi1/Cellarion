@@ -24,6 +24,7 @@ import VintageBottleTable from '../components/bottle/VintageBottleTable';
 import PersonalDataCard from '../components/bottle/PersonalDataCard';
 import TastingProfileCard from '../components/bottle/TastingProfileCard';
 import WindowNote from '../components/bottle/WindowNote';
+import ServingLine from '../components/bottle/ServingLine';
 import WineRecordSection from '../components/bottle/WineRecordSection';
 import WineReviewsCard from '../components/bottle/WineReviewsCard';
 import OwnerInquiryCard from '../components/bottle/OwnerInquiryCard';
@@ -589,6 +590,9 @@ function CellarVintage() {
                 <WindowNote profile={profile} />
               </div>
             )}
+            {/* The phase as the bottle page reads it: the window the bottles
+                share first, then the sommelier's. */}
+            <ServingLine wine={wine} phase={ownWindow?.status || (profileReviewed ? maturityStatus?.status : null) || null} />
           </div>
           <div className="cvb-block">
             <span className="bd-section-label">{t('cellarVintage.yourWindow', 'Your drink window')}</span>

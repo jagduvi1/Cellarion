@@ -396,18 +396,6 @@
   font-style: italic;
 }
 
-.wine-type-pill.red      { background: var(--wine-red); color: var(--wine-red-text); }
-.wine-type-pill.white    { background: var(--wine-white); color: var(--wine-white-text); }
-.wine-type-pill.rosé     { background: var(--wine-rose); color: var(--wine-rose-text); }
-.wine-type-pill.sparkling { background: var(--wine-sparkling); color: var(--wine-sparkling-text); }
-.wine-type-pill.dessert  { background: var(--wine-dessert); color: var(--wine-dessert-text); }
-.wine-type-pill.fortified { background: var(--wine-fortified); color: var(--wine-fortified-text); }
-/* Same reason as the placeholder: an undetermined colour gets its own neutral
-   pill rather than borrowing red's. */
-.wine-type-pill.unknown  { background: var(--color-surface-hover); color: var(--color-text-secondary); }
-/* The Other category (not wine): neutral, like an undetermined colour. */
-.wine-type-pill.other    { background: var(--color-surface-hover); color: var(--color-text-secondary); }
-
 /* ── "Can't find your wine?" AI search row ───────────────────────────────── */
 
 .ai-search-row {

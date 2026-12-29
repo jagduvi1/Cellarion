@@ -1,15 +1,11 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { getMaturityStatus, getPersonalWindowStatus } from '../../utils/drinkStatus';
-import { servingAdvice, servingText } from '../../utils/serving';
-import { temperatureUnitOf } from '../../utils/temperature';
 import { isReserved, reservationSummary } from '../../utils/reservation';
 import { bottleAnchorYear } from '../../utils/maturityUtils';
 import { convertAmountHistorical } from '../../utils/currency';
 import { bottleSizeLabel } from '../../config/bottleSizes';
-import { buildRackUrl } from '../../utils/rackNavigation';
 import shopLink from '../../utils/shopLink';
 import RatingDisplay from '../RatingDisplay';
 import ContributePrompt from './ContributePrompt';
@@ -18,19 +14,19 @@ import CollapsibleBlock from '../CollapsibleBlock';
 import DraftWineBanner from './DraftWineBanner';
 import MaturityPhaseTable from './MaturityPhaseTable';
 import MaturityTimeline from './MaturityTimeline';
-import { Bookmark, ExternalLink, Gift, ImagePlus, MapPin } from 'lucide-react';
+import { Bookmark, ExternalLink, Gift, ImagePlus } from 'lucide-react';
 import Icon from '../Icon';
 import PersonalWindowTimeline from './PersonalWindowTimeline';
 import PriceHistoryTimeline from './PriceHistoryTimeline';
 import PriceTrackingToggle from './PriceTrackingToggle';
 import WindowNote from './WindowNote';
+import ServingLine, { hasServing } from './ServingLine';
 import { formatVintage } from '../../utils/vintage';
-import { wallWords } from '../../utils/slotLabel';
 import { useContributionReviewed } from '../../utils/contributionReview';
 import { formatDay, formatPrice } from '../../utils/appLocale';
 import { DOT } from '../../utils/dot';
 
-function ViewDetails({ bottle, rackInfo, cellarHasRacks = false, cellarId, vintageProfile, priceHistory, currentRelease, rates, userCurrency, canEdit, hasImage, onEdit, onRemove, onReportWine, suggestFixSignal = 0, wineDraft = null, onDraftChanged, onWineChanged, onBottleChange, draftNotice = null, recordFold = null, onChangeWine = null, onProposalsLoaded = null }) {
+function ViewDetails({ bottle, vintageProfile, priceHistory, currentRelease, rates, userCurrency, canEdit, hasImage, onEdit, onRemove, onReportWine, suggestFixSignal = 0, wineDraft = null, onDraftChanged, onWineChanged, onBottleChange, draftNotice = null, recordFold = null, onChangeWine = null, onProposalsLoaded = null }) {
   const { t } = useTranslation();
   const purchaseLink = shopLink(bottle.purchaseUrl);
   const { user, apiFetch } = useAuth();
@@ -54,12 +50,7 @@ function ViewDetails({ bottle, rackInfo, cellarHasRacks = false, cellarId, vinta
   // sommelier's — so the decanting advice follows the wine's age, not a date
   // someone wrote it down.
   const servingPhase = personalWindow?.status || (maturityReviewed ? maturityStatus?.status : null) || null;
-  const serving = servingAdvice(wine, servingPhase);
-  const servingLine = serving ? (
-    <p className="bd-maturity-note bd-serving">
-      {servingText(serving, t, temperatureUnitOf(user))}
-    </p>
-  ) : null;
+  const servingLine = <ServingLine wine={wine} phase={servingPhase} />;
   // A window made under the sommelier's, or removed from its own section,
   // shows in the other place: the keyboard follows it there.
   const [ownWindowMoved, setOwnWindowMoved] = useState(false);
@@ -238,7 +229,7 @@ function ViewDetails({ bottle, rackInfo, cellarHasRacks = false, cellarId, vinta
       {/* The serving temperature does not depend on the vintage: when the
           maturity section below is hidden (no vintage, or Unknown), the line
           gets a section of its own. */}
-      {(!bottle.vintage || bottle.vintage === 'Unknown') && servingLine && (
+      {(!bottle.vintage || bottle.vintage === 'Unknown') && hasServing(wine) && (
         <div className="bd-section">
           <span className="bd-section-label">{t('serving.label', 'Serving')}</span>
           {servingLine}
@@ -292,37 +283,6 @@ function ViewDetails({ bottle, rackInfo, cellarHasRacks = false, cellarId, vinta
               until the sommelier sets one, and the air advice follows the
               phase once a window exists (the owner's own, or the sommelier's). */}
           {servingLine}
-        </div>
-      )}
-
-      {/* Rack location */}
-      {rackInfo && (
-        <div className="bd-section">
-          <span className="bd-section-label">{t('bottleDetail.rackLocation')}</span>
-          <Link
-            to={buildRackUrl(cellarId, { rackId: rackInfo.rackId, bottleId: bottle._id, inRoom: rackInfo.inRoom, preference: user?.preferences?.rackNavigation || 'auto' })}
-            className="bd-rack-link"
-          >
-            <Icon icon={MapPin} size="sm" /> {rackInfo.rackName} &middot; {rackInfo.wall ? wallWords(rackInfo.wall, t) : `${t('bottleDetail.rackSlot')} ${rackInfo.position}`}
-          </Link>
-        </div>
-      )}
-
-      {/* An unplaced bottle, in a cellar that has racks: the way to give it a
-          slot from the bottle itself, not only from the rack page. The link
-          opens the rack page in the placing mode the add
-          flow uses, with this one bottle as the queue: tap a free slot, or
-          let it take the first free one. */}
-      {!rackInfo && cellarHasRacks && canEdit && bottle.status === 'active' && (
-        <div className="bd-section">
-          <span className="bd-section-label">{t('bottleDetail.rackLocation')}</span>
-          <Link
-            to={`/cellars/${cellarId}/racks`}
-            state={{ placeQueue: [bottle._id], placeFrom: 'bottle' }}
-            className="bd-rack-link"
-          >
-            <Icon icon={MapPin} size="sm" /> {t('bottleDetail.notInRack', 'Not in a rack yet')} &middot; {t('bottleDetail.placeInRack', 'Place in a rack')}
-          </Link>
         </div>
       )}
 

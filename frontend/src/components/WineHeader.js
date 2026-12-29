@@ -27,8 +27,8 @@ import './WineHeader.css';
  * the page's ⋮ menu.
  *
  * Only the view: what the page saves is the same with and without the flag.
- * The two pills reuse .page-kind and .wine-type-pill from BottleDetail.css,
- * which both pages import.
+ * The type pill is the shared one (Layout.css); .page-kind is in
+ * BottleDetail.css, which both pages import.
  *
  *   backTo, backState, backLabel — the back link
  *   actions        — the page's action buttons, beside the back link
