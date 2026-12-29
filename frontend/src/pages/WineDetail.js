@@ -42,6 +42,8 @@ import TranslatedLine, { useOriginalText } from '../components/bottle/Translated
 import { structureLabels, styleLabel } from '../utils/structureLabels';
 import useTaxonomyNames from '../hooks/useTaxonomyNames';
 import { taxonomyName } from '../utils/taxonomyName';
+import { useFeature } from '../utils/featureFlags';
+import WinePageBody from '../components/winePages/WinePageBody';
 import './WineDetail.css';
 
 // Lazy like BottleDetail: the report modal is a rare interaction and must not
@@ -57,6 +59,7 @@ export default function WineDetail() {
   const taxonomyNames = useTaxonomyNames();
   const { idOrSlug } = useParams();
   const { user, apiFetch } = useAuth();
+  const newPages = useFeature('winePages');
   const [wine, setWine] = useState(null);
   // Links, region and grape notes, related wines and drink windows around the
   // wine (backend services/winePageContext); null when the server sent none.
@@ -199,16 +202,27 @@ export default function WineDetail() {
     ]
   };
 
+  const head = (
+    <SEOHead
+      title={titleTag}
+      description={metaDescription}
+      path={winePath}
+      image={imageUrl}
+      ogType={hasRating ? 'product' : 'website'}
+      jsonLd={jsonLd}
+    />
+  );
+
+  // Flag winePages: the wine page under the same top as the vintage and
+  // bottle pages.
+  if (newPages) {
+    const body = <>{head}<WinePageBody wine={wine} context={context} serving={<ServingLine serving={wine.serving} user={user} t={t} />} /></>;
+    return user ? <Layout>{body}</Layout> : body;
+  }
+
   const page = (
     <div className="wine-detail-page">
-      <SEOHead
-        title={titleTag}
-        description={metaDescription}
-        path={winePath}
-        image={imageUrl}
-        ogType={hasRating ? 'product' : 'website'}
-        jsonLd={jsonLd}
-      />
+      {head}
 
       <div className="wd-card">
         <WineImage image={wine.image} alt={wine.name} className="wd-image" wrapClass="wd-image-wrap" full />

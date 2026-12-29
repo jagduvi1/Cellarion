@@ -43,6 +43,12 @@ export function betaFeatureText(t, key) {
         description: t('earlyAccess.features.regionMap.description', 'A map with a dot on every region you have wine from, bigger the more bottles there are. Choose a part of the world or a country to come closer, and tap a dot to see the bottles.'),
         where: t('earlyAccess.features.regionMap.where', 'On the Statistics page.'),
       };
+    case 'winePages':
+      return {
+        name: t('earlyAccess.features.winePages.name', 'New wine, vintage and bottle pages'),
+        description: t('earlyAccess.features.winePages.description', 'Three pages with one job each and the same look. The vintage page is the main one: all your bottles of a wine and year, with a menu on each to open, drink, show in the rack or edit it. The bottle page is short, with only what belongs to that bottle. The wine page shows which vintages you have.'),
+        where: t('earlyAccess.features.winePages.where', 'Tap a wine in your cellar.'),
+      };
     default:
       return { name: key, description: '', where: '' };
   }

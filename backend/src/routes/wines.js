@@ -1325,6 +1325,15 @@ router.get('/:id', requireAuth, async (req, res) => {
   }
 });
 
+// GET /api/wines/:id/own-vintages - the vintages of this wine in the caller's
+// cellars (services/ownVintages). About the caller's bottles only, so a wine
+// they have none of, or that does not exist, answers an empty list.
+router.get('/:id/own-vintages', requireAuth, asyncHandler(async (req, res) => {
+  if (!isValidId(req.params.id)) return res.status(400).json({ error: 'Invalid ID' });
+  const { ownVintages } = require('../services/ownVintages');
+  return res.json({ vintages: await ownVintages(req.user.id, req.params.id) });
+}));
+
 // GET /api/wines/:idOrSlug/discussions — Public-readable list of discussions
 // linked to a wine. Used by the WineDetail page's "Discussions about this wine"
 // panel and by future wine-page widgets.

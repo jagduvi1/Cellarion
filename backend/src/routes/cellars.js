@@ -537,11 +537,14 @@ router.get('/:id/vintages/:wineId/:vintage', async (req, res) => {
     // Said in the answer: when the lookup fails every bottle reads "not in a
     // rack", and the page must not take them for identical (DrinkOneModal).
     let placesKnown = true;
+    // Whether an unplaced bottle can be given a slot from the page.
+    let cellarHasRacks = false;
     if (bottles.length) {
       try {
         const ids = bottles.map((b) => b._id);
         const racks = await Rack.find({ cellar: cellar._id, deletedAt: null, 'slots.bottle': { $in: ids } })
           .select(`name group slots ${RACK_PLACE_FIELDS}`).lean();
+        cellarHasRacks = racks.length > 0 || !!(await Rack.exists({ cellar: cellar._id, deletedAt: null }));
         const wanted = new Set(ids.map(String));
         let inRoomRacks = null;
         for (const rack of racks) {
@@ -596,6 +599,7 @@ router.get('/:id/vintages/:wineId/:vintage', async (req, res) => {
       historyBottleVintage,
       shared,
       placesKnown,
+      cellarHasRacks,
     });
   } catch (error) {
     console.error('Get vintage page error:', error);

@@ -1,0 +1,331 @@
+/* The wine, vintage and bottle pages (flag winePages): one width, one grid and
+   one kind of card on all three. Two columns on a computer, one on a phone,
+   where the left column comes first. */
+.wp-page {
+  max-width: var(--page-width-wide);
+  margin: 0 auto;
+}
+
+.wp-first {
+  margin-top: 1rem;
+}
+
+.wp-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1rem 1.25rem;
+  align-items: start;
+  margin-top: 1rem;
+}
+
+.wp-col {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+@media (max-width: 1000px) {
+  .wp-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Every card: the same padding, corner and title, whichever component drew it. */
+.wp-page .card,
+.wp-page .wd-card {
+  margin: 0;
+  padding: 1.1rem 1.25rem;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+}
+
+/* A notice above the columns (an open bottle, an order on its way, a question). */
+.wp-page > .card {
+  margin-bottom: 1rem;
+}
+
+.wp-page .card h2,
+.wp-page .wd-card h2,
+.wp-page .wr-header > .bd-section-label {
+  margin: 0;
+  font: var(--text-h2);
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--color-text);
+}
+
+.wp-card > h2 {
+  margin-bottom: 0.5rem;
+}
+
+.wp-page .bd-edit-form h2 {
+  margin-bottom: 1rem;
+}
+
+.wp-card > :last-child {
+  margin-bottom: 0;
+}
+
+.wp-page .cvb-bottles {
+  padding: 1.1rem 0 0;
+}
+
+/* The bottle table runs edge to edge; its text lines up with the title. */
+.wp-page .cvb-bottles > h2,
+.wp-page .cvb-stock,
+.wp-page .cvb-bottles-toggle,
+.wp-page .cellar-vintage-empty,
+.wp-page .cvt-toolbar,
+.wp-page .cvt-shared {
+  padding-left: 1.25rem;
+  padding-right: 1.25rem;
+}
+
+.wp-page .cellar-vintage-empty {
+  padding-bottom: 1rem;
+}
+
+.wp-page .cvt-table tr > :first-child {
+  padding-left: 1.25rem;
+}
+
+.wp-page .cvt-table tr > :last-child {
+  padding-right: 1.25rem;
+}
+
+@container (max-width: 720px) {
+  .wp-page .cvt-table tbody tr {
+    padding-left: 1.25rem;
+    padding-right: 1.25rem;
+  }
+
+  .wp-page .cvt-table tr > :first-child,
+  .wp-page .cvt-table tr > :last-child {
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+
+.wp-block {
+  margin-top: 1rem;
+}
+
+.cvb-bottles > .wp-block {
+  margin: 0;
+  padding: 0.75rem 1.25rem 1rem;
+  border-top: 1px solid var(--color-border-light);
+}
+
+/* A label and its value, or a row that opens something. */
+.wp-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.55rem 0;
+  font: var(--text-body);
+  color: var(--color-text);
+}
+
+.wp-rows > * + * {
+  border-top: 1px solid var(--color-border-light);
+}
+
+.wp-row dt {
+  flex: none;
+  font: var(--text-meta);
+  color: var(--color-text-secondary);
+}
+
+.wp-row dd {
+  margin: 0;
+  min-width: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.wp-row--link {
+  min-height: 44px;
+  text-decoration: none;
+}
+
+.wp-row--link:hover strong {
+  color: var(--color-primary);
+}
+
+.wp-row-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--color-text-muted);
+}
+
+/* The way on to the next page: a card that is one link. */
+.wp-page .wp-next {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.wp-next > span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.wp-next strong {
+  font: var(--text-ui);
+  font-weight: 600;
+  color: var(--color-primary);
+}
+
+.wp-next span span {
+  font: var(--text-meta);
+  color: var(--color-text-secondary);
+}
+
+.wp-next:hover {
+  border-color: var(--color-primary);
+}
+
+/* The other vintages, as buttons under the top. */
+.wp-vintages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.wp-vintage {
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.wp-vintage:hover {
+  border-color: var(--color-primary);
+}
+
+.wp-vintage span {
+  color: var(--color-text-secondary);
+}
+
+.wp-vintage.is-current,
+.wp-vintage.is-current span {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-btn-primary-text);
+}
+
+/* Body, tannin, acidity and sweetness, each on five steps. */
+.wp-bars {
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.wp-bar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.3rem 0;
+  font: var(--text-meta);
+  color: var(--color-text);
+}
+
+.wp-bar {
+  flex: 0 1 11rem;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 3px;
+}
+
+.wp-bar > span {
+  height: 8px;
+  border-radius: 2px;
+  background: var(--color-border);
+}
+
+.wp-bar > span.is-on {
+  background: var(--color-primary);
+}
+
+/* A bottle's row menu. */
+.wp-row-menu {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  margin: -0.5rem -0.4rem -0.5rem 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.wp-row-menu:hover,
+.wp-row-menu:focus-visible,
+.wp-row-menu[aria-expanded="true"] {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
+.wp-row-menu-list.bd-overflow-menu {
+  position: fixed;
+  top: auto;
+}
+
+/* The wine page's facts and actions. */
+.wp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+/* The bottle page's own narrow width gives way to the shared one. */
+.bottle-detail-page.wp-page {
+  max-width: var(--page-width-wide);
+}
+
+/* The bottle's history, in a card like the rest. */
+.wp-journey .bottle-journey {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.wp-journey .bottle-journey-title {
+  margin: 0 0 0.5rem;
+  font: var(--text-h2);
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--color-text);
+}
+
+/* A visitor who is not signed in has no app frame around the page. */
+.wp-wine--visitor {
+  padding: 1rem;
+}
+
+.wp-wine .wine-discussions-panel {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}

@@ -4,10 +4,10 @@ import { useAuth } from '../../contexts/AuthContext';
 import { getMaturityStatus, getPersonalWindowStatus } from '../../utils/drinkStatus';
 import { isReserved, reservationSummary } from '../../utils/reservation';
 import { bottleAnchorYear } from '../../utils/maturityUtils';
-import { convertAmountHistorical } from '../../utils/currency';
 import { bottleSizeLabel } from '../../config/bottleSizes';
 import shopLink from '../../utils/shopLink';
 import RatingDisplay from '../RatingDisplay';
+import { PricePaid, CurrentRelease } from './BottlePrices';
 import ContributePrompt from './ContributePrompt';
 import WineRecordSection from './WineRecordSection';
 import CollapsibleBlock from '../CollapsibleBlock';
@@ -23,8 +23,7 @@ import WindowNote from './WindowNote';
 import ServingLine, { hasServing } from './ServingLine';
 import { formatVintage } from '../../utils/vintage';
 import { useContributionReviewed } from '../../utils/contributionReview';
-import { formatDay, formatPrice } from '../../utils/appLocale';
-import { DOT } from '../../utils/dot';
+import { formatDay } from '../../utils/appLocale';
 
 function ViewDetails({ bottle, vintageProfile, priceHistory, currentRelease, rates, userCurrency, canEdit, hasImage, onEdit, onRemove, onReportWine, suggestFixSignal = 0, wineDraft = null, onDraftChanged, onWineChanged, onBottleChange, draftNotice = null, recordFold = null, onChangeWine = null, onProposalsLoaded = null }) {
   const { t } = useTranslation();
@@ -118,16 +117,7 @@ function ViewDetails({ bottle, vintageProfile, priceHistory, currentRelease, rat
           <div className="bd-detail-item">
             <span className="bd-detail-label">{t('bottleDetail.pricePaid')}</span>
             <span className="bd-detail-value">
-              {formatPrice(bottle.price)} {bottle.currency}
-              {(() => {
-                const c = convertAmountHistorical(bottle.price, bottle.currency, userCurrency, bottle.priceCurrencyRates, rates);
-                return c !== null ? (
-                  <span
-                    className="bd-detail-converted"
-                    title={t('bottleDetail.priceAtEntryTooltip')}
-                  > &asymp; {formatPrice(c)} {userCurrency}</span>
-                ) : null;
-              })()}
+              <PricePaid bottle={bottle} rates={rates} userCurrency={userCurrency} />
             </span>
           </div>
         )}
@@ -135,39 +125,7 @@ function ViewDetails({ bottle, vintageProfile, priceHistory, currentRelease, rat
           <div className="bd-detail-item">
             <span className="bd-detail-label">{t('bottleDetail.currentRelease', 'Current release')}</span>
             <span className="bd-detail-value">
-              {formatPrice(currentRelease.medianPrice)} {currentRelease.currency}
-              {currentRelease.vintage && (
-                <span className="bd-detail-converted"> &middot; {formatVintage(currentRelease.vintage, t)}</span>
-              )}
-              {(() => {
-                const c = convertAmountHistorical(currentRelease.medianPrice, currentRelease.currency, userCurrency, null, rates);
-                return c !== null ? (
-                  <span className="bd-detail-converted"> &asymp; {formatPrice(c)} {userCurrency}</span>
-                ) : null;
-              })()}
-              {/* The % delta only shows at 'firm' confidence (≥3 owners) — a
-                  single owner's price shouldn't shout "+125%" at people. The
-                  indicative price itself still displays, with its label. */}
-              {bottle.price > 0 && currentRelease.currency === bottle.currency && currentRelease.confidence === 'firm' && (() => {
-                const pct = Math.round(((currentRelease.medianPrice - bottle.price) / bottle.price) * 100);
-                if (!isFinite(pct) || pct === 0) return null;
-                return (
-                  <span
-                    style={{ color: pct >= 0 ? '#2D7A45' : '#C0504D' }}
-                    title={t('bottleDetail.currentReleaseDeltaTooltip', 'Current release vs what you paid')}
-                  > {pct >= 0 ? '+' : ''}{pct}%</span>
-                );
-              })()}
-              <span
-                className="bd-detail-converted"
-                title={t('bottleDetail.currentReleaseTooltip', 'Estimated from what Cellarion users paid for the latest vintage of this wine (standard 750 ml), in this currency. A replacement-price guide, not a secondary-market valuation.')}
-              >
-                {currentRelease.confidence === 'firm'
-                  ? `${DOT}${currentRelease.sampleSize} ${currentRelease.sampleSize === 1
-                      ? t('bottleDetail.buyerOne', 'buyer')
-                      : t('bottleDetail.buyerOther', 'buyers')}`
-                  : `${DOT}${t('bottleDetail.indicativePrice', 'indicative')}`}
-              </span>
+              <CurrentRelease currentRelease={currentRelease} bottle={bottle} rates={rates} userCurrency={userCurrency} />
             </span>
           </div>
         )}

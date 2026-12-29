@@ -27,7 +27,7 @@ jest.mock('../services/mailgun', () => ({ sendCellarInviteEmail: jest.fn() }));
 jest.mock('../utils/exchangeRates', () => ({ getSnapshotsForDates: jest.fn(), getOrCreateDailySnapshot: jest.fn(), convertCurrency: jest.fn() }));
 jest.mock('../models/Cellar', () => ({ findById: jest.fn(), find: jest.fn() }));
 jest.mock('../models/Bottle', () => ({ find: jest.fn(), findOne: jest.fn(), countDocuments: jest.fn(), aggregate: jest.fn() }));
-jest.mock('../models/Rack', () => ({ find: jest.fn() }));
+jest.mock('../models/Rack', () => ({ find: jest.fn(), exists: jest.fn(async () => null) }));
 jest.mock('../models/CellarLayout', () => ({ findOne: jest.fn() }));
 jest.mock('../models/BottleImage', () => ({ find: jest.fn() }));
 jest.mock('../models/WineVintageProfile', () => ({ find: jest.fn() }));
