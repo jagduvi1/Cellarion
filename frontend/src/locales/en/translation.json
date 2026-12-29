@@ -2425,6 +2425,8 @@
     "purchaseTitle_one": "Purchase details for {{count}} bottle",
     "purchaseTitle_other": "Purchase details for {{count}} bottles",
     "purchaseIntro": "Fill in what they have in common. Anything you leave blank stays as it is on each bottle.",
+    "purchaseIntroShared": "What the bottles share is filled in. Only what you change is saved.",
+    "differs": "Differs between the bottles. Leave it empty to keep it.",
     "pricePerBottle": "Price per bottle",
     "priceInvalid": "Price must be a number of zero or more.",
     "purchaseSubmit": "Save details",
@@ -6421,13 +6423,17 @@
       "editOne": "Edit the bottle at {{place}}",
       "selectAll": "Select all",
       "selectOne": "Select {{place}}",
-      "purchase": "Set purchase details",
-      "purchaseHint": "Set the price, shop or purchase date of several bottles at once",
-      "purchaseTick": "Untick the bottles bought elsewhere.",
-      "purchaseFor_one": "Set for {{count}} bottle",
-      "purchaseFor_other": "Set for {{count}} bottles",
       "shared": "Every bottle: {{values}}",
-      "boughtIn": "bought {{date}}"
+      "boughtIn": "bought {{date}}",
+      "purchaseChangeShort": "Change",
+      "purchaseChange": "Change purchase details",
+      "purchaseWhich": "Which bottles do you want to change?",
+      "purchaseContinue_one": "Continue with {{count}} bottle",
+      "purchaseContinue_other": "Continue with {{count}} bottles",
+      "addPriceAndShop": "Add price and shop",
+      "addPrice": "Add price",
+      "addShop": "Add shop",
+      "addDate": "Add purchase date"
     }
   },
   "rackView": {

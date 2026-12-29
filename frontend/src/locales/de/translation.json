@@ -5620,11 +5620,6 @@
       "editOne": "Flasche bearbeiten: {{place}}",
       "selectAll": "Alle auswählen",
       "selectOne": "Auswählen: {{place}}",
-      "purchase": "Kaufdetails festlegen",
-      "purchaseHint": "Preis, Händler oder Kaufdatum für mehrere Flaschen auf einmal festlegen",
-      "purchaseTick": "Entferne das Häkchen bei woanders gekauften Flaschen.",
-      "purchaseFor_one": "Für {{count}} Flasche festlegen",
-      "purchaseFor_other": "Für {{count}} Flaschen festlegen",
       "shared": "Jede Flasche: {{values}}",
       "boughtIn": "gekauft {{date}}"
     }

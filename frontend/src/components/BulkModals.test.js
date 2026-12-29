@@ -64,6 +64,50 @@ describe('BulkPurchaseModal', () => {
   });
 });
 
+describe('BulkPurchaseModal with the bottles known', () => {
+  const b = (id, over = {}) => ({ _id: id, price: 172, currency: 'EUR', purchaseLocation: 'Vinmonopolet', purchaseDate: '2026-06-10T00:00:00.000Z', purchaseUrl: '', ...over });
+  const open = (bottles) => {
+    bulkUpdateBottles.mockResolvedValue(okResult({ done: bottles.length, skipped: [] }));
+    const { container } = render(<BulkPurchaseModal bottleIds={bottles.map((x) => x._id)} bottles={bottles} onClose={() => {}} onDone={() => {}} />);
+    return { date: container.querySelector('input[type="date"]'), shop: container.querySelector('input[type="text"]'), price: container.querySelector('input[type="number"]'), currency: container.querySelector('select') };
+  };
+  const save = async () => {
+    fireEvent.click(screen.getByText('bulk.purchaseSubmit'));
+    await waitFor(() => expect(bulkUpdateBottles).toHaveBeenCalled());
+    return bulkUpdateBottles.mock.calls[0][2];
+  };
+
+  test('what they share is filled in, and only a change is sent: the price nobody touched stays out', async () => {
+    const f = open([b('b1', { purchaseLocation: '' }), b('b2', { purchaseLocation: null })]);
+    expect([f.date.value, f.shop.value, f.price.value, f.currency.value]).toEqual(['2026-06-10', '', '172', 'EUR']);
+    expect(screen.queryByText('bulk.differs')).toBeNull();
+    expect(screen.getByText('bulk.purchaseSubmit').closest('button')).toBeDisabled(); // nothing changed yet
+    fireEvent.change(f.shop, { target: { value: 'Systembolaget' } });
+    expect(await save()).toEqual({ purchaseLocation: 'Systembolaget' });
+  });
+
+  test('a field they differ on is empty, says so, and is left alone', async () => {
+    const f = open([b('b1'), b('b2', { price: 175, purchaseDate: '2026-12-01T00:00:00.000Z' })]);
+    expect([f.date.value, f.shop.value, f.price.value, f.currency.value]).toEqual(['', 'Vinmonopolet', '', 'EUR']);
+    expect(screen.getAllByText('bulk.differs')).toHaveLength(2);
+    fireEvent.change(f.shop, { target: { value: 'Polet' } });
+    expect(await save()).toEqual({ purchaseLocation: 'Polet' });
+  });
+
+  test('the same number in two currencies is not the same price', () => {
+    const f = open([b('b1'), b('b2', { currency: 'SEK' })]);
+    expect(f.price.value).toBe('');
+    expect(screen.getAllByText('bulk.differs')).toHaveLength(1);
+  });
+
+  test('emptying a filled-in field clears it; a new currency goes with its price', async () => {
+    const f = open([b('b1'), b('b2')]);
+    fireEvent.change(f.shop, { target: { value: '' } });
+    fireEvent.change(f.currency, { target: { value: 'SEK' } });
+    expect(await save()).toEqual({ purchaseLocation: null, price: 172, currency: 'SEK' });
+  });
+});
+
 describe('BulkConsumeModal', () => {
   test('one reason and one date for the whole selection; reserved bottles are left alone, then offered', async () => {
     bulkConsumeBottles

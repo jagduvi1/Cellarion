@@ -4475,11 +4475,6 @@
       "editOne": "Rediger flasken på {{place}}",
       "selectAll": "Velg alle",
       "selectOne": "Velg {{place}}",
-      "purchase": "Legg inn kjøpsdetaljer",
-      "purchaseHint": "Legg inn pris, butikk eller kjøpsdato for flere flasker samtidig",
-      "purchaseTick": "Fjern krysset for flasker som er kjøpt et annet sted.",
-      "purchaseFor_one": "Lagre for {{count}} flaske",
-      "purchaseFor_other": "Lagre for {{count}} flasker",
       "shared": "Alle flaskene: {{values}}",
       "boughtIn": "kjøpt {{date}}"
     }
