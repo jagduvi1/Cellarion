@@ -138,7 +138,7 @@ A controller lights places, so Cellarion needs to know which LEDs sit behind whi
 
 1. On the cellar's *Racks* page, open the rack's tools (⋮) and choose *Set up lights*. It is there when you have a controller placed in that cellar and the rack is one the set-up can number yet: a grid, or a shelf with one bottle in each place.
 2. Choose the controller (and the strip, if it has several) and how many LEDs light behind one bottle: 1, 2 or 3.
-3. Move the slider until the lit LED sits behind the first bottle of row 1, and press *First*; then the last bottle, *Last*. Do the same for row 2 and for the last row. The numbers can be typed too.
+3. Move the slider until the lit LED sits behind the middle of the first bottle of row 1, and press *First*; then the middle of the last bottle, *Last*. Do the same for row 2 and for the last row. The numbers can be typed too. The ends of the strip are not the ones to mark: with 18 LEDs behind 6 bottles and 3 for each, row 1 goes from LED 1 to 16 (LEDs count from 0).
 4. *Guess the other rows*. Rows 1 and 2 tell Cellarion how far apart the rows are along the strip and whether it turns at the end of each row (a strip that snakes) or not; the last row spreads the small differences that bends add up. The strip may start anywhere, top or bottom.
 5. Walk through the places. The grid is the rack as Cellarion numbers it (place 1 top left, row by row) with your bottles in it. Tapping a place lights it the way the map would, saved or not. *Nudge* moves a place that is off by an LED.
 6. *Save*.

@@ -81,7 +81,7 @@ export default function RackLightsRows({
       <section className="rack-lights-step">
         <h3>{t('rackLights.rowsTitle', 'Rows')}</h3>
         <p className="rack-lights-hint">
-          {t('rackLights.rowsHint', 'For the first and the last bottle of row 1, row 2 and the last row: light the LED behind it and press First or Last. Then let Cellarion guess the other rows.')}
+          {t('rackLights.rowsHint', 'For the first and the last bottle of row 1, row 2 and the last row: light the LED behind the middle of the bottle, not the end of the strip, and press First or Last. Then let Cellarion guess the other rows.')}
         </p>
         <ol className="rack-lights-rows">
           {rows.map(({ row }) => {
