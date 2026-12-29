@@ -10,7 +10,6 @@ import { bottleNoticeName } from '../components/BottleUndoNotice';
 import { lookupMaturityProfile, lookupPriceHistory } from '../api/somm';
 import { isOnOrder, formatArrivalMonth, isArrivalLate } from '../utils/onOrder';
 import { isReserved, reservationSummary } from '../utils/reservation';
-import { slotLabel } from '../utils/slotLabel';
 import OpenBottlePanel from '../components/bottle/OpenBottlePanel';
 import TakeOutOfRackChoice, { takeOutState } from '../components/bottle/TakeOutOfRackChoice';
 import ShowInCellarButton, { ShowInCellarNotice, useShowInCellar } from '../components/bottle/ShowInCellar';
@@ -27,6 +26,7 @@ import Modal from '../components/Modal';
 import ConsumedDetails from '../components/bottle/ConsumedDetails';
 import EditForm from '../components/bottle/EditForm';
 import ViewDetails from '../components/bottle/ViewDetails';
+import BottlePlace from '../components/bottle/BottlePlace';
 import BottleJourney from '../components/BottleJourney';
 import OwnerInquiryCard from '../components/bottle/OwnerInquiryCard';
 import DeclinedFixCard from '../components/bottle/DeclinedFixCard';
@@ -638,11 +638,13 @@ function BottleDetail() {
       kind={t('bottleDetail.kind', 'Bottle')}
       wine={wine}
       vintage={bottle?.vintage}
-      line={wine?._id && !isConsumed && !onOrderNow ? <>
-        <span>{slotLabel(rackInfo, t)}</span>
-        <Link to={`/cellars/${cellarId}/vintages/${wine._id}/${encodeURIComponent(bottle?.vintage || 'NV')}`}>
-          {t('bottleDetail.allOfVintage', 'All bottles of this vintage')} ›
-        </Link>
+      line={bottle && !isConsumed && !onOrderNow ? <>
+        <BottlePlace bottle={bottle} rackInfo={rackInfo} cellarHasRacks={cellarHasRacks} cellarId={cellarId} canEdit={canEdit} />
+        {wine?._id && (
+          <Link to={`/cellars/${cellarId}/vintages/${wine._id}/${encodeURIComponent(bottle.vintage || 'NV')}`}>
+            {t('bottleDetail.allOfVintage', 'All bottles of this vintage')} ›
+          </Link>
+        )}
       </> : null}
       photoSrc={headerPhoto}
       onOpenPhoto={() => setPhotosOpen(true)}
@@ -792,9 +794,6 @@ function BottleDetail() {
       ) : (
         <ViewDetails
           bottle={bottle}
-          rackInfo={rackInfo}
-          cellarHasRacks={cellarHasRacks}
-          cellarId={cellarId}
           vintageProfile={vintageProfile}
           priceHistory={priceHistory}
           currentRelease={currentRelease}

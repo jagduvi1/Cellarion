@@ -142,6 +142,31 @@
   font: var(--text-badge);
 }
 
+/* The wine type, everywhere it is a pill. Here and not in a page's stylesheet:
+   that one may not be loaded on the next page that shows the pill. An
+   undetermined colour and the Other category (not wine) are neutral rather
+   than borrowing red's. */
+.wine-type-pill.red       { background: var(--wine-red); color: var(--wine-red-text); }
+.wine-type-pill.white     { background: var(--wine-white); color: var(--wine-white-text); }
+.wine-type-pill.rosé      { background: var(--wine-rose); color: var(--wine-rose-text); }
+.wine-type-pill.sparkling { background: var(--wine-sparkling); color: var(--wine-sparkling-text); }
+.wine-type-pill.dessert   { background: var(--wine-dessert); color: var(--wine-dessert-text); }
+.wine-type-pill.fortified { background: var(--wine-fortified); color: var(--wine-fortified-text); }
+.wine-type-pill.unknown,
+.wine-type-pill.other     { background: var(--color-surface-hover); color: var(--color-text-secondary); }
+
+/* Where a wine is in its drink window: one colour per phase on the bottle
+   cards, the bottle and vintage pages and the sommelier queue. The timeline
+   bar uses the same hues (--maturity-* in index.css), and the racks, the
+   lights and the statistics the same families. */
+.maturity-badge--not-ready,
+.maturity-badge--early     { background: var(--drink-notready-bg); color: var(--drink-notready-text); border-color: var(--drink-notready-border); }
+.maturity-badge--peak      { background: var(--drink-inwindow-bg); color: var(--drink-inwindow-text); border-color: var(--drink-inwindow-border); }
+.maturity-badge--late      { background: var(--drink-soon-bg); color: var(--status-waiting-text); border-color: var(--drink-soon-border); }
+.maturity-badge--declining { background: var(--drink-overdue-bg); color: var(--drink-overdue-text); border-color: var(--drink-overdue-border); }
+.maturity-badge--none,
+.maturity-badge--pending   { background: var(--color-surface-raised); color: var(--color-text-muted); border-color: var(--color-border); }
+
 /* One shape for every chip (clickable or removable: filters, picks, prompts,
    links to related pages). Like a badge, a chip's own class sets only its
    colours and states. */

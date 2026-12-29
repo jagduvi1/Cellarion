@@ -50,7 +50,7 @@ jest.mock('../models/WineRequest', () => ({}));
 jest.mock('../models/WineTextTranslation', () => ({ findOne: jest.fn(() => ({ select: () => ({ lean: async () => null }) })) }));
 jest.mock('../models/Country', () => ({}));
 jest.mock('../models/Region', () => ({}));
-jest.mock('../models/Grape', () => ({}));
+jest.mock('../models/Grape', () => ({ find: jest.fn() }));
 
 const express = require('express');
 const http = require('http');
@@ -62,6 +62,7 @@ const CellarLayout = require('../models/CellarLayout');
 const BottleImage = require('../models/BottleImage');
 const WineVintageProfile = require('../models/WineVintageProfile');
 const WineDefinition = require('../models/WineDefinition');
+const Grape = require('../models/Grape');
 const cellarsRouter = require('./cellars');
 
 const USER_ID = '64b000000000000000000001';
@@ -93,7 +94,7 @@ function request(url, userId = USER_ID) {
   });
 }
 
-const wineDoc = { _id: WINE, name: 'Château Margaux', producer: 'Château Margaux', image: '/api/uploads/processed/registry.webp' };
+let wineDoc = { _id: WINE, name: 'Château Margaux', producer: 'Château Margaux', image: '/api/uploads/processed/registry.webp' };
 let ROWS;
 let profileSelect;
 const row = (n, over = {}) => ({
@@ -255,6 +256,28 @@ describe('GET /api/cellars/:id/vintages/:wineId/:vintage', () => {
     expect(body.wine.aiProfile).toBeUndefined();
   });
 
+  test('a grape carries the name its own region uses, as on the bottle page; a failed lookup keeps the wine as it was', async () => {
+    const DOURO = '64b0000000000000000000d1';
+    const PORTUGAL = '64b0000000000000000000d2';
+    const TEMPRANILLO = '64b0000000000000000000d3';
+    const plain = wineDoc;
+    try {
+      wineDoc = {
+        ...plain, name: 'Vintage Port', region: { _id: DOURO, name: 'Douro' }, country: { _id: PORTUGAL, name: 'Portugal' },
+        grapes: [{ _id: TEMPRANILLO, name: 'Tempranillo' }],
+      };
+      Grape.find.mockReturnValue({ select: () => ({ lean: async () => [
+        { _id: TEMPRANILLO, regionalNames: [{ name: 'Tinta Roriz', country: PORTUGAL, region: DOURO }] },
+      ] }) });
+      let { body } = await request(url());
+      expect(body.wine.grapes).toEqual([{ _id: TEMPRANILLO, name: 'Tempranillo', displayName: 'Tinta Roriz' }]);
+
+      Grape.find.mockReturnValue({ select: () => ({ lean: async () => { throw new Error('down'); } }) });
+      ({ body } = await request(url()));
+      expect(body.wine.grapes).toEqual([{ _id: TEMPRANILLO, name: 'Tempranillo' }]);
+    } finally { wineDoc = plain; }
+  });
+
   test('a rack lookup failure degrades to "no slot shown", never a 500', async () => {
     Rack.find.mockReturnValue({ select: () => ({ lean: async () => { throw new Error('db down'); } }) });
     const { status, body } = await request(url());
@@ -283,7 +306,7 @@ describe('the vintage page and the translated copy of the prose', () => {
   test('for a reader in English the select is the display fields only, and no copy is sent', async () => {
     serve({ ...ENGLISH, localized: COPY });
     const { body } = await request(url());
-    expect(profileSelect.mock.calls[0][0]).toBe('aiProfile.description aiProfile.body aiProfile.tannin aiProfile.acidity aiProfile.sweetness aiProfile.bodyLevel aiProfile.tanninLevel aiProfile.acidityLevel aiProfile.sweetnessLevel aiProfile.flavors aiProfile.foodPairings aiProfile.source');
+    expect(profileSelect.mock.calls[0][0]).toBe('aiProfile.description aiProfile.body aiProfile.tannin aiProfile.acidity aiProfile.sweetness aiProfile.bodyLevel aiProfile.tanninLevel aiProfile.acidityLevel aiProfile.sweetnessLevel aiProfile.flavors aiProfile.foodPairings aiProfile.servingTempMin aiProfile.servingTempMax aiProfile.needsAir aiProfile.source');
     expect(body.wine.aiProfile).not.toHaveProperty('localized');
   });
 

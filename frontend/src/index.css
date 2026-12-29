@@ -205,6 +205,12 @@
   --drink-notready-bg: #EBF3FA;
   --drink-notready-text: #2E6B9E;
   --drink-notready-border: #C0D8EE;
+  /* The phases of a drink window as solid colours: the timeline's bar, its
+     marker, its legend and the dots of the phase table. */
+  --maturity-early: var(--drink-notready-text);
+  --maturity-peak: var(--drink-inwindow-text);
+  --maturity-late: var(--drink-soon-text);
+  --maturity-declining: var(--drink-overdue-text);
 
   /* Mobile bottom nav */
   --bottom-nav-height: 64px;

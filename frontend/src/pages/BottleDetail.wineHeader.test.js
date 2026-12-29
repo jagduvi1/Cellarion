@@ -76,6 +76,8 @@ test('the wine first: name and vintage, producer · region · country, the two p
   expect(within(header).getByText('bottleDetail.kind')).toHaveClass('page-kind');
   expect(header.querySelector('.wine-type-pill.red')).not.toBeNull();
   expect(within(header).getByRole('link', { name: /bottleDetail\.allOfVintage/ })).toHaveAttribute('href', '/cellars/c1/vintages/w1/2016');
+  // Where it sits is a link to that place, and said here only.
+  expect(within(header).getByRole('link', { name: 'drinkOne.slot' })).toHaveAttribute('href', '/cellars/c1/racks?highlight=b1');
   // The old wine card is gone, and no photo means the drawn bottle, not a button.
   expect(document.querySelector('.bd-wine-header')).toBeNull();
   expect(screen.queryByLabelText('wineHeader.openPhotos')).toBeNull();
