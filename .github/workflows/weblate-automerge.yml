@@ -19,10 +19,17 @@ name: Weblate auto-merge
 #
 # Guards, in order:
 #   1. The PR is authored by the Weblate bot AND comes from its own fork — a
-#      human who names a branch "weblate" does not qualify.
-#   2. Every changed file is a non-English locale file. Anything else — code,
-#      an English file, a workflow, the trusted list — leaves the PR for a
-#      person.
+#      human who names a branch "weblate" does not qualify — AND from the
+#      branch of this project's own Weblate project. The bot and its fork are
+#      shared by every project on Hosted Weblate; the branch name
+#      (weblate-<project>-<component>) is what tells ours from another one
+#      that was pointed at this repository.
+#   2. Every changed file is a non-English locale file, added or edited in
+#      place. Anything else — code, an English file (`en`, or a regional one
+#      such as `en-GB`, which the app would prefer to `en`), a renamed or
+#      deleted file, a workflow, the trusted list — leaves the PR for a
+#      person. So does a PR with more files or commits than the API lists:
+#      what cannot be read whole is not merged unread.
 #   3. No file loses more than 500 lines. A translation batch adds and edits;
 #      a Weblate rebase gone wrong ("Reset and reapply", 2026-07-23) rewrites
 #      whole files and reverts newer strings, and shows up as mass deletions.
@@ -37,7 +44,9 @@ name: Weblate auto-merge
 #      (read from main, never from the PR). A first-time translator's batch
 #      waits for a maintainer to read it once; then add them to the list.
 #
-# What it does: enables GitHub auto-merge (squash). GitHub still waits for
+# What it does: enables GitHub auto-merge (squash), for the commit the guards
+# read and no other: a push that lands while a run is reading is not merged
+# by it. GitHub still waits for
 # every required check on main — Backend tests, Frontend tests, DCO — and
 # merges only if they pass. A red locale test leaves the PR open, as today.
 # When a guard fails it DISABLES auto-merge too: Weblate pushes new commits
@@ -81,9 +90,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          # Guard 1: authored by the Weblate bot AND from its own fork, and not a draft.
+          # Guard 1: authored by the Weblate bot, from its own fork AND from the branch of
+          # our own Weblate project (every component shares the Frontend component's
+          # repository, so there is one branch), and not a draft.
           prs=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls?state=open&per_page=100" \
-            --jq '.[] | select(.user.login == "weblate" and .head.repo.owner.login == "weblate" and .draft == false)
+            --jq '.[] | select(.user.login == "weblate" and .head.repo.owner.login == "weblate" and .head.ref == "weblate-cellarion-frontend" and .draft == false)
                   | {number, url: .html_url, base: .base.sha, head: .head.sha}' | jq -cs '.')
           echo "open Weblate pull requests: $(echo "$prs" | jq length)"
           echo "prs=$prs" >> "$GITHUB_OUTPUT"
@@ -102,22 +113,39 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR: ${{ matrix.pr.number }}
+          HEAD_SHA: ${{ matrix.pr.head }}
         run: |
           set -euo pipefail
-          gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR}/files" \
-            --jq '.[] | "\(.filename)\t\(.additions)\t\(.deletions)"' > files.tsv
-          echo "changed files (additions / deletions):"
-          awk -F'\t' '{ printf "  %s  +%s -%s\n", $1, $2, $3 }' files.tsv
+          # The pull request as it is now: the `find` job read it a moment ago.
+          gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}" --jq '[.head.sha, .changed_files, .commits] | @tsv' > now.tsv
+          IFS=$'\t' read -r now_head now_files now_commits < now.tsv
+          if [ "$now_head" != "$HEAD_SHA" ]; then
+            echo "A push arrived since this run began; the next run reads the new commits."
+            echo "ok=skip" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "commits=$now_commits" >> "$GITHUB_OUTPUT"
 
-          outside=$(awk -F'\t' '($1 !~ /^frontend\/src\/locales\/[a-z][a-z][a-z]?(-[A-Za-z]+)?\/translation\.json$/ && $1 !~ /^backend\/src\/locales\/[a-z][a-z][a-z]?(-[A-Za-z]+)?\/(server|regions)\.json$/) || $1 ~ /\/locales\/en\//' files.tsv || true)
+          # @tsv writes a tab or a line break inside a file name as \t or \n, so a
+          # name can never pass for another one by ending its column early.
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR}/files" \
+            --jq '.[] | [.filename, .additions, .deletions, .status] | @tsv' > files.tsv
+          echo "changed files (additions / deletions / what happened to it):"
+          awk -F'\t' '{ printf "  %s  +%s -%s  %s\n", $1, $2, $3, $4 }' files.tsv
+
+          outside=$(awk -F'\t' '($1 !~ /^frontend\/src\/locales\/[a-z][a-z][a-z]?(-[A-Za-z]+)?\/translation\.json$/ && $1 !~ /^backend\/src\/locales\/[a-z][a-z][a-z]?(-[A-Za-z]+)?\/(server|regions)\.json$/) || $1 ~ /\/locales\/en(-[A-Za-z]+)?\// || ($4 != "added" && $4 != "modified")' files.tsv || true)
           rewrite=$(awk -F'\t' '$3 > 500' files.tsv || true)
 
           if [ ! -s files.tsv ]; then
             echo "reason=no files changed" >> "$GITHUB_OUTPUT"; echo "ok=no" >> "$GITHUB_OUTPUT"; exit 0
           fi
+          # The API lists at most 3,000 files of a pull request.
+          if [ "$(wc -l < files.tsv)" -ne "$now_files" ]; then
+            echo "reason=it changes more files than can be listed, so it cannot be checked whole" >> "$GITHUB_OUTPUT"
+            echo "ok=no" >> "$GITHUB_OUTPUT"; exit 0
+          fi
           if [ -n "$outside" ]; then
             echo "not auto-merging — outside the translation scope:"; echo "$outside" | sed 's/^/  /'
-            echo "reason=it changes something outside the non-English locale files" >> "$GITHUB_OUTPUT"
+            echo "reason=it changes something outside the non-English locale files, or renames or deletes one" >> "$GITHUB_OUTPUT"
             echo "ok=no" >> "$GITHUB_OUTPUT"; exit 0
           fi
           if [ -n "$rewrite" ]; then
@@ -135,6 +163,7 @@ jobs:
           PR: ${{ matrix.pr.number }}
           BASE_SHA: ${{ matrix.pr.base }}
           HEAD_SHA: ${{ matrix.pr.head }}
+          COMMITS: ${{ steps.scope.outputs.commits }}
         run: |
           set -euo pipefail
           raw() { gh api -H 'Accept: application/vnd.github.raw' "repos/${GITHUB_REPOSITORY}/contents/$1?ref=$2"; }
@@ -202,14 +231,19 @@ jobs:
           const trusted = new Set(read('trusted.txt').split('\n')
             .map((l) => l.replace(/#.*/, '').trim().toLowerCase()).filter(Boolean));
           const untrusted = new Map();
-          for (const line of read('authors.tsv').split('\n').filter(Boolean)) {
+          const authors = read('authors.tsv').split('\n').filter(Boolean);
+          for (const line of authors) {
             const [email, name] = line.split('\t');
             if (!trusted.has(email.toLowerCase())) untrusted.set(email.toLowerCase(), name);
           }
 
           const md = (s) => s.replace(/[`|]/g, "'").replace(/\s+/g, ' ').slice(0, 200);
           let ok = 'yes', reason = '', body = '';
-          if (changed === 0) {
+          // The API lists at most 250 commits of a pull request: past that, an author is unseen.
+          if (String(authors.length) !== process.env.COMMITS) {
+            ok = 'no';
+            reason = 'it has more commits than can be listed, so not every author can be checked';
+          } else if (changed === 0) {
             console.log('No string value changed (key order or formatting only) — safe whoever wrote it.');
           } else if (flagged.length) {
             ok = 'no';
@@ -235,7 +269,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_URL: ${{ matrix.pr.url }}
-        run: gh pr merge --auto --squash "$PR_URL"
+          HEAD_SHA: ${{ matrix.pr.head }}
+        # Only for the commit the guards read: refused when the head has moved on.
+        run: gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" "$PR_URL"
 
       - name: Leave it for a person, and say why
         if: steps.scope.outputs.ok == 'no' || steps.content.outputs.ok == 'no'
