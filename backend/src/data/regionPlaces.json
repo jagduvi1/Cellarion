@@ -445,7 +445,7 @@
   {"code": "SI", "name": "Primorska", "lat": 45.8, "lng": 13.75},
   {"code": "SI", "name": "Slovenian Istria (Primorska)", "lat": 45.5, "lng": 13.72},
   {"code": "SK", "name": "Južnoslovenská", "lat": 47.95, "lng": 18.1},
-  {"code": "SK", "name": "Malokarpatská", "lat": 48.35, "lng": 17.35},
+  {"code": "SK", "name": "Malokarpatská", "aliases": ["Small Carpathians", "Little Carpathians", "Malé Karpaty"], "lat": 48.35, "lng": 17.35},
   {"code": "SK", "name": "Nitra", "lat": 48.3, "lng": 18.1, "ref": "Q26397"},
   {"code": "SK", "name": "Tokaj", "lat": 48.45, "lng": 21.7, "ref": "Q828125"},
   {"code": "TH", "name": "Hua Hin Hills", "lat": 12.55, "lng": 99.65},
