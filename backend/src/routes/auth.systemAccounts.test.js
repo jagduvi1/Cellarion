@@ -64,6 +64,7 @@ const express = require('express');
 const http = require('http');
 const { sendVerificationEmail, sendAlreadyVerifiedEmail, sendPasswordResetEmail } = require('../services/mailgun');
 const { issueTokens } = require('../services/authTokens');
+const { logAudit } = require('../services/audit');
 const { SENTINEL_USERNAME, SENTINEL_EMAIL } = require('../utils/deletedUser');
 const authRouter = require('./auth');
 
@@ -184,6 +185,16 @@ test('resend-verification: a verified member gets an email saying so, not a new 
   expect(sendAlreadyVerifiedEmail.mock.calls).toEqual([['alice@example.com', 'alice', { hasPassword: true }]]);
   expect(member.setEmailVerificationToken).not.toHaveBeenCalled();
   expect(sendVerificationEmail).not.toHaveBeenCalled();
+});
+
+// The address in the request is anybody's to write: asked again and again, it
+// would fill the member's inbox with our own email.
+test('resend-verification: a verified member gets that email once a day, however often it is asked for', async () => {
+  mockByEmail.set('bob@example.com', { ...account('bob', 'bob@example.com'), emailVerified: true });
+  for (let i = 0; i < 3; i += 1) expect((await post('/resend-verification', { email: 'bob@example.com' })).status).toBe(200);
+  await new Promise((resolve) => { setImmediate(resolve); });
+  expect(sendAlreadyVerifiedEmail).toHaveBeenCalledTimes(1);
+  expect(logAudit.mock.calls.filter(([, action]) => action === 'auth.already_verified_notice')).toHaveLength(1);
 });
 
 test('resend-verification: a member without a password is told to use the provider', async () => {

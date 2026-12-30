@@ -7,7 +7,7 @@ const { API_AUDIENCE, ADDON_BASE_SCOPE, ADDON_SCOPES } = require('../config/addO
 const { errorBody } = require('../config/errorCodes');
 const { setDeprecationHeaders, recordDeprecatedUse } = require('../services/apiDeprecation');
 const { markTokenDeprecatedUse } = require('../services/apiDeprecationNotices');
-const { rememberKey } = require('../services/addOnTraffic');
+const { rememberKey, rememberEnded } = require('../services/addOnTraffic');
 const { isAddOnOpenFor } = require('../services/featureAccess');
 const { touchLastActive } = require('../services/lastActive');
 
@@ -376,6 +376,9 @@ async function authenticateApiToken(req, res, next, rawToken) {
     // refresh grant — same status as a missing token; the WWW-Authenticate
     // challenge on /api/mcp tells it where to refresh.
     if (token.expiresAt && token.expiresAt.getTime() <= Date.now()) {
+      // From its next call on it counts for its member again, not with everybody
+      // who comes from the add-on's server (services/addOnTraffic).
+      if (token.audience === API_AUDIENCE && token.oauthClientId) rememberEnded(token);
       return res.status(401).json({ error: 'Token expired' });
     }
 

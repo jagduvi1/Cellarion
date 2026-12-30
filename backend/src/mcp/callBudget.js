@@ -25,10 +25,11 @@ const windows = new Map(); // key -> { start, count }
 const MAX_KEYS = 10000;
 
 /**
- * Charge one call against the caller's rolling window. Returns true if the
- * call is within budget, false when the caller has exhausted it. Never throws.
+ * Charge one call against the caller's rolling window, or `by` of them for a call
+ * that does the work of several. Returns true if the call is within budget, false
+ * when the caller has exhausted it. Never throws.
  */
-function takeCallSlot(key, max) {
+function takeCallSlot(key, max, by = 1) {
   if (!max || max <= 0) return true; // 0/undefined = unlimited
   const now = Date.now();
   let w = windows.get(key);
@@ -41,7 +42,7 @@ function takeCallSlot(key, max) {
     w = { start: now, count: 0 };
     windows.set(key, w);
   }
-  w.count += 1;
+  w.count += by;
   return w.count <= max;
 }
 
@@ -65,10 +66,14 @@ function budgetFor(ctx) {
   return { key: `u:${ctx.user.id}`, max: USER_CALL_MAX };
 }
 
-/** True when the caller is still within their call budget (charges one slot). */
-function withinCallBudget(ctx) {
+/**
+ * True when the caller is still within their call budget. Charges one slot: mcp/server
+ * does for every call. A tool that does the work of several calls in one charges the
+ * rest with `by` (mcp/tools/wineFit menu_fit).
+ */
+function withinCallBudget(ctx, by = 1) {
   const { key, max } = budgetFor(ctx);
-  return takeCallSlot(key, max);
+  return takeCallSlot(key, max, by);
 }
 
 module.exports = { takeCallSlot, withinCallBudget, budgetFor, WINDOW_MS, USER_CALL_MAX, PUBLIC_CALL_MAX };

@@ -115,6 +115,14 @@ describeWithMongo('wine texts to translate (real MongoDB)', () => {
     const send = (item, text) => ({ wine_id: item.wine_id, kind: item.kind, vintage: item.vintage, source: item.source, text });
     const saved = await call('save_text_translations', { language: 'fr', translations: [send(note, 'Fruits noirs et cèdre.'), send(win, 'Prêt dès 2024, au mieux vers 2030.')] });
     expect(saved.data).toEqual({ saved: 2, refused: [] });
+    // The row of a translation keeps no author: the log says which texts an account wrote.
+    const AuditLog = require('../models/AuditLog');
+    let row = null;
+    for (let tries = 0; tries < 60 && !row; tries += 1) {
+      row = await AuditLog.findOne({ action: 'somm.texts.translate' }).lean();
+      if (!row) await new Promise((r) => setTimeout(r, 50));
+    }
+    expect(row.detail.texts).toEqual([`${note.wine_id}:tasting_note`, `${win.wine_id}:window_note:2015`]);
     expect((await call('list_texts_to_translate', { language: 'fr' })).remaining).toBe(2);
     expect(await wineTexts.translationOf({ wineId: wines.a._id, kind: 'window', vintage: '2015', lang: 'fr', english: WINDOWS.a15 })).toBe('Prêt dès 2024, au mieux vers 2030.');
     expect((await call('list_texts_to_translate', { language: 'fr' }, ['user'])).isError).toBe(true);

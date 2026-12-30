@@ -20,6 +20,7 @@ const { rateLimitKey } = require('../utils/clientIp');
 const { sanitizeSignupSource } = require('../utils/signupSource');
 const { isReservedUsername } = require('../utils/deletedUser');
 const { isReservedEmail } = require('../utils/reservedEmail');
+const { oncePerDay } = require('../utils/oncePerDay');
 const { isProviderOnlyStaff, noPasswordError } = require('../utils/staffAccount');
 // Token issuance + refresh-cookie handling and pending-share resolution are
 // extracted to services so the password flow (here) and the SSO flow
@@ -513,7 +514,10 @@ router.post('/verify-email', async (req, res) => {
 // POST /api/auth/resend-verification - Resend verification email. An address
 // that is already verified gets an email saying so, with the username to log
 // in with: the answer here may not tell the two apart, and an app that says
-// "check your inbox" must not leave the member waiting for nothing.
+// "check your inbox" must not leave the member waiting for nothing. One such
+// email a day for each member: the address in the request is anybody's to
+// write, and the limiter in front counts the sender, not who receives.
+const mayTellAlreadyVerified = oncePerDay();
 router.post('/resend-verification', resendLimiter, async (req, res) => {
   const { email } = req.body;
 
@@ -535,7 +539,7 @@ router.post('/resend-verification', resendLimiter, async (req, res) => {
       await equalizeLookupTiming(); // match the found-branch write cost
       res.status(200).json(genericResponse);
       // Once the answer is out, so it adds nothing to the time that takes.
-      if (EMAIL_VERIFICATION_ENABLED && user?.emailVerified && !isReservedUsername(user.username) && !user.isDemo) {
+      if (EMAIL_VERIFICATION_ENABLED && user?.emailVerified && !isReservedUsername(user.username) && !user.isDemo && mayTellAlreadyVerified(String(user._id))) {
         setImmediate(() => {
           sendAlreadyVerifiedEmail(user.email, user.username, { hasPassword: Boolean(user.password) }).catch((err) => {
             logger.warn({ err: err.message, userId: String(user._id) }, 'already-verified email failed');

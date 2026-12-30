@@ -7,11 +7,19 @@
  * them together against a limit of the add-on's own.
  *
  * Only while add-ons are open to members, and only for a key that was found good:
- * middleware/apiTokenAuth and /token (routes/mcpOAuth) say so here, and it is
- * remembered as long as the key lasts. A request that merely looks like an add-on's is
- * counted by its address, or a made-up key for each request would be a fresh allowance
- * for each. What is remembered is in memory: after a restart the first call of each key
- * counts by its address once more.
+ * middleware/apiTokenAuth and /token (routes/mcpOAuth) say so here. A request that
+ * merely looks like an add-on's is counted by its address, or a made-up key for each
+ * request would be a fresh allowance for each.
+ *
+ * A key that has run out goes on counting for its member: it was a real one, so it is
+ * worth no fresh allowance, and counted by its address a member who goes on asking with
+ * it would use up what everybody who comes from the add-on's server shares, and lock
+ * them out the moment their own keys run out. It no longer counts against the add-on's
+ * total: the answer is a refusal that costs nothing.
+ *
+ * What is remembered is in memory: after a restart the first call of each key counts
+ * by its address once more, and a key that was replaced before the restart does from
+ * then on.
  */
 const ApiToken = require('../models/ApiToken');
 const { ADDON_LIMITS } = require('../config/addOnRights');
@@ -37,17 +45,25 @@ function rememberKey({ tokenHash, oauthClientId, user, expiresAt }, client) {
 // must not be worth a fresh allowance.
 const THEIRS = /^\/api\/(add-ons\/|wines\/(check|check-list|tell)\b|bottles\/?(\?|$)|wishlist\/?(\?|$)|tokens\/self\b)/i;
 
+/**
+ * This key was an add-on's and has run out: middleware/apiTokenAuth found its row. A key
+ * that is remembered already stays as it is.
+ */
+function rememberEnded({ tokenHash, oauthClientId, user, expiresAt }) {
+  if (known.has(tokenHash)) return;
+  known.set(tokenHash, { clientId: oauthClientId, member: String(user), until: new Date(expiresAt).getTime(), onDevices: false });
+  if (known.size > MOST_KEYS) known.delete(known.keys().next().value);
+}
+
 /** The add-on and the member a request is for, or null when it is counted like any other. */
 function addOnBehind(req) {
   if (!isOpen('addOns') || !THEIRS.test(req.originalUrl)) return null;
   const credential = /^Bearer (cel_.+)$/.exec(req.headers.authorization || '')?.[1];
   const hash = credential && ApiToken.hashToken(credential);
-  const found = hash && known.get(hash);
-  if (!found) return null;
-  if (found.until > Date.now()) return found;
-  known.delete(hash);
-  return null;
+  return (hash && known.get(hash)) || null;
 }
+
+const hasRunOut = (found) => found.until <= Date.now();
 
 /** The key the limiters of app.js count a request under. */
 function trafficKey(req) {
@@ -66,8 +82,8 @@ const totalPerAddOn = Object.freeze({
   keyGenerator: (req) => addOnBehind(req).clientId,
   skip: (req) => {
     const found = addOnBehind(req);
-    return !found || builtInAddOn(found.clientId) !== null;
+    return !found || hasRunOut(found) || builtInAddOn(found.clientId) !== null;
   },
 });
 
-module.exports = { rememberKey, trafficKey, totalPerAddOn };
+module.exports = { rememberKey, rememberEnded, trafficKey, totalPerAddOn };

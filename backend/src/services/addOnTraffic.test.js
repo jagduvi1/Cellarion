@@ -14,7 +14,7 @@ const ApiToken = require('../models/ApiToken');
 const { ADDON_LIMITS } = require('../config/addOnRights');
 const { DEJA_BU } = require('../config/builtInAddOn');
 const featureFlags = require('../config/featureFlags');
-const { rememberKey, trafficKey, totalPerAddOn } = require('./addOnTraffic');
+const { rememberKey, rememberEnded, trafficKey, totalPerAddOn } = require('./addOnTraffic');
 
 const ADDRESS = '203.0.113.7';
 const asking = (credential, originalUrl = '/api/add-ons/me') => ({ ip: ADDRESS, originalUrl, headers: credential ? { authorization: `Bearer ${credential}` } : {} });
@@ -46,10 +46,30 @@ test('a good key counts for its add-on and member, whatever the address and howe
   expect(trafficKey(asking(good('dave', 'addon_2')))).not.toBe(trafficKey(asking(one)));
 });
 
-test('anything else counts by its address: no key, a made-up one, a session, one that has run out', () => {
-  for (const credential of [null, ApiToken.generateToken(), 'eyJhbGciOiJIUzI1NiJ9.e30.x', good('dave', 'addon_1', new Date(Date.now() - 1))]) {
+test('anything else counts by its address: no key, a made-up one, a session', () => {
+  for (const credential of [null, ApiToken.generateToken(), 'eyJhbGciOiJIUzI1NiJ9.e30.x']) {
     expect(trafficKey(asking(credential))).toBe(ADDRESS);
   }
+});
+
+// Counted by its address, one member who goes on asking with such a key would use up
+// what everybody who comes from the add-on's server shares.
+test('a key that has run out goes on counting for its member, and no longer against the total of its add-on', () => {
+  const [live, over] = [good('dave'), good('dave', 'addon_1', new Date(Date.now() - 1))];
+  expect(trafficKey(asking(over))).toBe('addon:addon_1:dave');
+  expect([live, over].map((key) => totalPerAddOn.skip(asking(key)))).toEqual([false, true]);
+});
+
+test('a key that is first met after it has run out counts for its member from then on', () => {
+  const [raw, known] = [ApiToken.generateToken(), good('carol')];
+  expect(trafficKey(asking(raw))).toBe(ADDRESS);
+  rememberEnded({ tokenHash: ApiToken.hashToken(raw), oauthClientId: 'addon_1', user: 'dave', expiresAt: new Date(Date.now() - 60000) });
+  expect(trafficKey(asking(raw))).toBe('addon:addon_1:dave');
+  expect(totalPerAddOn.skip(asking(raw))).toBe(true);
+  // One that is remembered as good stays that: nothing is taken from it.
+  rememberEnded({ tokenHash: ApiToken.hashToken(known), oauthClientId: 'addon_9', user: 'mallory', expiresAt: new Date(0) });
+  expect(trafficKey(asking(known))).toBe('addon:addon_1:carol');
+  expect(totalPerAddOn.skip(asking(known))).toBe(false);
 });
 
 test('a good key is worth its own allowance only where an add-on has something to ask', () => {

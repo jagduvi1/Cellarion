@@ -5,7 +5,7 @@ const { z } = require('zod');
 const Country = require('../../../models/Country');
 const { registerTool } = require('../../registry');
 const { ok, fail, SOMM_ROLES, requireSomm } = require('../../toolUtil');
-const { connectProducerNames, disconnectProducerNames, listProducerNames, MOST_RENAMED } = require('../../../services/producerNamesOps');
+const { connectProducerNames, disconnectProducerNames, listProducerNames, MOST_RENAMED, MOST_A_DAY } = require('../../../services/producerNamesOps');
 const { normalizeString, resolveCountryName } = require('../../../utils/normalize');
 const { stripHtml } = require('../../../utils/sanitize');
 
@@ -38,7 +38,7 @@ registerTool({
     + 'two spellings of one name (propose_wine_correction), a second label or a brand of the same house, a négociant line beside a domaine, '
     + 'an estate that was split or bought and goes on under both names as different wines, or two estates that only sound alike. If you '
     + 'cannot find a source, leave them apart: a wrong connection sends other people\'s wines to the wrong record. '
-    + `Call it with preview: true first and look at the wines it would rename. At most ${MOST_RENAMED.curator} wines in one go. `
+    + `Call it with preview: true first and look at the wines it would rename. At most ${MOST_RENAMED.curator} wines in one go, and ${MOST_A_DAY} connections a day. `
     + 'possible_doubles are wines that would become the same as another: they are left alone, and each is a merge to file. Send the same '
     + 'names again to correct the year or the source. disconnect_producer_names takes it back.',
   scope: 'write',

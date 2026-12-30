@@ -10,6 +10,7 @@ const { z } = require('zod');
 const { ADDON_LIMITS } = require('../../config/addOnRights');
 const { registerTool } = require('../registry');
 const { ok, fail } = require('../toolUtil');
+const { withinCallBudget } = require('../callBudget');
 
 const DESCRIBED = ['name', 'producer', 'country', 'region', 'appellation', 'type', 'grapes'];
 const REFUSAL_CODE = { 400: 'invalid_input', 404: 'not_found', 409: 'conflict' };
@@ -180,6 +181,11 @@ registerTool({
       .describe('The wines in the order of the list, each with name and country, and the producer and type when known'),
   },
   handler: async (args, ctx) => {
+    // A list is the work of that many wine_fit calls, and counts as that many: the call
+    // itself was counted as one (mcp/server).
+    if (!withinCallBudget(ctx, args.wines.length - 1)) {
+      return fail('rate_limited', 'Too many wines asked about in a short time: pause a moment and continue. This protects the shared service.');
+    }
     const { checkWines } = require('../../services/wineCheck');
     const results = await checkWines({ req: ctx.req, userId: ctx.user.id, via: 'mcp' }, args.wines.map((newWine) => ({ newWine })));
     const wines = results.map((result, i) => lineOf(args.wines[i], result, i));
