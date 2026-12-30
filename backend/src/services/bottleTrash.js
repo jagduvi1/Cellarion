@@ -123,8 +123,8 @@ async function restoreTrashed(row, req) {
 
 // A restored bottle waiting on an import request: the request may have been
 // decided while the bottle sat in the trash, and the decision only reached
-// the live bottles. Apply it here the way services/wineRequestOps does —
-// resolved → onto the linked wine, rejected → detached. Best effort.
+// the live bottles. Apply it here the way services/wineRequestOps does:
+// resolved → onto the linked wine; a declined one keeps its bottles. Best effort.
 async function settleWineRequest(bottleId, requestId) {
   try {
     const request = await WineRequest.findById(requestId).select('status linkedWineDefinition').lean();
@@ -134,8 +134,6 @@ async function settleWineRequest(bottleId, requestId) {
         { _id: bottleId, pendingWineRequest: requestId },
         { $set: { wineDefinition: request.linkedWineDefinition }, $unset: { pendingWineRequest: '' } },
       );
-    } else if (request.status === 'rejected') {
-      await Bottle.updateOne({ _id: bottleId, pendingWineRequest: requestId }, { $unset: { pendingWineRequest: '' } });
     }
   } catch (err) {
     console.warn(`[bottleTrash] settling the import request of restored bottle ${bottleId} failed:`, err.message);

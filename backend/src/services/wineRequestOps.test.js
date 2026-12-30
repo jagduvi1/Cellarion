@@ -8,7 +8,7 @@
  * bottles and sends no second notification.
  */
 jest.mock('../models/WineRequest', () => ({ findOneAndUpdate: jest.fn(), exists: jest.fn(), updateOne: jest.fn() }));
-jest.mock('../models/Bottle', () => ({ distinct: jest.fn().mockResolvedValue([]), updateMany: jest.fn().mockResolvedValue({ modifiedCount: 0 }) }));
+jest.mock('../models/Bottle', () => ({ distinct: jest.fn().mockResolvedValue([]), countDocuments: jest.fn().mockResolvedValue(0), updateMany: jest.fn().mockResolvedValue({ modifiedCount: 0 }) }));
 jest.mock('../models/BottleImage', () => ({ updateMany: jest.fn().mockResolvedValue({}) }));
 jest.mock('./dataVersion', () => ({ bumpDataVersion: jest.fn() }));
 jest.mock('./notifications', () => ({ createNotification: jest.fn() }));
@@ -95,15 +95,23 @@ describe('completeRequestReject', () => {
 
   test('still pending: rejected with the trimmed reason and the requester told', async () => {
     const doc = requestDoc(async () => {});
-    expect(await completeRequestReject(doc, { resolvedBy: 'admin1', adminNotes: '  a cider  ' })).toEqual({ bottlesDetached: 0 });
+    expect(await completeRequestReject(doc, { resolvedBy: 'admin1', adminNotes: '  a cider  ' })).toEqual({ bottlesKept: 0 });
     expect(doc.status).toBe('rejected');
     expect(doc.adminNotes).toBe('a cider');
     expect(createNotification).toHaveBeenCalledWith('u1', 'wine_request_rejected', expect.any(String), expect.stringContaining('a cider'), '/wine-requests');
   });
 
+  test('the bottles keep their link: the request holds the only name they have', async () => {
+    Bottle.countDocuments.mockResolvedValueOnce(2);
+    const doc = requestDoc(async () => {});
+    expect(await completeRequestReject(doc, { adminNotes: 'no such wine' })).toEqual({ bottlesKept: 2 });
+    expect(Bottle.countDocuments).toHaveBeenCalledWith({ pendingWineRequest: 'r1' });
+    expect(Bottle.updateMany).not.toHaveBeenCalled();
+  });
+
   test('filed through the Registry Bridge by an install that follows it: rejected without a notification here', async () => {
     const doc = Object.assign(requestDoc(async () => {}), { via: 'bridge', installFollowsAt: new Date() });
-    expect(await completeRequestReject(doc, { resolvedBy: 'admin1', adminNotes: 'a cider' })).toEqual({ bottlesDetached: 0 });
+    expect(await completeRequestReject(doc, { resolvedBy: 'admin1', adminNotes: 'a cider' })).toEqual({ bottlesKept: 0 });
     expect(doc.status).toBe('rejected');
     expect(createNotification).not.toHaveBeenCalled();
   });

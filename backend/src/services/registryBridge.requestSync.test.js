@@ -22,7 +22,7 @@ jest.mock('./registryBridgeClient', () => ({
 }));
 jest.mock('./wineRequestOps', () => ({
   completeRequestResolve: jest.fn().mockResolvedValue({ backfilledCount: 2 }),
-  completeRequestReject: jest.fn().mockResolvedValue({ bottlesDetached: 0 }),
+  completeRequestReject: jest.fn().mockResolvedValue({ bottlesKept: 0 }),
 }));
 jest.mock('./audit', () => ({ logAudit: jest.fn() }));
 

@@ -74,7 +74,8 @@ const winePopulate = (select) => [
     populate: ['country', 'region', 'grapes', { path: 'classifications', select: 'name kind' }, { path: 'labelSweetness', select: 'name band scale regulated -_id' }, SWEETNESS_STYLE_POPULATE],
     transform: shapeLeanWine,
   },
-  { path: 'pendingWineRequest', select: 'wineName producer' }
+  // status and adminNotes: a declined request keeps its bottles, and the page says why.
+  { path: 'pendingWineRequest', select: 'wineName producer status adminNotes' }
 ];
 const WINE_POPULATE = winePopulate(MEMBER_WINE_EXCLUDE);
 // The same, for the one read that must know whose private draft the wine is
@@ -98,7 +99,7 @@ const WINE_POPULATE_LIST = [
     populate: ['country', 'region', 'grapes', { path: 'labelSweetness', select: 'name band scale regulated -_id' }, SWEETNESS_STYLE_POPULATE],
     transform: shapeLeanWine,
   },
-  { path: 'pendingWineRequest', select: 'wineName producer' }
+  { path: 'pendingWineRequest', select: 'wineName producer status' }
 ];
 
 // The same, with each country, region and grape cut to what a bottle card and
@@ -120,7 +121,7 @@ const WINE_POPULATE_CARDS = [
     ],
     transform: shapeLeanWine,
   },
-  { path: 'pendingWineRequest', select: 'wineName producer' },
+  { path: 'pendingWineRequest', select: 'wineName producer status' },
 ];
 
 // ─── Import thresholds ───────────────────────────────────────────────────────

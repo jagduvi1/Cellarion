@@ -21,3 +21,18 @@ test('an unset peak reads as null, not undefined, so a client can tell "no windo
   expect(out.peak_from).toBeNull();
   expect(out.peak_until).toBeNull();
 });
+
+describe('a bottle without a registry wine says where its request stands', () => {
+  const waiting = (request) => bottleSummary({ _id: 'b3', wineDefinition: null, pendingWineRequest: request, vintage: '2022', status: 'active', cellar: 'c1' }).wine;
+
+  test('still under review', () => {
+    expect(waiting({ wineName: 'Emozione', status: 'pending' })).toEqual({ name: 'Emozione', pending_registry_review: true });
+    expect(waiting(null)).toEqual({ name: 'Unknown wine', pending_registry_review: true });
+  });
+
+  test('declined: the name its owner gave it stays, and nobody is looking at it any more', () => {
+    expect(waiting({ wineName: 'Emozione', status: 'rejected' })).toEqual({
+      name: 'Emozione', pending_registry_review: false, registry_request_declined: true,
+    });
+  });
+});

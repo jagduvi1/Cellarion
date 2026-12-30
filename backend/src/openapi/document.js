@@ -470,13 +470,17 @@ const schemas = {
       cellar: OBJECT_ID,
       wineDefinition: {
         oneOf: [{ type: 'null' }, OBJECT_ID, ref('WineSummary')],
-        description: 'The wine: an object in lists and the bottle detail, its id alone in the add, consume and move answers; null while the bottle waits on a wine request.',
+        description: 'The wine: an object in lists and the bottle detail, its id alone in the add, consume and move answers; null while the bottle has no registry wine (see pendingWineRequest).',
       },
       pendingWineRequest: {
-        description: 'The wine request the bottle waits on, when it has no wine yet.',
+        description: 'The wine request the bottle waits on, when it has no wine yet. A declined request (status rejected) stays here: the bottle keeps the name from it until its owner chooses the right wine.',
         oneOf: [{ type: 'null' }, OBJECT_ID, {
           type: 'object',
-          properties: { _id: OBJECT_ID, wineName: { type: 'string' }, producer: { type: ['string', 'null'] } },
+          properties: {
+            _id: OBJECT_ID, wineName: { type: 'string' }, producer: { type: ['string', 'null'] },
+            status: { type: 'string', enum: ['pending', 'resolved', 'rejected', 'withdrawn'] },
+            adminNotes: { type: ['string', 'null'], description: 'Why the request was declined. In the bottle detail only.' },
+          },
         }],
       },
       vintage: { type: 'string', examples: ['2015', 'NV'] },

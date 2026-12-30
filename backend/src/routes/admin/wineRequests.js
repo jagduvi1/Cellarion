@@ -510,15 +510,14 @@ router.put('/:id/reject', async (req, res) => {
       releaseRequestClaim(wineRequest._id).catch((err) => logger.warn({ err, requestId: String(wineRequest._id) }, 'wine request claim not released'));
     });
 
-    // Detach the waiting bottles BEFORE the status flip, mark rejected with the
-    // reason and notify the requester — shared with the Registry Bridge
+    // Mark rejected with the reason and notify the requester — shared with the Registry Bridge
     // request sync (services/wineRequestOps). Null: no longer pending.
     const rejected = await completeRequestReject(wineRequest, { resolvedBy: req.user.id, adminNotes, holdsClaim: true });
     if (!rejected) {
       return res.status(400).json({ error: 'Wine request has already been resolved' });
     }
     decided = true;
-    const { bottlesDetached } = rejected;
+    const { bottlesKept } = rejected;
 
     await wineRequest.populate([
       { path: 'user', select: 'username email' },
@@ -527,11 +526,10 @@ router.put('/:id/reject', async (req, res) => {
 
     logAudit(req, 'admin.request.reject',
       { type: 'wineRequest', id: wineRequest._id },
-      { wineName: wineRequest.wineName, bottlesDetached }
+      { wineName: wineRequest.wineName, bottlesKept }
     );
 
-    // bottlesDetached is additive — existing clients read only wineRequest.
-    res.json({ wineRequest, bottlesDetached });
+    res.json({ wineRequest, bottlesKept });
   } catch (error) {
     console.error('Reject wine request error:', error);
     res.status(500).json({ error: 'Failed to reject wine request' });

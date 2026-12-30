@@ -6,6 +6,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { getBottle, consumeBottle, setBottleDefaultImage, undoBottle, openBottle, restoreBottle, markBottleArrived } from '../api/bottles';
 import { TRASH_DAYS } from '../utils/trash';
 import { withinRestoreWindow } from '../utils/restoreWindow';
+import { wineRequestState } from '../utils/wineRequestState';
 import { bottleNoticeName } from '../components/BottleUndoNotice';
 import { lookupMaturityProfile, lookupPriceHistory } from '../api/somm';
 import { isOnOrder, formatArrivalMonth, isArrivalLate } from '../utils/onOrder';
@@ -36,6 +37,7 @@ import { getMyWineProposals } from '../api/wineProposals';
 import BottleJourney from '../components/BottleJourney';
 import OwnerInquiryCard from '../components/bottle/OwnerInquiryCard';
 import DeclinedFixCard from '../components/bottle/DeclinedFixCard';
+import DeclinedRequestCard from '../components/bottle/DeclinedRequestCard';
 import PersonalDataCard from '../components/bottle/PersonalDataCard';
 import LotHistory from '../components/bottle/LotHistory';
 import TastingProfileCard from '../components/bottle/TastingProfileCard';
@@ -412,7 +414,8 @@ function BottleDetail() {
   if (error && !bottle) return <div className="alert alert-error">{error}</div>;
 
   const wine = bottle?.wineDefinition;
-  const isPending = !wine && !!bottle?.pendingWineRequest;
+  const requestState = wineRequestState(bottle);
+  const isPending = requestState === 'pending';
   const displayName = wine?.name || bottle?.pendingWineRequest?.wineName;
   const displayProducer = producerOnLabel(wine, bottle?.vintage) || bottle?.pendingWineRequest?.producer;
   const otherNames = otherProducerWords(wine, displayProducer, t);
@@ -667,8 +670,9 @@ function BottleDetail() {
       )}
       userColor={cellarColor}
       origin={<>
-        {/* A pending-identity wine has no producer yet: say so (see below). */}
-        {displayProducer || <em className="bd-producer-pending">{t('bottleDetail.producerPending')}</em>}
+        {/* A pending-identity wine has no producer yet: say so (see below).
+            Nobody confirms it any more once the request was declined. */}
+        {displayProducer || (requestState !== 'declined' && <em className="bd-producer-pending">{t('bottleDetail.producerPending')}</em>)}
         {otherNames && ` (${otherNames})`}
         {[taxonomyName(wine?.region, taxonomyNames), taxonomyName(wine?.country, taxonomyNames)].filter(Boolean).map((part) => `${DOT}${part}`).join('')}
       </>}
@@ -792,6 +796,8 @@ function BottleDetail() {
       {/* A fix of theirs that was not applied because the bottle is another
           wine: the reason, and the move with that wine chosen. */}
       {wine?._id && myProposals.wineId === wine._id && <DeclinedFixCard proposals={myProposals.rows} onMoveTo={openMoveTo} />}
+
+      <DeclinedRequestCard bottle={bottle} onChangeWine={openChangeWine} />
 
       {/* ── Consumption details (history bottles only) ── */}
       {isConsumed && (

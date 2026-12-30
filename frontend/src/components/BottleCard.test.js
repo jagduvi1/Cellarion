@@ -299,3 +299,19 @@ test('the card view shows the region in the reader\'s language', () => {
   renderCard({ bottle, viewMode: 'card' });
   expect(document.querySelector('.bottle-grid-region')).toHaveTextContent('Piemonte');
 });
+
+describe('BottleCard of a bottle without a registry wine', () => {
+  const card = (request, viewMode) => renderCard({ viewMode, bottle: { _id: 'b2', status: 'active', vintage: '2021', wineDefinition: null, pendingWineRequest: { _id: 'r1', wineName: 'Emozione', ...request } } });
+
+  test.each(['list', 'grid'])('in the %s: a declined request keeps the name and is not shown as waiting', (viewMode) => {
+    card({ status: 'rejected' }, viewMode);
+    expect(screen.getByText('Emozione')).toBeInTheDocument();
+    expect(screen.getByText('bottleCard.notInRegistry')).toBeInTheDocument();
+    expect(screen.queryByText('bottleCard.pendingReview')).not.toBeInTheDocument();
+  });
+
+  test('a request that waits still says so', () => {
+    card({ status: 'pending' }, 'list');
+    expect(screen.getByText('bottleCard.pendingReview')).toBeInTheDocument();
+  });
+});

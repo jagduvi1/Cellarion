@@ -2,6 +2,7 @@ import { memo, useRef, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { buildRackUrl } from '../utils/rackNavigation';
+import { wineRequestState } from '../utils/wineRequestState';
 import { useTranslation } from 'react-i18next';
 import AuthImage from './AuthImage';
 import { glassesLeft, daysLeft, freshnessStatus } from '../utils/openBottle';
@@ -90,7 +91,7 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
   const credit = ownImage || !registryImage
     ? null
     : (bottle.vintageImageUrl ? bottle.vintageImageCredit : bottle.wineDefinition?.imageCredit);
-  const isPending = !bottle.wineDefinition && !!bottle.pendingWineRequest;
+  const requestState = wineRequestState(bottle);
   const displayName = bottle.wineDefinition?.name || bottle.pendingWineRequest?.wineName || t('common.unknownWine');
   const displayProducer = producerOnLabel(bottle.wineDefinition, bottle.vintage) || bottle.pendingWineRequest?.producer;
   const maturityInfo = bottle.maturityStatus ? MATURITY_LABELS[bottle.maturityStatus] : null;
@@ -268,8 +269,8 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
                 <span className="cellar-badge-dot" aria-hidden="true" /> {cellarBadge}
               </span>
             )}
-            {isPending && (
-              <span className="badge pending-wine-badge">{t('bottleCard.pendingReview')}</span>
+            {requestState && (
+              <span className="badge pending-wine-badge">{t(requestState === 'declined' ? 'bottleCard.notInRegistry' : 'bottleCard.pendingReview')}</span>
             )}
             {bottle.wineDefinition?.draft === true && (
               <span className="badge draft-wine-badge">{t('bottleCard.draftWine', 'Private draft')}</span>
@@ -377,8 +378,8 @@ function BottleCard({ bottle, rackMap, cellarId, viewMode, groupCount = 1, onCli
               <span className="cellar-badge-dot" aria-hidden="true" /> {cellarBadge}
             </span>
           )}
-          {isPending && (
-            <span className="badge pending-wine-badge">{t('bottleCard.pendingReview')}</span>
+          {requestState && (
+            <span className="badge pending-wine-badge">{t(requestState === 'declined' ? 'bottleCard.notInRegistry' : 'bottleCard.pendingReview')}</span>
           )}
           {bottle.wineDefinition?.draft === true && (
             <span className="badge draft-wine-badge">{t('bottleCard.draftWine', 'Private draft')}</span>

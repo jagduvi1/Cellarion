@@ -140,7 +140,6 @@ describe('restoreTrashed', () => {
 
   test.each([
     ['resolved', { status: 'resolved', linkedWineDefinition: 'w-new' }, { $set: { wineDefinition: 'w-new' }, $unset: { pendingWineRequest: '' } }],
-    ['rejected', { status: 'rejected' }, { $unset: { pendingWineRequest: '' } }],
   ])('an import request %s while the bottle sat in the trash is applied to it on restore', async (_label, request, update) => {
     restoreDeletedBottle.mockResolvedValue({ bottle: { _id: 'b9' }, placed: false });
     WineRequest.findById.mockReturnValue(lean(request));
@@ -149,9 +148,9 @@ describe('restoreTrashed', () => {
     expect(Bottle.updateOne).toHaveBeenCalledWith({ _id: 'b9', pendingWineRequest: 'r1' }, update);
   });
 
-  test('a request still pending leaves the restored bottle waiting on it', async () => {
+  test.each(['pending', 'rejected'])('a request that is %s keeps the restored bottle, which has its name from it', async (status) => {
     restoreDeletedBottle.mockResolvedValue({ bottle: { _id: 'b9' }, placed: false });
-    WineRequest.findById.mockReturnValue(lean({ status: 'pending' }));
+    WineRequest.findById.mockReturnValue(lean({ status }));
     await restoreTrashed({ _id: 't9', wineDefinition: null, snapshot: { bottle: { _id: 'b9', cellar: 'c1', pendingWineRequest: 'r1' } } }, REQ);
     expect(Bottle.updateOne).not.toHaveBeenCalled();
   });

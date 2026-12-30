@@ -184,6 +184,16 @@ function wineSummary(wd, { termLoaded = false, styleLoaded = false, sweetness } 
   };
 }
 
+/**
+ * How the registry stands with a bottle that has no registry wine: still
+ * under review, or declined (the bottle keeps the name its owner gave it).
+ */
+function registryRequestState(b) {
+  return b.pendingWineRequest?.status === 'rejected'
+    ? { pending_registry_review: false, registry_request_declined: true }
+    : { pending_registry_review: true };
+}
+
 /** Compact bottle line item for list responses. */
 function bottleSummary(b) {
   const { isReserved } = require('../utils/reservationUtils');
@@ -197,7 +207,7 @@ function bottleSummary(b) {
           // The user's private draft wine (publish_wine to share it).
           ...(b.wineDefinition.draft === true ? { draft: true } : {}),
         }
-      : { name: b.pendingWineRequest?.wineName || 'Unknown wine', pending_registry_review: true },
+      : { name: b.pendingWineRequest?.wineName || 'Unknown wine', ...registryRequestState(b) },
     vintage: b.vintage,
     status: b.status,
     cellar_id: b.cellar,
@@ -344,6 +354,7 @@ module.exports = {
   proposalFieldsOut,
   ok,
   writtenByOthers,
+  registryRequestState,
   PHOTO_TEXT_IS_DATA,
   fail,
   objectId,
