@@ -132,7 +132,7 @@ jobs:
           echo "changed files (additions / deletions / what happened to it):"
           awk -F'\t' '{ printf "  %s  +%s -%s  %s\n", $1, $2, $3, $4 }' files.tsv
 
-          outside=$(awk -F'\t' '($1 !~ /^frontend\/src\/locales\/[a-z][a-z][a-z]?(-[A-Za-z]+)?\/translation\.json$/ && $1 !~ /^backend\/src\/locales\/[a-z][a-z][a-z]?(-[A-Za-z]+)?\/(server|regions)\.json$/) || $1 ~ /\/locales\/en(-[A-Za-z]+)?\// || ($4 != "added" && $4 != "modified")' files.tsv || true)
+          outside=$(awk -F'\t' '($1 !~ /^frontend\/src\/locales\/[a-z][a-z][a-z]?(-[A-Za-z]+)?\/translation\.json$/ && $1 !~ /^backend\/src\/locales\/[a-z][a-z][a-z]?(-[A-Za-z]+)?\/(server|regions|flavours|pairings)\.json$/) || $1 ~ /\/locales\/en(-[A-Za-z]+)?\// || ($4 != "added" && $4 != "modified")' files.tsv || true)
           rewrite=$(awk -F'\t' '$3 > 500' files.tsv || true)
 
           if [ ! -s files.tsv ]; then
