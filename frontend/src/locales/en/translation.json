@@ -1719,6 +1719,11 @@
       "title": "Your suggested fix was not applied",
       "otherWine": "The curators think this bottle is:"
     },
+    "declinedRequest": {
+      "title": "We could not add this wine to the registry",
+      "hint": "The bottle keeps the name you gave it. If you find the wine in the registry, choose it here.",
+      "choose": "Choose the wine…"
+    },
     "tastingProfile": "Tasting profile",
     "provenanceAi": "AI-generated",
     "provenanceAiTitle": "Written by AI from the wine’s identity — a starting point, not a fact",
@@ -6408,6 +6413,7 @@
   },
   "bottleCard": {
     "pendingReview": "Pending review",
+    "notInRegistry": "Not in the registry",
     "draftWine": "Private draft",
     "openBadge": "{{glasses}} gl · {{days}}d",
     "groupTooltip_one": "{{count}} identical bottle — click to expand",

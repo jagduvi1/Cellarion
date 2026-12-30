@@ -194,35 +194,26 @@ async function completeRequestResolve(wineRequest, linkedWine, { resolvedBy = nu
 }
 
 /**
- * Mark the request rejected with `adminNotes` as the reason, after detaching
- * the bottles that waited on it, and tell the requester.
- * Returns { bottlesDetached }, or null when the request was no longer pending
- * or another decision holds it (nothing is detached then). `holdsClaim`: as
+ * Mark the request rejected with `adminNotes` as the reason and tell the
+ * requester. Its bottles stay on it and keep its name.
+ * Returns { bottlesKept }, or null when the request was no longer pending
+ * or another decision holds it (nothing is changed then). `holdsClaim`: as
  * for completeRequestResolve.
  */
 async function completeRequestReject(wineRequest, { resolvedBy = null, adminNotes, holdsClaim = false } = {}) {
   if (!(await heldForDecision(wineRequest, holdsClaim))) return null;
-  // Detach any bottles that were imported pending this request — the mirror
-  // of resolve's backfill above. A rejected request can never become
-  // resolvable again, and wineDefinition isn't user-updatable, so a bottle
-  // left pointing at it would be permanently stranded; unset the reference
-  // and the bottle falls back to the normal editable "no wine" state.
-  // Runs BEFORE the status flip: if the detach fails the request is still
-  // pending, so a retry re-runs it (the $unset is idempotent). Saved first,
-  // a detach failure would leave the request rejected behind the not-pending
-  // guard — re-stranding the bottles permanently, the exact condition this
-  // detach exists to fix.
-  let bottlesDetached = 0;
+  // The bottles keep their link to the declined request: it is the only place
+  // that holds the name the member gave the wine. They show that name with the
+  // reason, and "change wine" (bottleOps.changeBottleWine) takes them off it.
+  // Read before the status flip: a failed read leaves the request pending, to
+  // be decided again, and never declined without the member being told.
+  let bottlesKept = 0;
+  let owners = [];
   if (wineRequest.requestType === 'new_wine') {
-    const pendingOwners = await Bottle.distinct('user', { pendingWineRequest: wineRequest._id });
-    const result = await Bottle.updateMany(
-      { pendingWineRequest: wineRequest._id },
-      { $unset: { pendingWineRequest: '' } }
-    );
-    bottlesDetached = result.modifiedCount || 0;
-    // Their owners' statistics and bottle lists change with it — the same
-    // bump resolve makes (services/dataVersion).
-    pendingOwners.forEach(bumpDataVersion);
+    [bottlesKept, owners] = await Promise.all([
+      Bottle.countDocuments({ pendingWineRequest: wineRequest._id }),
+      Bottle.distinct('user', { pendingWineRequest: wineRequest._id }),
+    ]);
   }
 
   const reason = String(adminNotes || '').trim();
@@ -232,15 +223,18 @@ async function completeRequestReject(wineRequest, { resolvedBy = null, adminNote
   wineRequest.adminNotes = reason;
   if (!(await savePending(wineRequest))) return null;
 
+  // Their owners' bottle lists show the decision (services/dataVersion).
+  owners.forEach(bumpDataVersion);
+
   let notifMsg = `Your request for "${wineRequest.wineName}" was declined. Reason: ${reason}`;
-  if (bottlesDetached > 0) {
-    notifMsg += ` Your ${bottlesDetached} bottle${bottlesDetached !== 1 ? 's' : ''} awaiting this wine remain in your cellar without a linked registry wine.`;
+  if (bottlesKept > 0) {
+    notifMsg += ` Your ${bottlesKept} bottle${bottlesKept !== 1 ? 's' : ''} of it stay${bottlesKept !== 1 ? '' : 's'} in your cellar under this name. If you find the wine in the registry, open the bottle and choose "Change wine…" in its ⋮ menu.`;
   }
   if (!answeredByInstall(wineRequest)) {
     createNotification(wineRequest.user, 'wine_request_rejected', 'Wine request declined', notifMsg, '/wine-requests');
   }
 
-  return { bottlesDetached };
+  return { bottlesKept };
 }
 
 module.exports = { claimRequest, releaseRequestClaim, completeRequestResolve, completeRequestReject };

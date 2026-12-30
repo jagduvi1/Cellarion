@@ -34,7 +34,8 @@ const bottleSchema = new mongoose.Schema({
     default: null
   },
   // Set when the bottle was imported without a matching wine definition.
-  // Cleared (and wineDefinition set) once the admin resolves the request.
+  // Cleared (and wineDefinition set) once the admin resolves the request. A
+  // declined request keeps its bottles: it holds the only name they have.
   pendingWineRequest: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'WineRequest',

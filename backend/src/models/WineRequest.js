@@ -91,8 +91,8 @@ const wineRequestSchema = new mongoose.Schema({
   status: {
     type: String,
     // 'withdrawn': the request left the admin queue because its cellar was
-    // soft-deleted — not judged, not rejected (rejecting notifies the user and
-    // detaches their bottles; withdrawing does neither). Restoring the cellar
+    // soft-deleted — not judged, not rejected (rejecting notifies the user;
+    // withdrawing does not). Restoring the cellar
     // re-pends exactly the requests it withdrew, via withdrawnAt below.
     enum: ['pending', 'resolved', 'rejected', 'withdrawn'],
     default: 'pending',
@@ -124,7 +124,7 @@ const wineRequestSchema = new mongoose.Schema({
   },
   // When a decision (resolve or reject) took this request to work on it, or
   // null. One decision holds a pending request at a time, so a second one is
-  // refused before it creates a wine or detaches a bottle. Cleared when the
+  // refused before it creates a wine or tells the member. Cleared when the
   // decision is stored or given up; a claim older than the service's limit is
   // an abandoned one and may be taken over (services/wineRequestOps).
   claimedAt: {

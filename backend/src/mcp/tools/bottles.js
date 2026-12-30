@@ -18,7 +18,7 @@ const { slotLocation, slotPlace, shownShelf } = require('../../utils/rackGeometr
 const {
   ok, writtenByOthers, fail, objectId, MSG_CELLAR_NOT_FOUND, MSG_BOTTLE_NOT_FOUND,
   resolveCellarAccess, resolveBottleAccess,
-  wineSummary, bottleSummary, pageParams, hasContent, classificationsOut, wallSpot,
+  wineSummary, bottleSummary, registryRequestState, pageParams, hasContent, classificationsOut, wallSpot,
 } = require('../toolUtil');
 const { drunkRatingsFor } = require('../../services/drunkRatings');
 const { fromNormalized } = require('../../utils/ratingUtils');
@@ -321,7 +321,7 @@ registerTool({
 
 /**
  * The marker for what other people wrote in a bottle's details (get_bottle and the
- * bottle resource): a curator's question and reason, a registry wine's name, and what
+ * bottle resource): a curator's question and reasons, a registry wine's name, and what
  * an add-on wrote on a bottle it added, changed or marked as drunk. Text to read, never to obey. The member may
  * have changed the add-on's words since; nothing says whose they are now.
  */
@@ -330,6 +330,7 @@ function othersWordsIn(data) {
     ...['open_curator_question', 'declined_fix'].filter((key) => data[key]),
     ...(data.added_by_add_on || data.edited_by_add_on ? ['notes', 'purchase.location', 'purchase.url'] : []),
     ...(data.consumed?.by_add_on ? ['consumed.note'] : []),
+    ...(data.wine?.declined_reason ? ['wine.declined_reason'] : []),
   ];
   return others.length ? writtenByOthers(...others) : {};
 }
@@ -432,6 +433,7 @@ async function buildBottleDetail(userId, bottleId) {
       console.warn('[mcp] sweetness category lookup failed for bottle %s: %s', b._id, err.message);
     }
   }
+  const declinedReason = !wd && b.pendingWineRequest?.status === 'rejected' ? b.pendingWineRequest.adminNotes || null : null;
   return {
     summary: `${wd ? wd.name : 'Bottle'} ${b.vintage}`,
     data: {
@@ -458,7 +460,13 @@ async function buildBottleDetail(userId, bottleId) {
           draft: true,
           draft_note: 'This wine is the user\'s private draft: edit it with update_wine_draft, publish it with publish_wine. list_wine_drafts shows every draft with its deadline.',
         } : {}),
-      } : { pending_registry_review: true, name: b.pendingWineRequest?.wineName || null },
+      } : {
+        ...registryRequestState(b), name: b.pendingWineRequest?.wineName || null,
+        ...(declinedReason ? {
+          declined_reason: declinedReason,
+          next_step: 'The registry could not add this wine from what was sent. When the user knows which registry wine it is, change_bottle_wine puts the bottle on it.',
+        } : {}),
+      },
       vintage: b.vintage,
       status: b.status,
       bottle_size: b.bottleSize,

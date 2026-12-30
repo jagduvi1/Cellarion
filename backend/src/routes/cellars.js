@@ -1155,8 +1155,7 @@ router.delete('/:id', async (req, res) => {
     // pending, a deleted cellar's requests are ghosts a curator could spend
     // real time on — and resolving one would bind bottles the user has
     // already thrown away. Withdrawn, not rejected: rejection notifies the
-    // user and detaches their bottles; a user deleting their own cellar has
-    // asked for neither. Stamped with the cellar's own deletedAt (the rack
+    // user, and one deleting their own cellar has not asked for that. Stamped with the cellar's own deletedAt (the rack
     // cascade's exact-timestamp pattern) so restore re-pends precisely these.
     // Only requests whose EVERY referencing bottle is inside this cellar —
     // a request also feeding another cellar's bottles must stay pending.

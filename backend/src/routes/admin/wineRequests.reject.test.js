@@ -1,14 +1,12 @@
 /**
- * PUT /api/admin/wine-requests/:id/reject — bottle detachment (audit
- * 2026-08-03 H2).
+ * PUT /api/admin/wine-requests/:id/reject: what happens to the bottles.
  *
  * WHY THIS TEST EXISTS: import paths create bottles with `pendingWineRequest`
- * instead of `wineDefinition`. Resolve backfills them; reject used to flip
- * only the request's status, stranding every referencing bottle forever
- * (wineDefinition isn't user-updatable, so the only escape was delete-and-
- * re-add). This suite pins: reject unsets pendingWineRequest on the bottles,
- * reports the count (response + audit log), and keeps the response shape
- * backward-compatible.
+ * instead of `wineDefinition`, and the request holds the only name such a
+ * bottle has. A decline that took the bottles off the request left them as
+ * "Unknown wine" in the cellar. This suite pins: a declined request keeps its
+ * bottles, their count is reported (response + audit log), their owners' data
+ * version moves, and the member is told where the bottles are.
  */
 
 process.env.JWT_SECRET = 'test-secret';
@@ -20,7 +18,7 @@ jest.mock('../../models/WineDefinition', () => {
   ctor.findOne = jest.fn();
   return ctor;
 });
-jest.mock('../../models/Bottle', () => ({ distinct: jest.fn(), updateMany: jest.fn() }));
+jest.mock('../../models/Bottle', () => ({ distinct: jest.fn(), countDocuments: jest.fn(), updateMany: jest.fn() }));
 jest.mock('../../models/Country', () => ({ findById: jest.fn() }));
 jest.mock('../../services/findOrCreateWine', () => ({ findOrCreateWine: jest.fn() }));
 jest.mock('../../services/search', () => ({ indexWine: jest.fn() }));
@@ -71,25 +69,23 @@ beforeEach(() => {
   // The decision takes the request before it does anything (services/wineRequestOps.claimRequest).
   WineRequest.findOneAndUpdate.mockResolvedValue(requestDoc);
   WineRequest.updateOne.mockResolvedValue({});
-  Bottle.updateMany.mockResolvedValue({ modifiedCount: 0 });
+  Bottle.countDocuments.mockResolvedValue(0);
   Bottle.distinct.mockResolvedValue([]);
 });
 
-// The detached bottles' owners see different statistics
-// and bottle lists — their data version must move, as it does on resolve, or
-// the read caches keep the old answer for up to 30 minutes.
-test('reject moves the data version of every owner of a detached bottle', async () => {
+// The owners' bottle lists show the decision: their data version must move, as
+// it does on resolve, or the read caches keep the old answer for a while.
+test('reject moves the data version of every owner of a bottle on the request', async () => {
   Bottle.distinct.mockResolvedValue(['64b000000000000000000003', '64b000000000000000000004']);
-  Bottle.updateMany.mockResolvedValue({ modifiedCount: 2 });
+  Bottle.countDocuments.mockResolvedValue(2);
 
   const res = await reject();
 
   expect(res.status).toBe(200);
-  // Owners are read BEFORE the detach — afterwards nothing references the request.
   expect(Bottle.distinct).toHaveBeenCalledWith('user', { pendingWineRequest: REQUEST_ID });
-  expect(Bottle.distinct.mock.invocationCallOrder[0]).toBeLessThan(Bottle.updateMany.mock.invocationCallOrder[0]);
-  expect(bumpDataVersion).toHaveBeenCalledTimes(2);
   expect(bumpDataVersion.mock.calls.map((c) => c[0])).toEqual(['64b000000000000000000003', '64b000000000000000000004']);
+  // After the decision is stored, so no cache is filled again with the old one.
+  expect(requestDoc.save.mock.invocationCallOrder[0]).toBeLessThan(bumpDataVersion.mock.invocationCallOrder[0]);
 });
 
 const reject = (body = { adminNotes: 'Not a real wine' }) =>
@@ -99,39 +95,37 @@ const reject = (body = { adminNotes: 'Not a real wine' }) =>
     body: JSON.stringify(body),
   });
 
-test('reject detaches every bottle pending this request (mirrors resolve backfill)', async () => {
-  Bottle.updateMany.mockResolvedValue({ modifiedCount: 3 });
+test('a declined request keeps its bottles, which have their name from it', async () => {
+  Bottle.countDocuments.mockResolvedValue(3);
 
   const res = await reject();
   expect(res.status).toBe(200);
   const data = await res.json();
 
-  expect(Bottle.updateMany).toHaveBeenCalledWith(
-    { pendingWineRequest: REQUEST_ID },
-    { $unset: { pendingWineRequest: '' } }
-  );
-  expect(data.bottlesDetached).toBe(3);
+  expect(Bottle.updateMany).not.toHaveBeenCalled();
+  expect(data.bottlesKept).toBe(3);
   expect(requestDoc.status).toBe('rejected');
   expect(requestDoc.save).toHaveBeenCalled();
 
   // Audit log carries the affected-bottle count.
   const audit = logAudit.mock.calls.find((c) => c[1] === 'admin.request.reject');
-  expect(audit[3]).toMatchObject({ bottlesDetached: 3 });
+  expect(audit[3]).toMatchObject({ bottlesKept: 3 });
 
-  // The user is told their bottles remain (editable, just unlinked).
+  // The user is told the reason, that the bottles stay, and what to do.
   const [, , , message] = createNotification.mock.calls[0];
   expect(message).toContain('Not a real wine');
   expect(message).toContain('3 bottles');
+  expect(message).toContain('Change wine…');
 });
 
-test('response stays backward-compatible: wineRequest present, count additive, zero when nothing referenced', async () => {
+test('the answer holds the request, and a count of zero when no bottle is on it', async () => {
   const res = await reject();
   const data = await res.json();
 
   expect(res.status).toBe(200);
   expect(data.wineRequest).toBeDefined();
-  expect(data.bottlesDetached).toBe(0);
-  // No bottle count in the notification when nothing was detached.
+  expect(data.bottlesKept).toBe(0);
+  // Nothing about bottles in the notification when there are none.
   const [, , , message] = createNotification.mock.calls[0];
   expect(message).not.toContain('bottle');
 });
@@ -141,33 +135,31 @@ test('grape suggestions never touch bottles (no pendingWineRequest can reference
 
   const res = await reject();
   expect(res.status).toBe(200);
-  expect(Bottle.updateMany).not.toHaveBeenCalled();
+  expect(Bottle.countDocuments).not.toHaveBeenCalled();
 });
 
-test('a non-pending request is refused before any bottle is touched', async () => {
+test('a non-pending request is refused before any bottle is read', async () => {
   requestDoc.status = 'rejected';
 
   const res = await reject();
   expect(res.status).toBe(400);
-  expect(Bottle.updateMany).not.toHaveBeenCalled();
+  expect(Bottle.countDocuments).not.toHaveBeenCalled();
 });
 
-test('missing adminNotes is refused before any bottle is touched', async () => {
+test('missing adminNotes is refused before any bottle is read', async () => {
   const res = await reject({});
   expect(res.status).toBe(400);
-  expect(Bottle.updateMany).not.toHaveBeenCalled();
+  expect(Bottle.countDocuments).not.toHaveBeenCalled();
 });
 
-test('a detach failure leaves the request PENDING so a retry re-runs the detach', async () => {
-  // Ordering guard: were the status saved first, a detach failure would leave
-  // the request rejected behind the not-pending 400 guard — re-stranding the
-  // bottles permanently, the exact condition the detach exists to fix.
-  Bottle.updateMany.mockRejectedValue(new Error('connection reset'));
+test('a failed read of the bottles leaves the request pending, to be decided again', async () => {
+  Bottle.countDocuments.mockRejectedValue(new Error('connection reset'));
 
   const res = await reject();
   expect(res.status).toBe(500);
   expect(requestDoc.save).not.toHaveBeenCalled();
-  expect(requestDoc.status).toBe('pending'); // retryable — the $unset is idempotent
+  expect(requestDoc.status).toBe('pending');
+  expect(createNotification).not.toHaveBeenCalled();
 });
 
 test.each([
@@ -180,9 +172,8 @@ test.each([
   expect((await res.json()).error).toBe('Admin notes are required when rejecting a request');
 });
 
-// A reject detaches the waiting bottles before it writes the status, so it
-// must not run beside a resolve that is at work on the same request.
-test('a reject while another decision holds the request: 409, and no bottle is detached', async () => {
+// A reject must not run beside a resolve that is at work on the same request.
+test('a reject while another decision holds the request: 409, and nothing is decided', async () => {
   WineRequest.findOneAndUpdate.mockResolvedValue(null);
   WineRequest.exists.mockResolvedValue({ _id: REQUEST_ID });
   const res = await reject();
