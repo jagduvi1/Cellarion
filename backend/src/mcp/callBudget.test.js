@@ -27,6 +27,16 @@ afterEach(() => jest.restoreAllMocks());
 
 const key = (n) => `k-${n}-${now}`; // unique per test to dodge the module-level map
 
+test('a call that does the work of several is charged as that many', () => {
+  const k = key('weighed');
+  expect(takeCallSlot(k, 100, 60)).toBe(true);
+  expect(takeCallSlot(k, 100, 40)).toBe(true);
+  expect(takeCallSlot(k, 100)).toBe(false);
+  const ctx = { user: { id: `weighed-${now}` } };
+  expect(withinCallBudget(ctx, USER_CALL_MAX)).toBe(true);
+  expect(withinCallBudget(ctx)).toBe(false);
+});
+
 test('allows calls up to the cap, then refuses; 0/undefined = unlimited', () => {
   const k = key(1);
   for (let i = 0; i < 5; i++) expect(takeCallSlot(k, 5)).toBe(true);

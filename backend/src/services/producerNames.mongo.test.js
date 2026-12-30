@@ -149,6 +149,22 @@ describeWithMongo('a producer with two names (real MongoDB)', () => {
     expect((await connect({ other_name: 'Maison Grande' }, ['user', 'somm', 'admin'])).data.renamed_wines).toHaveLength(26);
   });
 
+  // A connection renames other people's records at once: one account does not make them without end.
+  test('a curator connects a set number of names a day; a look that changes nothing and an admin are not held to it', async () => {
+    const { MOST_A_DAY } = require('./producerNamesOps');
+    await add('Mercurey La Brigadière', OLD);
+    const earlier = (count, hoursAgo) => Array.from({ length: count }, () => ({ action: 'producer_names.connect', actor: { userId: CURATOR }, timestamp: new Date(Date.now() - hoursAgo * 3600000) }));
+    await models.AuditLog.collection.insertMany([...earlier(MOST_A_DAY - 1, 1), ...earlier(5, 25), { ...earlier(1, 1)[0], actor: { userId: ANNA } }, { ...earlier(1, 1)[0], action: 'producer_names.disconnect' }]);
+    expect((await connect({ current_name: 'Bodegas Hoy', other_name: 'Bodegas Ayer', country: 'Spain' })).data.producer).toBe('Bodegas Hoy');
+    for (let tries = 0; tries < 60 && (await models.AuditLog.countDocuments({ action: 'producer_names.connect', 'actor.userId': CURATOR })) < MOST_A_DAY + 5; tries += 1) await new Promise((r) => setTimeout(r, 50));
+
+    expect(JSON.stringify(await connect())).toMatch(new RegExp(`rate_limited.*at most ${MOST_A_DAY} names a day`));
+    expect(await stored()).toEqual([['Mercurey La Brigadière', OLD]]);
+    expect((await connect({ preview: true })).data.renamed_wines).toHaveLength(1);
+    expect((await connect({}, ['user', 'somm', 'admin'])).data.renamed_wines).toHaveLength(1);
+    expect(await stored()).toEqual([['Mercurey La Brigadière', NOW]]);
+  });
+
   test('the list tells the names with their source, and every step is in the log', async () => {
     await add('Mercurey La Brigadière', OLD);
     await connect({ note: 'One estate' });

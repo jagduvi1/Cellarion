@@ -10,6 +10,7 @@
  *
  * Returns { error: { code, message } } or what is described at each function.
  */
+const AuditLog = require('../models/AuditLog');
 const ProducerNames = require('../models/ProducerNames');
 const WineDefinition = require('../models/WineDefinition');
 const { logAudit } = require('./audit');
@@ -25,6 +26,11 @@ const { producerSegment } = require('../utils/wineIdentity');
 
 // Of a curator, and of an admin: past that a name is a project of its own.
 const MOST_RENAMED = Object.freeze({ curator: 25, admin: 200 });
+// Of a curator in a day. A connection gives other people's records another name at once,
+// with nobody reading it first, so one account does not make them without end. An admin
+// has no such number.
+const MOST_A_DAY = 20;
+const DAY_MS = 24 * 60 * 60 * 1000;
 const OLDEST_VINTAGE = 1800;
 
 const refused = (code, message) => ({ error: { code, message } });
@@ -76,6 +82,14 @@ async function rowFor(name, other, country) {
   return { row, entry: row.others.find((one) => isSameProducerName(one.name, other)) };
 }
 
+/**
+ * How many names this account connected in the last day. Counted on the activity log,
+ * which has a row for each: two in the same moment may both pass on the last one.
+ */
+const connectedToday = (userId) => AuditLog.countDocuments({
+  'actor.userId': userId, action: 'producer_names.connect', timestamp: { $gt: new Date(Date.now() - DAY_MS) },
+});
+
 /** A wine that would become the same as another: both, so that a merge can be filed. */
 async function clashOf({ doc, newKey }, planned) {
   const twin = await WineDefinition.findOne({ normalizedKey: newKey }).select('name producer').lean()
@@ -88,7 +102,8 @@ async function clashOf({ doc, newKey }, planned) {
  * 'former' (with the last vintage that had it, when that is known) or 'also'. Sent again, it
  * changes the year, the source and the note. `dryRun`: only tell what would happen.
  * Returns { name, others, renamed, clashes }: the names, the wines that got the name in use
- * today as { wineId, name }, and those that would become one with another wine.
+ * today as { wineId, name }, and those that would become one with another wine. A curator
+ * who is no admin is refused past MOST_A_DAY connections in a day.
  */
 async function connectProducerNames({ name, other, kind = 'former', lastVintage = null, countryId, sourceUrl, note = null }, req, { dryRun = false, asAdmin = false } = {}) {
   const problem = problemOf({ name, other, kind, lastVintage, sourceUrl });
@@ -115,6 +130,9 @@ async function connectProducerNames({ name, other, kind = 'former', lastVintage 
     renamed: renamed.map((doc) => ({ wineId: String(doc._id), name: doc.name })), clashes,
   });
   if (dryRun) return answer(goes.map(({ doc }) => doc));
+  if (!asAdmin && await connectedToday(req.user.id) >= MOST_A_DAY) {
+    return refused('rate_limited', `A curator connects at most ${MOST_A_DAY} names a day. This one can be made tomorrow, or by an admin today.`);
+  }
 
   // First the names: a wine that is saved below reads them.
   await row.save();
@@ -169,4 +187,4 @@ async function listProducerNames({ query = '', limit = 20, offset = 0 } = {}) {
   return { total, rows };
 }
 
-module.exports = { connectProducerNames, disconnectProducerNames, listProducerNames, MOST_RENAMED };
+module.exports = { connectProducerNames, disconnectProducerNames, listProducerNames, MOST_RENAMED, MOST_A_DAY };

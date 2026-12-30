@@ -82,7 +82,10 @@ registerTool({
     const { saved, refused } = await keepTranslations(args.language, args.translations.map((one) => ({
       wineId: one.wine_id, kind: KIND[one.kind], vintage: one.vintage, source: one.source, text: one.text,
     })));
-    if (saved) logAudit(ctx.req, 'somm.texts.translate', {}, { language: args.language, saved, refused: refused.length, via: 'mcp' });
+    // Which texts, so that a translation can be traced to who wrote it: the row of a translation keeps no author.
+    const refusedAt = new Set(refused.map(({ index }) => index));
+    const texts = args.translations.filter((_, index) => !refusedAt.has(index)).map((one) => [one.wine_id, one.kind, one.vintage].filter(Boolean).join(':'));
+    if (saved) logAudit(ctx.req, 'somm.texts.translate', {}, { language: args.language, saved, refused: refused.length, texts, via: 'mcp' });
     return ok(`Saved ${saved} of ${args.translations.length} translations`, {
       saved,
       refused: refused.map(({ index, why }) => ({ wine_id: args.translations[index].wine_id, kind: args.translations[index].kind, vintage: args.translations[index].vintage ?? null, why })),

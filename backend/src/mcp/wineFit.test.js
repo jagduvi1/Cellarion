@@ -184,6 +184,21 @@ describe('menu_fit', () => {
     expect(INSTRUCTIONS).toMatch(/menu_fit = the same for a whole wine list/);
   });
 
+  // Counted as one call, a caller could have fifty wines looked up for the price of one.
+  test('a list counts as its wines against the budget for calls, and past it nothing is looked up', async () => {
+    const { withinCallBudget, USER_CALL_MAX } = require('./callBudget');
+    const busy = { ...CTX, user: { id: oid('b') } };
+    const wines = Array.from({ length: 10 }, (_, i) => M(`Cuvée ${i}`, 'Domaine Tempier'));
+    checkWines.mockResolvedValue(wines.map(() => ({ ok: true, data: UNKNOWN })));
+    // What mcp/server charges for the call itself, and all but the last nine of the window.
+    expect(withinCallBudget(busy, USER_CALL_MAX - 9)).toBe(true);
+    expect(JSON.parse((await menu.handler({ wines }, busy)).content[0].text).data.wines).toHaveLength(10);
+    checkWines.mockClear();
+    const refused = await menu.handler({ wines: wines.slice(0, 2) }, busy);
+    expect([refused.isError, JSON.parse(refused.content[0].text).error.code]).toEqual([true, 'rate_limited']);
+    expect(checkWines).not.toHaveBeenCalled();
+  });
+
   test('hands the whole list over in one call and answers in its order, each wine short', async () => {
     const similar = [{ wine: { ...IDENTITY, name: 'La Migoua' } }];
     checkWines.mockResolvedValue([
