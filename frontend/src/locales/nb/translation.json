@@ -404,6 +404,10 @@
       "stdio": {
         "title": "LM Studio, Jan, LibreChat, Open WebUI, Goose",
         "body": "Disse kobler seg til via stdio. Bruk den samme broen som for Claude Desktop. Den fungerer med alle MCP-klienter som kan kjøre en kommando."
+      },
+      "geminiApp": {
+        "title": "Gemini (nett og mobilapp)",
+        "body": "Åpne gemini.google.com på en datamaskin, gå til Settings → Connected Apps → Add a custom app, og lim inn adressen nedenfor. Du logger inn med Cellarion-kontoen din og velger hva assistenten får gjøre. Etter det virker det også i mobilappen: skriv @ og velg Cellarion. Foreløpig tilbyr Google dette bare til voksne i USA med en personlig Google-konto, og bare på engelsk."
       }
     },
     "publicTitle": "Det åpne vinregisteret, uten konto",
@@ -1388,7 +1392,8 @@
     "groupDrinkOne": "Ta ut én",
     "drinkOneAria": "Ta ut en flaske av denne",
     "groupTooltip_one": "{{count}} lik flaske. Trykk for å vise den.",
-    "groupTooltip_other": "{{count}} like flasker. Trykk for å vise dem."
+    "groupTooltip_other": "{{count}} like flasker. Trykk for å vise dem.",
+    "notInRegistry": "Ikke i registeret"
   },
   "drinkOne": {
     "title": "Hvilken flaske?",
@@ -1814,6 +1819,11 @@
     "declinedFix": {
       "title": "Rettelsen du foreslo, ble ikke tatt i bruk",
       "otherWine": "Kuratorene mener at flasken er:"
+    },
+    "declinedRequest": {
+      "title": "Vi kunne ikke legge til denne vinen i registeret",
+      "hint": "Flasken beholder navnet du ga den. Hvis du finner vinen i registeret, velger du den her.",
+      "choose": "Velg vinen …"
     }
   },
   "history": {
@@ -2495,7 +2505,9 @@
       "now": "nå"
     },
     "urgency": {
-      "noUrgent": "Ingen flasker må drikkes med en gang. Du drikker vinene til rett tid."
+      "noUrgent": "Ingen flasker må drikkes med en gang. Du drikker vinene til rett tid.",
+      "ended": "Sluttet {{year}}",
+      "until": "Til {{year}}"
     },
     "holdingTime": {
       "empty": "Ta flasker ut av kjelleren for å se tålmodighetsprofilen din.",
@@ -3441,7 +3453,9 @@
     "deleteUndo": "Angre",
     "pickAction": "Plukkliste",
     "listSkippedMixed_one": "Én flaske ble hoppet over, fordi vinen allerede står på listen eller ikke kan settes på en liste ennå.",
-    "listSkippedMixed_other": "{{count}} flasker ble hoppet over, fordi vinene allerede står på listen eller ikke kan settes på en liste ennå."
+    "listSkippedMixed_other": "{{count}} flasker ble hoppet over, fordi vinene allerede står på listen eller ikke kan settes på en liste ennå.",
+    "purchaseIntroShared": "Det flaskene har felles, er fylt ut. Bare det du endrer, blir lagret.",
+    "differs": "Er ulikt mellom flaskene. La feltet stå tomt for å beholde det."
   },
   "wineRecord": {
     "title": "Vinoppføring",
@@ -4508,7 +4522,16 @@
       "selectAll": "Velg alle",
       "selectOne": "Velg {{place}}",
       "shared": "Alle flaskene: {{values}}",
-      "boughtIn": "kjøpt {{date}}"
+      "boughtIn": "kjøpt {{date}}",
+      "purchaseChangeShort": "Endre",
+      "purchaseChange": "Endre kjøpsopplysninger",
+      "purchaseWhich": "Hvilke flasker vil du endre?",
+      "purchaseContinue_one": "Fortsett med {{count}} flaske",
+      "purchaseContinue_other": "Fortsett med {{count}} flasker",
+      "addPriceAndShop": "Legg til pris og butikk",
+      "addPrice": "Legg til pris",
+      "addShop": "Legg til butikk",
+      "addDate": "Legg til kjøpsdato"
     }
   },
   "followButton": {
@@ -5128,6 +5151,11 @@
         "name": "Vinsmakinger",
         "description": "Hold en vinsmaking alene eller med en gruppe, åpent eller blindt. Alle gir poeng på sin egen telefon, gjester blir med via lenke eller QR-kode uten konto, du bestemmer når hver vin avsløres, og resultatene regnes ut for deg. Etterpå kan notatene dine gå til vindagboken og til flaskene dine.",
         "where": "I menyen: «Vinsmakinger», ved siden av «Vindagbok»."
+      },
+      "winePages": {
+        "name": "Nye sider for vin, årgang og flaske",
+        "description": "Tre sider med hver sin oppgave og samme utseende. Årgangssiden er hovedsiden: alle flaskene dine av en vin og et år, med en meny på hver for å åpne, drikke, vise i reolen eller redigere den. Flaskesiden er kort og har bare det som hører til den flasken. Vinsiden viser hvilke årganger du har.",
+        "where": "Trykk på en vin i kjelleren din."
       }
     }
   },
@@ -7142,5 +7170,27 @@
     "isOriginal": "Den engelske originalen.",
     "showOriginal": "Vis originalen",
     "showTranslation": "Vis oversettelsen"
+  },
+  "winePages": {
+    "inYourCellar": "I kjelleren din",
+    "yourVintages": "Årgangene dine av denne vinen",
+    "bottles_one": "{{count}} flaske",
+    "bottles_other": "{{count}} flasker",
+    "onOrder_one": "{{count}} bestilt",
+    "onOrder_other": "{{count}} bestilt",
+    "drunk": "drukket",
+    "actions": "Handlinger",
+    "rowMenu": "Handlinger for flasken på {{place}}",
+    "showInRack": "Vis i reolen",
+    "details": "Om denne flasken",
+    "thisBottle": "Denne flasken",
+    "servingToday": "Servering i dag",
+    "bought": "Kjøpt",
+    "toVintage": "Årgangssiden",
+    "toVintageHint": "Alle flaskene dine av den, drikkevinduet, smaksprofilen, prisen og omtalene",
+    "toWine": "Vinsiden",
+    "toWineHint": "Hvor den kommer fra, lignende viner og diskusjoner",
+    "kindWine": "Vin",
+    "facts": "Vinen"
   }
 }
