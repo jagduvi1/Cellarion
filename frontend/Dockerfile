@@ -35,6 +35,13 @@ RUN npm run build
 # longer receives tags, so a pin there never gets an update offered.
 FROM nginx/nginx-unprivileged:alpine@sha256:7ed6972cf804e680256d3dabe6e60e74eb47ea5ca385e9bb82e49d534cc9d6c5
 
+# Alpine publishes security fixes (busybox, openssl) before the base image is
+# rebuilt with them, and until then there is no newer digest to pin. Needs
+# root; the image goes back to its unprivileged user right after.
+USER root
+RUN apk upgrade --no-cache
+USER 101
+
 COPY --from=builder /app/dist /usr/share/nginx/html
 # The stock main config with more connections per worker (see its header).
 COPY nginx-main.conf /etc/nginx/nginx.conf

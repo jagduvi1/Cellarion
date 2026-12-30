@@ -15,6 +15,10 @@ FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809
 # it set. Self-hosters previously ran with NODE_ENV undefined (audit L-22).
 ENV NODE_ENV=production
 
+# Alpine publishes security fixes (busybox, openssl) before the base image is
+# rebuilt with them, and until then there is no newer digest to pin.
+RUN apk upgrade --no-cache
+
 WORKDIR /app
 
 COPY package.json package-lock.json ./
