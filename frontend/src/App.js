@@ -9,6 +9,7 @@ import { ThemeProvider } from './contexts/ThemeContext';
 import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
 import ReconsentModal from './components/ReconsentModal';
+import AfterSignIn from './components/AfterSignIn';
 import Analytics from './components/Analytics';
 import { loadFeatureFlags } from './utils/featureFlags';
 import { FRONT_PAGE_LANGUAGES, frontPagePath } from './config/frontPages';
@@ -143,7 +144,7 @@ function AppRoutes() {
     <Suspense fallback={null}>
       <Routes>
         {/* Public routes */}
-        <Route path="/login" element={user ? <Navigate to="/cellars" replace /> : <Login />} />
+        <Route path="/login" element={user ? <AfterSignIn /> : <Login />} />
         <Route path="/login/callback" element={<OAuthCallback />} />
         {/* The address the cellar invitation email gives someone who has no
             account yet (backend services/mailgun sendCellarInviteEmail). */}

@@ -1,10 +1,10 @@
 import { useId, useState, useEffect } from 'react';
-import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { useTranslation, Trans } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import useVersion from '../hooks/useVersion';
 import { wasSessionExpired } from '../utils/sessionExpired';
-import { stashPostLoginRedirect, takePostLoginRedirect, isSafeInternalPath } from '../utils/postLoginRedirect';
+import { stashPostLoginRedirect } from '../utils/postLoginRedirect';
 import { stashSignupSourceForSso } from '../utils/signupSource';
 // Checked before submitting, so a newcomer learns the rules in their own
 // language, not from an English server refusal afterwards.
@@ -74,7 +74,6 @@ function Login() {
 
   const { t } = useTranslation();
   const { login, register } = useAuth();
-  const navigate = useNavigate();
   const appVersion = useVersion();
 
   // Ask the server which SSO providers are configured, so we only show buttons
@@ -139,21 +138,9 @@ function Login() {
       if (result.requiresVerification) {
         setRegisteredEmail(result.email);
         setRegistered(true);
-      } else {
-        // Finish the journey they started, or the default home for a plain
-        // sign-in. Router state is preferred; the stash covers coming back here
-        // after an SSO attempt that failed or was cancelled, where the state is
-        // gone. Consumed unconditionally — leaving it behind when router state
-        // wins is how an abandoned journey gets inherited by a later sign-in in
-        // this tab.
-        const stashed = takePostLoginRedirect();
-        // Router state is same-origin only, and today no protected route can
-        // match a protocol-relative or backslash path — but that is a property
-        // of the route table, not a guarantee (postLoginRedirect.js explains),
-        // so the destination takes the same check the stashed one already does.
-        const from = location.state?.from;
-        navigate(isSafeInternalPath(from) ? from : (stashed || '/cellars'));
       }
+      // Otherwise there is a session now, and /login itself sends them on
+      // (components/AfterSignIn).
     } else {
       if (result.code === 'EMAIL_NOT_VERIFIED') {
         setPendingVerificationEmail(result.email);
