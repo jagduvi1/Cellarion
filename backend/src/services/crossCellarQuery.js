@@ -28,6 +28,7 @@ const { CONSUMED_STATUSES, NOT_IN_CELLAR_STATUSES, WINE_POPULATE_LIST } = requir
 const { loadBottlesInOrder, countReasons, historyOrder, sortHistory, sliceHistory, pageHistory } = require('./cellarHistory');
 const { QUANTITY_SORT, byWineName, sortBottlesByProducer } = require('./cellarGroupedPage');
 const { PRODUCER_SORT } = require('../utils/producerOrder');
+const { readPriceRange, sortByPrice, priceSortsInDb } = require('./bottlePrice');
 
 // Resolve every cellar the user can read (owned + shared), as lean docs.
 async function resolveAccessibleCellars(userId) {
@@ -63,7 +64,9 @@ async function queryBottlesAcrossCellars(req, { cellarIds, statusFilter, paginat
   const grapeIds = grapes
     ? String(grapes).split(',').map(g => g.trim()).filter(isValidObjectId)
     : [];
-  const hasSearchFilters = !!(search || type || country || region || grapes || vintage || appellation || sweetnessCategory);
+  // ?minPrice / ?maxPrice: what was paid, across currencies (services/bottlePrice).
+  const priceRange = await readPriceRange(req.query, req.user.id);
+  const hasSearchFilters = !!(search || type || country || region || grapes || vintage || appellation || sweetnessCategory || priceRange);
   // ?producer / ?bottleSize / ?purchaseYear (chart deep links) — post-filters.
   const extraFilters = parseExtraBottleFilters(req.query);
   const needsMaturity = statusFilter !== 'consumed' && !!(maturityFilter || sortField === 'maturity');
@@ -77,6 +80,10 @@ async function queryBottlesAcrossCellars(req, { cellarIds, statusFilter, paginat
   const drunkInMemory = statusFilter !== 'consumed' && req.query.drunkRatings === '1'
     && !!(minRating || maxRating || ratingBandParam || sortField === 'rating');
 
+  // Prices in several currencies are ordered here; MongoDB would compare the bare numbers.
+  const priceInMemory = sortField === 'price' && statusFilter !== 'consumed' && !hasSearchFilters
+    && !(await priceSortsInDb({ cellar: { $in: objectIds }, status: statusMongo }));
+
   // ── HOT PATH: default view (no search/filters, DB-sortable) ──
   // Paginate inside MongoDB instead of hydrating up to 10k populated bottles to
   // slice a 30-item page. Mirrors the single-cellar route's canPaginateInDb;
@@ -84,7 +91,7 @@ async function queryBottlesAcrossCellars(req, { cellarIds, statusFilter, paginat
   const canPaginateInDb = paginate
     && !hasSearchFilters
     && !minRating && !maxRating && !ratingBandParam && !maturityFilter && !extraFilters
-    && !drunkInMemory
+    && !drunkInMemory && !priceInMemory
     && ['createdAt', 'vintage', 'price', 'rating'].includes(sortField);
   if (canPaginateInDb) {
     const filter = { cellar: { $in: objectIds }, status: statusMongo };
@@ -109,6 +116,7 @@ async function queryBottlesAcrossCellars(req, { cellarIds, statusFilter, paginat
       grapeIds,
       vintage,
       sweetnessCategory,
+      priceRange,
       statusFilter,
       sort,
       limit: 10000,
@@ -189,6 +197,8 @@ async function queryBottlesAcrossCellars(req, { cellarIds, statusFilter, paginat
   } else if (sortField === 'maturity' && maturitySortKeys) {
     bottles.sort((a, b) => sortDir * compareMaturitySortKeys(
       maturitySortKeys.get(a._id.toString()), maturitySortKeys.get(b._id.toString())));
+  } else if (!found && sortField === 'price') {
+    await sortByPrice(bottles, sortDir);
   } else if (!found) {
     // The search ranked its hits (relevance, then the sort); a list sorts here.
     bottles.sort((a, b) => {

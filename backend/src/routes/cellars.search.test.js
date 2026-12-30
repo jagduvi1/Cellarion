@@ -32,7 +32,7 @@ jest.mock('../services/drunkRatings', () => ({
   drunkRatingsForDisplay: jest.fn(async () => new Map()),
 }));
 jest.mock('../models/Cellar', () => ({ findById: jest.fn(), find: jest.fn() }));
-jest.mock('../models/Bottle', () => ({ find: jest.fn(), countDocuments: jest.fn(), aggregate: jest.fn() }));
+jest.mock('../models/Bottle', () => ({ find: jest.fn(), countDocuments: jest.fn(), aggregate: jest.fn(), distinct: jest.fn() }));
 jest.mock('../models/WineDefinition', () => ({ find: jest.fn() }));
 jest.mock('../models/Rack', () => ({ find: jest.fn() }));
 jest.mock('../models/BottleImage', () => ({ find: jest.fn() }));
@@ -160,6 +160,8 @@ beforeEach(() => {
   });
   Bottle.find.mockImplementation(bottleQuery);
   Bottle.countDocuments.mockResolvedValue(LIST.length);
+  // The currencies prices are in: one, so the database can order them (services/bottlePrice).
+  Bottle.distinct.mockResolvedValue(['EUR']);
   const imageChain = { sort: () => imageChain, lean: async () => [] };
   BottleImage.find.mockReturnValue(imageChain);
   bottleSearch.bottleFacets.mockResolvedValue(PLAIN_FACETS);

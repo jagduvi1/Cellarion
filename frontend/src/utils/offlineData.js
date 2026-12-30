@@ -13,6 +13,8 @@
 import { slotPlace } from './wallLayout';
 
 import { sweetnessFilterValueOf } from './sweetnessCategory';
+import { convertAmount, ratesInHand } from './currency';
+import { normalizeCurrency } from '../config/currencies';
 
 const MATURITY_RANK = { declining: 0, late: 1, peak: 2, early: 3, 'not-ready': 4 };
 
@@ -66,6 +68,14 @@ function haystack(b) {
   ].filter(Boolean).join(' '));
 }
 
+// What was paid, in `currency`, at the rates this device last had (the server
+// uses those of the day it was paid). null without a price, or without a rate.
+function paidIn(b, currency) {
+  if (typeof b.price !== 'number') return null;
+  if (normalizeCurrency(b.currency || 'USD') === normalizeCurrency(currency)) return b.price;
+  return convertAmount(b.price, b.currency || 'USD', currency, ratesInHand());
+}
+
 function filterBottles(idx, cellarId, params) {
   const wineOf = (b) => (b.wineDefinition && typeof b.wineDefinition === 'object' ? b.wineDefinition : {});
   let list = idx.bottles.filter((b) => idOf(b.cellar) === cellarId);
@@ -90,6 +100,14 @@ function filterBottles(idx, cellarId, params) {
   // The category the server put on each wine of the copy (utils/sweetnessCategory).
   const sweetness = listParam(params, 'sweetnessCategory');
   if (sweetness.length) list = list.filter((b) => sweetness.includes(sweetnessFilterValueOf(b.wineDefinition)));
+  const [minPrice, maxPrice] = ['minPrice', 'maxPrice'].map((k) => (params.get(k) ? Number(params.get(k)) : null));
+  if (minPrice !== null || maxPrice !== null) {
+    const currency = params.get('priceCurrency') || 'USD';
+    list = list.filter((b) => {
+      const paid = b.price > 0 ? paidIn(b, currency) : null;
+      return paid !== null && (minPrice === null || paid >= minPrice) && (maxPrice === null || paid <= maxPrice);
+    });
+  }
   const maturity = listParam(params, 'maturity');
   if (maturity.length) list = list.filter((b) => maturity.includes(b.maturityStatus || 'unknown'));
   if (params.get('reserved') === '1' || params.get('reserved') === 'true') list = list.filter(isReserved);
@@ -115,6 +133,8 @@ function sortBottles(list, sort) {
   const s = sort || '-createdAt';
   const dir = s.startsWith('-') ? -1 : 1;
   const field = s.replace(/^-/, '');
+  const severalCurrencies = field === 'price'
+    && new Set(list.filter((b) => b.price > 0).map((b) => normalizeCurrency(b.currency || 'USD'))).size > 1;
   const value = (b) => {
     if (field === 'name') return norm(b.wineDefinition?.name || b.pendingWineRequest?.wineName);
     // Quantity: bottles in name order (A to Z, whichever direction); the
@@ -128,7 +148,9 @@ function sortBottles(list, sort) {
       return rank * 1e8 + year(b.maturityDue) * 1e4 + year(b.maturityEnd);
     }
     if (field === 'vintage') return b.vintage && /^\d+$/.test(b.vintage) ? Number(b.vintage) : null;
-    if (field === 'price' || field === 'rating') return typeof b[field] === 'number' ? b[field] : null;
+    // Without rates in hand, the bare number: an order is still better than none.
+    if (field === 'price') return severalCurrencies ? paidIn(b, 'USD') ?? b.price ?? null : b.price ?? null;
+    if (field === 'rating') return typeof b.rating === 'number' ? b.rating : null;
     return b.createdAt || '';
   };
   const order = field === 'quantity' ? 1 : dir;

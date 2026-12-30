@@ -15,7 +15,7 @@ import ClimateCard from '../components/ClimateCard';
 import CellarNav from '../components/CellarNav';
 import CellarPageHeader from '../components/CellarPageHeader';
 import SearchInput from '../components/SearchInput';
-import { ratingRangeLabel, ratingBandName, toMaturityArray, MATURITY_I18N_KEY } from '../utils/filterLabels';
+import { ratingRangeLabel, priceRangeLabel, ratingBandName, toMaturityArray, MATURITY_I18N_KEY } from '../utils/filterLabels';
 import { sweetnessChipLabel } from '../utils/sweetnessCategory';
 import { CELLAR_SORTS, DEFAULT_CELLAR_SORT, preferredCellarSort } from '../utils/cellarSort';
 import { formatArrivalMonth, isArrivalLate } from '../utils/onOrder';
@@ -75,6 +75,7 @@ const buildDefaultFilters = (sort = DEFAULT_CELLAR_SORT) => ({
   search: '', type: [], country: [], region: [], appellation: [],
   grapes: [], vintage: [], sweetnessCategory: [],
   minRating: '', maxRating: '', maturity: [], unplaced: '', reserved: '', storage: '',
+  minPrice: '', maxPrice: '', priceCurrency: '',
   // '1': the rating filter and sort also read the ratings of the bottles
   // drunk (BottleFilterModal showDrunkRatings). Not a filter of its own.
   drunkRatings: '',
@@ -88,7 +89,7 @@ const buildDefaultFilters = (sort = DEFAULT_CELLAR_SORT) => ({
 // Statistics page's chart segments land here.
 const URL_FILTER_KEYS = ['search', 'type', 'country', 'region', 'appellation',
   'grapes', 'vintage', 'sweetnessCategory', 'minRating', 'maxRating', 'maturity', 'unplaced', 'reserved', 'storage',
-  'producer', 'bottleSize', 'purchaseYear', 'ratingBand', 'sort'];
+  'producer', 'bottleSize', 'purchaseYear', 'ratingBand', 'minPrice', 'maxPrice', 'sort'];
 // The filter selection a link carries in its query string.
 const filtersFromUrl = (searchParams, preferredSort) => ({
   search: searchParams.get('search') || '',
@@ -101,6 +102,9 @@ const filtersFromUrl = (searchParams, preferredSort) => ({
   sweetnessCategory: searchParams.get('sweetnessCategory')?.split(',').filter(Boolean) || [],
   minRating: searchParams.get('minRating') || '',
   maxRating: searchParams.get('maxRating') || '',
+  minPrice: searchParams.get('minPrice') || '',
+  maxPrice: searchParams.get('maxPrice') || '',
+  priceCurrency: searchParams.get('priceCurrency') || '',
   // One bucket or several, comma-separated (OR) — e.g. ?maturity=late,declining
   maturity: toMaturityArray(searchParams.get('maturity')),
   unplaced: searchParams.get('unplaced') || '',
@@ -129,7 +133,7 @@ const readSavedFilters = (cellarId) => {
 
 // True when a search or a filter narrows the list (the sort does not).
 const listNarrowed = (filters) => Boolean(filters.search || filters.vintage?.length || filters.minRating || filters.maxRating
-  || toMaturityArray(filters.maturity).length || filters.unplaced || filters.reserved || filters.storage || filters.producer
+  || filters.minPrice || filters.maxPrice || toMaturityArray(filters.maturity).length || filters.unplaced || filters.reserved || filters.storage || filters.producer
   || filters.bottleSize || filters.purchaseYear || filters.ratingBand || filters.type?.length || filters.country?.length
   || filters.region?.length || filters.appellation?.length || filters.sweetnessCategory?.length || filters.grapes?.length);
 
@@ -361,7 +365,7 @@ function CellarDetail() {
     filters.type.join(','), filters.country.join(','), filters.region.join(','),
     filters.appellation.join(','), filters.grapes.join(','), filters.vintage.join(','),
     (filters.sweetnessCategory || []).join(','),
-    filters.minRating, filters.maxRating, filters.drunkRatings, toMaturityArray(filters.maturity).join(','),
+    filters.minRating, filters.maxRating, filters.minPrice, filters.maxPrice, filters.priceCurrency, filters.drunkRatings, toMaturityArray(filters.maturity).join(','),
     filters.unplaced, filters.reserved, filters.storage,
     filters.producer, filters.bottleSize, filters.purchaseYear, filters.ratingBand, filters.sort
   ].join('|');
@@ -882,6 +886,8 @@ function CellarDetail() {
             // One chip for the rating range (either bound or both), in the user's scale.
             const ratingLabel = ratingRangeLabel(t, filters.minRating, filters.maxRating, ratingScale);
             if (ratingLabel) activeChips.push({ key: 'rating', value: '', label: ratingLabel });
+            const priceLabel = priceRangeLabel(t, filters.minPrice, filters.maxPrice, filters.priceCurrency || userCurrency);
+            if (priceLabel) activeChips.push({ key: 'price', value: '', label: priceLabel });
             if (filters.ratingBand) activeChips.push({ key: 'ratingBand', value: filters.ratingBand, label: t('bottles.chipRatingRange', 'Rating: {{value}}', { value: ratingBandName(filters.ratingBand, t) }) });
             toMaturityArray(filters.maturity).forEach(v => activeChips.push({ key: 'maturity', value: v, label: t(MATURITY_I18N_KEY[v] || v, v) }));
             if (filters.unplaced) activeChips.push({ key: 'unplaced', value: '1', label: t('cellarDetail.unplacedOnly', 'Unplaced only') });
@@ -899,6 +905,7 @@ function CellarDetail() {
               setFilters(prev => {
                 // The rating chip stands for a range — both bounds go together.
                 if (chip.key === 'rating') return { ...prev, minRating: '', maxRating: '' };
+                if (chip.key === 'price') return { ...prev, minPrice: '', maxPrice: '', priceCurrency: '' };
                 const val = chip.key === 'maturity' ? toMaturityArray(prev.maturity) : prev[chip.key];
                 if (Array.isArray(val)) {
                   return { ...prev, [chip.key]: val.filter(v => v !== chip.value) };
@@ -911,6 +918,7 @@ function CellarDetail() {
               ...prev,
               type: [], country: [], region: [], appellation: [], grapes: [], vintage: [], sweetnessCategory: [],
               minRating: '', maxRating: '', maturity: [], unplaced: '', reserved: '', storage: '', drunkRatings: '',
+              minPrice: '', maxPrice: '', priceCurrency: '',
               producer: '', bottleSize: '', purchaseYear: '', ratingBand: ''
             }));
 
@@ -1021,6 +1029,8 @@ function CellarDetail() {
                       ratingScale={ratingScale}
                       maturityCounts={!multiScope && maturity?.id === id ? maturity.counts : null}
                       showDrunkRatings={ownsCellarInView}
+                      // A cellar without a single price has nothing to filter on.
+                      priceCurrency={!multiScope && statistics && !statistics.totalValue ? null : userCurrency}
                     />
                   </Suspense>
                 )}

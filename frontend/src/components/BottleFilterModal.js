@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import Modal from './Modal';
 import Icon from './Icon';
+import PriceRangeFilter from './PriceRangeFilter';
 import { Bookmark, Calendar, ChevronDown, Droplet, Globe, Grape, Grid3x3, Hourglass, Map as MapIcon, MapPin, Star, Tag, Wine } from 'lucide-react';
 import { SCALE_META, toNormalized, fromNormalized } from '../utils/ratingUtils';
 import {
@@ -151,6 +152,8 @@ function FilterSection({ label, icon, children, defaultExpanded = true }) {
 // applied server-side after search like Placement, so no facet counts.
 // ratingScale: the user's rating scale ('5' | '20' | '100') — the rating range
 // is typed in that scale and stored normalised.
+// priceCurrency: offers "Price paid", from and to, in this currency (a range
+// already chosen in another keeps its own); null hides it.
 // showDrunkRatings: offers "count the bottles I drank" under the rating range
 // (filters.drunkRatings → ?drunkRatings=1): an unrated bottle is filtered and
 // sorted by how the member rated the bottles of its wine and vintage they
@@ -160,7 +163,7 @@ function FilterSection({ label, icon, children, defaultExpanded = true }) {
 // statistics) — rendered beside each maturity pill so "Late (4) / Declining
 // (0)" answers the question before the filter is applied. null hides the
 // counts (the cross-cellar scope has none).
-function BottleFilterModal({ filters, onApply, onClose, facets, baseFacets, facetMeta, bottlesTotal, showRatingMaturity = true, showUnplaced = false, showReserved = false, storage = null, ratingScale = '5', maturityCounts = null, showDrunkRatings = false }) {
+function BottleFilterModal({ filters, onApply, onClose, facets, baseFacets, facetMeta, bottlesTotal, showRatingMaturity = true, showUnplaced = false, showReserved = false, storage = null, ratingScale = '5', maturityCounts = null, showDrunkRatings = false, priceCurrency = null }) {
   const { t } = useTranslation();
 
   // baseFacets = all options in the cellar (unfiltered) — used to LIST available pills
@@ -181,7 +184,8 @@ function BottleFilterModal({ filters, onApply, onClose, facets, baseFacets, face
     onApply({
       ...filters,
       type: [], country: [], region: [], appellation: [], grapes: [], vintage: [], sweetnessCategory: [],
-      minRating: '', maxRating: '', maturity: [], unplaced: '', reserved: '', storage: '', drunkRatings: ''
+      minRating: '', maxRating: '', maturity: [], unplaced: '', reserved: '', storage: '', drunkRatings: '',
+      minPrice: '', maxPrice: '', priceCurrency: ''
     });
   };
 
@@ -190,6 +194,7 @@ function BottleFilterModal({ filters, onApply, onClose, facets, baseFacets, face
     (filters.region?.length || 0) + (filters.appellation?.length || 0) + (filters.grapes?.length || 0) +
     (filters.vintage?.length || 0) + (filters.sweetnessCategory?.length || 0) +
     (filters.minRating || filters.maxRating ? 1 : 0) + (maturitySelected.length ? 1 : 0) +
+    (filters.minPrice || filters.maxPrice ? 1 : 0) +
     (filters.unplaced ? 1 : 0) + (filters.reserved ? 1 : 0) + (filters.storage ? 1 : 0);
 
   // A pill's count: how many bottles choosing it gives, with the other
@@ -525,6 +530,17 @@ function BottleFilterModal({ filters, onApply, onClose, facets, baseFacets, face
               </div>
             )}
           </div>
+        )}
+
+        {(priceCurrency || filters.priceCurrency) && (
+          <PriceRangeFilter
+            minPrice={filters.minPrice || ''}
+            maxPrice={filters.maxPrice || ''}
+            currency={filters.priceCurrency || priceCurrency}
+            onChange={(minPrice, maxPrice) => onApply({
+              ...filters, minPrice, maxPrice, priceCurrency: minPrice || maxPrice ? filters.priceCurrency || priceCurrency : '',
+            })}
+          />
         )}
       </div>
 

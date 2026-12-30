@@ -1272,6 +1272,7 @@
     "ratingLabel": "Rating",
     "ratingFrom": "From",
     "ratingTo": "To",
+    "priceRangeHint": "Bottles without a price are left out.",
     "ratingRangeHint": "Leave a field empty for no bound",
     "drunkRatings": "Count the bottles I drank",
     "drunkRatingsHint": "A bottle you have not rated counts with how you rated the bottles of the same wine and vintage you drank. The rating sort uses it too.",

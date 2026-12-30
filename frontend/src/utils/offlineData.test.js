@@ -1,5 +1,9 @@
 import { indexSnapshot, answerOffline } from './offlineData';
 
+// The rates the device last had. null: it never read any.
+let rates = null;
+vi.mock('./currency', async (original) => ({ ...(await original()), ratesInHand: () => rates }));
+
 const C1 = 'c00000000000000000000001';
 const C2 = 'c00000000000000000000002';
 const R1 = 'a00000000000000000000001';
@@ -176,5 +180,27 @@ describe('offline answers — racks, layout, bottle', () => {
 
   it('absolute URLs work too', () => {
     expect(answerOffline(idx, 'https://cellarion.app/api/cellars').status).toBe(200);
+  });
+});
+
+describe('offline answers — what was paid', () => {
+  const paid = [[b1, 200, 'SEK'], [b2, 50, 'EUR'], [b3, 30, 'EUR'], [b4, undefined, 'EUR']];
+  const copy = indexSnapshot({ ...SNAP, bottles: paid.map(([_id, price, currency]) => ({ _id, cellar: C1, wineDefinition: 'w1', price, currency })) });
+  const list = (query) => answerOffline(copy, `/api/cellars/${C1}?${query}`).body.bottles.items.map((b) => b._id);
+  afterEach(() => { rates = null; });
+
+  it('a range keeps what lies in it, both bounds included, and drops what has no price', () => {
+    rates = { USD: 1, EUR: 0.8, SEK: 10 }; // 200 SEK = 16 EUR
+    expect(list('sort=price&minPrice=30&priceCurrency=EUR')).toEqual([b3, b2]);
+    expect(list('sort=price&maxPrice=30&priceCurrency=EUR')).toEqual([b1, b3]);
+  });
+
+  it('several currencies are ordered by what they are worth, not by the bare number', () => {
+    rates = { USD: 1, EUR: 0.8, SEK: 10 };
+    expect(list('sort=price')).toEqual([b1, b3, b2, b4]);
+  });
+
+  it('without rates, a price in another currency is in no range', () => {
+    expect(list('sort=price&minPrice=1&priceCurrency=EUR')).toEqual([b3, b2]);
   });
 });

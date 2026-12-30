@@ -44,6 +44,7 @@ const { editDistance } = require('../utils/textDistance');
 const { publishedValuesForBottles } = require('./registryDataOps');
 const { listForBottles } = require('./personalData');
 const { loadTerms } = require('./sweetnessOps');
+const { PAID_FIELDS, priceRangeTest, priceOrderValue } = require('./bottlePrice');
 const { CATEGORY_WINE_SELECT, parseSweetnessFilter, sweetnessFilterValue } = require('./sweetnessCategory');
 
 // Searchable fields, most important first — the order is the field ranking.
@@ -395,6 +396,8 @@ function buildSearchDoc(bottle, wine) {
       rating: bottle.rating || 0,
       createdAt: bottle.createdAt ? Math.floor(new Date(bottle.createdAt).getTime() / 1000) : 0,
     },
+    // What was paid, for the price order and range (services/bottlePrice).
+    paid: { price: bottle.price, currency: bottle.currency, priceSetAt: bottle.priceSetAt, purchaseDate: bottle.purchaseDate },
   };
 }
 
@@ -738,7 +741,7 @@ async function loadScope(scope, statusFilter, { withText, version }) {
   }
   const full = !!key || withText;
   const bottles = await Bottle.find({ cellar: { $in: scope }, ...statusMatch(statusFilter) })
-    .select(`_id wineDefinition vintage price rating createdAt bottleSize${full ? ' cellar notes location' : ''}`)
+    .select(`_id wineDefinition vintage ${PAID_FIELDS} rating createdAt bottleSize${full ? ' cellar notes location' : ''}`)
     .lean();
   const wines = await loadWines(bottles.map((b) => b.wineDefinition));
   const docs = bottles.map((b) => {
@@ -815,6 +818,7 @@ function emptyResult() {
  * @param {string} [opts.vintage] comma-separated vintages
  * @param {string} [opts.sweetnessCategory] comma-separated sweetness categories
  *   (dry, off-dry, medium-sweet, sweet) and "not-stated" (services/sweetnessCategory)
+ * @param {object} [opts.priceRange] services/bottlePrice readPriceRange: only bottles paid within it
  * @param {string} [opts.sort] name | producer | createdAt | vintage | price | rating, '-' for descending
  * @param {number} [opts.limit=30]
  * @param {number} [opts.offset=0]
@@ -846,6 +850,7 @@ async function searchBottles(query, {
   grapeIds,
   vintage,
   sweetnessCategory,
+  priceRange = null,
   sort,
   limit = 30,
   offset = 0,
@@ -858,7 +863,11 @@ async function searchBottles(query, {
   if (scope.length === 0) return emptyResult();
 
   const parsed = parseQuery(query);
-  const { docs, wines } = await loadScope(scope, statusFilter, { withText: !!parsed, version });
+  const { docs: scopeDocs, wines } = await loadScope(scope, statusFilter, { withText: !!parsed, version });
+  // The price range has no pills of its own to count, so what lies outside it
+  // is left out before the filters below: every count is within the range.
+  const inRange = priceRange ? await priceRangeTest(scopeDocs.map((d) => d.paid), priceRange) : null;
+  const docs = inRange ? scopeDocs.filter((d) => inRange(d.paid)) : scopeDocs;
 
   const tests = filterTests({ type, countryId, regionId, appellation, grapeIds, vintage, sweetnessCategory });
   const memo = new Map();
@@ -891,6 +900,10 @@ async function searchBottles(query, {
   }
 
   const order = parseSort(sort);
+  if (order?.field === 'price') {
+    const valueOf = await priceOrderValue(docs.map((d) => d.paid));
+    order.keyOf = (doc) => sortKey(valueOf(doc.paid) ?? 0);
+  }
   const keyed = hits.map((h) => ({ ...h, key: order ? order.keyOf(h.doc) : null }));
   keyed.sort((a, b) => compareHits(a, b, order) || (a.doc.id < b.doc.id ? -1 : a.doc.id > b.doc.id ? 1 : 0));
 
@@ -900,7 +913,7 @@ async function searchBottles(query, {
   let baseFacetDistribution = EMPTY_FACETS();
   if (withFacets) {
     const hitEntries = keyed.map((h) => ({ facets: h.doc.facets, count: 1 }));
-    baseFacetDistribution = countFacets(docs.map((d) => ({ facets: d.facets, count: 1 })));
+    baseFacetDistribution = countFacets(scopeDocs.map((d) => ({ facets: d.facets, count: 1 })));
     facetDistribution = countFacets(hitEntries);
     tests.forEach(({ facets: names }, i) => {
       // The hits pass this field's test too: they count with the rest.

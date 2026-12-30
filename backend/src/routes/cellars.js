@@ -35,6 +35,7 @@ const {
   QUANTITY_SORT, byWineName, sortBottlesByProducer, sortGroupsByQuantity, loadGroupedBottlePage,
 } = require('../services/cellarGroupedPage');
 const { PRODUCER_SORT } = require('../utils/producerOrder');
+const { readPriceRange, sortByPrice, priceSortsInDb } = require('../services/bottlePrice');
 // Bottles across several cellars at once: the cellars a user can read, the
 // query over a set of them, and its facets.
 const {
@@ -759,8 +760,14 @@ router.get('/:id', async (req, res) => {
     // Whether we need in-memory post-processing that neither the search nor MongoDB can do
     const needsMaturity = !!(maturityFilter || sortField === 'maturity');
 
-    // ── Search: free text or a wine filter (type, country, region, appellation, grapes, vintage, sweetness category) ──
-    const hasSearchFilters = !!(search || type || country || region || grapes || vintage || appellation || sweetnessCategory);
+    // ?minPrice / ?maxPrice: what was paid, across currencies (services/bottlePrice).
+    const priceRange = await readPriceRange(req.query, req.user.id);
+
+    // ── Search: free text, a wine filter (type, country, region, appellation, grapes, vintage, sweetness category) or a price range ──
+    const hasSearchFilters = !!(search || type || country || region || grapes || vintage || appellation || sweetnessCategory || priceRange);
+    // Prices in several currencies are ordered here; MongoDB would compare the bare numbers.
+    const priceInMemory = sortField === 'price' && !hasSearchFilters
+      && !(await priceSortsInDb({ cellar: req.params.id, status: { $nin: NOT_IN_CELLAR_STATUSES } }));
     let found = null;
     let bottles;
     let totalCount;
@@ -774,7 +781,7 @@ router.get('/:id', async (req, res) => {
     const groupedInDb = grouped
       && !hasSearchFilters
       && !minRating && !maxRating && !ratingBandParam && !maturityFilter && !reservedOnly && !extraFilters
-      && !drunkInMemory
+      && !drunkInMemory && !priceInMemory
       && ['createdAt', 'vintage', 'price', 'rating', QUANTITY_SORT].includes(sortField);
     if (groupedInDb) {
       ({ groupsForPage, bottles, totalCount, bottleTotal } = await loadGroupedBottlePage({
@@ -806,6 +813,7 @@ router.get('/:id', async (req, res) => {
         grapeIds,
         vintage,
         sweetnessCategory,
+        priceRange,
         sort,
         limit: 10000,  // Every match — we paginate after the in-memory filters
         offset: 0,
@@ -864,7 +872,7 @@ router.get('/:id', async (req, res) => {
       if (onlyIds) filter._id = { $in: [...onlyIds] };
 
       const directSortFields = ['createdAt', 'vintage', 'price', 'rating'];
-      const canSortInDb_ = directSortFields.includes(sortField);
+      const canSortInDb_ = directSortFields.includes(sortField) && !priceInMemory;
       const needsInMemoryFilter = !!(minRating || maxRating || ratingBandParam || maturityFilter || reservedOnly || extraFilters);
       const needsInMemorySort = !canSortInDb_;
       // Grouping needs every matching bottle in memory before it can collapse
@@ -892,6 +900,8 @@ router.get('/:id', async (req, res) => {
       // after the shared post-filters below, on both paths.
       if (needsInMemorySort && sortField === PRODUCER_SORT) {
         sortBottlesByProducer(bottles, sortDir);
+      } else if (priceInMemory) {
+        await sortByPrice(bottles, sortDir);
       } else if (needsInMemorySort && sortField !== 'maturity') {
         bottles.sort((a, b) => {
           if (sortField === QUANTITY_SORT) return byWineName(a, b);

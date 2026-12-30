@@ -35,6 +35,7 @@ const { SUPPORTED_CURRENCIES } = require('../config/currencies');
 const { lightsSection } = require('./lights');
 const { bulkAddSection, BULK_ADD_MAX } = require('./bulkAdd');
 const { withAddOns } = require('./addOns');
+const { BOTTLE_LIST_PARAMETERS } = require('./bottleList');
 
 const OBJECT_ID = { type: 'string', pattern: '^[a-f0-9]{24}$', examples: ['66f0c0ffee0123456789abcd'] };
 const nullable = (schema) => ({ ...schema, type: [schema.type, 'null'] });
@@ -1060,17 +1061,7 @@ const paths = {
       summary: 'Bottles in the cellars you own, filtered and paged',
       description: 'Bottles in cellars you **own** (shared cellars are not included; `GET /api/inventory` covers both). By default only bottles still in the cellar. For everything at once, prefer `GET /api/inventory`.',
       security: scope('read'),
-      parameters: [
-        { $ref: '#/components/parameters/Limit' },
-        { $ref: '#/components/parameters/Offset' },
-        { name: 'status', in: 'query', schema: { type: 'string', enum: ['active', 'all', 'ordered', 'drank', 'gifted', 'sold', 'other', 'consumed'], default: 'active' }, description: '`consumed` = drank, gifted, sold or other.' },
-        { name: 'maturity', in: 'query', schema: { type: 'string', examples: ['peak', 'late,declining'] }, description: 'One or more of `not-ready`, `early`, `peak`, `late`, `declining`, `none`, comma-separated.' },
-        { name: 'search', in: 'query', schema: { type: 'string' }, description: 'Words that must all appear (accents ignored) in the wine name, producer, grapes, country, region, appellation, type, notes or location.' },
-        { name: 'type', in: 'query', schema: { type: 'string' }, description: 'Wine type, e.g. `red`. Comma-separated for several.' },
-        { name: 'vintage', in: 'query', schema: { type: 'string' }, description: 'One or more vintages, comma-separated.' },
-        { name: 'sweetnessCategory', in: 'query', schema: { type: 'string', examples: ['dry', 'off-dry,medium-sweet'] }, description: 'One or more of `dry`, `off-dry`, `medium-sweet`, `sweet`, comma-separated: the bottles whose wine reads as one of them (the wine\'s `sweetnessCategory`). `not-stated` finds the wines that could state one and do not. A fortified wine, a drink that is not wine and a bottle without a wine are found by none of them, and a value that names none of the five finds nothing.' },
-        { name: 'sort', in: 'query', schema: { type: 'string', enum: ['createdAt', '-createdAt', 'vintage', '-vintage', 'price', '-price', 'rating', '-rating', 'name', '-name', 'maturity', '-maturity'], default: '-createdAt' }, description: 'A leading `-` sorts descending.' },
-      ],
+      parameters: BOTTLE_LIST_PARAMETERS,
       responses: {
         200: ok('One page of bottles.', ref('BottleList'), { bottles: { count: 1, total: 1, limit: 30, skip: 0, items: [exampleBottle] } }),
         ...errors(401, 403),

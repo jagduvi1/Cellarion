@@ -17,6 +17,7 @@ const { parsePagination } = require('../utils/pagination');
 // below holds each grape's regional display name beside its canonical one.
 const { resolveGrapeDisplayName } = require('../utils/grapeDisplay');
 const { parseSweetnessFilter, sweetnessQueryValue, wineIdsMatching } = require('./sweetnessCategory');
+const { readPriceRange, filterByPrice, sortByPrice, priceSortsInDb } = require('./bottlePrice');
 
 const { isValidObjectId } = mongoose;
 
@@ -47,6 +48,8 @@ const nothingCanMatch = (limit, skip) => ({ bottles: [], total: 0, limit, skip, 
  *                  unknown words finds nothing; services/sweetnessCategory
  *   minRating    — minimum normalised rating (0-100)
  *   maxRating    — maximum normalised rating (0-100); with minRating it is a range
+ *   minPrice / maxPrice — what was paid, both included, in priceCurrency (default: the user's own);
+ *                  a bottle without a price is in no range (services/bottlePrice)
  *   maturity     — 'declining','late','peak','early','not-ready','none' — one, or
  *                  several comma-separated (OR-combined)
  *   sort         — 'createdAt'|'vintage'|'price'|'rating'|'name'|'maturity' with optional leading '-' for descending
@@ -245,8 +248,10 @@ async function queryUserBottles(userId, params) {
   // as it filters (utils/ratingUtils.bottleRating), so in memory.
   const holdsHistory = statusFilter === 'all' || statusFilter === 'consumed' || CONSUMED_STATUSES.includes(statusFilter);
   const directSortFields = ['createdAt', 'vintage', 'price', ...(holdsHistory ? [] : ['rating'])];
-  const canSortInDb = directSortFields.includes(sortField);
-  const needsInMemoryFilter = !!(search || minRating || maxRating || ratingBandParam || maturityFilter);
+  // Prices in several currencies are ordered below; MongoDB would compare the bare numbers.
+  const canSortInDb = directSortFields.includes(sortField) && (sortField !== 'price' || await priceSortsInDb(filter));
+  const priceRange = await readPriceRange(params, userId);
+  const needsInMemoryFilter = !!(search || minRating || maxRating || ratingBandParam || maturityFilter || priceRange);
   const canPaginateInDb = canSortInDb && !needsInMemoryFilter;
 
   let query = Bottle.find(filter).populate(WINE_POPULATE_LIST);
@@ -298,6 +303,8 @@ async function queryUserBottles(userId, params) {
     });
   }
 
+  bottles = await filterByPrice(bottles, priceRange);
+
   // ── Rating post-filter (rating scales must be normalised) ──────────────────
   // A drunk bottle counts with the rating given when drinking, and a band is
   // exactly the statistics' band (utils/ratingUtils).
@@ -321,7 +328,9 @@ async function queryUserBottles(userId, params) {
   }
 
   // ── In-memory sort for fields we couldn't sort in the DB ──────────────────
-  if (!canSortInDb) {
+  if (!canSortInDb && sortField === 'price') {
+    await sortByPrice(bottles, sortDir);
+  } else if (!canSortInDb) {
     bottles.sort((a, b) => {
       // Stage, then the year that stage ends (utils/maturityUtils).
       if (maturitySortKeys) {
