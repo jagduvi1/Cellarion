@@ -1,4 +1,4 @@
-import { toMaturityArray, ratingRangeLabel, ratingBandName, NEEDS_ATTENTION, MATURITY_FILTER_OPTIONS } from './filterLabels';
+import { toMaturityArray, ratingRangeLabel, priceRangeLabel, ratingBandName, NEEDS_ATTENTION, MATURITY_FILTER_OPTIONS } from './filterLabels';
 
 // t() that returns the English default with its placeholders substituted.
 const t = (key, fallback, vars = {}) => fallback.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k]);
@@ -51,5 +51,15 @@ describe('ratingBandName', () => {
   });
   it('an unknown band reads as itself', () => {
     expect(ratingBandName('90-95', t)).toBe('90-95');
+  });
+});
+
+describe('priceRangeLabel — what was paid, with its currency', () => {
+  test('both bounds, one bound, none', () => {
+    expect(priceRangeLabel(t, '20', '50', 'EUR')).toBe('20 EUR to 50 EUR');
+    expect(priceRangeLabel(t, '50', '', 'CHF')).toBe('50 CHF and up');
+    expect(priceRangeLabel(t, '', '12.5', 'EUR')).toBe('Up to 12.5 EUR');
+    expect(priceRangeLabel(t, '0', '', 'EUR')).toBe('0 EUR and up');
+    expect(priceRangeLabel(t, '', undefined, 'EUR')).toBeNull();
   });
 });

@@ -47,7 +47,7 @@ jest.mock('../models/WineVintageProfile', () => ({ find: jest.fn() }));
 jest.mock('../models/PriceTrackingRequest', () => ({}));
 jest.mock('../models/BottleImage', () => ({}));
 jest.mock('../models/WineRequest', () => ({}));
-jest.mock('../models/Bottle', () => ({ find: jest.fn(), countDocuments: jest.fn() }));
+jest.mock('../models/Bottle', () => ({ find: jest.fn(), countDocuments: jest.fn(), distinct: jest.fn() }));
 
 const express = require('express');
 const http = require('http');
@@ -124,6 +124,8 @@ beforeEach(() => {
     return chain;
   });
   Bottle.countDocuments.mockReset().mockResolvedValue(42);
+  // The currencies prices are in: one, so the database can order them (services/bottlePrice).
+  Bottle.distinct.mockReset().mockResolvedValue(['EUR']);
   WineDefinition.find.mockReset().mockImplementation((filter) => { wineFinds.push(filter); return { distinct: async () => wineIds }; });
   for (const [name, Model] of [['Country', Country], ['Region', Region], ['Grape', Grape]]) {
     Model.find.mockReset().mockImplementation((filter) => { taxonomyFinds[name].push(filter); return { distinct: async () => taxonomyIds[name] }; });

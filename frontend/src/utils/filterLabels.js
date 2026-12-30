@@ -1,4 +1,5 @@
 import { formatRating, fromNormalized } from './ratingUtils';
+import { formatPrice } from './appLocale';
 import { RATING_BAND_DEFS } from '../components/charts/chartHelpers';
 
 // The six maturity buckets the bottle-list filter offers, in display order.
@@ -44,11 +45,19 @@ export function ratingBandName(key, t) {
 }
 
 export function ratingRangeLabel(t, minNorm, maxNorm, scale) {
-  const fmt = (n) => formatRating(fromNormalized(Number(n), scale), scale);
-  const hasMin = minNorm !== '' && minNorm != null && !isNaN(Number(minNorm));
-  const hasMax = maxNorm !== '' && maxNorm != null && !isNaN(Number(maxNorm));
-  if (hasMin && hasMax) return t('cellarDetail.ratingChipRange', '{{min}} to {{max}}', { min: fmt(minNorm), max: fmt(maxNorm) });
-  if (hasMin) return t('cellarDetail.ratingChipMin', '{{value}} and up', { value: fmt(minNorm) });
-  if (hasMax) return t('cellarDetail.ratingChipMax', 'Up to {{value}}', { value: fmt(maxNorm) });
+  return rangeLabel(t, minNorm, maxNorm, (n) => formatRating(fromNormalized(n, scale), scale));
+}
+
+/** Chip text for a range of what was paid: "50 EUR and up", "20 EUR to 50 EUR". null when neither bound is set. */
+export function priceRangeLabel(t, min, max, currency) {
+  return rangeLabel(t, min, max, (n) => `${formatPrice(n, { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ${currency}`);
+}
+
+function rangeLabel(t, min, max, fmt) {
+  const isSet = (v) => v !== '' && v != null && !isNaN(Number(v));
+  const text = (v) => fmt(Number(v));
+  if (isSet(min) && isSet(max)) return t('cellarDetail.ratingChipRange', '{{min}} to {{max}}', { min: text(min), max: text(max) });
+  if (isSet(min)) return t('cellarDetail.ratingChipMin', '{{value}} and up', { value: text(min) });
+  if (isSet(max)) return t('cellarDetail.ratingChipMax', 'Up to {{value}}', { value: text(max) });
   return null;
 }

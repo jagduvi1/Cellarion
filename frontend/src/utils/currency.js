@@ -39,6 +39,9 @@ export async function fetchRates() {
   }
 }
 
+/** The rates fetched last in this session, without asking for newer ones; null when there are none. */
+export const ratesInHand = () => ratesCache;
+
 /**
  * Convert an amount from one currency to another using USD-base rates.
  * Returns null if conversion is not possible or not needed (same currency).

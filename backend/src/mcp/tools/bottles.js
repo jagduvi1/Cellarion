@@ -31,6 +31,8 @@ const { declinedFixWithOtherWine } = require('../../services/wineProposalOps');
 // The registry wine a curator named as what a bottle is instead, or null.
 const suggestedWine = (w) => (w ? { wine_id: w._id, name: w.name, producer: w.producer || null } : null);
 const bottleSearch = require('../../services/bottleSearch');
+const { readPriceRange } = require('../../services/bottlePrice');
+const { isSupportedCurrency } = require('../../config/currencies');
 const {
   FILTER_VALUES: SWEETNESS_FILTER_VALUES, readSweetnessCategories, parseSweetnessFilter, wineIdsMatching,
 } = require('../../services/sweetnessCategory');
@@ -56,7 +58,8 @@ registerTool({
     'Searches the bottles in the cellars the user owns (pass cellar_id to search one specific cellar, including shared ' +
     'ones). Filters: free-text query (wine name, producer, region, grape, notes), status (active | consumed | on_order | all), ' +
     'vintage, wine type, sweetness (one or several of dry | off-dry | medium-sweet | sweet, on one scale for still ' +
-    'and sparkling wines, read from the wine record; not-stated = wines that could state one and do not), reserved ' +
+    'and sparkling wines, read from the wine record; not-stated = wines that could state one and do not), price paid (min_price / max_price, ' +
+    'converted when the bottles are in several currencies), reserved ' +
     '(only/exclude "spoken for" bottles). The query also reads each bottle\'s extra facts: ' +
     'the text and list values (never the field names) of its wine\'s published public data and of the personal data ' +
     'entries shown on the bottle. Paginated and bounded; every item includes its ' +
@@ -95,6 +98,9 @@ registerTool({
       z.array(z.enum(SWEETNESS_FILTER_VALUES)).min(1).max(SWEETNESS_FILTER_VALUES.length),
     ).optional()
       .describe('One or more sweetness categories the wine record reads as (any of them matches); not-stated = a wine that could state one and does not (fortified wines and drinks that are not wine have no scale and match nothing here)'),
+    min_price: z.number().min(0).optional().describe('Paid at least this much per bottle'),
+    max_price: z.number().min(0).optional().describe('Paid at most this much per bottle'),
+    currency: z.string().max(10).optional().describe('Currency of min_price / max_price (default: the user\'s own); prices in other currencies are converted'),
     reserved: z.enum(['only', 'exclude']).optional()
       .describe('only = just reserved ("spoken for") bottles; exclude = hide them'),
     limit: z.number().int().min(1).max(50).default(20),
@@ -106,6 +112,11 @@ registerTool({
     // Trimmed once, here: a whitespace-only query is no query — it must take
     // the "newest first" default, not the ranked path with nothing to rank by.
     const query = String(args.query || '').trim();
+    if (args.currency !== undefined && !isSupportedCurrency(args.currency)) return fail('invalid_input', `Unsupported currency "${args.currency}".`);
+    // The same range, read and applied as on the cellar page (services/bottlePrice).
+    const priceRange = await readPriceRange({
+      minPrice: args.min_price?.toString(), maxPrice: args.max_price?.toString(), priceCurrency: args.currency,
+    }, ctx.user.id);
     // The values as the search and the list read them: comma-separated.
     const sweetness = Array.isArray(args.sweetness) && args.sweetness.length ? args.sweetness.join(',') : undefined;
 
@@ -138,13 +149,16 @@ registerTool({
     if (query && args.reserved) {
       warnings.push('reserved filter runs on the database path — free-text matching was skipped for this query.');
     }
-    if ((query || args.type || sweetness) && !args.reserved) {
+    const statusFilter = args.status === 'on_order' ? ORDERED_STATUS : (args.status || 'active');
+    if (priceRange) warnings.push('Bottles without a price are left out by min_price / max_price.');
+    if ((query || args.type || sweetness || priceRange) && !args.reserved) {
       const res = await bottleSearch.searchBottles(query, {
         cellarIds: cellarIds.map(String),
-        statusFilter: args.status === 'on_order' ? ORDERED_STATUS : (args.status || 'active'),
+        statusFilter,
         type: args.type,
         vintage: args.vintage,
         sweetnessCategory: sweetness,
+        priceRange,
         sort: query ? undefined : '-createdAt',
         limit,
         offset,
@@ -188,6 +202,12 @@ registerTool({
       filter.reservedUntil = null;
     }
     if (args.type) warnings.push('type filter cannot be combined with reserved — ignored in this response.');
+    if (priceRange) {
+      const { ids } = await bottleSearch.searchBottles('', {
+        cellarIds: cellarIds.map(String), statusFilter, vintage: args.vintage, priceRange, limit: 10000, withFacets: false,
+      });
+      filter._id = { $in: ids };
+    }
     if (sweetness) {
       const wineIds = await wineIdsMatching(
         (await Bottle.distinct('wineDefinition', filter)).filter(Boolean), parseSweetnessFilter(sweetness));

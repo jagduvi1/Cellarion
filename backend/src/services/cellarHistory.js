@@ -13,6 +13,7 @@ const { parsePagination } = require('../utils/pagination');
 const { coerceStringQuery } = require('../utils/validation');
 const { WINE_POPULATE_LIST, HISTORY_SORTS } = require('../config/constants');
 const { byWineName } = require('./cellarGroupedPage');
+const { priceOrderValue } = require('./bottlePrice');
 const { producerOrderKey, compareProducerOrder } = require('../utils/producerOrder');
 const { bottleRating } = require('../utils/ratingUtils');
 const { buildProfileMap, buildMaturitySortKeys, compareMaturitySortKeys } = require('../utils/maturityUtils');
@@ -71,8 +72,8 @@ function oldestFirst(a, b) {
   return -historyOrder(a, b);
 }
 
-// A plain field (vintage, price) as MongoDB orders it ascending: a missing
-// value first, then numbers, then text.
+// A plain value (a vintage, a price in one currency) as MongoDB orders it
+// ascending: a missing value first, then numbers, then text.
 function compareField(x, y) {
   const rank = (v) => (v == null ? 0 : typeof v === 'number' ? 1 : 2);
   if (rank(x) !== rank(y)) return rank(x) - rank(y);
@@ -115,8 +116,12 @@ async function sortHistory(bottles, sort = DEFAULT_HISTORY_SORT) {
       vintage: b.vintage,
     })]));
     compare = (a, b) => compareProducerOrder(keys.get(a), keys.get(b), dir);
-  } else if (field === 'vintage' || field === 'price') {
-    compare = (a, b) => dir * compareField(a[field], b[field]);
+  } else if (field === 'vintage') {
+    compare = (a, b) => dir * compareField(a.vintage, b.vintage);
+  } else if (field === 'price') {
+    const valueOf = await priceOrderValue(bottles);
+    const values = new Map(bottles.map((b) => [b, valueOf(b)]));
+    compare = (a, b) => dir * compareField(values.get(a), values.get(b));
   } else if (field === 'rating') {
     const ratings = new Map(bottles.map((b) => [b, bottleRating(b)]));
     compare = (a, b) => {
@@ -141,7 +146,7 @@ async function sortHistory(bottles, sort = DEFAULT_HISTORY_SORT) {
 
 // What sortHistory reads besides the wine's name and producer, for an order
 // other than the default (which reads only the four fields pageHistory selects).
-const HISTORY_ORDER_FIELDS = '_id consumedAt consumedReason status wineDefinition pendingWineRequest vintage bottleSize price rating ratingScale consumedRating consumedRatingScale drinkFrom drinkTo peakFrom peakUntil purchaseDate createdAt';
+const HISTORY_ORDER_FIELDS = '_id consumedAt consumedReason status wineDefinition pendingWineRequest vintage bottleSize price currency priceSetAt rating ratingScale consumedRating consumedRatingScale drinkFrom drinkTo peakFrom peakUntil purchaseDate createdAt';
 
 /**
  * Every bottle `match` selects (up to 10,000, the most recently gone), in the
