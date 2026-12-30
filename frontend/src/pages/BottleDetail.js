@@ -414,7 +414,8 @@ function BottleDetail() {
   if (error && !bottle) return <div className="alert alert-error">{error}</div>;
 
   const wine = bottle?.wineDefinition;
-  const isPending = wineRequestState(bottle) === 'pending';
+  const requestState = wineRequestState(bottle);
+  const isPending = requestState === 'pending';
   const displayName = wine?.name || bottle?.pendingWineRequest?.wineName;
   const displayProducer = producerOnLabel(wine, bottle?.vintage) || bottle?.pendingWineRequest?.producer;
   const otherNames = otherProducerWords(wine, displayProducer, t);
@@ -669,8 +670,9 @@ function BottleDetail() {
       )}
       userColor={cellarColor}
       origin={<>
-        {/* A pending-identity wine has no producer yet: say so (see below). */}
-        {displayProducer || <em className="bd-producer-pending">{t('bottleDetail.producerPending')}</em>}
+        {/* A pending-identity wine has no producer yet: say so (see below).
+            Nobody confirms it any more once the request was declined. */}
+        {displayProducer || (requestState !== 'declined' && <em className="bd-producer-pending">{t('bottleDetail.producerPending')}</em>)}
         {otherNames && ` (${otherNames})`}
         {[taxonomyName(wine?.region, taxonomyNames), taxonomyName(wine?.country, taxonomyNames)].filter(Boolean).map((part) => `${DOT}${part}`).join('')}
       </>}

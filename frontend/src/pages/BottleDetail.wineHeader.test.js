@@ -127,6 +127,17 @@ test('a wine whose producer is not confirmed yet says so in the origin line', as
   expect(document.querySelector('.wine-header-origin').textContent).toBe('bottleDetail.producerPending · Piedmont · Italy');
 });
 
+test('a declined wine request: the name stays, the reason shows, and nobody "confirms" a producer', async () => {
+  setup();
+  answer.bottle.wineDefinition = null;
+  answer.bottle.pendingWineRequest = { _id: 'r1', wineName: 'Emozione', status: 'rejected', adminNotes: 'The label names no winery.' };
+  renderPage();
+  expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Emozione 2016');
+  expect(screen.getByText('The label names no winery.')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'bottleDetail.declinedRequest.choose' })).toBeInTheDocument();
+  expect(screen.queryByText('bottleDetail.producerPending')).not.toBeInTheDocument();
+});
+
 test('the region and country show in the reader\'s language', async () => {
   taxonomyNames = { byId: {}, byName: { Piedmont: 'Piemonte', Italy: 'Italia' } };
   setup();

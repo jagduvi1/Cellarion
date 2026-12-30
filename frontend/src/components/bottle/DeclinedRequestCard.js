@@ -13,7 +13,7 @@ export default function DeclinedRequestCard({ bottle, onChangeWine }) {
   if (wineRequestState(bottle) !== 'declined') return null;
   const reason = bottle.pendingWineRequest.adminNotes;
   return (
-    <div className="card oi-card" style={{ padding: '1rem 1.25rem', borderLeft: '3px solid var(--color-primary, #7c2d3a)' }}>
+    <div className="card oi-card" style={{ padding: '1rem 1.25rem', marginBottom: '1rem', borderLeft: '3px solid var(--color-primary, #7c2d3a)' }}>
       <h2 style={{ margin: '0 0 0.35rem', fontSize: '1rem' }}>{t('bottleDetail.declinedRequest.title')}</h2>
       {reason && (
         <blockquote style={{
