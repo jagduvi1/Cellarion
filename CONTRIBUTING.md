@@ -17,6 +17,7 @@ You need Docker and Node 20.
 ```bash
 git clone https://github.com/<you>/Cellarion.git && cd Cellarion
 cp .env.example .env            # set JWT_SECRET and MEILI_MASTER_KEY at minimum
+docker network create web        # once; the compose file expects it
 docker compose up --build        # full stack on http://localhost
 docker exec cellarion-backend node src/seed-demo.js   # demo data + demo accounts
 ```
