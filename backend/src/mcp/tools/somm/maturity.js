@@ -177,7 +177,8 @@ registerTool({
     peak_until: z.number().int().nullable().optional(),
     late_from: z.number().int().nullable().optional(),
     late_until: z.number().int().nullable().optional(),
-    somm_notes: z.string().max(2000).optional(),
+    somm_notes: z.string().max(2000).optional()
+      .describe('Shown under the window. No serving temperature: every wine has its own serving line, in the reader\'s °C or °F (set_wine_profile serving_temperature_c).'),
   },
   handler: async (args, ctx) => {
     const denied = requireSomm(ctx);

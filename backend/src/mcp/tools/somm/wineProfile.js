@@ -72,7 +72,7 @@ registerTool({
     food_pairings: z.array(z.string().max(60)).max(8).nullable().optional()
       .describe('Replaces the whole list.'),
     description: z.string().max(1000).nullable().optional()
-      .describe('Plain-text tasting note shown to owners. null clears it. Never serving instructions: those come from serving_temperature_c and needs_air, composed against the vintage\'s phase on the day the page is read.'),
+      .describe('Plain-text tasting note shown to owners. null clears it. Never serving instructions, such as a temperature: those come from serving_temperature_c and needs_air, composed against the vintage\'s phase on the day the page is read.'),
     serving_temperature_c: z.object({ min: z.number().int().min(0).max(30), max: z.number().int().min(0).max(30) }).nullable().optional()
       .describe('Serving temperature range in °C, set ONLY when the wine departs from its style\'s default (full reds 16–18, light reds 13–15, crisp whites 8–10, oaked whites 10–12, sparkling 6–8, rosé 8–10, sweet 6–8, fortified 12–16). null returns to the default.'),
     needs_air: z.enum(['long', 'short', 'none']).nullable().optional()
