@@ -9,8 +9,6 @@ const { lazySpy, Modal } = vi.hoisted(() => ({
 }));
 
 vi.mock('../utils/lazyWithReload', () => ({ lazy: lazySpy, default: lazySpy }));
-// BetaBadge has lazy chunks of its own; mocked so only PickList's calls count.
-vi.mock('../components/BetaBadge', () => ({ default: () => null }));
 vi.mock('../components/BulkConsumeModal', () => ({ default: Modal }));
 
 it('loads BulkConsumeModal through lazyWithReload', async () => {

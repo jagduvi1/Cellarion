@@ -8,7 +8,6 @@ import { friendlyError, responseError } from '../utils/friendlyError';
 import { readStored, writeStored } from '../utils/safeStorage';
 import { cardsFor, invitedKey, latestYear, seenKey } from '../utils/yearInWine';
 import useTaxonomyNames from '../hooks/useTaxonomyNames';
-import BetaBadge from '../components/BetaBadge';
 import YearCard, { loadWorldMap } from '../components/yearInWine/YearCard';
 import YearStory from '../components/yearInWine/YearStory';
 import YearSharePanel from '../components/yearInWine/YearSharePanel';
@@ -93,10 +92,7 @@ export default function YearInWine() {
 
   const header = (
     <header className="yiw-header">
-      <div className="yiw-title-row">
-        <h1 className="yiw-title">{t('yearInWine.pageTitle', { year })}</h1>
-        <BetaBadge feature="yearInWine" note={t('yearInWine.betaNote')} />
-      </div>
+      <h1 className="yiw-title">{t('yearInWine.pageTitle', { year })}</h1>
     </header>
   );
 

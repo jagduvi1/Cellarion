@@ -4787,8 +4787,8 @@
         "summary": "Try new features before everyone else, and tell us what you think.",
         "d1": "Turn it on in Settings → Early access → \"Show me new features before everyone else\". Turn it off again at any time.",
         "d2": "Larger changes reach these members first, so they can be tried and improved before everyone gets them.",
-        "d3": "Settings → Early access lists what is \"In beta now\" and what was \"Recently released\".",
-        "d4": "A feature in early access shows a Beta strip with \"Give feedback\", which sends your thoughts to the Cellarion team as a support ticket.",
+        "d3": "Settings → Early access lists what is \"In early access now\" and what was \"Recently released\".",
+        "d4": "With it turned on, each feature under \"In early access now\" has \"Give feedback\", which sends your thoughts to the Cellarion team as a support ticket.",
         "d5": "Your data is stored the same way either way, so turning it off loses nothing.",
         "d6": "Like everything in Cellarion, it is free."
       },
@@ -6722,7 +6722,7 @@
       "help": "Help / Question",
       "feature": "Feature Request",
       "other": "Other",
-      "beta": "Beta feedback"
+      "beta": "Early access feedback"
     },
     "status": {
       "open": "Open",
@@ -7196,17 +7196,15 @@
     "doneMany_other": "Wine changed for {{count}} bottles. They kept all their details."
   },
   "earlyAccess": {
-    "badge": "Beta",
-    "badgeNote": "You are trying this early.",
     "giveFeedback": "Give feedback",
     "discuss": "Discuss with other testers",
     "title": "Try new features early",
     "intro": "Larger changes reach the members who turn this on first, before everyone gets them, so they can be tried and improved with your feedback. Your data is stored the same way either way: turn it off at any time and nothing is lost.",
     "toggle": "Show me new features before everyone else",
     "saveFailed": "Could not save. Please try again.",
-    "inBetaTitle": "In beta now",
-    "noneInBeta": "Nothing is in beta right now.",
-    "since": "In beta since {{date}}",
+    "inBetaTitle": "In early access now",
+    "noneInBeta": "Nothing is in early access right now.",
+    "since": "In early access since {{date}}",
     "releasedTitle": "Recently released",
     "releasedOn": "For everyone since {{date}}",
     "feedbackTitle": "Feedback: {{name}}",
@@ -7263,7 +7261,6 @@
   "yearInWine": {
     "title": "Your year in wine",
     "pageTitle": "Your year in wine {{year}}",
-    "betaNote": "Your year from your own bottles, in early access.",
     "loading": "Gathering your year…",
     "empty": "Nothing was logged in {{year}}: no bottle came in and none went out.",
     "emptyCta": "Go to your cellars",

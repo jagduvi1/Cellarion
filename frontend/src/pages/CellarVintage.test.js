@@ -20,8 +20,6 @@ vi.mock('../components/AuthImage', () => ({ default: ({ src, alt }) => <img src=
 // A tripwire: the page does not use the cellar menu; were it put back, this
 // stand-in would show up and the test below would say so.
 vi.mock('../components/CellarNav', () => ({ default: () => <nav data-testid="cellar-nav" /> }));
-// A tripwire too: the page is out of early access and carries no beta strip.
-vi.mock('../components/BetaBadge', () => ({ default: ({ feature }) => <div data-testid="beta-badge">{feature}</div> }));
 vi.mock('../components/bottle/WineRecordSection', () => ({ default: ({ suggestSignal }) => <div data-testid="wine-record">{suggestSignal}</div> }));
 vi.mock('../components/bottle/PersonalDataCard', () => ({ default: ({ bottleId, vintage, scope, vintageScopable }) => <div data-testid="personal-data">{bottleId}:{vintage}:{scope}:{String(vintageScopable)}</div> }));
 vi.mock('../components/bottle/LotHistory', () => ({ default: ({ bottleId, vintagePage }) => <div data-testid="lot-history">{bottleId}:{JSON.stringify(vintagePage)}</div> }));
@@ -134,7 +132,7 @@ beforeEach(() => {
   auth = { apiFetch: api, user: { id: 'u1', preferences: { ratingScale: '5', earlyAccess: true } } };
 });
 
-test('the wine, then the vintage, then the bottles — with the description, and no beta strip', async () => {
+test('the wine, then the vintage, then the bottles — with the description', async () => {
   renderPage();
   const wineTitle = await screen.findByText('cellarVintageBeta.wineTitle');
   const vintageTitle = screen.getByText('cellarVintageBeta.vintageTitle:{"vintage":"2015"}');
@@ -148,7 +146,6 @@ test('the wine, then the vintage, then the bottles — with the description, and
   // so a wrapped line never starts with one.
   expect(document.querySelector('.wine-header-origin').textContent).toBe('Château Margaux\u00a0· Margaux\u00a0· France');
   expect(document.querySelector('.cvb-wine')).toBeNull();
-  expect(screen.queryByTestId('beta-badge')).toBeNull();
   // The stock line heads the bottle list (no summary box above the page).
   const stock = document.querySelector('.cvb-bottles .cvb-stock');
   expect(stock).toHaveTextContent('cellarVintageBeta.rackSlots:{"rack":"Left wall","slots":"3, 7","count":2}');
@@ -795,7 +792,6 @@ describe('your bottles first (early access, flag bottlesFirst)', () => {
     expect(vintageTitle.compareDocumentPosition(wineTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(vintageTitle.compareDocumentPosition(screen.getByTestId('lot-history')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(document.querySelector('.cvb-bottle-list')).toBeNull();
-    expect(screen.queryByTestId('beta-badge')).toBeNull();
 
     const rows = tableRows();
     expect(rows).toHaveLength(3);

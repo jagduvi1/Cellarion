@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { submitSupportTicket } from '../api/support';
 import { betaFeatureText } from '../config/betaFeatures';
 import Modal from './Modal';
+import './BetaFeedbackModal.css';
 
 const MAX = 5000;
 
@@ -26,8 +27,8 @@ export default function BetaFeedbackModal({ feature, onClose }) {
 
   const submit = async (e) => {
     e.preventDefault();
-    // Never let the submit bubble on to a form the strip sits near (release
-    // A rack form saved itself when feedback was sent).
+    // Never let the submit bubble on to a form the dialog is opened from:
+    // sending feedback would save that form too.
     e.stopPropagation();
     if (!message.trim() || sending) return;
     setSending(true);

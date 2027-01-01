@@ -18,8 +18,6 @@ vi.mock('react-i18next', () => {
   };
   return { useTranslation: () => ({ t }) };
 });
-vi.mock('../../utils/featureFlags', () => ({ useFeature: () => false }));
-vi.mock('../BetaBadge', () => ({ default: () => null }));
 
 const ShelfView = (await import('./ShelfView')).default;
 const EditRackModal = (await import('./EditRackModal')).default;

@@ -6586,8 +6586,6 @@
     "doneMany_many": "Vin changé pour {{count}} bouteilles. Elles ont conservé tous leurs détails."
   },
   "earlyAccess": {
-    "badge": "Bêta",
-    "badgeNote": "Vous essayez cette fonctionnalité en avant-première.",
     "giveFeedback": "Faire un retour",
     "discuss": "Discuter avec les autres testeurs",
     "title": "Essayer les nouveautés en avant-première",
@@ -7313,7 +7311,6 @@
     "best": {
       "title": "Votre meilleure bouteille"
     },
-    "betaNote": "Votre année à partir de vos propres bouteilles, en accès anticipé.",
     "empty": "Rien n'a été enregistré en {{year}} : aucune bouteille n'est entrée ni sortie.",
     "emptyCta": "Aller à vos caves",
     "entry": "Votre année en vin →",
