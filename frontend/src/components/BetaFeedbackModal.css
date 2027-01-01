@@ -1,0 +1,24 @@
+/* The "Give feedback" form of a feature in early access. */
+
+.beta-feedback-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.beta-feedback-form label {
+  font-weight: 600;
+}
+
+.beta-feedback-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  font: inherit;
+}
+
+.beta-feedback-hint {
+  margin: 0;
+  font: var(--text-meta);
+  color: var(--color-text-muted);
+}

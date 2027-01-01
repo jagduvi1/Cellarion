@@ -25,7 +25,6 @@ vi.mock('react-router-dom', () => ({
   useLocation: () => ({ pathname: '/pick-lists/pl1', search: '' }),
   Link: ({ children, to, ...rest }) => <a href={to} {...rest}>{children}</a>,
 }));
-vi.mock('../components/BetaBadge', () => ({ default: () => null }));
 vi.mock('../components/BulkConsumeModal', () => ({
   default: ({ bottleIds }) => <div data-testid="consume">{bottleIds.join(',')}</div>,
 }));

@@ -5099,8 +5099,6 @@
     "suggested": "Kuratorene foreslår denne vinen for flasken din. Sjekk at det er den som står på etiketten, og flytt så flasken."
   },
   "earlyAccess": {
-    "badge": "Beta",
-    "badgeNote": "Du prøver dette før alle andre.",
     "giveFeedback": "Gi tilbakemelding",
     "discuss": "Diskuter med andre testere",
     "title": "Prøv nye funksjoner tidlig",
@@ -6544,7 +6542,6 @@
   "yearInWine": {
     "title": "Vinåret ditt",
     "pageTitle": "Vinåret ditt {{year}}",
-    "betaNote": "Året ditt sett gjennom flaskene dine, i tidlig tilgang.",
     "loading": "Samler året ditt …",
     "empty": "Ingenting ble registrert i {{year}}: ingen flasker kom inn, og ingen gikk ut.",
     "emptyCta": "Gå til kjellerne mine",

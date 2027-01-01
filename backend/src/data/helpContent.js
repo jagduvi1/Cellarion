@@ -447,8 +447,8 @@ const sections = [
     details: [
       'Turn it on in Settings → Early access → "Show me new features before everyone else". Turn it off again at any time.',
       'Larger changes reach these members first, so they can be tried and improved before everyone gets them.',
-      'Settings → Early access lists what is "In beta now" and what was "Recently released".',
-      'A feature in early access shows a Beta strip with "Give feedback", which sends your thoughts to the Cellarion team as a support ticket.',
+      'Settings → Early access lists what is "In early access now" and what was "Recently released".',
+      'With it turned on, each feature under "In early access now" has "Give feedback", which sends your thoughts to the Cellarion team as a support ticket.',
       'Your data is stored the same way either way, so turning it off loses nothing.',
       'Like everything in Cellarion, it is free.',
     ],

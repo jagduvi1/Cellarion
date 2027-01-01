@@ -328,9 +328,9 @@ async function createSupportTicket(userId, { category, subject, message, feature
     const known = featureFlags.get(String(feature));
     if (!known) return { error: err(400, 'Unknown feature') };
     featureKey = known.key;
-    if (!subject || !String(subject).trim()) subject = `Beta feedback: ${known.title}`;
+    if (!subject || !String(subject).trim()) subject = `Early access feedback: ${known.title}`;
   }
-  if (category === 'beta' && (!subject || !String(subject).trim())) subject = 'Beta feedback';
+  if (category === 'beta' && (!subject || !String(subject).trim())) subject = 'Early access feedback';
   if (!subject || !String(subject).trim()) return { error: err(400, 'Subject is required') };
   if (!message || !String(message).trim()) return { error: err(400, 'Message is required') };
   if (String(subject).trim().length > 200) {

@@ -5,7 +5,6 @@ import { lazy } from '../utils/lazyWithReload';
 import { useAuth } from '../contexts/AuthContext';
 import { useFeatureFlags } from '../utils/featureFlags';
 import { betaFeatureText } from '../config/betaFeatures';
-import './BetaBadge.css';
 import './EarlyAccessSettings.css';
 
 const BetaFeedbackModal = lazy(() => import('./BetaFeedbackModal'));
@@ -15,9 +14,9 @@ const RECENT_MS = 90 * 24 * 60 * 60 * 1000;
 
 /**
  * Settings → Early access: the one "Try new features early" switch, and the
- * list of what is in beta now (with "Give feedback" and the testers' forum
- * thread) and what was released lately. The list shows whether the switch is
- * on or off, so anyone can see what they would get. Turning the switch off
+ * list of what is in early access now (with "Give feedback" and the testers'
+ * forum thread) and what was released lately. The list shows whether the
+ * switch is on or off, so anyone can see what they would get. Turning it off
  * only changes which screens show: a beta screen saves into the same fields
  * the ordinary ones read, so nothing is lost.
  */
@@ -63,21 +62,19 @@ export default function EarlyAccessSettings() {
       </label>
       {error && <div className="alert alert-error" role="alert">{error}</div>}
 
-      <h3 className="early-access-h3">{t('earlyAccess.inBetaTitle', 'In beta now')}</h3>
+      <h3 className="early-access-h3">{t('earlyAccess.inBetaTitle', 'In early access now')}</h3>
       {inBeta.length === 0 ? (
-        <p className="settings-hint">{t('earlyAccess.noneInBeta', 'Nothing is in beta right now.')}</p>
+        <p className="settings-hint">{t('earlyAccess.noneInBeta', 'Nothing is in early access right now.')}</p>
       ) : (
         <ul className="early-access-list">
           {inBeta.map((f) => {
             const text = betaFeatureText(t, f.key);
             return (
               <li key={f.key} className="early-access-item">
-                <div className="early-access-name">
-                  <span className="badge beta-pill">{t('earlyAccess.badge', 'Beta')}</span> {text.name}
-                </div>
+                <div className="early-access-name">{text.name}</div>
                 {text.description && <p className="early-access-desc">{text.description}</p>}
                 <p className="early-access-meta">
-                  {[text.where, f.betaAt ? t('earlyAccess.since', 'In beta since {{date}}', { date: day(f.betaAt) }) : null].filter(Boolean).join(' · ')}
+                  {[text.where, f.betaAt ? t('earlyAccess.since', 'In early access since {{date}}', { date: day(f.betaAt) }) : null].filter(Boolean).join(' · ')}
                 </p>
                 <div className="early-access-actions">
                   {on && !user?.isDemo && (

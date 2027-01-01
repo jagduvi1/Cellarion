@@ -11,7 +11,6 @@ vi.mock('react-i18next', async () => {
   const { testT: t } = await import('../components/yearInWine/__fixtures__/yearInWine');
   return { useTranslation: () => ({ t, i18n: { language: 'en' } }) };
 });
-vi.mock('../components/BetaBadge', () => ({ default: ({ feature }) => <span data-testid="beta-badge">{feature}</span> }));
 vi.mock('../hooks/useTaxonomyNames', () => ({ default: () => ({ byId: {}, byName: { Italy: 'Italien' } }) }));
 vi.mock('html-to-image', () => ({ toBlob: vi.fn(async () => new Blob(['png'], { type: 'image/png' })) }));
 

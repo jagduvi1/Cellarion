@@ -6347,8 +6347,6 @@
     "doneMany_other": "Wein für {{count}} Flaschen geändert. Alle Angaben sind erhalten geblieben."
   },
   "earlyAccess": {
-    "badge": "Beta",
-    "badgeNote": "Du probierst das vorab aus.",
     "giveFeedback": "Feedback geben",
     "discuss": "Mit anderen Testern diskutieren",
     "title": "Neue Funktionen früh ausprobieren",
@@ -7052,7 +7050,6 @@
     "best": {
       "title": "Deine beste Flasche"
     },
-    "betaNote": "Dein Jahr aus deinen eigenen Flaschen, im frühen Zugang.",
     "empty": "{{year}} wurde nichts erfasst: Keine Flasche kam hinzu und keine ging weg.",
     "emptyCta": "Zu deinen Kellern",
     "entry": "Dein Jahr mit Wein →",

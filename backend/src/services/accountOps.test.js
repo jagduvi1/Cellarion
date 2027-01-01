@@ -278,13 +278,13 @@ describe('createSupportTicket', () => {
     expect(res.error).toBeUndefined();
     expect(SupportTicket.create).toHaveBeenCalledWith({
       user: UID, category: 'beta', feature: 'tableEdit',
-      subject: 'Beta feedback: Edit prices and vintages in the table', message: 'Love the bar at the bottom',
+      subject: 'Early access feedback: Edit prices and vintages in the table', message: 'Love the bar at the bottom',
     });
     // A subject the sender wrote wins; beta feedback with no feature still files.
     await createSupportTicket(UID, { category: 'beta', feature: 'tableEdit', subject: 'Rows', message: 'm' });
     expect(SupportTicket.create).toHaveBeenLastCalledWith(expect.objectContaining({ subject: 'Rows', feature: 'tableEdit' }));
     await createSupportTicket(UID, { category: 'beta', message: 'm' });
-    expect(SupportTicket.create).toHaveBeenLastCalledWith({ user: UID, category: 'beta', subject: 'Beta feedback', message: 'm' });
+    expect(SupportTicket.create).toHaveBeenLastCalledWith({ user: UID, category: 'beta', subject: 'Early access feedback', message: 'm' });
   });
 
   test('a feature key is checked: unknown keys and keys on non-beta tickets are refused', async () => {

@@ -14,13 +14,6 @@
   margin-bottom: 1.5rem;
 }
 
-.yiw-title-row {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  flex-wrap: wrap;
-}
-
 .yiw-title {
   margin: 0;
 }

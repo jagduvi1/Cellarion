@@ -6767,8 +6767,6 @@
     "doneMany_other": "Vinet bytt för {{count}} flaskor. De behöll alla sina uppgifter."
   },
   "earlyAccess": {
-    "badge": "Beta",
-    "badgeNote": "Du provar det här tidigt.",
     "giveFeedback": "Ge feedback",
     "discuss": "Diskutera med andra testare",
     "title": "Prova nya funktioner tidigt",
@@ -7219,7 +7217,6 @@
     "best": {
       "title": "Din bästa flaska"
     },
-    "betaNote": "Ditt år utifrån dina egna flaskor, i tidig åtkomst.",
     "empty": "Inget registrerades {{year}}: ingen flaska kom in och ingen gick ut.",
     "emptyCta": "Gå till dina källare",
     "entry": "Ditt år med vin →",

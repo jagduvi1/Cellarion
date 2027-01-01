@@ -181,8 +181,8 @@ function DrinkWindowEditor({ bottleId, initial, axis, labels, year, canRemove = 
   };
 
   const onEditorKeyDown = (e) => {
-    // Escape in a dialog opened from inside the editor (the Beta feedback)
-    // closes that dialog, not the editor.
+    // Escape in a dialog opened from inside the editor closes that dialog,
+    // not the editor.
     if (e.key === 'Escape' && !saving && !e.target.closest?.('[role="dialog"]')) { e.stopPropagation(); onCancel(); }
   };
 
