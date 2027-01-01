@@ -48,6 +48,30 @@ test('a place goes by the share of what there was to earn, which is less for who
   ]);
 });
 
+test('a bottle marked as drunk is said to have moved to the history, also when its question was the last; one that is kept, or was not marked, is not', async () => {
+  const MOVED = 'Moved to your history. You can move a bottle back from there for two days.';
+  const after = async (button, answered) => {
+    // The server stops asking about a bottle once it is answered.
+    const evening = (askDrunk) => tastingView({ status: 'revealed', glasses: [{ ...tastingView().glasses[0], askDrunk }] });
+    const answers = { notes: vi.fn(), bottle: vi.fn(async () => answered) };
+    const results = (askDrunk) => <MemoryRouter><TastingResults tasting={evening(askDrunk)} answers={answers} /></MemoryRouter>;
+    const { rerender, unmount } = render(results(true));
+    expect(screen.getByText(/^“Drunk” moves a bottle to your history.*“Keep” leaves it in your cellar\.$/)).toBeTruthy();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: button })); });
+    rerender(results(false));
+    expect(screen.queryByText('Mark your bottles as drunk?')).toBeNull();
+    const line = screen.queryByText(MOVED);
+    const said = line && line.getAttribute('role');
+    unmount();
+    return said;
+  };
+  expect(await after('Drunk', { drunk: true, bottleId: 'b1' })).toBe('status');
+  expect(await after('Keep', { drunk: false, bottleId: 'b1' })).toBeNull();
+  // Given away since, or refused.
+  expect(await after('Drunk', { drunk: false, bottleId: 'b1', gone: true })).toBeNull();
+  expect(await after('Drunk', null)).toBeNull();
+});
+
 test('"Saved to your journal" is said where something was saved, or had been before, and not where there was nothing to save', async () => {
   const said = async (answered) => {
     const answers = { notes: vi.fn(async () => answered), bottle: vi.fn() };

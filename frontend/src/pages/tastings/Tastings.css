@@ -53,6 +53,13 @@
   margin: 1.5rem 0 0.25rem;
 }
 
+/* What Help says of them, and the way to say what one thinks of them. */
+.tastings-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+}
+
 .tastings-index {
   list-style: none;
   margin: 0;
@@ -176,11 +183,6 @@
 }
 
 /* A thumb's size for what is decided about a member. */
-.tasting-group .tasting-icon-btn {
-  width: 2.75rem;
-  height: 2.75rem;
-}
-
 .tasting-group .tasting-link-btn {
   min-height: 2.75rem;
 }
@@ -297,8 +299,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 2.75rem;
+  height: 2.75rem;
   flex: none;
   background: none;
   border: 0;
@@ -520,6 +522,8 @@
   align-items: center;
   justify-content: center;
   gap: 1rem;
+  /* As high as the number: the field a score is typed in is lower, and what is pressed as it is left must not move. */
+  min-height: 4.075rem;
 }
 
 .tasting-score-nudge {
@@ -642,8 +646,8 @@
 }
 
 .tasting-dot {
-  min-width: 2.25rem;
-  height: 2.25rem;
+  min-width: 2.75rem;
+  height: 2.75rem;
   padding: 0 0.4rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-full);
@@ -735,12 +739,6 @@
 .tasting-order-open {
   font: var(--text-meta);
   color: var(--color-text-muted);
-}
-
-/* A thumb's size: these are tapped again and again. */
-.tasting-order-btn {
-  width: 2.75rem;
-  height: 2.75rem;
 }
 
 .tasting-order-actions {
@@ -941,18 +939,20 @@
 }
 
 .tasting-ranked-all {
-  margin: 0.5rem 0 0;
   font: var(--text-meta);
 }
 
-.tasting-ranked-all summary {
+/* The space above and below the line can be tapped too. */
+.tasting-ranked-all summary,
+.tasting-answer summary {
+  padding: 0.625rem 0;
   cursor: pointer;
   color: var(--color-primary);
 }
 
 .tasting-ranked-all ul {
   list-style: none;
-  margin: 0.5rem 0 0;
+  margin: 0;
   padding: 0;
 }
 
@@ -1341,11 +1341,12 @@
   gap: 0.5rem;
 }
 
+/* Its height is all to tap: the space between two of them belongs to one of the two. */
 .tasting-switch {
   display: flex;
   gap: 0.6rem;
   align-items: center;
-  margin: 0.5rem 0;
+  min-height: 2.5rem;
   font: var(--text-ui);
   cursor: pointer;
 }
@@ -1534,7 +1535,6 @@
   flex: 1;
   min-width: 0;
   min-height: 2.75rem;
-  margin: 0;
   padding: 0.35rem 0;
 }
 
@@ -1759,8 +1759,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2rem;
-  height: 2rem;
+  width: 2.5rem;
+  height: 2.5rem;
   border: 0;
   border-radius: var(--radius-full);
   background: none;
@@ -1780,6 +1780,12 @@
   justify-content: space-between;
   gap: 0.75rem;
   min-height: 2.75rem;
+}
+
+/* The whole row, up to the points, not the word alone. */
+.tasting-guess-setup li .tasting-switch {
+  flex: 1;
+  align-self: stretch;
 }
 
 .tasting-points {
@@ -1806,9 +1812,14 @@
   font: var(--text-meta);
 }
 
-.tasting-answer summary {
-  cursor: pointer;
-  color: var(--color-primary);
+/* The space under the last line is part of what is tapped, so nothing is much higher for it. */
+.tasting-ranked > .tasting-ranked-all:last-child,
+.tasting-flight-row > .tasting-answer:last-child {
+  margin-bottom: -0.5rem;
+}
+
+.tasting-answer > .help-text {
+  margin-top: 0;
 }
 
 .tasting-answer-missing {
@@ -1819,10 +1830,6 @@
 .tasting-answer-price {
   margin-left: 0.6rem;
   color: var(--color-text-secondary);
-}
-
-.tasting-answer .tasting-facts {
-  margin-top: 0.6rem;
 }
 
 /* Whether the results show the prices: in the setup, and under the flight they belong to. */

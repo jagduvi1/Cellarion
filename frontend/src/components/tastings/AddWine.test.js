@@ -39,7 +39,7 @@ function Room({ start, host = false }) {
   }, []);
   return host ? <FlightEditor tasting={tasting} act={run} vocabulary={null} /> : <YourBottle tasting={tasting} session={memberSession(auth.apiFetch)} act={run} vocabulary={null} />;
 }
-const field = () => screen.getByPlaceholderText('Search your cellar or the registry, or type a wine');
+const field = () => screen.getByPlaceholderText('Search or type a wine');
 const year = () => screen.getByLabelText('Vintage');
 const add = () => screen.getByRole('button', { name: 'Add Wine' });
 /** Type in the search and pick the `nth` answer: the bottles come before the wines of the registry. */
@@ -132,7 +132,7 @@ describe('a wine that is not in the list is added as it was typed', () => {
   };
 
   test.each([
-    ['other wines', () => answer(FOUND), () => screen.findByText('Wine register')],
+    ['other wines', () => answer(FOUND), () => screen.findByText('Wine registry')],
     ['nothing', () => answer({ bottles: [], consumed: [], wines: [] }), () => screen.findByText('No wines found')],
   ])('from the last row of the list, where the search found %s', async (what, answered, listed) => {
     await search(answered);
@@ -148,7 +148,7 @@ describe('a wine that is not in the list is added as it was typed', () => {
 
   test('with the return key', async () => {
     await search(() => answer(FOUND));
-    await screen.findByText('Wine register');
+    await screen.findByText('Wine registry');
     await act(async () => { fireEvent.keyDown(field(), { key: 'Enter' }); });
     expect(wines()).toEqual([[{ name: 'bar' }]]);
   });
@@ -161,7 +161,7 @@ describe('a wine that is not in the list is added as it was typed', () => {
     await waitFor(() => expect(auth.apiFetch.mock.calls.some(([url]) => url.startsWith('/api/journal/wine-search'))).toBe(true));
     await act(async () => { fireEvent.keyDown(field(), { key: 'Enter' }); });
     await act(async () => { late.resolve(answer(FOUND)); });
-    expect(screen.queryByText('Wine register')).toBeNull();
+    expect(screen.queryByText('Wine registry')).toBeNull();
     expect(screen.queryByRole('button', { name: /^Barolo Cannubi/ })).toBeNull();
     await act(async () => { onItsWay.resolve(answer({ tasting: lobby(), added: 1, skipped: [] })); });
     expect(wines()).toEqual([[{ name: 'bar' }]]);
@@ -175,7 +175,7 @@ describe('a wine that is not in the list is added as it was typed', () => {
     await act(async () => { fireEvent.keyDown(field(), { key: 'Enter' }); });
     await act(() => new Promise((r) => { setTimeout(r, 400); }));
     expect(auth.apiFetch.mock.calls.filter(([url]) => url.startsWith('/api/journal/wine-search'))).toEqual([]);
-    expect(screen.queryByText('Wine register')).toBeNull();
+    expect(screen.queryByText('Wine registry')).toBeNull();
     await act(async () => { onItsWay.resolve(answer({ tasting: lobby(), added: 1, skipped: [] })); });
     expect(wines()).toEqual([[{ name: 'bar' }]]);
   });

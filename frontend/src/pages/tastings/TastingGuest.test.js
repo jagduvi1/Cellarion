@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 import { tastingView, answer, memoryStorage } from '../../components/tastings/__fixtures__/tasting';
@@ -94,6 +94,20 @@ describe('a guest who signed in moves their scores to the account', () => {
       user: { id: 'u1', username: 'anna' },
       apiFetch: vi.fn(async () => { calls.push('claim'); return answer({ tasting: { id: 'tasting1' } }); }),
     };
+  });
+
+  test('they read by which name the others then see them, and are not asked to make the account they have', async () => {
+    renderPage();
+    expect(await screen.findByText(/^You joined this tasting as a guest and are signed in now\..* The others will then see you as anna\.$/)).toBeTruthy();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Results 1' }));
+    // Their entries are deleted all the same until they are moved.
+    expect(screen.getByText('You joined as a guest. Your name and what you entered are deleted 30 days after the tasting closes.')).toBeTruthy();
+    expect(screen.queryByText(/Create a free account/)).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Create an account' })).toBeNull();
+    cleanup();
+    auth = { ...auth, user: { id: 'u1', username: 'anna', displayName: 'Anna B' } };
+    renderPage();
+    expect(await screen.findByText(/The others will then see you as Anna B\.$/)).toBeTruthy();
   });
 
   test('what is still kept on the phone is sent first, then the seat is taken along and the key forgotten', async () => {

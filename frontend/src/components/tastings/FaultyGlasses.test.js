@@ -313,7 +313,7 @@ describe('the results', () => {
     renderRoom();
     await screen.findByText('Barolo');
     const guesses = [...document.querySelectorAll('.tasting-ranked')].map((row) => [...row.querySelectorAll('.tasting-ranked-guess')].map((one) => one.textContent));
-    expect(guesses).toEqual([['10 of 10 points: Italy', '0 of 10 points'], ['Italy']]);
+    expect(guesses).toEqual([['Guess: Italy (10 of 10 points)', 'Guess: – (0 of 10 points)'], ['Guess: Italy']]);
   });
 
   test('on paper the wine is last, with no place and the reason beside its name', async () => {

@@ -240,7 +240,7 @@ export default function HostPanel({ tasting, act, by, vocabulary, flavourWords, 
     close: tasting.can.close && (
       <div className="tasting-card">
         <h2>{t('tastings.close.title', 'Close the tasting')}</h2>
-        <p className="help-text">{t('tastings.close.help', 'Closing ends it for good: every wine is revealed, the tasters can enter nothing more, and it stays here as a record.')}</p>
+        <p className="help-text">{t('tastings.close.help', 'Closing ends it for good: every wine is revealed, the tasters can enter nothing more, and it stays as a record. Afterwards you can write a page about the evening here.')}</p>
         <button type="button" className="btn btn-secondary" onClick={askClosing}>{t('tastings.close.title', 'Close the tasting')}</button>
       </div>
     ),
@@ -260,7 +260,7 @@ export default function HostPanel({ tasting, act, by, vocabulary, flavourWords, 
           title={asking.label}
           message={(
             <>
-              {t('tastings.reveal.confirm', 'What everyone entered for them is locked from then on. This cannot be undone.')}
+              {t('tastings.reveal.confirm', 'What everyone entered is locked from then on. This cannot be undone.')}
               {stillToCome(asked)}
             </>
           )}

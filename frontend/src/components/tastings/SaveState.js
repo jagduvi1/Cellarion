@@ -6,10 +6,10 @@ import Icon from '../Icon';
 /**
  * Where something a taster entered is: saved, on its way, kept on the phone
  * after a send that did not get through, or held back until the ranking it is
- * part of is whole (the states of hooks/useTastingEntries). `empty` is what to
- * say while nothing is entered.
+ * part of is whole (the states of hooks/useTastingEntries). While nothing is
+ * entered it says nothing.
  */
-export default function SaveState({ state, empty = null }) {
+export default function SaveState({ state }) {
   const { t } = useTranslation();
   return (
     <p className={`tasting-save-state tasting-save-state--${state}`} role="status">
@@ -17,9 +17,8 @@ export default function SaveState({ state, empty = null }) {
       {state === 'saving' && t('common.saving', 'Saving…')}
       {state === 'waiting' && <><Icon icon={CloudOff} size="sm" /> {t('tastings.table.kept', 'Kept on this phone. It is sent as soon as there is a connection.')}</>}
       {state === 'held' && t('tastings.rank.placeAll', 'Place every wine of the flight to save your order.')}
-      {state === 'empty' && empty}
     </p>
   );
 }
 
-SaveState.propTypes = { state: PropTypes.string.isRequired, empty: PropTypes.node };
+SaveState.propTypes = { state: PropTypes.string.isRequired };

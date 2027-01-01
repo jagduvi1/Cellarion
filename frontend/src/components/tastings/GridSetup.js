@@ -39,18 +39,14 @@ export default function GridSetup({ tasting, save }) {
   return (
     <fieldset className="tasting-guess-setup tasting-grid-setup">
       <legend>{t('tastings.grid.title', 'Tasting grid')}</legend>
+      <p className="help-text">{t('tastings.grid.setupHelp', 'Tick what each taster assesses for every wine. A level is one tap, on five steps. After the reveal everyone sees how the group placed each wine, next to its tasting profile.')}</p>
       {GRID_FIELDS.map((field) => (
         <label key={field} className="tasting-switch">
           <input type="checkbox" checked={on.includes(field)} onChange={() => toggle(field)} />
           <span>{gridFieldText(t, field)}</span>
         </label>
       ))}
-      {on.length > 0 && (
-        <>
-          <p className="help-text">{t('tastings.grid.setupHelp', 'Tick what each taster assesses for every wine. A level is one tap, on five steps. After the reveal everyone sees how the group placed each wine, next to its tasting profile.')}</p>
-          <DrillSwitch tasting={tasting} save={save} />
-        </>
-      )}
+      {on.length > 0 && <DrillSwitch tasting={tasting} save={save} />}
     </fieldset>
   );
 }

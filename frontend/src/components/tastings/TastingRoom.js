@@ -25,6 +25,7 @@ import { friendlyError, messageForResponse } from '../../utils/friendlyError';
 import { formatDayTime } from '../../utils/appLocale';
 import { withPaperRanking, withRanking } from '../../utils/tastingRanking';
 import { onSignOut } from '../../utils/signedOut';
+import { afterPopupEntryGone, isOnPopupEntry } from '../../utils/useBackToClose';
 import { forgetUnsent } from '../../utils/tastingStore';
 import { asksForFlavours, isRanked, methodText, modeText, onlyShowsPrices, statusText } from '../../config/tastings';
 import '../../pages/tastings/Tastings.css';
@@ -53,7 +54,7 @@ const MOVED_ON = ['tasting_changed', 'tasting_group_changed'];
  */
 export default function TastingRoom({ session, id, backTo, backLabel, onGone, onSeatGone, children }) {
   const { t } = useTranslation();
-  const { apiFetch } = useAuth();
+  const { apiFetch, user } = useAuth();
   const { tasting, error, gone, seatGone, offline, reload, apply, show } = useTasting(session, id);
   const navigate = useNavigate();
   const location = useLocation();
@@ -127,16 +128,25 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
   const vocabulary = useTastingVocabulary(session, id, Boolean(tasting && tasting.guessFields.length && tasting.me.state === 'joined'));
   const flavourWords = useTastingVocabulary(session, id, Boolean(tasting && asksForFlavours(tasting) && tasting.me.state === 'joined'), 'flavourWords');
 
-  // The results are what everyone came for: when they are in, show them.
+  // The results are what everyone came for: when they are in, show them. A host who closes the tasting after that has
+  // seen them, and stays where the write-up now is.
   // A page that changes its stage while it is open starts again at its top: what stood where the reader was is gone. A
   // tasting that closes keeps the results somebody may be reading.
   const status = tasting?.status;
   const stageBefore = useRef(undefined);
+  const tabNow = useRef(tab);
+  tabNow.current = tab;
   useEffect(() => {
     const before = stageBefore.current;
     stageBefore.current = status;
-    if (status === 'revealed' || status === 'closed') setTab('results');
-    if (before && status && before !== status && before !== 'revealed') window.scrollTo(0, 0);
+    if (status === 'revealed' || (status === 'closed' && before !== 'revealed')) setTab('results');
+    if (before && status && before !== status && (before !== 'revealed' || tabNow.current === 'host')) {
+      const toTop = () => window.scrollTo(0, 0);
+      toTop();
+      // The dialog that asked first is still closing. As its step in the history is taken off, the browser puts the page
+      // back where it stood before the dialog, a moment after that step: go up again after both.
+      if (isOnPopupEntry()) afterPopupEntryGone(() => requestAnimationFrame(() => requestAnimationFrame(toTop)));
+    }
   }, [status]);
   // Nothing is changed in a closed tasting but what it cost, and its write-up, which keeps its own draft
   // (hooks/useWriteupDraft): what another form still kept has nowhere to go.
@@ -270,7 +280,7 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
         <p className="alert alert-warning" role="alert">
           {refused.some((r) => r.why === 'late') && t('tastings.refused', {
             letters: refused.filter((r) => r.why === 'late').map((r) => r.letter).join(', '),
-            defaultValue: 'Wine {{letters}} was revealed before what you entered for it arrived, so that was not counted.',
+            defaultValue: 'Your last change to wine {{letters}} came after it was revealed, so it was not counted. What was saved before that counts.',
           })}
           {refused.some((r) => r.why === 'gone') && t('tastings.refusedGone', {
             letters: refused.filter((r) => r.why === 'gone').map((r) => r.letter).join(', '),
@@ -321,7 +331,7 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
             )}
             {shown === 'results' && (
               <>
-                <TastingResults tasting={tasting} answers={answers} onReveal={() => choose('host')} />
+                <TastingResults tasting={tasting} answers={answers} signedIn={Boolean(user)} onReveal={() => choose('host')} />
                 {/* The host may show the prices when the results are in: then too, whoever brought a wine says what it cost. */}
                 {tasting.bring && !isHost && tasting.status === 'revealed' && onlyShowsPrices(tasting) && (
                   <YourBottle tasting={tasting} session={session} act={act} vocabulary={vocabulary} />

@@ -488,11 +488,11 @@ describe('typed in where the signal comes and goes', () => {
     view = { ...view, version: view.version + 1, glasses: view.glasses.map((g) => (g.letter === 'C' ? { ...running().glasses[0], letter: 'C', scores: [] } : g)) };
     await reconnect();
     await tick(4100);
-    expect(screen.getByText(/^Wine C \(Per\) was revealed before what you entered for it arrived/)).toBeTruthy();
+    expect(screen.getByText(/^Your last change to wine C \(Per\) came after it was revealed, so it was not counted\. What was saved before that counts\./)).toBeTruthy();
     expect(sent).toEqual([]);
     expect(onPhone()).toBe('');
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(screen.queryByText(/was revealed before your score/)).toBeNull();
+    expect(screen.queryByText(/came after it was revealed/)).toBeNull();
   });
 
   test('where each taster chooses a scale, one score kept on another scale says nothing about the next: that is on the sheet\'s', async () => {

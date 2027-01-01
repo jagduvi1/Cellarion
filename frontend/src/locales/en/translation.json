@@ -4442,7 +4442,7 @@
     "winePlaceholder": "Search wine...",
     "yourCellar": "Your cellar",
     "recentlyDrunk": "Recently drunk",
-    "wineRegister": "Wine register",
+    "wineRegister": "Wine registry",
     "noWineResults": "No wines found",
     "aiSearch": "Smart Search",
     "aiSearching": "Searching...",
@@ -4475,7 +4475,7 @@
     "loadMore": "Load more",
     "dish": "Dish",
     "wine": "Wine",
-    "aiNotInRegistry": "Not in the wine register — we'll save the name with your entry.",
+    "aiNotInRegistry": "Not in the wine registry — we'll save the name with your entry.",
     "aiNoResult": "Couldn't identify that wine. You can type the name yourself.",
     "aiFailed": "Wine lookup is unavailable right now."
   },
@@ -7764,9 +7764,10 @@
     "all": "All tastings",
     "ask": {
       "alongWith": "Also saved with them: {{what}}.",
+      "drunkDone": "Moved to your history. You can move a bottle back from there for two days.",
       "drunkNo": "Keep",
-      "drunkNote": "Yes moves a bottle to your history on the day of the tasting, with your note where you gave one. No leaves it in your cellar.",
-      "drunkText": "Yes moves a bottle to your history on the day of the tasting, with your score and note where you gave them. No leaves it in your cellar.",
+      "drunkNote": "“Drunk” moves a bottle to your history on the day of the tasting, with your note where you gave one. “Keep” leaves it in your cellar.",
+      "drunkText": "“Drunk” moves a bottle to your history on the day of the tasting, with your score and note where you gave them. “Keep” leaves it in your cellar.",
       "drunkTitle": "Mark your bottles as drunk?",
       "drunkYes": "Drunk",
       "faulty": "For a faulty bottle only your note is saved.",
@@ -7780,7 +7781,8 @@
     },
     "bring": {
       "help": "Say which wine you bring. The host sees that you brought a bottle, and until the reveal nobody is told which wine is yours.",
-      "late": "{{wine}} gets the next letter, and cannot be taken out again. The others see the new glass at once, and in a semi-blind tasting which wine it is.",
+      "late": "{{wine}} gets the next letter, and cannot be taken out again. The others see the new glass at once, but not which wine it is.",
+      "lateSeen": "{{wine}} gets the next letter, and cannot be taken out again. The others see the new glass at once, and which wine it is.",
       "letter": "Bag your bottle and write {{letter}} on it.",
       "priceShown": "Everyone in the tasting may be shown this price with the results.",
       "title": "Your bottle",
@@ -7789,7 +7791,7 @@
     "close": {
       "confirm": "Every wine is then revealed and the results are final. This cannot be undone.",
       "guests": "The guests' names and what they entered are deleted on {{date}}. The group's results stay.",
-      "help": "Closing ends it for good: every wine is revealed, the tasters can enter nothing more, and it stays here as a record.",
+      "help": "Closing ends it for good: every wine is revealed, the tasters can enter nothing more, and it stays as a record. Afterwards you can write a page about the evening here.",
       "title": "Close the tasting",
       "yes": "Close it"
     },
@@ -7829,10 +7831,11 @@
       "lateHelp": "A bottle that turns up late gets the next letter.",
       "lateTold": "{{wine}} gets the next letter. The others see the new glass and the new wine in their list at the same moment, so they know which wine it is.",
       "notFound": "That wine could not be added.",
-      "orderBlind": "The letters are dealt at random when you start, so this order gives nothing away.",
-      "orderOpen": "In pouring order.",
+      "orderBlind": "A flight is a group of wines poured together. The letters are dealt at random when you start, so this order gives nothing away.",
+      "orderOpen": "A flight is a group of wines poured together. Here they are in pouring order.",
+      "profileHelp": "What the tasters' answers are compared with after the reveal. You can leave it empty.",
       "remove": "Remove {{wine}}",
-      "search": "Search your cellar or the registry, or type a wine",
+      "search": "Search or type a wine",
       "title": "The flight",
       "up": "Move up"
     },
@@ -7877,6 +7880,7 @@
       "country": "Country",
       "currency": "Prices are in",
       "earned": "{{points}} of {{of}} points",
+      "given": "Guess: {{guess}}",
       "grape": "Grape",
       "leaderboard": "Best guessers",
       "missing": "Missing: {{fields}}",
@@ -7895,6 +7899,7 @@
       "yours": "Your guess"
     },
     "guest": {
+      "claimName": "The others will then see you as {{name}}.",
       "claimText": "You joined this tasting as a guest and are signed in now. Moving them keeps what you entered with your account.",
       "claimTitle": "Move your entries to your account?",
       "claimYes": "Move them",
@@ -7993,6 +7998,7 @@
       "invited": "Invited",
       "link": "Join link",
       "linkHelp": "Members join with their account. Anyone else joins as a guest with just a name, no account needed.",
+      "linkNext": "Send the link to your guests: they show in the list below as they join. Nobody can taste before you tap “Start the tasting” at the foot of this page.",
       "linkOn": "Let people join by link or QR code",
       "makeHelper": "Make helper",
       "newLink": "Make a new link",
@@ -8021,7 +8027,7 @@
       "shownAtReveal": "You put the wines of each flight in order, best first. Your ranking and notes are shown to everyone in the tasting when the host reveals the flight.",
       "title": "Rank the flight"
     },
-    "refused": "Wine {{letters}} was revealed before what you entered for it arrived, so that was not counted.",
+    "refused": "Your last change to wine {{letters}} came after it was revealed, so it was not counted. What was saved before that counts.",
     "refusedGone": "Wine {{letters}} was taken out of the tasting, so what you entered for it was not kept.",
     "refusedInvalid": "What you entered for wine {{letters}} was not accepted. Enter it again.",
     "results": {
@@ -8046,7 +8052,7 @@
     },
     "reveal": {
       "all": "Reveal all wines",
-      "confirm": "What everyone entered for them is locked from then on. This cannot be undone.",
+      "confirm": "What everyone entered is locked from then on. This cannot be undone.",
       "flight": "Reveal flight {{n}}",
       "help": "A reveal shows the wine and what everyone thought of it, and locks that.",
       "notScored": "{{letter}}: not scored yet by {{names}}",
@@ -8081,6 +8087,7 @@
     "setup": {
       "bring": "Each taster brings a bottle",
       "bringHint": "You do not see what the others bring before you reveal it. Nobody holds the key: each person gets the letter of their own bottle. Which of the others' bottles goes in which flight is dealt at the start.",
+      "bringOwn": "Add your own bottle here. The others add theirs on their own phones.",
       "delete": "Delete this tasting",
       "deleteConfirm": "The tasting and everything in it is deleted for everyone. Bottles in your cellar are not touched.",
       "details": "The evening",
@@ -8100,7 +8107,7 @@
       "showPrices": "Show the wines' prices with the results",
       "start": "Start the tasting",
       "startBlind": "Each wine gets a letter, and you get the key: which letter to write on which bottle.",
-      "startBring": "Each wine gets a letter. Everyone sees the letter of the bottle they brought, and nobody the others'.",
+      "startBring": "Each wine gets a letter. Everyone sees the letter of the bottle they brought, and nobody the others'. Ask them to open the tasting then, and to write the letter on their bottle.",
       "startHelp": "You can start ahead of the evening to bag the bottles; the tasters begin when they sit down.",
       "startHelper": "Each wine gets a letter. {{name}} sees which letter goes on which bottle; you see only letters.",
       "startOpen": "Everyone in the tasting can start tasting.",
@@ -8137,6 +8144,7 @@
     },
     "table": {
       "allWines": "All wines",
+      "appearanceHint": "What colour is it, and how deep?",
       "hidden": "Served blind",
       "hint": "Drag, tap − and +, or type a score.",
       "kept": "Kept on this phone. It is sent as soon as there is a connection.",
