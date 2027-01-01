@@ -36,9 +36,9 @@ describeWithMongo('a producer with two names (real MongoDB)', () => {
   const [ANNA, CURATOR] = [oid(), oid()];
   let models; let findOrCreateWine; let findExactRegistryWine; let tools; let FRANCE;
 
-  const ctx = (roles = ['user', 'somm']) => ({ user: { id: String(CURATOR), roles }, scopes: ['read', 'write'], req: { user: { id: String(CURATOR), roles }, headers: {}, ip: '127.0.0.1' } });
-  const use = async (name, args, roles) => JSON.parse((await tools.find((tool) => tool.name === name).handler(args, ctx(roles))).content[0].text);
-  const connect = (over = {}, roles) => use('connect_producer_names', { current_name: NOW, other_name: OLD, country: 'France', source_url: SOURCE, ...over }, roles);
+  const ctx = (roles = ['user', 'somm'], who = CURATOR) => ({ user: { id: String(who), roles }, scopes: ['read', 'write'], req: { user: { id: String(who), roles }, headers: {}, ip: '127.0.0.1' } });
+  const use = async (name, args, roles, who) => JSON.parse((await tools.find((tool) => tool.name === name).handler(args, ctx(roles, who))).content[0].text);
+  const connect = (over = {}, roles, who) => use('connect_producer_names', { current_name: NOW, other_name: OLD, country: 'France', source_url: SOURCE, ...over }, roles, who);
   const add = (name, producer, over = {}) => findOrCreateWine({ name, producer, country: 'France', appellation: name.split(' ')[0], type: 'white', ...over }, String(ANNA), { confirmCreate: true });
   const stored = async () => (await models.WineDefinition.find().sort({ name: 1 }).lean()).map((w) => [w.name, w.producer]);
   const rowOf = (name) => models.WineDefinition.findOne({ name }).lean();
@@ -152,16 +152,19 @@ describeWithMongo('a producer with two names (real MongoDB)', () => {
   // A connection renames other people's records at once: one account does not make them without end.
   test('a curator connects a set number of names a day; a look that changes nothing and an admin are not held to it', async () => {
     const { MOST_A_DAY } = require('./producerNamesOps');
+    // A curator of this test alone. The log is written after the answer, so a row of the test
+    // before this one can arrive when the log is already emptied, and would count for CURATOR.
+    const TODAY = oid();
     await add('Mercurey La Brigadière', OLD);
-    const earlier = (count, hoursAgo) => Array.from({ length: count }, () => ({ action: 'producer_names.connect', actor: { userId: CURATOR }, timestamp: new Date(Date.now() - hoursAgo * 3600000) }));
+    const earlier = (count, hoursAgo) => Array.from({ length: count }, () => ({ action: 'producer_names.connect', actor: { userId: TODAY }, timestamp: new Date(Date.now() - hoursAgo * 3600000) }));
     await models.AuditLog.collection.insertMany([...earlier(MOST_A_DAY - 1, 1), ...earlier(5, 25), { ...earlier(1, 1)[0], actor: { userId: ANNA } }, { ...earlier(1, 1)[0], action: 'producer_names.disconnect' }]);
-    expect((await connect({ current_name: 'Bodegas Hoy', other_name: 'Bodegas Ayer', country: 'Spain' })).data.producer).toBe('Bodegas Hoy');
-    for (let tries = 0; tries < 60 && (await models.AuditLog.countDocuments({ action: 'producer_names.connect', 'actor.userId': CURATOR })) < MOST_A_DAY + 5; tries += 1) await new Promise((r) => setTimeout(r, 50));
+    expect((await connect({ current_name: 'Bodegas Hoy', other_name: 'Bodegas Ayer', country: 'Spain' }, undefined, TODAY)).data.producer).toBe('Bodegas Hoy');
+    for (let tries = 0; tries < 60 && (await models.AuditLog.countDocuments({ action: 'producer_names.connect', 'actor.userId': TODAY })) < MOST_A_DAY + 5; tries += 1) await new Promise((r) => setTimeout(r, 50));
 
-    expect(JSON.stringify(await connect())).toMatch(new RegExp(`rate_limited.*at most ${MOST_A_DAY} names a day`));
+    expect(JSON.stringify(await connect({}, undefined, TODAY))).toMatch(new RegExp(`rate_limited.*at most ${MOST_A_DAY} names a day`));
     expect(await stored()).toEqual([['Mercurey La Brigadière', OLD]]);
-    expect((await connect({ preview: true })).data.renamed_wines).toHaveLength(1);
-    expect((await connect({}, ['user', 'somm', 'admin'])).data.renamed_wines).toHaveLength(1);
+    expect((await connect({ preview: true }, undefined, TODAY)).data.renamed_wines).toHaveLength(1);
+    expect((await connect({}, ['user', 'somm', 'admin'], TODAY)).data.renamed_wines).toHaveLength(1);
     expect(await stored()).toEqual([['Mercurey La Brigadière', NOW]]);
   });
 
