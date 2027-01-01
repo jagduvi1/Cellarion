@@ -6240,8 +6240,6 @@
     "doneMany_other": "Vino cambiato per {{count}} bottiglie. Hanno conservato tutti i loro dati."
   },
   "earlyAccess": {
-    "badge": "Beta",
-    "badgeNote": "Stai provando questa funzione in anteprima.",
     "giveFeedback": "Invia un feedback",
     "discuss": "Parlane con chi la sta provando",
     "title": "Prova le nuove funzioni in anteprima",
@@ -6307,7 +6305,6 @@
   "yearInWine": {
     "title": "Il tuo anno nel vino",
     "pageTitle": "Il tuo anno nel vino {{year}}",
-    "betaNote": "Il tuo anno raccontato dalle tue bottiglie, in accesso anticipato.",
     "loading": "Stiamo ripercorrendo il tuo anno…",
     "empty": "Nel {{year}} non è stato registrato nulla: nessuna bottiglia entrata, nessuna uscita.",
     "emptyCta": "Vai alle tue cantine",
