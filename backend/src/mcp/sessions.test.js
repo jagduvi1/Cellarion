@@ -84,6 +84,122 @@ describe('caps', () => {
   });
 });
 
+describe('many clients of one user, all in use (each evicted one initializes again)', () => {
+  const MINUTE = 60 * 1000;
+  const fillTheCap = (userId) => {
+    for (let i = 0; i < sessions.MAX_SESSIONS_PER_USER; i++) sessions.createSession({ userId });
+  };
+  // One arrival at the cap a second, as a client that was told 404 comes back.
+  const arrive = (userId, times) => {
+    const seated = [];
+    for (let i = 0; i < times; i++) {
+      jest.advanceTimersByTime(1000);
+      seated.push(sessions.createSession({ userId }));
+    }
+    return seated;
+  };
+
+  test('the first arrivals at the cap evict; past them the newcomer is refused and no session dies', () => {
+    fillTheCap('u1');
+    const evicting = arrive('u1', sessions.EVICTIONS_PER_WINDOW);
+    expect(evicting.every(Boolean)).toBe(true);
+
+    const live = evicting.slice(-sessions.MAX_SESSIONS_PER_USER);
+    expect(arrive('u1', 5)).toEqual([null, null, null, null, null]);
+    for (const s of live) expect(sessions.getSession(s.id, { userId: 'u1', tokenId: null })).toBe(s);
+    expect(sessions.sessionCounts().total).toBe(sessions.MAX_SESSIONS_PER_USER);
+  });
+
+  test('refused arrivals keep it up: as long as they keep coming, nothing is evicted', () => {
+    fillTheCap('u1');
+    arrive('u1', sessions.EVICTIONS_PER_WINDOW);
+    // Twice the window, one arrival a minute: every evicting arrival is long
+    // out of the window, and the refused ones alone hold the refusal.
+    const perMinute = (2 * sessions.EVICTION_WINDOW_MS) / MINUTE;
+    for (let i = 0; i < perMinute; i++) {
+      jest.advanceTimersByTime(MINUTE);
+      expect(sessions.createSession({ userId: 'u1' })).toBeNull();
+    }
+  });
+
+  test('the evictions come back once the arrivals have slowed down', () => {
+    fillTheCap('u1');
+    arrive('u1', sessions.EVICTIONS_PER_WINDOW);
+    expect(sessions.createSession({ userId: 'u1' })).toBeNull();
+    jest.advanceTimersByTime(sessions.EVICTION_WINDOW_MS);
+    expect(sessions.createSession({ userId: 'u1' })).not.toBeNull();
+    expect(sessions.sessionCounts().total).toBe(sessions.MAX_SESSIONS_PER_USER);
+  });
+
+  test('a person who opens one more client now and then is never refused', () => {
+    fillTheCap('u1');
+    // A new client every two minutes for an hour stays under the limit.
+    for (let i = 0; i < 30; i++) {
+      jest.advanceTimersByTime(2 * MINUTE);
+      expect(sessions.createSession({ userId: 'u1' })).not.toBeNull();
+    }
+  });
+
+  test('another user at their own cap still evicts', () => {
+    fillTheCap('u1');
+    arrive('u1', sessions.EVICTIONS_PER_WINDOW);
+    expect(sessions.createSession({ userId: 'u1' })).toBeNull();
+    fillTheCap('u2');
+    expect(sessions.createSession({ userId: 'u2' })).not.toBeNull();
+  });
+
+  test('says so in the log once, not once per refused arrival', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    fillTheCap('u1');
+    arrive('u1', sessions.EVICTIONS_PER_WINDOW + 20);
+    const lines = warn.mock.calls.filter(([line]) => /per-user session cap/.test(line));
+    warn.mockRestore();
+    expect(lines).toHaveLength(1);
+  });
+
+  test('a dropped user starts from nothing', () => {
+    fillTheCap('u1');
+    arrive('u1', sessions.EVICTIONS_PER_WINDOW);
+    expect(sessions.createSession({ userId: 'u1' })).toBeNull();
+    eventBus.dropUser('u1');
+    fillTheCap('u1');
+    expect(sessions.createSession({ userId: 'u1' })).not.toBeNull();
+  });
+
+  test('the arrivals are forgotten after the window, and only then does the sweeper stop', () => {
+    const timersAtRest = jest.getTimerCount();
+    fillTheCap('u1');
+    sessions.createSession({ userId: 'u1' }); // one arrival at the cap
+    sessions.closeAllSessions();
+    jest.advanceTimersByTime(2 * MINUTE);
+    expect(jest.getTimerCount()).toBe(timersAtRest + 1); // no session left, but an arrival to forget
+    jest.advanceTimersByTime(sessions.EVICTION_WINDOW_MS);
+    expect(jest.getTimerCount()).toBe(timersAtRest);
+  });
+});
+
+describe('per-user cap sizing', () => {
+  afterEach(() => { delete process.env.MCP_MAX_SESSIONS_PER_USER; });
+
+  test('the default is 3 and MCP_MAX_SESSIONS_PER_USER overrides it', () => {
+    expect(sessions.MAX_SESSIONS_PER_USER).toBe(3);
+    process.env.MCP_MAX_SESSIONS_PER_USER = '5';
+    jest.resetModules();
+    const sized = require('./sessions');
+    expect(sized.MAX_SESSIONS_PER_USER).toBe(5);
+    const first = sized.createSession({ userId: 'u1' });
+    for (let i = 1; i < 5; i++) sized.createSession({ userId: 'u1' });
+    expect(sized.getSession(first.id, { userId: 'u1', tokenId: null })).toBe(first); // five seat, none evicted
+    expect(sized.sessionCounts().total).toBe(5);
+  });
+
+  test('a value that is no number keeps the default', () => {
+    process.env.MCP_MAX_SESSIONS_PER_USER = 'lots';
+    jest.resetModules();
+    expect(require('./sessions').MAX_SESSIONS_PER_USER).toBe(3);
+  });
+});
+
 describe('expiry', () => {
   test('idle TTL: a quiet session expires on next lookup; activity refreshes it', () => {
     const s = sessions.createSession({ userId: 'u1' });
