@@ -94,6 +94,9 @@ export function formatDateTime(value, options = {}, locale = appLocale()) {
   return formatDateParts(value, options, locale, [...DATE_FIELDS, ...TIME_FIELDS], { ...DATE_DEFAULTS, ...TIME_DEFAULTS });
 }
 
+/** When something takes place, without the seconds: "2 Jan 2027, 20:00". */
+export const formatDayTime = (value) => formatDateTime(value, { dateStyle: 'medium', timeStyle: 'short' });
+
 /** A number, as toLocaleString() would write it in the app's locale. Empty for null or undefined. */
 export function formatNumber(value, options = {}, locale = appLocale()) {
   if (value === null || value === undefined) return '';

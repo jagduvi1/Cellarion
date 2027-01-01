@@ -65,6 +65,15 @@ describe('tallyWines', () => {
     expect([...tally.values()].filter((r) => r.mostDivisive)).toEqual([]);
   });
 
+  test('one wine alone is not the most divisive: there is none to compare it with until two people have judged another', () => {
+    const named = (...entries) => [...tallyWines(wines, entries, '100')].filter(([, figures]) => figures.mostDivisive).map(([id]) => id);
+    const first = [entry('w1', 87), entry('w1', 90), entry('w1', 90)];
+    expect(named(...first)).toEqual([]);
+    expect(named(...first, entry('w2', 70))).toEqual([]);
+    expect(named(...first, entry('w2', 70), entry('w2', 70))).toEqual(['w1']);
+    expect(named(...first, entry('w2', 70), entry('w2', 90))).toEqual(['w2']);
+  });
+
   test('frozen figures win over the entries, so a closed tasting reads the same once entries are gone', () => {
     const frozen = [
       { _id: 'w1', result: { average: 88, count: 6, spread: 4.2, low: 80, high: 95, rank: 1 } },

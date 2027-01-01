@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { identifyWineByText } from '../api/wines';
@@ -7,7 +7,7 @@ import { formatVintage } from '../utils/vintage';
 import { formatDate } from '../utils/appLocale';
 import { DOT } from '../utils/dot';
 import Icon from './Icon';
-import { Archive, BookOpen, Wine } from 'lucide-react';
+import { Archive, BookOpen, Plus, Wine } from 'lucide-react';
 
 /**
  * Wine search picker for journal pairings.
@@ -29,14 +29,19 @@ import { Archive, BookOpen, Wine } from 'lucide-react';
  *  - smartSearch: false leaves out the Smart Search button (the AI lookup
  *                 offered when nothing matches); a tasting's flight uses the
  *                 picker that way, so setting one up never spends AI
+ *  - onTyped:    takes what was typed as the wine it is. With it the list ends
+ *                in a row that does so, also where nothing was found, and so
+ *                does Enter: the list lies over whatever stands below the field
+ *  - onOpen:     (open) => void — told when the list opens and closes
  */
-export default function WinePicker({ value, onChange, placeholder, smartSearch = true }) {
+export default function WinePicker({ value, onChange, placeholder, smartSearch = true, onTyped, onOpen }) {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   const [query, setQuery] = useState(value?.wineName || '');
   const [results, setResults] = useState({ bottles: [], wines: [] });
   const [showResults, setShowResults] = useState(false);
   const [searching, setSearching] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
   const [aiSearching, setAiSearching] = useState(false);
   const [aiError, setAiError] = useState(null);
   const [aiNote, setAiNote] = useState(null);
@@ -56,9 +61,15 @@ export default function WinePicker({ value, onChange, placeholder, smartSearch =
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
+  const tellOpen = useRef(onOpen);
+  tellOpen.current = onOpen;
+  // Before the screen is drawn: what stands below the field and the list are never both there.
+  useLayoutEffect(() => { if (tellOpen.current) tellOpen.current(showResults); }, [showResults]);
+
   // Search as user types
   useEffect(() => {
     const seq = ++searchSeq.current;
+    setSearchFailed(false);
     if (selected) {
       setSearching(false);
       return;
@@ -73,16 +84,17 @@ export default function WinePicker({ value, onChange, placeholder, smartSearch =
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(async () => {
       setSearching(true);
+      let data = null;
       try {
         const res = await apiFetch(`/api/journal/wine-search?q=${encodeURIComponent(query.trim())}`);
-        if (res.ok) {
-          const data = await res.json();
-          if (seq !== searchSeq.current) return;
-          setResults(data);
-          setShowResults(true);
-        }
-      } catch { /* ignore */ }
-      if (seq === searchSeq.current) setSearching(false);
+        if (res.ok) data = await res.json();
+      } catch { /* said under the field */ }
+      if (seq !== searchSeq.current) return;
+      setSearching(false);
+      // A list still open is the answer to another text.
+      setShowResults(Boolean(data));
+      if (data) setResults(data);
+      else setSearchFailed(true);
     }, 300);
 
     return () => clearTimeout(debounceRef.current);
@@ -105,7 +117,8 @@ export default function WinePicker({ value, onChange, placeholder, smartSearch =
   };
 
   const selectWine = (wine) => {
-    setQuery(wine.name);
+    // One that is still to be added (`onTyped`) is checked here first: a "Rouge" says too little.
+    setQuery(onTyped ? fallbackName(wine) : wine.name);
     setSelected(true);
     setShowResults(false);
     onChange({ bottle: null, wine: wine._id, wineName: fallbackName(wine), vintage: '' });
@@ -161,6 +174,20 @@ export default function WinePicker({ value, onChange, placeholder, smartSearch =
     onChange({ bottle: null, wine: null, vintage: '', wineName: '' });
   };
 
+  const takeTyped = () => {
+    // An answer still to come would open the list again over a wine that is being added.
+    clearTimeout(debounceRef.current);
+    searchSeq.current += 1;
+    setSearching(false);
+    setShowResults(false);
+    onTyped();
+  };
+  const onEnter = (e) => {
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+    e.preventDefault();
+    takeTyped();
+  };
+
   const hasResults = results.bottles.length > 0 || (results.consumed || []).length > 0 || results.wines.length > 0;
   const noResults = query.trim().length >= 2 && !searching && !hasResults && showResults;
 
@@ -173,6 +200,7 @@ export default function WinePicker({ value, onChange, placeholder, smartSearch =
           value={query}
           onChange={(e) => { setQuery(e.target.value); setSelected(false); setAiError(null); setAiNote(null); onChange({ bottle: null, wine: null, vintage: '', wineName: e.target.value }); }}
           onFocus={() => { if (hasResults && !selected) setShowResults(true); }}
+          onKeyDown={onTyped ? onEnter : undefined}
           placeholder={placeholder || t('journal.winePlaceholder', 'Search wine...')}
           maxLength={200}
         />
@@ -184,6 +212,7 @@ export default function WinePicker({ value, onChange, placeholder, smartSearch =
       {/* Smart Search found the wine but the registry doesn't have it — the
           name is kept with the entry and nothing is written. */}
       {aiNote && <p className="wine-picker__ai-note">{aiNote}</p>}
+      {searchFailed && <p className="wine-picker__ai-error" role="status">{t('journal.aiFailed', 'Wine lookup is unavailable right now.')}</p>}
 
       {showResults && (
         <div className="wine-picker__dropdown">
@@ -253,6 +282,13 @@ export default function WinePicker({ value, onChange, placeholder, smartSearch =
 
           {searching && (
             <div className="wine-picker__searching">{t('journal.searching', 'Searching...')}</div>
+          )}
+
+          {onTyped && query.trim() && (
+            <button type="button" className="wine-picker__option wine-picker__option--typed" onClick={takeTyped}>
+              <span className="wine-picker__option-icon"><Icon icon={Plus} /></span>
+              <span className="wine-picker__option-text">{t('tastings.flight.addTyped', { name: query.trim(), defaultValue: 'Add “{{name}}” as typed' })}</span>
+            </button>
           )}
         </div>
       )}

@@ -7805,6 +7805,7 @@
       "title": "Cost of the evening"
     },
     "facts": {
+      "notListed": "“{{name}}” is not on the list.",
       "remove": "Remove {{name}}",
       "type": "Type to search"
     },

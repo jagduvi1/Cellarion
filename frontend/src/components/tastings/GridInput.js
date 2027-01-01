@@ -1,6 +1,7 @@
 import PropTypes from 'prop-types';
 import { useTranslation } from 'react-i18next';
 import LevelInput from './LevelInput';
+import { leaveOnEnter } from './leaveOnEnter';
 import { GRID_TEXTS, LIMITS, gridFieldText, isPlaced, levelsOf } from '../../config/tastings';
 import '../../pages/tastings/TastingGrid.css';
 
@@ -20,6 +21,7 @@ export function GridLine({ field, value, onChange, onLeave, named = false }) {
         placeholder={field === 'nose' ? t('reviews.aromaPlaceholder', 'What do you smell?') : undefined}
         onChange={(e) => onChange(e.target.value)}
         onBlur={onLeave}
+        onKeyDown={leaveOnEnter}
         autoComplete="off"
       />
     </label>

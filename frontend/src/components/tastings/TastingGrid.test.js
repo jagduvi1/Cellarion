@@ -119,6 +119,17 @@ describe('at the table again', () => {
     await waitFor(() => expect(document.querySelector('.tasting-grid-card h3').textContent).toBe('Body'));
     expect(within(document.querySelector('.tasting-grid-dots')).getByRole('button', { name: 'Body' }).getAttribute('aria-current')).toBe('step');
   });
+
+  test('the return key leaves a line of the grid, so a phone puts its keyboard away and Next is in sight', async () => {
+    view = tastingView({ gridFields: FIELDS, drill: true });
+    renderRoom();
+    const line = await screen.findByRole('textbox', { name: 'Aroma / Nose' });
+    line.focus();
+    fireEvent.change(line, { target: { value: 'tar' } });
+    fireEvent.keyDown(line, { key: 'Enter' });
+    expect(document.activeElement).not.toBe(line);
+    await waitFor(() => expect(session.saveEntry).toHaveBeenCalledWith('tasting1', 'C', { grid: { nose: 'tar' } }));
+  });
 });
 
 describe('what the tasters are compared with', () => {

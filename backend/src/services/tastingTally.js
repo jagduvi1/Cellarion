@@ -101,8 +101,10 @@ function tallyWines(wines, entries, scale) {
   });
   // Frozen ranks are part of the record; live ones are worked out each time.
   if (!frozen) rows = rank(rows, faulty);
-  // The wine the group agreed least on. A tie has no single answer, so none is named.
-  const apart = rows.filter((r) => r.spread !== null && r.spread > 0 && !faulty.has(r.id));
+  // The wine the group agreed least on. A tie has no single answer, so none is named, and
+  // neither has one wine alone: there has to be another that two or more people judged.
+  const judged = rows.filter((r) => r.spread !== null && !faulty.has(r.id));
+  const apart = judged.length > 1 ? judged.filter((r) => r.spread > 0) : [];
   const widest = Math.max(...apart.map((r) => r.spread));
   const divisive = apart.filter((r) => r.spread === widest);
   const out = new Map();

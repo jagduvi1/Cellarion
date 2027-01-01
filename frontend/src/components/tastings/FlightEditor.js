@@ -142,9 +142,10 @@ WineAnswer.propTypes = {
  * is, or of one that came late only that it is there; the server sends no more
  * of it before its reveal, and once the letters are dealt neither an id nor a
  * flight. Taking such a bottle out asks first, since only the one who brought
- * it can put it back, and so does taking out the last wine still hidden in a
- * running tasting: with none left hidden the tasting is revealed, for good
- * (backend services/tastingOps.removeWine).
+ * it can put it back. So does taking out any wine of a running tasting: added
+ * again it gets the next letter, not the one on its bottle. With the last one
+ * still hidden the tasting is revealed, for good (backend
+ * services/tastingOps.removeWine), and the question says so.
  *
  * Under a wine stands what it is, for the guessing (WineAnswer), and what the
  * tasters' levels are compared with where the tasting has a grid (GridReference).
@@ -229,7 +230,7 @@ export default function FlightEditor({ tasting, act, vocabulary }) {
               </>
             )}
             {canRemove && !row.revealed && (
-              <button type="button" className="tasting-icon-btn" disabled={busy} onClick={() => ('broughtBy' in row || endsIt(row) ? setRemoving(row) : remove(row))} aria-label={removeText(row)}>
+              <button type="button" className="tasting-icon-btn" disabled={busy} onClick={() => ('broughtBy' in row || tasting.status === 'running' ? setRemoving(row) : remove(row))} aria-label={removeText(row)}>
                 <Icon icon={X} />
               </button>
             )}

@@ -1,5 +1,5 @@
 import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { tastingView, answer, memoryStorage, deferred } from './__fixtures__/tasting';
 
 // One tasting on screen, stage by stage: what a blind taster sees at the
@@ -113,7 +113,7 @@ describe('the results', () => {
   test('a revealed wine with the group\'s average, the taster against the group, and everybody\'s scores and notes', async () => {
     renderRoom();
     await screen.findByText('Wine C');
-    fireEvent.click(screen.getByRole('tab', { name: 'Results' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Results 1' }));
     const row = screen.getByText('Brovia — Barolo Cannubi 2016').closest('li');
     expect(within(row).getByText('88')).toBeTruthy();
     expect(row.textContent).toContain('3 scores');
@@ -222,7 +222,7 @@ describe('each taster brings a bottle', () => {
     view.glasses[0] = { ...view.glasses[0], broughtBy: 'Ben' };
     view.glasses[1] = { ...view.glasses[0], letter: 'B', broughtBy: null };
     renderRoom();
-    fireEvent.click(await screen.findByRole('tab', { name: 'Results' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Results 1' }));
     expect(screen.getAllByText(/^Brought by/).map((line) => line.textContent)).toEqual(['Brought by Ben']);
   });
 
@@ -523,9 +523,9 @@ describe('nothing typed for one glass lands on another', () => {
     await tick(0);
     expect(screen.getByText('Wine C')).toBeTruthy();
     // Half a year and a number that is none: the fields keep them to themselves.
-    fireEvent.change(screen.getByLabelText('Vintage'), { target: { value: '20' } });
+    fireEvent.change(screen.getByLabelText('Vintage'), { target: { value: '201' } });
     fireEvent.change(screen.getByLabelText('Price (SEK)'), { target: { value: '1.2.3' } });
-    expect(screen.getByLabelText('Vintage').value).toBe('20');
+    expect(screen.getByLabelText('Vintage').value).toBe('201');
 
     fireEvent.click(screen.getByRole('button', { name: 'Wine B, scored' }));
     expect(screen.getByText('Wine B')).toBeTruthy();
@@ -533,6 +533,19 @@ describe('nothing typed for one glass lands on another', () => {
     expect(screen.getByLabelText('Price (SEK)').value).toBe('');
     await tick(3000);
     expect(session.saveEntry).not.toHaveBeenCalled();
+  });
+
+  test('a year typed with two figures is the whole year of the glass it was typed for', async () => {
+    view = tastingView({ guessFields: [{ field: 'vintage', points: 10 }] });
+    session.vocabulary = vi.fn(async () => answer({ countries: [], regions: [], grapes: [] }));
+    renderRoom();
+    await screen.findByText('Wine C');
+    screen.getByLabelText('Vintage').focus();
+    fireEvent.change(screen.getByLabelText('Vintage'), { target: { value: '18' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Wine B, scored' }));
+    expect(screen.getByLabelText('Vintage').value).toBe('');
+    await waitFor(() => expect(session.saveEntry).toHaveBeenCalled());
+    expect(session.saveEntry.mock.calls.map(([, letter, fields]) => [letter, fields.guess.vintage])).toEqual([['C', '2018']]);
   });
 
   test('a wine taken out ahead of the taster\'s glass leaves them on their glass', async () => {
@@ -547,6 +560,137 @@ describe('nothing typed for one glass lands on another', () => {
     expect(screen.queryByRole('button', { name: /^Wine B/ })).toBeNull();
     expect(screen.getByText('Wine C')).toBeTruthy();
     expect(screen.getByText('2 of 3')).toBeTruthy();
+  });
+});
+
+describe('on a phone, where a page is longer than the screen', () => {
+  let scrollTo;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    scrollTo = vi.fn();
+    vi.stubGlobal('scrollTo', scrollTo);
+    session.load = vi.fn(serve);
+  });
+  const moveOn = async (next) => { view = { ...next, version: view.version + 1 }; await tick(20000); };
+  const lobby = () => tastingView({ status: 'planned', glasses: null, can: { ...tastingView().can, score: false } });
+  const over = (status) => tastingView({ status, can: { ...tastingView().can, score: false } });
+
+  test('a scroll that starts on the slider sends nothing, and keeps nothing on the phone', async () => {
+    renderRoom();
+    await tick(0);
+    for (const [glass, shown] of [['Wine C', '–pts'], ['Wine B, scored', '87pts']]) {
+      fireEvent.click(screen.getByRole('button', { name: glass }));
+      const slider = screen.getByRole('slider');
+      fireEvent.pointerDown(slider);
+      fireEvent.change(slider, { target: { value: '64' } });
+      fireEvent.pointerCancel(slider);
+      fireEvent.touchEnd(slider);
+      await tick(3000);
+      expect(readout().textContent).toBe(shown);
+    }
+    expect(session.saveEntry).not.toHaveBeenCalled();
+    expect(countUnsent('u1')).toBe(0);
+  });
+
+  test('the start and the reveal open at the top, for who waited in the lobby too; opening a page and closing the tasting move nobody', async () => {
+    view = lobby();
+    renderRoom();
+    await tick(0);
+    expect(scrollTo).not.toHaveBeenCalled();
+    await moveOn(tastingView());
+    expect(screen.getByText('Wine C')).toBeTruthy();
+    expect(scrollTo.mock.calls).toEqual([[0, 0]]);
+    // Something else moved, not the stage.
+    await moveOn(tastingView({ place: 'At home' }));
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    await moveOn(over('revealed'));
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+    await moveOn(over('closed'));
+    expect(screen.getByText('Closed')).toBeTruthy();
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+  });
+
+  test('from the foot of one wine to the next the page goes up to its name, and stays where it is when that is in sight', async () => {
+    renderRoom();
+    await tick(0);
+    const table = document.querySelector('.tasting-table');
+    table.scrollIntoView = vi.fn();
+    table.getBoundingClientRect = () => ({ top: 120 });
+    fireEvent.click(screen.getByRole('button', { name: 'Wine B, scored' }));
+    expect(table.scrollIntoView).not.toHaveBeenCalled();
+    table.getBoundingClientRect = () => ({ top: -416 });
+    fireEvent.click(screen.getByRole('button', { name: 'Wine C' }));
+    expect(screen.getByText('3 of 3')).toBeTruthy();
+    expect(table.scrollIntoView.mock.calls).toEqual([[{ block: 'start' }]]);
+  });
+
+  test('the Results tab counts the wines that are revealed, for who is on another wine by then', async () => {
+    view = tastingView({ counts: { ...tastingView().counts, revealed: 0 } });
+    renderRoom();
+    await tick(0);
+    expect(screen.getByRole('tab', { name: 'Results' })).toBeTruthy();
+    await moveOn(tastingView());
+    expect(screen.getByRole('tab', { name: 'Results 1' }).getAttribute('aria-selected')).toBe('false');
+    expect(screen.getByText('Wine C')).toBeTruthy();
+  });
+
+  test('a message goes with the tab it came up in', async () => {
+    view = hostView();
+    auth.apiFetch = vi.fn(async () => answer({ error: 'The server said no.' }, 409));
+    renderRoom();
+    await tick(0);
+    fireEvent.click(screen.getByRole('tab', { name: 'Host' }));
+    await tick(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Reveal wine B' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reveal' }));
+    await tick(0);
+    expect(screen.getByText('The server said no.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'Score' }));
+    expect(screen.queryByText('The server said no.')).toBeNull();
+  });
+
+  test('before the first reveal the results lead the host to where it is done, and tell a taster to wait', async () => {
+    const hidden = (one) => ({ ...one, counts: { ...one.counts, revealed: 0 }, glasses: one.glasses.map((g) => ({ ...g, revealed: false, result: undefined, scores: undefined })) });
+    view = hidden(hostView());
+    const { unmount } = renderRoom();
+    await tick(0);
+    fireEvent.click(screen.getByRole('tab', { name: 'Results' }));
+    expect(screen.queryByText(/when the host reveals them/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Reveal' }));
+    expect(screen.getByRole('tab', { name: 'Host' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Reveal wine A' })).toBeTruthy();
+    unmount();
+
+    view = hidden(tastingView());
+    renderRoom();
+    await tick(0);
+    fireEvent.click(screen.getByRole('tab', { name: 'Results' }));
+    expect(screen.getByText(/when the host reveals them/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Reveal' })).toBeNull();
+  });
+
+  test.each([
+    ['its tab', () => fireEvent.click(screen.getByRole('tab', { name: 'Results 1' }))],
+    ['a revealed wine', () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Wine A, revealed' }));
+      fireEvent.click(screen.getByRole('button', { name: 'See the results' }));
+    }],
+  ])('Back from a wine\'s page is back on the results, opened by %s', async (by, open) => {
+    const Wine = () => { const navigate = useNavigate(); return <button type="button" onClick={() => navigate(-1)}>back</button>; };
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/tastings/tasting1', state: { from: 'elsewhere' } }]}>
+        <Routes>
+          <Route path="/tastings/:id" element={<TastingRoom session={session} id="tasting1" backTo="/tastings" backLabel="All tastings" onGone={onGone} />} />
+          <Route path="/wines/:id" element={<><Wine /><Link to="/">home</Link></>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await tick(0);
+    open();
+    fireEvent.click(screen.getByRole('link', { name: 'Brovia — Barolo Cannubi 2016' }));
+    fireEvent.click(screen.getByRole('button', { name: 'back' }));
+    await tick(0);
+    expect(screen.getByRole('tab', { name: 'Results 1' }).getAttribute('aria-selected')).toBe('true');
   });
 });
 
@@ -582,7 +726,7 @@ describe('what a screen reader is told', () => {
     expect(screen.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe(score.id);
 
     fireEvent.keyDown(score, { key: 'ArrowRight' });
-    const results = screen.getByRole('tab', { name: 'Results' });
+    const results = screen.getByRole('tab', { name: 'Results 1' });
     expect(results.getAttribute('aria-selected')).toBe('true');
     expect(document.activeElement).toBe(results);
     expect(screen.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe(results.id);

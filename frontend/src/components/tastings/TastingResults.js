@@ -80,9 +80,10 @@ Spread.propTypes = { glass: PropTypes.object.isRequired, valueOf: PropTypes.func
  * scores, and what the reader pays of its cost.
  *
  * `answers` is null for a guest; for a member it holds the two callbacks,
- * each of which resolves when the answer has been stored.
+ * each of which resolves when the answer has been stored. `onReveal` takes the
+ * host, who is waited for until a wine is revealed, to where that is done.
  */
-export default function TastingResults({ tasting, answers }) {
+export default function TastingResults({ tasting, answers, onReveal }) {
   const { t } = useTranslation();
   const location = useLocation();
   const [busy, setBusy] = useState(null);
@@ -206,9 +207,14 @@ export default function TastingResults({ tasting, answers }) {
 
       <TastingStats tasting={tasting} />
 
-      {revealed.length === 0 ? (
-        <p className="empty-state">{t('tastings.results.none', 'No wine has been revealed yet. Results show here when the host reveals them.')}</p>
+      {revealed.length === 0 ? (tasting.can.reveal && onReveal ? (
+        <div className="empty-state">
+          <p>{t('tastings.reveal.help', 'A reveal shows the wine and what everyone thought of it, and locks that.')}</p>
+          <button type="button" className="btn btn-primary" onClick={onReveal}>{t('tastings.reveal.title', 'Reveal')}</button>
+        </div>
       ) : (
+        <p className="empty-state">{t('tastings.results.none', 'No wine has been revealed yet. Results show here when the host reveals them.')}</p>
+      )) : (
         <ol className="tasting-ranking">
           {revealed.map((g) => {
             const delta = g.result.myDelta;
@@ -320,4 +326,5 @@ export default function TastingResults({ tasting, answers }) {
 TastingResults.propTypes = {
   tasting: PropTypes.object.isRequired,
   answers: PropTypes.shape({ notes: PropTypes.func.isRequired, bottle: PropTypes.func.isRequired }),
+  onReveal: PropTypes.func,
 };

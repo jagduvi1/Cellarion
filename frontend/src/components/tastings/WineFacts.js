@@ -4,10 +4,19 @@ import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 import Icon from '../Icon';
 import { appLocale, formatPrice } from '../../utils/appLocale';
-import { guessFieldText, isVintage, lineupLine, typedVintage, wineLine } from '../../config/tastings';
+import { leaveOnEnter } from './leaveOnEnter';
+import { guessFieldText, isVintage, lineupLine, typedVintage, wholeVintage, wineLine } from '../../config/tastings';
 
 const fold = (text) => String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
 const SUGGESTIONS = 6;
+// What is typed must have this many letters to be taken for the one name that begins with it.
+const CLEAR_FROM = 3;
+
+/** The names an option goes by, as they are compared. */
+const namesOf = (option) => [option.name, ...(option.synonyms || [])].map(fold);
+const calledExactly = (options, name) => options.find((option) => namesOf(option).includes(fold(name)));
+/** Is this a name of the tasters' own, which the list does not have? Nobody can say while there is no list. */
+const isUnlisted = (options, row) => !row.id && options.length > 0 && !calledExactly(options, row.name);
 
 /** A country's name in the app's language, from its ISO code, else as the taxonomy has it. */
 function countryName(country, locale) {
@@ -26,7 +35,7 @@ function countryName(country, locale) {
  * The field is a combobox and the suggestions its list: the arrow keys move
  * over them, Enter or Tab chooses the one they are on, Escape closes the
  * list. With no suggestion chosen, Enter and leaving the field take what was
- * typed.
+ * typed: as the one name that begins with it, where there is only one.
  */
 function NamedPick({ label, options, onPick, placeholder }) {
   const [text, setText] = useState('');
@@ -39,9 +48,8 @@ function NamedPick({ label, options, onPick, placeholder }) {
   const found = useMemo(() => {
     const q = fold(text);
     if (q.length < 2) return [];
-    const hit = (option) => [option.name, ...(option.synonyms || [])].map(fold);
-    const starts = options.filter((o) => hit(o).some((name) => name.startsWith(q)));
-    const holds = options.filter((o) => !starts.includes(o) && hit(o).some((name) => name.includes(q)));
+    const starts = options.filter((o) => namesOf(o).some((name) => name.startsWith(q)));
+    const holds = options.filter((o) => !starts.includes(o) && namesOf(o).some((name) => name.includes(q)));
     return [...starts, ...holds].slice(0, SUGGESTIONS);
   }, [text, options]);
   const showing = open && found.length > 0;
@@ -54,8 +62,8 @@ function NamedPick({ label, options, onPick, placeholder }) {
   const typed = () => {
     const name = current.current.trim();
     if (!name) return;
-    const exact = options.find((o) => [o.name, ...(o.synonyms || [])].some((n) => fold(n) === fold(name)));
-    pick(exact || { id: null, name });
+    const begun = fold(name).length < CLEAR_FROM ? [] : options.filter((o) => namesOf(o).some((one) => one.startsWith(fold(name))));
+    pick(calledExactly(options, name) || (begun.length === 1 ? begun[0] : { id: null, name }));
   };
   const onKeyDown = (e) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -107,9 +115,9 @@ function NamedPick({ label, options, onPick, placeholder }) {
               role="option"
               aria-selected={i === at}
               className={i === at ? 'on' : undefined}
-              // Chosen on pointer down: the field's blur would take the typed text first.
-              onPointerDown={(e) => { e.preventDefault(); pick(option); }}
-              // A click that comes without a pointer, as a screen reader sends it.
+              // The field keeps the focus: leaving it would take the half-typed text first.
+              onMouseDown={(e) => e.preventDefault()}
+              // At the end of the tap, not at its start, which may be a finger that scrolls.
               onClick={() => pick(option)}
             >
               {option.name}
@@ -122,8 +130,9 @@ function NamedPick({ label, options, onPick, placeholder }) {
 }
 NamedPick.propTypes = { label: PropTypes.string.isRequired, options: PropTypes.array.isRequired, onPick: PropTypes.func.isRequired, placeholder: PropTypes.string };
 
-// Half a year ("20") is not a vintage: the field keeps what is being typed to
-// itself and hands on only a whole one, or nothing.
+// Half a year ("201") is not a vintage: the field keeps what is being typed to
+// itself and hands on only a whole one, or nothing. When it is left it shows
+// what was handed on.
 function VintageField({ value, onChange }) {
   const [text, setText] = useState(value);
   const [shown, setShown] = useState(value);
@@ -141,6 +150,14 @@ function VintageField({ value, onChange }) {
         const next = typedVintage(e.target.value);
         setText(next);
         const whole = isVintage(next) ? next : '';
+        setShown(whole);
+        if (whole !== value) onChange(whole);
+      }}
+      onKeyDown={leaveOnEnter}
+      onBlur={() => {
+        if (text === value) return;
+        const whole = wholeVintage(text);
+        setText(whole);
         setShown(whole);
         if (whole !== value) onChange(whole);
       }}
@@ -178,6 +195,7 @@ function PriceField({ value, onChange, describedBy }) {
         setShown(price);
         if (price !== value) onChange(price);
       }}
+      onKeyDown={leaveOnEnter}
     />
   );
 }
@@ -213,17 +231,25 @@ export default function WineFacts({ fields, value, onChange, vocabulary, lineup 
   const regions = v.country?.id ? vocab.regions.filter((r) => r.country === v.country.id) : vocab.regions;
   const grapes = v.grapes || [];
   const label = (field) => guessFieldText(t, field);
+  const matched = v.wine ? lineup.find((row) => row.id === v.wine) : null;
+  const notListed = (row) => (
+    <span key={`unlisted-${row.name}`} className="help-text">{t('tastings.facts.notListed', { name: row.name, defaultValue: '“{{name}}” is not on the list.' })}</span>
+  );
 
   return (
     <div className="tasting-facts">
       {fields.includes('wine') && (
-        <label className="tasting-field">
-          <span>{label('wine')}</span>
-          <select className="input" value={v.wine || ''} onChange={(e) => set({ wine: e.target.value || null })}>
-            <option value="">–</option>
-            {lineup.map((row) => <option key={row.id} value={row.id}>{lineupLine(row)}</option>)}
-          </select>
-        </label>
+        <>
+          <label className="tasting-field">
+            <span>{label('wine')}</span>
+            <select className="input" value={v.wine || ''} onChange={(e) => set({ wine: e.target.value || null })}>
+              <option value="">–</option>
+              {lineup.map((row) => <option key={row.id} value={row.id}>{lineupLine(row)}</option>)}
+            </select>
+          </label>
+          {/* A phone cuts a long name off in the field, and its year with it. The field has said it to a screen reader. */}
+          {matched && <p className="help-text tasting-field-note" aria-hidden="true">{lineupLine(matched)}</p>}
+        </>
       )}
       {fields.includes('grape') && (
         <div className="tasting-field">
@@ -240,6 +266,7 @@ export default function WineFacts({ fields, value, onChange, vocabulary, lineup 
               ))}
             </ul>
           )}
+          {grapes.filter((grape) => isUnlisted(vocab.grapes, grape)).map(notListed)}
           {grapes.length < maxGrapes && (
             <NamedPick
               label={label('grape')}
@@ -270,14 +297,17 @@ export default function WineFacts({ fields, value, onChange, vocabulary, lineup 
         <div className="tasting-field">
           <span>{label('region')}</span>
           {v.region ? (
-            <ul className="tasting-chosen">
-              <li>
-                {v.region.name}
-                <button type="button" onClick={() => set({ region: null })} aria-label={t('tastings.facts.remove', { name: v.region.name, defaultValue: 'Remove {{name}}' })}>
-                  <Icon icon={X} size="sm" />
-                </button>
-              </li>
-            </ul>
+            <>
+              <ul className="tasting-chosen">
+                <li>
+                  {v.region.name}
+                  <button type="button" onClick={() => set({ region: null })} aria-label={t('tastings.facts.remove', { name: v.region.name, defaultValue: 'Remove {{name}}' })}>
+                    <Icon icon={X} size="sm" />
+                  </button>
+                </li>
+              </ul>
+              {isUnlisted(vocab.regions, v.region) && notListed(v.region)}
+            </>
           ) : (
             <NamedPick label={label('region')} options={regions} onPick={(region) => set({ region: { id: region.id, name: region.name } })} placeholder={t('tastings.facts.type', 'Type to search')} />
           )}
@@ -286,7 +316,7 @@ export default function WineFacts({ fields, value, onChange, vocabulary, lineup 
       {fields.includes('appellation') && (
         <label className="tasting-field">
           <span>{label('appellation')}</span>
-          <input className="input" type="text" maxLength={200} value={v.appellation || ''} onChange={(e) => set({ appellation: e.target.value })} autoComplete="off" />
+          <input className="input" type="text" maxLength={200} value={v.appellation || ''} onChange={(e) => set({ appellation: e.target.value })} onKeyDown={leaveOnEnter} autoComplete="off" />
         </label>
       )}
       {fields.includes('vintage') && (
@@ -298,7 +328,7 @@ export default function WineFacts({ fields, value, onChange, vocabulary, lineup 
       {fields.includes('producer') && (
         <label className="tasting-field">
           <span>{label('producer')}</span>
-          <input className="input" type="text" maxLength={200} value={v.producer || ''} onChange={(e) => set({ producer: e.target.value })} autoComplete="off" />
+          <input className="input" type="text" maxLength={200} value={v.producer || ''} onChange={(e) => set({ producer: e.target.value })} onKeyDown={leaveOnEnter} autoComplete="off" />
         </label>
       )}
       {fields.includes('price') && (

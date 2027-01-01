@@ -445,7 +445,7 @@ describe('taking a wine out', () => {
     expect(screen.getByRole('button', { name: 'Remove Tondonia — Rioja 2011' })).toBeTruthy();
   });
 
-  test('asks first about the last one still hidden, since that ends the evening; the others, and any before the start, go at once', async () => {
+  test('asks first once the tasting runs, and says of the last one still hidden that it ends the evening; before the start a wine goes at once', async () => {
     const removals = () => auth.apiFetch.mock.calls.filter(([, options]) => options && options.method === 'DELETE').map(([url]) => url);
     const hiddenBut = (...revealed) => plannedHostView().flight.map((row) => ({ ...row, revealed: revealed.includes(row.id) }));
     const remove = () => fireEvent.click(screen.getByRole('button', { name: 'Remove Tondonia — Rioja 2011' }));
@@ -462,14 +462,21 @@ describe('taking a wine out', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     last.unmount();
 
-    for (const start of [running({ mode: 'blind', keyHolder: 'host', flight: hiddenBut('w-a') }), plannedHostView({ flight: [plannedHostView().flight[2]] })]) {
-      const before = removals().length;
-      const one = render(<Room start={start} />);
-      remove();
-      expect(screen.queryByRole('dialog')).toBeNull();
-      await waitFor(() => expect(removals()).toHaveLength(before + 1));
-      one.unmount();
-    }
+    // Added again it would get the next letter, so this one asks too; the evening goes on, so nothing is said of that.
+    server = running({ mode: 'blind', keyHolder: 'host', flight: hiddenBut('w-a') });
+    const other = render(<Room start={server} />);
+    remove();
+    expect(removals()).toHaveLength(1);
+    expect(within(screen.getByRole('dialog')).queryByText(/This cannot be undone/)).toBeNull();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(removals()).toHaveLength(2));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    other.unmount();
+
+    render(<Room start={plannedHostView({ flight: [plannedHostView().flight[2]] })} />);
+    remove();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(removals()).toHaveLength(3));
   });
 
   test('names whoever waits for a seat where it ends the evening: they drop out untold', () => {

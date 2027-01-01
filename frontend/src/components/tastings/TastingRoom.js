@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, CloudOff } from 'lucide-react';
 import Icon from '../Icon';
@@ -22,7 +22,7 @@ import useTastingVocabulary from '../../hooks/useTastingVocabulary';
 import { useAuth } from '../../contexts/AuthContext';
 import { answerTastingBottle, answerTastingNotes } from '../../api/tastings';
 import { friendlyError, messageForResponse } from '../../utils/friendlyError';
-import { formatDateTime } from '../../utils/appLocale';
+import { formatDayTime } from '../../utils/appLocale';
 import { withPaperRanking, withRanking } from '../../utils/tastingRanking';
 import { onSignOut } from '../../utils/signedOut';
 import { forgetUnsent } from '../../utils/tastingStore';
@@ -55,7 +55,10 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   const { tasting, error, gone, seatGone, offline, reload, apply, show } = useTasting(session, id);
-  const [tab, setTab] = useState(null);
+  const navigate = useNavigate();
+  const location = useLocation();
+  // The tab chosen last is kept with the page's place in the history, so Back from a wine's page opens it again.
+  const [tab, setTab] = useState(location.state?.tab ?? null);
   const [notice, setNotice] = useState('');
   const [leaving, setLeaving] = useState(false);
   const latest = useRef(null);
@@ -125,8 +128,16 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
   const flavourWords = useTastingVocabulary(session, id, Boolean(tasting && asksForFlavours(tasting) && tasting.me.state === 'joined'), 'flavourWords');
 
   // The results are what everyone came for: when they are in, show them.
+  // A page that changes its stage while it is open starts again at its top: what stood where the reader was is gone. A
+  // tasting that closes keeps the results somebody may be reading.
   const status = tasting?.status;
-  useEffect(() => { if (status === 'revealed' || status === 'closed') setTab('results'); }, [status]);
+  const stageBefore = useRef(undefined);
+  useEffect(() => {
+    const before = stageBefore.current;
+    stageBefore.current = status;
+    if (status === 'revealed' || status === 'closed') setTab('results');
+    if (before && status && before !== status && before !== 'revealed') window.scrollTo(0, 0);
+  }, [status]);
   // Nothing is changed in a closed tasting but what it cost, and its write-up, which keeps its own draft
   // (hooks/useWriteupDraft): what another form still kept has nowhere to go.
   const discardForms = forms.discard;
@@ -179,7 +190,8 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
   // The tabs there are, in order: scoring while the tasting runs, the results, the host's side.
   const tabs = [
     ...(running ? [{ key: 'score', label: isRanked(tasting) ? methodText(t, 'rank') : t('tastings.tab.score', 'Score') }] : []),
-    { key: 'results', label: t('tastings.tab.results', 'Results') },
+    // While wines are still poured, how many are revealed: for whoever is on another one by then.
+    { key: 'results', label: t('tastings.tab.results', 'Results'), count: running ? tasting.counts.revealed : 0 },
     ...(isHost ? [{ key: 'host', label: t('tastings.tab.host', 'Host') }] : []),
   ];
   const hasTabs = running || isHost;
@@ -189,12 +201,15 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
   // own entries too, and then the tasting is asked for, not waited for.
   const lookAgain = () => Promise.all([entries.flush(), paper.flush()]).then(reload);
   const choose = (key) => {
+    // What a message says is about the tab it came up in.
+    setNotice('');
     // Also a closed tasting, which nothing else asks about: people still leave it, who shares its cost is settled there, and
     // its host may have changed the write-up on another device.
     if (key === 'host') lookAgain();
     if (key === 'results') entries.flush();
     if (key !== 'host') paper.flush();
     setTab(key);
+    navigate(location.pathname + location.search, { replace: true, state: { ...location.state, tab: key } });
   };
   // Left and right move between the tabs, as a tab list is worked from the keyboard.
   const onTabKey = (e) => {
@@ -232,7 +247,7 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
         <p className="tasting-head-meta">
           <span className={`tasting-status tasting-status--${tasting.status}`}>{statusText(t, tasting.status)}</span>
           <span>{modeText(t, tasting.mode).name}</span>
-          {tasting.date && <span>{formatDateTime(tasting.date)}</span>}
+          {tasting.date && <span>{formatDayTime(tasting.date)}</span>}
           {tasting.place && <span>{tasting.place}</span>}
           {!isHost && tasting.host.name && <span>{t('tastings.hostedBy', { name: tasting.host.name, defaultValue: 'Hosted by {{name}}' })}</span>}
           {/* Whose evening it is; its page opens for who is in the group, or invited to it. */}
@@ -290,6 +305,7 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
                 onClick={() => choose(one.key)}
               >
                 {one.label}
+                {one.count > 0 && <> <span className="count count--brand">{one.count}</span></>}
               </button>
             ))}
           </div>
@@ -300,12 +316,12 @@ export default function TastingRoom({ session, id, backTo, backLabel, onGone, on
               <>
                 {!isHost && <KeyCard tasting={tasting} />}
                 {tasting.bring && <YourBottle tasting={tasting} session={session} act={act} vocabulary={vocabulary} />}
-                <TastingTable tasting={tasting} entries={entries} vocabulary={vocabulary} flavourWords={flavourWords} onShowResults={() => setTab('results')} />
+                <TastingTable tasting={tasting} entries={entries} vocabulary={vocabulary} flavourWords={flavourWords} onShowResults={() => choose('results')} />
               </>
             )}
             {shown === 'results' && (
               <>
-                <TastingResults tasting={tasting} answers={answers} />
+                <TastingResults tasting={tasting} answers={answers} onReveal={() => choose('host')} />
                 {/* The host may show the prices when the results are in: then too, whoever brought a wine says what it cost. */}
                 {tasting.bring && !isHost && tasting.status === 'revealed' && onlyShowsPrices(tasting) && (
                   <YourBottle tasting={tasting} session={session} act={act} vocabulary={vocabulary} />

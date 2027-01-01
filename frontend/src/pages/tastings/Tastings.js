@@ -1,17 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
-import { useFeature } from '../../utils/featureFlags';
+import { useFeature, useFeatureFlags } from '../../utils/featureFlags';
+import { lazy } from '../../utils/lazyWithReload';
 import { createTasting, getTastings, respondToTasting } from '../../api/tastings';
 import { getTastingGroups } from '../../api/tastingGroups';
 import { friendlyError, messageForResponse } from '../../utils/friendlyError';
-import { formatDate, formatDateTime } from '../../utils/appLocale';
+import { formatDate, formatDayTime } from '../../utils/appLocale';
 import { LIMITS, joinWaitingText, modeText, statusText } from '../../config/tastings';
 import LoadError from '../../components/LoadError';
 import NewTasting from '../../components/tastings/NewTasting';
 import './Tastings.css';
+
+const BetaFeedbackModal = lazy(() => import('../../components/BetaFeedbackModal'));
 
 // A list this long is read at a glance; a longer one gets a search field.
 const AT_A_GLANCE = 6;
@@ -59,13 +62,17 @@ MyGroups.propTypes = { title: PropTypes.string.isRequired, rows: PropTypes.array
  * (pages/tastings/TastingGroup).
  *
  * The `tastings` flag decides who is offered "New tasting" (and the menu
- * entry). A member who was invited sees their tastings here either way.
+ * entry). A member who was invited sees their tastings here either way. While
+ * the flag is in early access, whoever has it can say what they think of it from
+ * here; a demo account cannot file the ticket that makes.
  */
 export default function Tastings() {
   const { t } = useTranslation();
-  const { apiFetch } = useAuth();
+  const { user, apiFetch } = useAuth();
   const navigate = useNavigate();
   const canHost = useFeature('tastings');
+  const early = useFeatureFlags().some((flag) => flag.key === 'tastings' && flag.state === 'beta');
+  const [telling, setTelling] = useState(false);
   // The list on the page, with the text it was asked for: { tastings, query }.
   const [shown, setShown] = useState(null);
   const [many, setMany] = useState(false);
@@ -213,7 +220,7 @@ export default function Tastings() {
                   </span>
                   <span className="tastings-index-meta">
                     {[
-                      row.date ? formatDateTime(row.date) : null,
+                      row.date ? formatDayTime(row.date) : null,
                       row.place || null,
                       modeText(t, row.mode).name,
                       t('tastings.wineCount', { count: row.wines, defaultValue: '{{count}} wines' }),
@@ -235,6 +242,13 @@ export default function Tastings() {
           </ul>
         </section>
       )))}
+
+      {canHost && early && !user?.isDemo && (
+        <p><button type="button" className="tasting-link-btn" onClick={() => setTelling(true)}>{t('earlyAccess.giveFeedback', 'Give feedback')}</button></p>
+      )}
+      <Suspense fallback={null}>
+        {telling && <BetaFeedbackModal feature="tastings" onClose={() => setTelling(false)} />}
+      </Suspense>
     </div>
   );
 }

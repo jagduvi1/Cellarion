@@ -101,6 +101,10 @@ describe('the picture of a result (.tasting-share-card)', () => {
   });
 });
 
+test('a wine brought into view has its name below the clock and the notch, not behind them', () => {
+  expect(rule('.tasting-table')['scroll-margin-top']).toBe('env(safe-area-inset-top, 0px)');
+});
+
 test('the search field stands clear of what is under it', () => {
   const { body } = rules.find(({ selector }) => selector === '.tastings-search');
   expect(body).toMatch(/margin(-bottom)?:/);
