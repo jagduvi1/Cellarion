@@ -2,7 +2,42 @@
    background keeps long threads calm — the action row already fades in
    on hover/focus, that's signal enough. */
 .reply-card {
+  position: relative;
   padding: 1rem 0;
+}
+
+/* Only ever focused by a jump to it, which lights it up. */
+.reply-card:focus {
+  outline: none;
+}
+
+/* Written since the member was here last. Out to the edges of the page's own
+   padding, so the text stays in line with the other replies. */
+.reply-card--new {
+  margin-inline: -0.75rem;
+  padding-inline: 0.75rem;
+  background: var(--color-primary-light);
+}
+
+/* A reply that was jumped to lights up for a moment. */
+.reply-card__light {
+  position: absolute;
+  inset: 0 -0.5rem;
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 3px var(--color-primary);
+  opacity: 0;
+  pointer-events: none;
+  animation: reply-card-light 1.6s ease-out;
+}
+
+@keyframes reply-card-light {
+  0%, 40% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* On, then off: nothing fades. */
+  .reply-card__light { animation-timing-function: step-end; }
 }
 
 .reply-card:not(:last-child) {
@@ -61,6 +96,25 @@
   color: var(--color-text-muted);
 }
 
+/* The place in the thread, and the address of this reply. */
+.reply-card__number {
+  font: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 40px;
+  min-height: 40px;
+  /* A touch area of 40px in a header of 28px. */
+  margin: -6px 0 -6px auto;
+  color: var(--color-text-muted);
+  text-decoration: none;
+}
+
+.reply-card__number:hover {
+  color: var(--color-primary);
+}
+
 .reply-card__quote {
   font: var(--text-meta);
   margin: 0.5rem 0 0.75rem;
@@ -72,14 +126,30 @@
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 }
 
+.reply-card__quote--open {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+  border-width: 0 0 0 2px;
+  cursor: pointer;
+}
+
+.reply-card__quote--open:hover {
+  border-left-color: var(--color-primary);
+  color: var(--color-text);
+}
+
 .reply-card__quote-author {
   font: var(--text-caption);
   font-weight: 600;
+  display: block;
   margin-bottom: 0.2rem;
   color: var(--color-text-muted);
 }
 
 .reply-card__quote-body {
+  display: block;
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -209,10 +279,6 @@
    widths so we don't overflow. Reactions row gets its own line above
    the secondary actions on small screens by relying on flex-wrap. */
 @media (max-width: 600px) {
-  .reply-card {
-    padding: 1rem 0;
-  }
-
   .reply-card__footer {
     gap: 0.6rem 1rem;
     flex-wrap: wrap;

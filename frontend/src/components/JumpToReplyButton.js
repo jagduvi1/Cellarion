@@ -14,7 +14,10 @@ import './JumpToReplyButton.css';
 //
 // Renders nothing for anon users (the composer isn't shown to them anyway)
 // or when the composer ref hasn't been attached yet.
-export default function JumpToReplyButton({ composerRef, enabled = true }) {
+//
+// `onJump` is told before the page scrolls: a thread that loads its replies as
+// they come near must not put more of them in front of the composer now.
+export default function JumpToReplyButton({ composerRef, enabled = true, onJump }) {
   const { t } = useTranslation();
   const [visible, setVisible] = useState(false);
 
@@ -45,6 +48,7 @@ export default function JumpToReplyButton({ composerRef, enabled = true }) {
   const handleClick = () => {
     const target = composerRef?.current;
     if (!target) return;
+    onJump?.();
     target.scrollIntoView({ behavior: 'smooth', block: 'center' });
     // Focus the TipTap editor inside the composer once the scroll has had
     // a moment to settle (~400ms covers the smooth-scroll easing curve).

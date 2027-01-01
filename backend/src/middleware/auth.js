@@ -75,6 +75,9 @@ const requireAuth = async (req, res, next) => {
 // instead of returning 401. Use this on routes that are public-readable but
 // need to know "who am I, if anyone" — e.g. forum list/detail with personalized
 // flags like `liked`, or future "you have this in your cellar" hints.
+// req.tokenRefused marks a session token that was sent and not accepted, most
+// often one that has run out, for a route whose answer would mislead a member
+// who is read as a visitor: the app gets a new token only after a 401.
 const optionalAuth = async (req, res, next) => {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -111,6 +114,7 @@ const optionalAuth = async (req, res, next) => {
     };
   } catch {
     req.user = null;
+    req.tokenRefused = true;
   }
   next();
 };
