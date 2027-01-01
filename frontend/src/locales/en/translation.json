@@ -278,6 +278,7 @@
     "register": "Register",
     "tagline": "Your personal wine cellar",
     "sessionEnded": "Your session ended. Log in again to pick up where you left off.",
+    "cookiesBlocked": "Your browser blocks cookies for this site, so you have to log in every time you open Cellarion. To stay logged in, allow cookies and site data for this site in your browser's settings. The Android app follows the same settings.",
     "usernameLabel": "Username",
     "usernameOrEmail": "Username or email",
     "emailLabel": "Email",
