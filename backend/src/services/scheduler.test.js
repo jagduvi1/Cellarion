@@ -27,6 +27,7 @@ jest.mock('./mcpSnapshotRetentionJob', () => ({ runMcpSnapshotScrub: jest.fn() }
 jest.mock('./scanImageRetentionJob', () => ({ runScanImageRetentionSweep: jest.fn() }));
 jest.mock('./wineDraftExpiryJob', () => ({ runWineDraftExpirySweep: jest.fn() }));
 jest.mock('./uncheckedWineSweepJob', () => ({ runUncheckedWineSweep: jest.fn() }));
+jest.mock('./contributionAutolink', () => ({ linkWaitingContributions: jest.fn() }));
 jest.mock('./searchReconcileJob', () => ({ runSearchIndexReconcile: jest.fn() }));
 jest.mock('./securityAlertJob', () => ({ runSecurityAlertCheck: jest.fn() }));
 jest.mock('./securityWatch', () => ({ runSecurityWatch: jest.fn() }));

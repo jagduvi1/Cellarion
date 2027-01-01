@@ -67,7 +67,7 @@ header that names your install in the readers report and on contributions.
 | `GET /requests?ids=` | Up to 50 ids from `POST /requests` → `{ id, status, notes, wine }` for each that this key's owner filed over the bridge; `wine` is the registry identity a resolved request was linked to | — |
 | `POST /corrections` | `{ wineId, fields, reason, evidenceUrl }` → an admin-reviewed proposal | 50 (shared) |
 | `POST /values` | `{ wineId, keyName \| keyId, value, reason, evidenceUrl, vintage? }` → a value suggestion | 50 (shared) |
-| `POST /contributions` | `{ ref, name, producer, country?, region?, appellation?, type?, classification?, colour?, sweetness?, lwin?, grapes?, image?, windows? }` → a wine the install created, into the same hosted queue as `/requests`. `ref` is the install's own id for the wine: the same `ref` still pending answers `200` with that request. `image` is an inline picture only (`data:image/…`, ≤ 500,000 characters). `windows` use the shape `GET /wines/:id` serves (year vintages from 1900 to this year, at most 30). Answered through `GET /requests`. Refused with `403 banned` for an account banned from contributing | 50 (shared) |
+| `POST /contributions` | `{ ref, name, producer, country?, region?, appellation?, type?, classification?, colour?, sweetness?, lwin?, grapes?, image?, windows? }` → a wine the install created, into the same hosted queue as `/requests`. `ref` is the install's own id for the wine: the same `ref` still pending answers `200` with that request. `image` is an inline picture only (`data:image/…`, ≤ 500,000 characters). `windows` use the shape `GET /wines/:id` serves (year vintages from 1900 to this year, at most 30). Answers with the request's `status`: `resolved` at once when the registry already has the wine, else `pending`. The outcome is read through `GET /requests`. Refused with `403 banned` for an account banned from contributing | 50 (shared) |
 
 Burst limit: 60 requests per minute per key. Once per 30 days the owner can open an
 **import window** from Settings that multiplies every daily quota by five for 24
@@ -187,7 +187,12 @@ users until they search.
   reviewed there (year vintages only, NV offsets stay), plus its classification, colour,
   label sweetness term and LWIN for the curator to see. On cellarion.app it lands in the
   wine-request queue; nothing is published as sent. Approval may adjust the wine to the
-  registry's rules or link it to a wine the registry already has. The windows then wait
+  registry's rules or link it to a wine the registry already has. A wine the registry
+  has under the same producer, name and appellation is linked at once, without waiting
+  for an admin (also when only one of the two states an appellation, and the registry
+  has one wine of that name); if the two state a different country, type, colour,
+  sweetness or tier, a person decides. The offers that wait are compared again every
+  night. The windows then wait
   in the maturity queue as a SUGGESTION beside each vintage's window, never in it: a
   curator sees it, may use it as a starting point, and only the window the curator sets
   is published. The install asks about its offers every hour at :47 (`GET /requests`):

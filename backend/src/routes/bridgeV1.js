@@ -16,6 +16,7 @@ const { dataForWine, suggestValue } = require('../services/registryDataOps');
 const { createFieldCorrection } = require('../services/wineProposalOps');
 const { createWineRequest } = require('../services/accountOps');
 const { parseContribution, fileContribution } = require('../services/registryContributionIntake');
+const { linkKnownContribution } = require('../services/contributionAutolink');
 const { checkContributionGate } = require('../services/contributionGate');
 const asyncHandler = require('../utils/asyncHandler');
 const { createNotifications } = require('../services/notifications');
@@ -597,8 +598,9 @@ router.get('/requests', async (req, res) => {
 // for the wine; image is inline only; windows use the shape GET /wines/:id
 // serves: [{ vintage, early, peak, late }], each phase { from, until }.
 // Nothing is published: an admin resolves the request and the windows wait in
-// the maturity queue as suggestions. The install reads the outcome with
-// GET /requests. Checked before the quota is spent.
+// the maturity queue as suggestions. A wine the registry already has, written the
+// same, is linked at once and answers resolved (services/contributionAutolink). The
+// install reads the outcome with GET /requests. Checked before the quota is spent.
 function validContribution(req, res, next) {
   const parsed = parseContribution(req.body);
   if (parsed.error) return res.status(400).json({ error: parsed.error, code: 'invalid' });
@@ -638,6 +640,7 @@ router.post('/contributions', validContribution, checkContributionPhoto, contrib
     logAudit(req, 'bridge.contribution.forwarded', { type: 'wineRequest', id: wineRequest._id },
       { key: req.bridge.key.id, instanceHost: req.bridge.key.instanceHost, windows: wineRequest.proposedWindows?.length || 0 });
   }
+  await linkKnownContribution(wineRequest, { req });
   res.status(reused ? 200 : 201).json({ request: { id: wineRequest._id, status: wineRequest.status, wineName: wineRequest.wineName, reused } });
 }));
 
