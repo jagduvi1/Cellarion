@@ -33,7 +33,7 @@ RUN npm run build
 # and Traefik map onto that port.
 # Published under Docker Hub's `nginx/` organisation. The `nginxinc/` one no
 # longer receives tags, so a pin there never gets an update offered.
-FROM nginx/nginx-unprivileged:alpine@sha256:7ed6972cf804e680256d3dabe6e60e74eb47ea5ca385e9bb82e49d534cc9d6c5
+FROM nginx/nginx-unprivileged:alpine@sha256:91ef99031c8597c197829080207d8c44cf057ec0f9bbd3b1bfe5824281b4900c
 
 # Alpine publishes security fixes (busybox, openssl) before the base image is
 # rebuilt with them, and until then there is no newer digest to pin. Needs
