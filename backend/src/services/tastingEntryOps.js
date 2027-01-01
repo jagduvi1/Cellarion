@@ -338,8 +338,9 @@ function onlyAsked(guess, asked) {
 const scoreText = (entry) => (entry.score === null ? '' : `${entry.score}/${entry.scale}`);
 const hasRank = (entry) => Boolean(entry) && entry.rank !== null && entry.rank !== undefined;
 /**
- * The same for a wine that was ranked: "2/6", second of the six wines this
- * taster ranked in its flight. A bottle that joined late and that they did
+ * The same for a wine that was ranked: "#2/6", second of the six wines this
+ * taster ranked in its flight. The # keeps the last place, "#6/6", from reading
+ * like full marks. A bottle that joined late and that they did
  * not place is none of them, and neither is a faulty one (tastingTally
  * soundPlaces): last of three stays last.
  */
@@ -348,7 +349,7 @@ function rankText(tasting, me, wine, entry) {
   const place = placeOf(entry);
   if (place === null) return '';
   const ranked = tasting.wines.filter((w) => w.flight === wine.flight && placeOf(entryOf(tasting, me, w)) !== null);
-  return `${place}/${ranked.length}`;
+  return `#${place}/${ranked.length}`;
 }
 
 /** The day an evening is written down under in a member's journal and on their bottles: its date, or the day it started where it was held before that, as neither takes a day that has not come. */

@@ -85,6 +85,22 @@ export const glassOrder = (tasting) => (gridFieldsOf(tasting).length
 export const entryDone = (entry, tasting) => ((isRanked(tasting) ? entry?.rank : entry?.score) ?? null) !== null;
 
 /**
+ * The wine of a glass as the page to score on names it, or null for one that is
+ * served blind. Whoever holds the key gets every name from the server and reads
+ * them off the key (HostPanel KeyCard). Here a hidden wine has no name for them
+ * either: somebody else may have bagged the bottles, and the others at the table
+ * can see their phone.
+ */
+export const wineAtTable = (tasting, glass) => (tasting.mode !== 'open' && tasting.me.holdsKey && !glass.revealed ? null : glass.wine);
+
+/**
+ * What a taster guesses about a glass. Nothing where the server says so: at a
+ * bottle they brought, or while they hold the key and others taste (backend
+ * services/tastingGuessTable guessingIn).
+ */
+export const guessedAt = (tasting, glass) => (glass.noGuess ? [] : tasting.guessFields.map((f) => f.field));
+
+/**
  * The wines a glass can be matched to in a semi-blind tasting, a row for each:
  * a taster's flight. The host's flight has a row for each bottle, and the
  * server sends them the tasters' line-up beside it, where each taster brings a
@@ -124,7 +140,7 @@ export function modeText(t, mode) {
     case 'blind':
       return {
         name: t('tastings.mode.blind', 'Blind'),
-        hint: t('tastings.mode.blindHint', 'The tasters see only letters. You hold the key.'),
+        hint: t('tastings.mode.blindHint', 'The tasters see only letters. You hold the key, so you know the wines. With Double blind a helper holds it, and you taste blind too.'),
       };
     case 'double_blind':
       return {

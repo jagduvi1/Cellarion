@@ -108,7 +108,7 @@ registerTool({
     + 'my_state says whether the user has a seat in a tasting (joined), waits for one (waiting) or has an invitation they can still accept (get_tasting opens only those), can_join whether they may come in now '
     + `(respond_to_tasting action join): while the tasting is planned or running, unless its host took them out or is not in the group any more, or it is full. offer says what that gets them: seat, or waiting (a place on the waiting list). `
     + `How anybody else stands is not told here. best_wines: the wines the group scored highest in its ${GROUP.statTastings} newest closed tastings, each on its own scale and scored by at least ${GROUP.bestMinScores}; `
-    + 'wines that were ranked are not in it, and one from a faulty bottle is neither a winner nor among them. guess_record: each member\'s points in the guessing out of what there was to earn (of) in the tastings they entered anything in. '
+    + 'wines that were ranked are not in it, and one from a faulty bottle is neither a winner nor among them. guess_record: each member\'s points in the guessing out of what they could earn (of), in the tastings they entered anything in, the best share first; one they held the key of while others tasted, and a bottle they brought, do not count. '
     + 'next_name is what the next tasting is called unless its host says otherwise. '
     + 'The organiser also gets who is invited and who said no (state), and can_be_invited: members the organiser sat at a tasting of the group with in the last ' + GROUP_INVITE_RETENTION_DAYS + ' days, who are not in it and have not left it. '
     + 'A user who has not accepted gets the name, the organiser and two counts. Nobody\'s own scores or notes are here, nor where a tasting was held.',

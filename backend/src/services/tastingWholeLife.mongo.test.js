@@ -220,7 +220,8 @@ describeWithMongo('an evening with everything switched on (real MongoDB)', () =>
     });
     /** The guessing of the members: their points and what there was to earn, whoever's price is known still. */
     const guessedIn = (view) => Object.fromEntries(view.leaderboard.map((row) => [(view.tasters.find((taster) => taster.id === row.taster) || {}).name, [row.points, row.of]]).filter(([name]) => name === 'Ben' || name === 'Hanna Host'));
-    const GUESSED = { 'Hanna Host': [0, 40], Ben: [10, 40] };
+    // Hanna brought the Barolo, which leaves her the Syrah to earn on. Ben brought nothing.
+    const GUESSED = { 'Hanna Host': [0, 20], Ben: [10, 40] };
     const RECORD = {
       figures: FIGURES[method],
       faulty: ['fiano'],
@@ -233,8 +234,9 @@ describeWithMongo('an evening with everything switched on (real MongoDB)', () =>
       expect([name, recordIn(seen[name])]).toEqual([name, RECORD]);
       expect([name, seen[name].cost.share, seen[name].cost.heads, seen[name].cost.mine]).toEqual([name, 849, 5, { inSplit: true, paid: name === 'anna' }]);
       if (name !== 'host') expect([name, Object.keys(seen[name].cost).sort()]).toEqual([name, ['heads', 'mine', 'share', 'total']]);
-      // Nothing to earn on the corked one: the country and the price of the Barolo, the country and the price of the Syrah.
-      expect([name, seen[name].leaderboard.map((row) => [row.points, row.of]).sort((a, b) => b[0] - a[0])[0]]).toEqual([name, [20, 40]]);
+      // Nothing to earn on the corked one: the country and the price of the Barolo, the country and the price of the Syrah. Anna, in
+      // front, brought the Syrah.
+      expect([name, seen[name].leaderboard.map((row) => [row.points, row.of]).sort((a, b) => b[0] - a[0])[0]]).toEqual([name, [20, 20]]);
       expect([name, guessedIn(seen[name])]).toEqual([name, GUESSED]);
     }
     if (ranked) expect(Object.fromEntries(seen.ben.glasses.map((g) => [wineIn[g.letter], g.my.rank]))).toEqual({ barolo: 1, syrah: 2, fiano: null });
@@ -245,8 +247,8 @@ describeWithMongo('an evening with everything switched on (real MongoDB)', () =>
     const { pairings } = await suite.models.JournalEntry.findById(journalEntries[0]).lean();
     const lines = Object.fromEntries(pairings.map((line) => [line.wineName, [line.notes, line.grid && line.grid.acidity]]));
     expect(lines).toEqual({
-      'Brovia — Barolo Cannubi': [`${ranked ? '1/2' : '94/100'} — anna wrote of barolo — anna word, shared word`, 4],
-      'Annas Syrah': [`${ranked ? '2/2' : '84/100'} — anna wrote of syrah — anna word, shared word`, 4],
+      'Brovia — Barolo Cannubi': [`${ranked ? '#1/2' : '94/100'} — anna wrote of barolo — anna word, shared word`, 4],
+      'Annas Syrah': [`${ranked ? '#2/2' : '84/100'} — anna wrote of syrah — anna word, shared word`, 4],
       'Carlas Fiano': ['anna wrote of fiano', null],
     });
 
@@ -282,7 +284,7 @@ describeWithMongo('an evening with everything switched on (real MongoDB)', () =>
         .toEqual([name, ['Barolo Cannubi'], [['Anna', 1], ['Ben', 1], ['Carl', 0], ['Hanna', 1]]]);
       // Best wines are scored ones, and the corked one with its 99 is not among them.
       expect([name, view.best.map((row) => row.wine.name)]).toEqual([name, ranked ? [] : ['Barolo Cannubi', 'Annas Syrah']]);
-      expect(view.guessers.find((row) => row.name === 'Anna')).toMatchObject({ points: 20, of: 40 });
+      expect(view.guessers.find((row) => row.name === 'Anna')).toMatchObject({ points: 20, of: 20 });
       expect(text(view)).not.toMatch(/Storgatan|\b4242\b|\b849\b|wrote|smelled|word|acidity|flavour|grid|Fiano|Carla"|Olga|Dina|waiting/);
     }
 
@@ -291,6 +293,8 @@ describeWithMongo('an evening with everything switched on (real MongoDB)', () =>
       hostedByMe: true, hostInherited: false, group: 'Tuesday Club', seats: 4, gridFields: ['nose', 'acidity'], drill: true, flavourMode: 'free', method,
       cost: { total: TOTAL, people: 5, share: 849, inSplit: true, paid: false }, writeup: { published: true, text: open.text },
     });
+    // The export says of the guessing what the screen and the group say.
+    expect([hosts.myGuessing, annasOwn.myGuessing]).toEqual([{ points: 0, of: 20 }, { points: 20, of: 20 }]);
     expect(annasOwn).toMatchObject({ hostedByMe: false, group: 'Tuesday Club', cost: { share: 849, paid: true }, waitingSince: null, placeInLine: null });
     expect(hosts.flight.map((row) => [wineIn[row.letter], row.structure]).sort()).toEqual([['barolo', { acidity: 2 }], ['fiano', undefined], ['syrah', undefined]]);
     expect(annasOwn.flight.some((row) => row.structure)).toBe(false);
@@ -328,7 +332,7 @@ describeWithMongo('an evening with everything switched on (real MongoDB)', () =>
     expect(await publicPage()).toEqual(open);
     pages = await theGroup();
     expect(pages.anna).toBeUndefined();
-    expect(pages.ben.guessers.map((row) => [row.name, row.points, row.of])).toEqual([['Ben', 10, 40], ['Hanna Host', 0, 40]]);
+    expect(pages.ben.guessers.map((row) => [row.name, row.points, row.of])).toEqual([['Ben', 10, 40], ['Hanna Host', 0, 20]]);
     expect(text(pages.ben)).not.toMatch(/"Anna"/);
     expect((await exportOf(ANNA))).toEqual({ tastings: [], tastingGroups: [] });
 

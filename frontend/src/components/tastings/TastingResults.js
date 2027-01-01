@@ -117,9 +117,11 @@ export default function TastingResults({ tasting, answers, onReveal }) {
   const said = (facts) => factsLine(facts, asked, { lineup: lineupOf(tasting), currency: tasting.currency });
   // What a wine is, for what was guessed, and what it cost where the host shows that. An answer brings its own currency.
   const answerText = (g) => (g.answer ? factsLine(g.answer, onlyShowsPrices(tasting) ? [...asked, 'price'] : asked) : '');
-  // The guessing, where a revealed wine has an answer to earn points on; the same points are the same place.
+  // The guessing, once somebody has a point. What there was to earn is not the same for everybody, so a place goes
+  // by the share of it, as the server orders them (backend services/tastingGuessTable byShare); the same share is the same place.
+  const share = (row) => row.points / row.of;
   const guessers = (tasting.leaderboard || []).filter((row) => row.of > 0)
-    .map((row, _, all) => ({ ...row, place: 1 + all.filter((other) => other.points > row.points).length }));
+    .map((row, _, all) => ({ ...row, place: 1 + all.filter((other) => share(other) > share(row)).length }));
   const points = (earned) => t('tastings.guess.earned', { points: number(earned.points), of: number(earned.of), defaultValue: '{{points}} of {{of}} points' });
   // What one taster gave a wine beside their score, which stands by their name: by the parts of glassOrder.
   const given = (g, s) => ({
@@ -189,7 +191,7 @@ export default function TastingResults({ tasting, answers, onReveal }) {
 
       <TastingCostShare tasting={tasting} />
 
-      {guessers.length > 0 && (
+      {guessers.some((row) => row.points > 0) && (
         <div className="tasting-card">
           <h2>{t('tastings.guess.leaderboard', 'Best guessers')}</h2>
           <ol className="tasting-leaderboard">

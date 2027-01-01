@@ -244,7 +244,8 @@ describe('the points of a guess that names the row', () => {
   test('are full for either glass, and the leaderboard says what the glasses do', () => {
     const view = viewFor(evening({ revealed: [0, 1, 2, 3], status: 'revealed' }), T_ANNA);
     expect(pointsOf(view)).toEqual({ [T_BEN]: 20, [T_HOST]: 10, [T_DORA]: 0, [T_GUEST]: 0 });
-    expect(view.leaderboard).toEqual([{ taster: T_BEN, points: 20, of: 40 }, { taster: T_HOST, points: 10, of: 40 }, { taster: T_DORA, points: 0, of: 40 }, { taster: T_GUEST, points: 0, of: 40 }]);
+    // Ben brought none of the four wines, and the others one each.
+    expect(view.leaderboard).toEqual([{ taster: T_BEN, points: 20, of: 40 }, { taster: T_HOST, points: 10, of: 30 }, { taster: T_DORA, points: 0, of: 30 }, { taster: T_GUEST, points: 0, of: 30 }]);
   });
 
   test('are the same when the registry has made one wine of two of the evening, and when it has lost one', () => {

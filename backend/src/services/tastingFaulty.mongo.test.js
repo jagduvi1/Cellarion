@@ -379,7 +379,7 @@ describeWithMongo('a glass from a faulty bottle (real MongoDB)', () => {
           await api('PUT', `/${tasting}/entries/A`, HOST, { note: 'wet cardboard' });
         },
       });
-      expect((await save(id)).lines.map(([, vintage, line]) => [vintage, line])).toEqual([['2016', 'wet cardboard'], ['2019', '1/1']]);
+      expect((await save(id)).lines.map(([, vintage, line]) => [vintage, line])).toEqual([['2016', 'wet cardboard'], ['2019', '#1/1']]);
     });
   });
 

@@ -709,7 +709,7 @@ describeWithMongo('each taster brings a bottle (real MongoDB)', () => {
       expect((await api('PATCH', `/${id}/my-wines/${mine}`, ANNA, { answer: { vintage: '2015' } })).status).toBe(200);
     });
 
-    test('the host of a semi-blind one plays too: the line-up comes with the start, and "which wine" is asked of them like of everyone, out of the same total', async () => {
+    test('the host of a semi-blind one plays too: the line-up comes with the start, and "which wine" is asked of them like of everyone but the one who brought it', async () => {
       const { id, bottle } = await bottlesIn({ mode: 'semi_blind', guessFields: [{ field: 'wine', points: 10 }, { field: 'country', points: 5 }] });
       const listOf = (view) => (view.lineup || view.flight).map((row) => row.wine.name);
       const planned = await viewOf(id, HOST);
@@ -733,7 +733,10 @@ describeWithMongo('each taster brings a bottle (real MongoDB)', () => {
       await api('POST', `/${id}/reveal`, HOST, { letters: [annas.letter] });
       const { leaderboard, tasters } = await viewOf(id, BEN);
       const nameOf = (taster) => tasters.find((t) => t.id === taster).name;
-      expect(leaderboard.map((row) => [nameOf(row.taster), row.points, row.of]).sort()).toEqual([['Anna', 5, 15], ['Ben', 15, 15], ['Hanna Host', 15, 15]]);
+      expect(leaderboard.map((row) => [nameOf(row.taster), row.points, row.of]).sort()).toEqual([['Ben', 15, 15], ['Hanna Host', 15, 15]]);
+      // What Anna said of her own bottle is hers to read, and nobody is shown points for it.
+      const [hers] = (await viewOf(id, ANNA)).glasses.filter((g) => g.letter === annas.letter);
+      expect([hers.noGuess, hers.my.guess.country.name, hers.scores.filter((s) => s.points).length]).toEqual([true, 'Italy', 2]);
     });
 
     test('a tasting handed to another member after the start shows the new host the line-up they had, and no bottle\'s bringer beside a wine', async () => {
@@ -902,16 +905,17 @@ describeWithMongo('each taster brings a bottle (real MongoDB)', () => {
       const priceOf = async (id) => (await stored(id)).wines[2].answer;
 
       test.each([
-        ['with a wine still hidden', (id, letter) => ({ letters: [letter] }), 16],
-        ['once every wine is revealed', () => ({ all: true }), 28],
-      ])('leaves everybody the points they had seen, %s, and is gone with the closing, which keeps them', async (_, what, of) => {
+        ['with a wine still hidden', (id, letter) => ({ letters: [letter] }), 16, 16],
+        // Anna brought one of the others, and the vintage of her own is not hers to earn on.
+        ['once every wine is revealed', () => ({ all: true }), 22, 28],
+      ])('leaves everybody the points they had seen, %s, and is gone with the closing, which keeps them', async (_, what, annasOf, bensOf) => {
         for (const goes of [
           (id, guestKey) => guestApi('DELETE', `/${id}/me`, guestKey),
           async (id) => api('DELETE', `/${id}/tasters/${seatOf(await stored(id), 'Carla')._id}`, HOST),
         ]) {
           const { id, guestKey, letter } = await guessed();
           await api('POST', `/${id}/reveal`, HOST, what(id, letter));
-          const seen = [['Anna', 10, of], ['Ben', 6, of]];
+          const seen = [['Anna', 10, annasOf], ['Ben', 6, bensOf]];
           expect(await points(id)).toEqual(seen);
           expect((await goes(id, guestKey)).status).toBe(200);
           expect(await points(id)).toEqual(seen);

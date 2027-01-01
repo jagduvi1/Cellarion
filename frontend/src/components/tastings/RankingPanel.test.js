@@ -124,6 +124,16 @@ describe('at the table', () => {
     expect(rows()).toEqual([['1', 'D'], ['2', 'C']]);
   });
 
+  test('whoever holds the key of a blind tasting ranks letters too: the names are on the key', async () => {
+    const glasses = ['A', 'B'].map((letter) => hiddenGlass(letter, 1, null, { scoredBy: [], wine: { name: `Wine called ${letter}`, producer: '', vintage: '2016' } }));
+    view = host({ glasses, counts: { wines: 2, flights: 1, tasters: 3, revealed: 0 } });
+    renderRoom();
+    await screen.findByText('Served blind');
+    expect(document.body.textContent).not.toMatch(/called/);
+    fireEvent.click(screen.getByRole('tab', { name: 'Host' }));
+    expect(screen.getByText('The key').parentElement.textContent).toMatch(/Wine called A 2016.*Wine called B 2016/);
+  });
+
   test('in a blind tasting the panel names no wine', async () => {
     renderRoom();
     await screen.findByText('Wine A');

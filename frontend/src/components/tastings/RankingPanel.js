@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp } from 'lucide-react';
 import Icon from '../Icon';
 import SaveState from './SaveState';
 import { afterMove } from '../../utils/tastingRanking';
-import { faultyText, placeText, wineLine } from '../../config/tastings';
+import { faultyText, placeText, wineAtTable, wineLine } from '../../config/tastings';
 
 /**
  * The taster's order of one flight, best first, where the wines are ranked
@@ -23,7 +23,7 @@ export default function RankingPanel({ tasting, entries, flight }) {
   const { t } = useTranslation();
   const { order, rest, state } = entries.rankingOf(flight);
   const rows = [...order, ...rest];
-  const wineOf = new Map(tasting.glasses.map((g) => [g.letter, g.wine]));
+  const wineOf = new Map(tasting.glasses.map((g) => [g.letter, wineAtTable(tasting, g)]));
   const isFaulty = (letter) => tasting.glasses.some((g) => g.letter === letter && g.faulty);
 
   const nameOf = (letter) => t('tastings.table.wine', { letter, defaultValue: 'Wine {{letter}}' });

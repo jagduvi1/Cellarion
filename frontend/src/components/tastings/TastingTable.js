@@ -13,7 +13,7 @@ import WineFacts from './WineFacts';
 import { scaleLabel } from '../../utils/ratingUtils';
 import { formatNumber } from '../../utils/appLocale';
 import { ownFlavours, tableFlavours } from '../../utils/tastingFlavours';
-import { LIMITS, SCALES, asksForFlavours, entryDone, faultyText, flavoursText, glassOrder, gridFieldsOf, isRanked, lineupLine, lineupOf, methodText, placeText, rankedAtRevealText, shownAtRevealText, wineLine } from '../../config/tastings';
+import { LIMITS, SCALES, asksForFlavours, entryDone, faultyText, flavoursText, glassOrder, gridFieldsOf, guessedAt, isRanked, lineupLine, lineupOf, methodText, placeText, rankedAtRevealText, shownAtRevealText, wineAtTable, wineLine } from '../../config/tastings';
 
 const SWIPE_PX = 60;
 
@@ -21,14 +21,15 @@ const SWIPE_PX = 60;
  * At the table: one glass at a time, by its letter. The taster scores it,
  * writes a line if they want, and swipes on. What they enter is kept on the
  * phone first (hooks/useTastingEntries), so the page never waits for the
- * network. A revealed glass shows its wine and is locked. By the note it
+ * network. A revealed glass shows its wine and is locked; a hidden one is served
+ * blind to whoever holds the key too (config/tastings wineAtTable). By the note it
  * says that scores and notes are shown to the whole table at the reveal: a
  * taster who joined a running tasting has seen no lobby that told them.
  *
  * Where the wines are ranked instead of scored, the glass shows the place the
  * taster gave it, and below it is the order of its flight (RankingPanel). In a
- * semi-blind tasting the list of the wines is below that, for everyone who
- * matches the glasses to it: not for a host who holds the key.
+ * semi-blind tasting the list of the wines is below that, the same for everyone:
+ * whoever holds the key has no name on a hidden glass either.
  *
  * The fields of a glass stand in the order of config/tastings glassOrder. With
  * `drill` on it is one field at a time (DrillSteps). Where the tasting has a grid,
@@ -97,8 +98,9 @@ export default function TastingTable({ tasting, entries, vocabulary, flavourWord
   const flights = tasting.counts.flights > 1;
   const canScore = tasting.can.score && !glass.revealed;
   const scale = entry.scale || tasting.scale;
-  const asked = tasting.guessFields.map((f) => f.field);
-  const lineup = tasting.mode === 'semi_blind' && !tasting.me.holdsKey ? lineupOf(tasting) : [];
+  const asked = guessedAt(tasting, glass);
+  const named = wineAtTable(tasting, glass);
+  const lineup = tasting.mode === 'semi_blind' ? lineupOf(tasting) : [];
   // Where the wines are ranked: the place the taster gave a wine that is still
   // hidden, among the ones of its flight they have placed ("2 of 6"), or nothing.
   const placeOf = (g) => {
@@ -208,8 +210,8 @@ export default function TastingTable({ tasting, entries, vocabulary, flavourWord
         </button>
       </div>
 
-      {glass.wine
-        ? <p className="tasting-glass-wine">{wineLine(glass.wine)}</p>
+      {named
+        ? <p className="tasting-glass-wine">{wineLine(named)}</p>
         : <p className="tasting-glass-wine tasting-glass-wine--hidden">{t('tastings.table.hidden', 'Served blind')}</p>}
       {glass.faulty && <p className="tasting-glass-faulty"><span className="tasting-tag tasting-tag--faulty">{faultyText(t)}</span></p>}
 
@@ -241,6 +243,7 @@ export default function TastingTable({ tasting, entries, vocabulary, flavourWord
           {drilling ? (
             <DrillSteps
               tasting={tasting}
+              asked={asked}
               entry={entry}
               vocabulary={vocabulary}
               flavours={tagging || null}

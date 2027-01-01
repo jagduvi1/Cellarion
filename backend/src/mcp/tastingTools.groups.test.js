@@ -127,6 +127,12 @@ describe('reading a group', () => {
     ]);
   });
 
+  test('its description says who is in guess_record: also who only scored, and not for what they did not guess at', () => {
+    const { description } = tool('get_tasting_group');
+    expect(description).toMatch(/out of what they could earn \(of\), in the tastings they entered anything in, the best share first/);
+    expect(description).toMatch(/one they held the key of while others tasted, and a bottle they brought, do not count/);
+  });
+
   test('somebody who has not accepted is told what the page tells them, and a group that is not theirs is not found', async () => {
     groupViews.getGroupView.mockResolvedValueOnce({ view: { id: G, name: 'Tuesday Club', owner: { name: 'Hanna' }, counts: { members: 2, tastings: 2 }, me: { memberId: M_BEN, state: 'invited' }, can: { respond: true, decline: true } } });
     const res = await call('get_tasting_group', { group_id: G });

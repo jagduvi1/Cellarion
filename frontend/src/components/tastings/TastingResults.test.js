@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { tastingView } from './__fixtures__/tasting';
 
 // "Best guessers" puts people in an order, so it is there only where there
-// was something to earn, and people with the same points share a place.
+// was something to earn and somebody did, and people with the same share of it share a place.
 
 vi.mock('react-i18next', async () => {
   const { englishT: t } = await import('./__fixtures__/tasting');
@@ -27,11 +27,24 @@ test('nobody is ranked by their guesses while no revealed wine has an answer to 
   expect(screen.getByText('No answer on record')).toBeTruthy();
 });
 
+test('a list where nobody has a point is not shown: everybody in it would be the best guesser', () => {
+  show(board([['t-me', 0], ['t-ben', 0]], 30));
+  expect(screen.queryByText('Best guessers')).toBeNull();
+});
+
 test('the same points are the same place, and the next place counts everybody before it', () => {
   show(board([['t-me', 20], ['t-ben', 15], ['t-host', 15], ['t-gone', 0]], 30));
   const rows = within(screen.getByText('Best guessers').closest('.tasting-card')).getAllByRole('listitem');
   expect(rows.map((row) => [row.dataset.place, row.textContent])).toEqual([
     ['1', 'Me20 of 30 points'], ['2', 'Ben15 of 30 points'], ['2', 'Hanna15 of 30 points'], ['4', 'A taster0 of 30 points'],
+  ]);
+});
+
+test('a place goes by the share of what there was to earn, which is less for who brought a bottle', () => {
+  show([['t-host', 20, 20], ['t-ben', 30, 40], ['t-me', 20, 30], ['t-gone', 10, 15]].map(([taster, points, of]) => ({ taster, points, of })));
+  const rows = within(screen.getByText('Best guessers').closest('.tasting-card')).getAllByRole('listitem');
+  expect(rows.map((row) => [row.dataset.place, row.textContent])).toEqual([
+    ['1', 'Hanna20 of 20 points'], ['2', 'Ben30 of 40 points'], ['3', 'Me20 of 30 points'], ['3', 'A taster10 of 15 points'],
   ]);
 });
 

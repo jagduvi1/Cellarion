@@ -125,7 +125,7 @@ BestWines.propTypes = { best: PropTypes.array.isRequired };
 /** Each member's points in the guessing game over the group's evenings: by the share they earned of what there was to earn. */
 export function BestGuessers({ guessers }) {
   const { t } = useTranslation();
-  if (!guessers.length) return null;
+  if (!guessers.some((row) => row.points > 0)) return null;
   const share = (row) => row.points / row.of;
   const number = (value) => formatNumber(value, { maximumFractionDigits: 1 });
   return (

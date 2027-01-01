@@ -19,7 +19,7 @@ const isGuessed = (guess, field) => {
 /**
  * One glass, one field at a time, in the fixed order: the grid, then the flavours
  * where they are named (`flavours`, the control for them), then each thing that is
- * guessed, then a last card with what the table shows for a score and a
+ * guessed at this glass (`asked`), then a last card with what the table shows for a score and a
  * note (`children`, called `lastName`). A level that is tapped moves on by
  * itself; anything else waits for "Next", which also passes over a field that is
  * left empty. A glass opens at the first field still empty; which card is shown
@@ -31,22 +31,25 @@ const isGuessed = (guess, field) => {
  * goes to its first card, and `glassName`, the id of what names the glass, says
  * with the card's name which one it is.
  */
-export default function DrillSteps({ tasting, entry, vocabulary, flavours = null, onGrid, onGuess, onLeave, onNextWine = null, led = false, glassName, lastName, lastDone, children }) {
+export default function DrillSteps({ tasting, asked, entry, vocabulary, flavours = null, onGrid, onGuess, onLeave, onNextWine = null, led = false, glassName, lastName, lastDone, children }) {
   const { t } = useTranslation();
   const nameId = useId();
   const steps = [
     ...gridFieldsOf(tasting).map((field) => ({ key: `grid.${field}`, field, grid: true, name: gridFieldText(t, field), done: isPlaced(entry.grid, field) })),
     ...(flavours ? [{ key: 'flavours', flavours: true, name: flavoursText(t), done: entry.flavours.length > 0 }] : []),
-    ...tasting.guessFields.map(({ field }) => ({ key: `guess.${field}`, field, name: guessFieldText(t, field), done: isGuessed(entry.guess, field) })),
+    ...asked.map((field) => ({ key: `guess.${field}`, field, name: guessFieldText(t, field), done: isGuessed(entry.guess, field) })),
     { key: 'last', name: lastName, done: lastDone },
   ];
   // The card the taster is on, from when they touch one. Until then it is the
   // first with nothing in it, also when what this phone still holds of the glass
-  // comes in after the page (hooks/useTastingEntries).
+  // comes in after the page (hooks/useTastingEntries). It goes by its key, since the
+  // cards of the guess can leave from under them (config/tastings guessedAt).
   const [touched, setTouched] = useState(null);
   const empty = steps.findIndex((step) => !step.done);
-  const at = touched ?? (empty === -1 ? steps.length - 1 : empty);
-  const stay = () => setTouched(at);
+  const kept = steps.findIndex((step) => step.key === touched);
+  const at = kept !== -1 ? kept : empty === -1 ? steps.length - 1 : empty;
+  const now = steps[at];
+  const stay = () => setTouched(now.key);
   const card = useRef(null);
   const name = useRef(null);
   const timer = useRef(null);
@@ -54,7 +57,7 @@ export default function DrillSteps({ tasting, entry, vocabulary, flavours = null
   const went = useRef(led);
   useEffect(() => () => clearTimeout(timer.current), []);
   // The button that led here has left the page: without this the focus would be nowhere.
-  useEffect(() => { if (went.current) name.current.focus({ preventScroll: true }); }, [at]);
+  useEffect(() => { if (went.current) name.current.focus({ preventScroll: true }); }, [now.key]);
 
   const go = (to) => {
     clearTimeout(timer.current);
@@ -63,7 +66,7 @@ export default function DrillSteps({ tasting, entry, vocabulary, flavours = null
     if (typingIn && card.current.contains(typingIn)) typingIn.blur();
     onLeave();
     went.current = true;
-    setTouched(to);
+    setTouched(steps[to].key);
   };
   const choose = (field, step) => {
     clearTimeout(timer.current);
@@ -72,7 +75,6 @@ export default function DrillSteps({ tasting, entry, vocabulary, flavours = null
     if (step !== null) timer.current = setTimeout(() => go(at + 1), MOVE_ON_MS);
   };
 
-  const now = steps[at];
   const last = at === steps.length - 1;
   const value = now.grid ? entry.grid?.[now.field] : null;
   return (
@@ -125,6 +127,7 @@ export default function DrillSteps({ tasting, entry, vocabulary, flavours = null
 
 DrillSteps.propTypes = {
   tasting: PropTypes.object.isRequired,
+  asked: PropTypes.arrayOf(PropTypes.string).isRequired,
   entry: PropTypes.object.isRequired,
   vocabulary: PropTypes.object,
   flavours: PropTypes.node,

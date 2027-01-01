@@ -188,6 +188,11 @@ describe('each taster brings a bottle', () => {
     expect(JSON.parse(auth.apiFetch.mock.calls[0][1].body)).toEqual({ bring: true });
   });
 
+  test('without it a blind tasting says that the host knows the wines, and what to choose to taste blind as well', () => {
+    renderSetup(plannedHostView({ mode: 'blind' }));
+    expect(screen.getByText(/You hold the key, so you know the wines\. With Double blind a helper holds it, and you taste blind too\./)).toBeTruthy();
+  });
+
   test('nobody holds the key then: there is no helper to choose, and the start does not wait for one', () => {
     renderSetup(bringing());
     expect(screen.queryByText('Who bags the bottles')).toBeNull();
