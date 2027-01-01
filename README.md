@@ -13,7 +13,7 @@ Cellarion lives on voluntary support: [Supporter, Patron and Benefactor](https:/
 **Your cellar**
 - **Bottles:** vintage, price, purchase, rating and notes for each bottle, and data fields of your own for what we did not think of
 - **Finding a bottle:** search that forgives typing mistakes, and filters for type, country, region, grape, vintage, drink window, rating and what you paid
-- **Cellars and racks:** as many cellars as you like, with grids, X-racks, honeycombs, stacks, open shelves and wine cabinets that match your real storage, and a 3D view of the room
+- **Cellars and racks:** as many cellars as you like, in your own order, with grids, X-racks, honeycombs, stacks, open shelves and wine cabinets that match your real storage, and a 3D view of the room
 - **Drink windows:** when to drink each wine and vintage, with a reminder before a bottle passes its best
 - **Open bottles:** pour by the glass over several days; how long it keeps depends on how you preserve it
 - **On order and reserved:** wine that has not been delivered yet, and bottles set aside for somebody or for a day

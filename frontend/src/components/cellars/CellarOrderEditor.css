@@ -1,0 +1,95 @@
+.cellar-order {
+  max-width: 560px;
+}
+
+.cellar-order-hint {
+  font: var(--text-meta);
+  color: var(--color-text-secondary);
+  margin: 0 0 1rem;
+}
+
+.cellar-order-list {
+  list-style: none;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.cellar-order-row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 52px;
+  padding: 0 0.5rem 0 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.cellar-order-row--dragging {
+  border-color: var(--color-primary);
+  box-shadow: var(--shadow-card-hover);
+}
+
+.cellar-order-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-text);
+}
+
+.cellar-order-grip,
+.cellar-order-star,
+.cellar-order-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+}
+
+/* The finger on the grip drags the row; anywhere else it scrolls the page. */
+.cellar-order-grip {
+  color: var(--color-text-muted);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.cellar-order-row--dragging .cellar-order-grip {
+  cursor: grabbing;
+}
+
+.cellar-order-star {
+  color: var(--color-accent);
+}
+
+.cellar-order-arrow {
+  background: none;
+  border: none;
+  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.cellar-order-arrow:hover {
+  color: var(--color-primary);
+}
+
+.cellar-order-arrow[aria-disabled] {
+  opacity: 0.25;
+  cursor: default;
+}
+
+/* Read by screen readers, not shown. */
+.cellar-order-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}

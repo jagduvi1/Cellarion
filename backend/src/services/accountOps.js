@@ -17,6 +17,7 @@ const { isPrivateAddress } = require('../utils/safeImageFetch');
 const WineRequest = require('../models/WineRequest');
 const { originFrom } = require('../utils/contributionOrigin');
 const { stripHtml } = require('../utils/sanitize');
+const { isValidId } = require('../utils/validation');
 const { SUPPORTED_CURRENCIES } = require('../config/currencies');
 const featureFlags = require('../config/featureFlags');
 const { notifyContactOfTicket } = require('./supportTicketNotice');
@@ -50,13 +51,16 @@ const err = (status, message) => ({ status, message });
 
 // ── Preferences ──────────────────────────────────────────────────────────────
 
+// More cellars than anyone has; bounds the lookup and the stored list.
+const CELLAR_ORDER_MAX = 500;
+
 /**
  * Build the $set update for a preferences PATCH from a raw body, validating
  * every field. Async because defaultCellarId must be confirmed accessible to
  * the user. Returns { update } or { error }.
  */
 async function buildPreferencesUpdate(userId, body = {}) {
-  const { currency, language, ratingScale, rackNavigation, cardImage, restockScope, cellarSort, defaultCellarId, notifications, earlyAccess, collapsedBlocks, temperatureUnit, theme, wineTexts } = body;
+  const { currency, language, ratingScale, rackNavigation, cardImage, restockScope, cellarSort, defaultCellarId, cellarOrder, notifications, earlyAccess, collapsedBlocks, temperatureUnit, theme, wineTexts } = body;
   const update = {};
   const unset = [];
 
@@ -214,6 +218,21 @@ async function buildPreferencesUpdate(userId, body = {}) {
       if (!cellar) return { error: err(400, 'Cellar not found or not accessible') };
       update['preferences.defaultCellarId'] = defaultCellarId;
     }
+  }
+
+  // The member's own order of their cellars: the whole list each time, [] to
+  // go back to newest first. A cellar they no longer reach (deleted or
+  // unshared while the page was open) is left out instead of refusing the rest.
+  if (cellarOrder !== undefined) {
+    if (!Array.isArray(cellarOrder) || cellarOrder.length > CELLAR_ORDER_MAX || !cellarOrder.every(isValidId)) {
+      return { error: err(400, `cellarOrder must be a list of at most ${CELLAR_ORDER_MAX} cellar ids`) };
+    }
+    const wanted = [...new Set(cellarOrder.map((id) => id.toLowerCase()))];
+    const reachable = wanted.length
+      ? await Cellar.distinct('_id', { _id: { $in: wanted }, deletedAt: null, $or: [{ user: userId }, { 'members.user': userId }] })
+      : [];
+    const known = new Set(reachable.map(String));
+    update['preferences.cellarOrder'] = wanted.filter((id) => known.has(id));
   }
 
   if (Object.keys(update).length === 0 && unset.length === 0) {

@@ -4,22 +4,29 @@
 const { z } = require('zod');
 const Bottle = require('../../models/Bottle');
 const Rack = require('../../models/Rack');
+const User = require('../../models/User');
 const { CONSUMED_STATUSES, NOT_IN_CELLAR_STATUSES, ORDERED_STATUS } = require('../../config/constants');
 const { registerTool } = require('../registry');
 const { getCellarRole } = require('../../utils/cellarAccess');
+const { orderCellars } = require('../../utils/cellarOrder');
 const { ok, fail, MSG_CELLAR_NOT_FOUND, resolveCellarAccess, accessibleCellars, countBottlesByCellar } = require('../toolUtil');
 
 registerTool({
   name: 'list_cellars',
   title: 'List my cellars',
   description:
-    'Lists every cellar the user owns or is a member of, with their role and the number of active bottles in each. ' +
+    'Lists every cellar the user owns or is a member of, with their role and the number of active bottles in each, ' +
+    'in the order the user sees them (the default cellar first). ' +
     'Call this first when you need a cellar_id for other tools, or when the user asks what cellars they have.',
   scope: 'read',
   annotations: { readOnlyHint: true, openWorldHint: false },
   inputSchema: {},
   handler: async (_args, ctx) => {
-    const cellars = await accessibleCellars(ctx.user.id);
+    const [mine, me] = await Promise.all([
+      accessibleCellars(ctx.user.id).sort({ createdAt: -1 }),
+      User.findById(ctx.user.id).select('preferences.defaultCellarId preferences.cellarOrder').lean(),
+    ]);
+    const cellars = orderCellars(mine, me?.preferences);
     const ids = cellars.map((c) => c._id);
     const countByCellar = await countBottlesByCellar(ids);
     const data = cellars.map((c) => ({

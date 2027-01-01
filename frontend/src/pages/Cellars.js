@@ -2,7 +2,10 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
+import { listCellars } from '../api/cellars';
+import { friendlyError } from '../utils/friendlyError';
 import CellarColorPicker from '../components/CellarColorPicker';
+import CellarOrderEditor from '../components/cellars/CellarOrderEditor';
 import LoadError from '../components/LoadError';
 import './Cellars.css';
 import { Plus, Star } from 'lucide-react';
@@ -22,6 +25,9 @@ function Cellars() {
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [newCellar, setNewCellar] = useState({ name: '', description: '', color: null });
   const [creating, setCreating] = useState(false);
+  const [ordering, setOrdering] = useState(false);
+  const [savingOrder, setSavingOrder] = useState(false);
+  const [orderError, setOrderError] = useState(null);
 
   const showAll = searchParams.get('all') === '1';
   const defaultCellarId = user?.preferences?.defaultCellarId || null;
@@ -33,7 +39,7 @@ function Cellars() {
   const fetchCellars = async () => {
     setLoadFailed(false);
     try {
-      const res = await apiFetch('/api/cellars');
+      const res = await listCellars(apiFetch);
       const data = await res.json();
       if (res.ok) {
         setCellars(data.cellars);
@@ -82,11 +88,29 @@ function Cellars() {
     e.preventDefault();
     e.stopPropagation();
     const newId = defaultCellarId === cellarId ? null : cellarId;
-    await updatePreferences({ defaultCellarId: newId });
+    const result = await updatePreferences({ defaultCellarId: newId });
+    // The starred cellar comes first (backend utils/cellarOrder does the same on the next load).
+    if (newId && result?.success) {
+      setCellars((list) => [...list.filter((c) => c._id === newId), ...list.filter((c) => c._id !== newId)]);
+    }
   }, [defaultCellarId, updatePreferences]);
 
-  const ownedCellars = cellars.filter(c => c.userRole === 'owner');
+  const saveOrder = async (ids) => {
+    setSavingOrder(true);
+    setOrderError(null);
+    const result = await updatePreferences({ cellarOrder: ids });
+    setSavingOrder(false);
+    if (!result.success) {
+      setOrderError(friendlyError(new Error(result.error), t));
+      return;
+    }
+    setCellars((list) => [...list].sort((a, b) => ids.indexOf(a._id) - ids.indexOf(b._id)));
+    setOrdering(false);
+  };
 
+  const ownedCellars = cellars.filter(c => c.userRole === 'owner');
+  // With a star there must be two others for an order to choose.
+  const canOrder = cellars.filter(c => c._id !== defaultCellarId).length > 1;
 
   const handleCreateCellar = async (e) => {
     e.preventDefault();
@@ -103,7 +127,9 @@ function Cellars() {
 
       const data = await res.json();
       if (res.ok) {
-        setCellars([data.cellar, ...cellars]);
+        // Where the next load puts it: after the starred cellar.
+        const isStarred = (c) => c._id === defaultCellarId;
+        setCellars([...cellars.filter(isStarred), data.cellar, ...cellars.filter((c) => !isStarred(c))]);
         setNewCellar({ name: '', description: '', color: null });
         setShowCreateForm(false);
       } else {
@@ -143,6 +169,15 @@ function Cellars() {
                 a cellar (its ⋯ menu, and its empty state). */}
             {t('cellars.restoreBackup', 'Restore backup')}
           </Link>
+          {canOrder && !ordering && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-small"
+              onClick={() => { setOrderError(null); setShowCreateForm(false); setOrdering(true); }}
+            >
+              {t('cellars.order.change', 'Change order')}
+            </button>
+          )}
           <button
             onClick={() => {
 
@@ -218,6 +253,15 @@ function Cellars() {
             {t('cellars.emptyImportHint')}
           </p>
         </div>
+      ) : ordering ? (
+        <CellarOrderEditor
+          cellars={cellars}
+          starredId={defaultCellarId}
+          saving={savingOrder}
+          error={orderError}
+          onSave={saveOrder}
+          onCancel={() => setOrdering(false)}
+        />
       ) : (
         <div className="cellars-grid">
           {cellars.map(cellar => (

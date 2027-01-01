@@ -168,6 +168,12 @@ const userSchema = new mongoose.Schema({
       ref: 'Cellar',
       default: null
     },
+    // The member's own order of their cellars, shared ones included
+    // (utils/cellarOrder). Empty: newest first.
+    cellarOrder: {
+      type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Cellar' }],
+      default: undefined
+    },
     rackNavigation: {
       type: String,
       enum: ['auto', 'room', 'rack'],

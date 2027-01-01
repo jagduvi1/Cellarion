@@ -62,7 +62,8 @@ beforeAll((done) => {
   server.listen(0, () => { base = `http://127.0.0.1:${server.address().port}`; done(); });
 });
 afterAll((done) => { server.closeAllConnections(); server.close(done); });
-beforeEach(() => jest.clearAllMocks());
+const meWith = (preferences) => User.findById.mockReturnValue({ select: () => ({ lean: async () => ({ preferences }) }) });
+beforeEach(() => { jest.clearAllMocks(); meWith({}); });
 
 // A cellar document the way the list handler uses it: role lookup reads
 // user/members, the colour lookup reads userColors, and toObject() is what
@@ -114,6 +115,17 @@ test('browser requests (no API token) are never cached', async () => {
   await browserGet(user);
   await browserGet(user);
   expect(Cellar.find).toHaveBeenCalledTimes(2);
+});
+
+test("the app gets the member's own order; an API token keeps the documented newest first", async () => {
+  const user = '64b000000000000000000032';
+  const [NEW, MID, OLD] = ['d1', 'd2', 'd3'].map((x) => `64b0000000000000000000${x}`);
+  const doc = (id) => ({ ...cellarDoc(id, user), _id: id, toObject: () => ({ _id: id, name: id, user }) });
+  Cellar.find.mockReturnValue(listOf([NEW, MID, OLD].map(doc)));
+  meWith({ cellarOrder: [OLD, NEW, MID], defaultCellarId: MID });
+  const names = async (res) => (await (await res).json()).cellars.map((c) => c.name);
+  expect(await names(browserGet(user))).toEqual([MID, OLD, NEW]);
+  expect(await names(tokenGet(user))).toEqual([NEW, MID, OLD]);
 });
 
 test('sharing a cellar with someone moves THEIR version — their next poll shows it', async () => {

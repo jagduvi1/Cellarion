@@ -1,12 +1,14 @@
 const express = require('express');
 const { requireAuth, requireNonDemo } = require('../middleware/auth');
 const Cellar = require('../models/Cellar');
+const User = require('../models/User');
 const Bottle = require('../models/Bottle');
 const WineDefinition = require('../models/WineDefinition');
 const Rack = require('../models/Rack');
 const AuditLog = require('../models/AuditLog');
 const WineRequest = require('../models/WineRequest');
 const { getCellarRole } = require('../utils/cellarAccess');
+const { orderCellars } = require('../utils/cellarOrder');
 const { logAudit } = require('../services/audit');
 const { createCellar } = require('../services/rackOps');
 const { listOpenBottles } = require('../services/openBottleList');
@@ -112,9 +114,13 @@ router.get('/', async (req, res) => {
       return obj;
     });
 
-    const body = { count: cellarsWithRole.length, cellars: cellarsWithRole };
-    if (req.apiToken) tokenListCache.set(req.user.id, 'list', version, body);
-    res.json(body);
+    if (req.apiToken) {
+      const body = { count: cellarsWithRole.length, cellars: cellarsWithRole };
+      tokenListCache.set(req.user.id, 'list', version, body);
+      return res.json(body);
+    }
+    const me = await User.findById(req.user.id).select('preferences.defaultCellarId preferences.cellarOrder').lean();
+    res.json({ count: cellarsWithRole.length, cellars: orderCellars(cellarsWithRole, me?.preferences) });
   } catch (error) {
     console.error('Get cellars error:', error);
     res.status(500).json({ error: 'Failed to get cellars' });

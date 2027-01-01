@@ -44,6 +44,7 @@ const sections = [
       'Open a cellar to see its bottles. Search by name, producer, grape or region, narrow the list with Filters, and sort it by date added, name, vintage, price, number of bottles or maturity. The search also finds a bottle by the text and list values under More data in its Wine record, and in Your wine data.',
       'The strip at the top of a cellar switches between its views: Bottles, Overview, Racks, Room View, History and Cellar Book. Overview shows the number of bottles and wines, the total value and the average price.',
       'The ⋮ menu at the top right holds the cellar\'s actions: Edit Cellar, Set Color, Share, Wine Lists, Import Bottles, Export, Audit Log, Recently deleted and Delete Cellar. Some are for the cellar\'s owner only.',
+      'Put your cellars in your own order: on My Cellars, tap "Change order" and drag them, or use the arrows. The cellar with the star always comes first.',
     ],
     tourId: 'create-cellar',
   },
