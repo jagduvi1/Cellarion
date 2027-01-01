@@ -196,7 +196,8 @@ describe('what was entered in a tasting and never got through', () => {
     stubFetch(routes);
     renderAuth();
     expect(await screen.findByText('user:anna')).toBeInTheDocument();
-    expect([kept('u1'), kept('u2')]).toEqual([HERS, {}]);
+    // The sweep runs when the start has settled, which can be a render after the user is shown.
+    await waitFor(() => expect([kept('u1'), kept('u2')]).toEqual([HERS, {}]));
   });
 });
 
