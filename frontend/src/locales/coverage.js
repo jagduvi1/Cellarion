@@ -43,7 +43,7 @@ export const BETA_BELOW = 0.85;
 // Empty today: French and German were completed by AI and checked against the
 // current English with a fixed word list, and ship labelled unreviewed
 // (UNREVIEWED below) until a speaker reviews them in Weblate.
-export const MACHINE_DRAFTED = new Set([]);
+export const MACHINE_DRAFTED = new Set(['it']);
 
 // A regional variant inherits its base language's status: an `fr-CA` directory
 // branched from a drafted `fr` is drafted too until reviewed.
