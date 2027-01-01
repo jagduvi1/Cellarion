@@ -1198,7 +1198,15 @@
     "ownedCount_one": "{{count}} owned",
     "ownedCount_other": "{{count}} owned",
     "sharedCount_one": "{{count}} shared",
-    "sharedCount_other": "{{count}} shared"
+    "sharedCount_other": "{{count}} shared",
+    "order": {
+      "change": "Change order",
+      "hint": "Drag the cellars into the order you want.",
+      "starredFirst": "Your starred cellar always comes first.",
+      "up": "Move {{name}} up",
+      "down": "Move {{name}} down",
+      "nowAt": "{{name}} is now number {{place}}"
+    }
   },
   "cellarDetail": {
     "backToCellars": "← Back to Cellars",
@@ -4516,7 +4524,8 @@
         "d2": "Each cellar is a separate bottle collection.",
         "d3": "Open a cellar to see its bottles. Search by name, producer, grape or region, narrow the list with Filters, and sort it by date added, name, vintage, price, number of bottles or maturity. The search also finds a bottle by the text and list values under More data in its Wine record, and in Your wine data.",
         "d4": "The strip at the top of a cellar switches between its views: Bottles, Overview, Racks, Room View, History and Cellar Book. Overview shows the number of bottles and wines, the total value and the average price.",
-        "d5": "The ⋮ menu at the top right holds the cellar's actions: Edit Cellar, Set Color, Share, Wine Lists, Import Bottles, Export, Audit Log, Recently deleted and Delete Cellar. Some are for the cellar's owner only."
+        "d5": "The ⋮ menu at the top right holds the cellar's actions: Edit Cellar, Set Color, Share, Wine Lists, Import Bottles, Export, Audit Log, Recently deleted and Delete Cellar. Some are for the cellar's owner only.",
+        "d6": "Put your cellars in your own order: on My Cellars, tap \"Change order\" and drag them, or use the arrows. The cellar with the star always comes first."
       },
       "bottles": {
         "title": "Bottles",

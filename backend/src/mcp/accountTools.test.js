@@ -142,9 +142,9 @@ describe('update_preferences', () => {
   test('maps snake_case params to the camelCase accountOps body and echoes the result', async () => {
     accountOps.updatePreferences.mockResolvedValue({ user: { preferences: { currency: 'EUR' } }, changed: ['preferences.currency'] });
     const body = parse(await tool('update_preferences').handler(
-      { currency: 'EUR', rating_scale: '100', cellar_sort: 'maturity', default_cellar_id: null, notifications: { drinkWindow: { push: true }, supportReply: { email: false }, ownerInquiry: { email: false } } }, CTX));
+      { currency: 'EUR', rating_scale: '100', cellar_sort: 'maturity', default_cellar_id: null, cellar_order: ['a'.repeat(24)], notifications: { drinkWindow: { push: true }, supportReply: { email: false }, ownerInquiry: { email: false } } }, CTX));
     expect(accountOps.updatePreferences).toHaveBeenCalledWith(ME, {
-      currency: 'EUR', ratingScale: '100', cellarSort: 'maturity', defaultCellarId: null, notifications: { drinkWindow: { push: true }, supportReply: { email: false }, ownerInquiry: { email: false } },
+      currency: 'EUR', ratingScale: '100', cellarSort: 'maturity', defaultCellarId: null, cellarOrder: ['a'.repeat(24)], notifications: { drinkWindow: { push: true }, supportReply: { email: false }, ownerInquiry: { email: false } },
     });
     expect(body.data.currency).toBe('EUR');
   });

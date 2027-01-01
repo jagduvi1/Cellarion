@@ -7,7 +7,7 @@
  */
 
 jest.mock('../models/User', () => ({ findByIdAndUpdate: jest.fn() }));
-jest.mock('../models/Cellar', () => ({ findOne: jest.fn() }));
+jest.mock('../models/Cellar', () => ({ findOne: jest.fn(), distinct: jest.fn() }));
 jest.mock('../models/SupportTicket', () => ({ create: jest.fn(), findOne: jest.fn() }));
 jest.mock('../models/WineRequest', () => jest.fn().mockImplementation(function (doc) {
   Object.assign(this, doc);
@@ -135,6 +135,22 @@ describe('buildPreferencesUpdate', () => {
       'preferences.notifications.drinkWindow.push': true,
     });
     expect((await buildPreferencesUpdate(UID, { currency: 'EUR' })).update).not.toHaveProperty('emailOptOutAt');
+  });
+
+  test('cellarOrder: the whole order, without repeats or cellars the member cannot reach', async () => {
+    const [a, b, gone] = ['a', 'b', 'c'].map((x) => x.repeat(24));
+    Cellar.distinct.mockResolvedValueOnce([a, b]); // as ObjectIds in the database: compared as text
+    expect((await buildPreferencesUpdate(UID, { cellarOrder: [b, gone, a, b] })).update).toEqual({ 'preferences.cellarOrder': [b, a] });
+    expect(Cellar.distinct).toHaveBeenLastCalledWith('_id', {
+      _id: { $in: [b, gone, a] }, deletedAt: null, $or: [{ user: UID }, { 'members.user': UID }],
+    });
+    // [] goes back to newest first, without a lookup.
+    Cellar.distinct.mockClear();
+    expect((await buildPreferencesUpdate(UID, { cellarOrder: [] })).update).toEqual({ 'preferences.cellarOrder': [] });
+    expect(Cellar.distinct).not.toHaveBeenCalled();
+    for (const bad of [null, a, ['not-an-id'], [{ $ne: '' }], Array(501).fill(a)]) {
+      expect((await buildPreferencesUpdate(UID, { cellarOrder: bad })).error.status).toBe(400);
+    }
   });
 
   test('defaultCellarId: null clears, bad id rejected, foreign cellar rejected, owned cellar accepted', async () => {

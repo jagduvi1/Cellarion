@@ -141,6 +141,11 @@
 
 /* ── Mobile ── */
 @media (max-width: 768px) {
+  /* The buttons go under the title instead of squeezing it. */
+  .cellars-page .page-header {
+    flex-wrap: wrap;
+  }
+
   .cellars-desktop-create {
     display: none;
   }

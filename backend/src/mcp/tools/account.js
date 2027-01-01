@@ -55,6 +55,7 @@ function prefsView(user) {
     wine_texts: p.wineTexts === 'original' ? 'original' : 'translated',
     cellar_sort: ALLOWED_CELLAR_SORTS.includes(p.cellarSort) ? p.cellarSort : '-createdAt',
     default_cellar_id: p.defaultCellarId || null,
+    cellar_order: (p.cellarOrder || []).map(String),
     notifications: {
       drink_window: { enabled: n.drinkWindow?.enabled ?? true, email: !!n.drinkWindow?.email, push: !!n.drinkWindow?.push },
       community_reply: { email: !!n.communityReply?.email, push: n.communityReply?.push ?? true },
@@ -126,7 +127,8 @@ registerTool({
     `(${ALLOWED_RACK_NAV.join('/')}), card_image (${ALLOWED_CARD_IMAGE.join('/')}: what bottle cards show — the whole ` +
     `bottle, or the label cut from the photo where one was found), restock_scope (${ALLOWED_RESTOCK_SCOPE.join('/')}), cellar_sort (the order a ` +
     `cellar's bottle list opens in: ${ALLOWED_CELLAR_SORTS.join('/')}; a leading "-" is descending), default_cellar_id (a cellar the ` +
-    'user owns, or null to clear), and notification email/push toggles. Confirm the change with the user first. ' +
+    'user owns, or null to clear), cellar_order (every cellar id in the order to show them; the default cellar always ' +
+    'comes first; [] = newest first), and notification email/push toggles. Confirm the change with the user first. ' +
     'Cosmetic and reversible — the response echoes the new settings, so set a value back to undo.',
   scope: 'write',
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -145,6 +147,7 @@ registerTool({
       .describe('How the app opens a wine\'s texts where a translation exists: in the user\'s language, or in the original English.'),
     cellar_sort: z.enum(ALLOWED_CELLAR_SORTS).optional(),
     default_cellar_id: z.string().regex(/^[a-f0-9]{24}$/i).nullable().optional(),
+    cellar_order: z.array(z.string().regex(/^[a-f0-9]{24}$/i)).max(500).optional(),
     notifications: NOTIFICATION_SHAPE,
   },
   handler: async (args, ctx) => {
@@ -162,6 +165,7 @@ registerTool({
     if (args.wine_texts !== undefined) body.wineTexts = args.wine_texts;
     if (args.cellar_sort !== undefined) body.cellarSort = args.cellar_sort;
     if (args.default_cellar_id !== undefined) body.defaultCellarId = args.default_cellar_id;
+    if (args.cellar_order !== undefined) body.cellarOrder = args.cellar_order;
     if (args.notifications !== undefined) body.notifications = args.notifications;
 
     const { user, error } = await updatePreferences(ctx.user.id, body);
