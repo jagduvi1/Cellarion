@@ -104,10 +104,27 @@ authorization server — RFC 9728).
   a day per user.
   That counts neither toward the user's AI daily budget nor toward the
   site-wide AI cap.
+- **Live sessions** (`MCP_MAX_SESSIONS`, default 400 across all users;
+  `MCP_MAX_SESSIONS_PER_USER`, default 3): a client that keeps the
+  `Mcp-Session-Id` from `initialize` holds a live session (pushes and a
+  GET/SSE stream) for up to 30 minutes idle and 2 hours in all. Above the
+  global cap no new session is made and the client is served stateless:
+  every tool works, only the pushes are missing. At the per-user cap a new
+  session closes that user's stalest one, so the client a person has just
+  opened always connects. With more clients in use than the cap, each closed
+  one initializes again and closes the next. After 8 such arrivals within 10
+  minutes the server stops closing that user's sessions and serves the new
+  ones stateless until the arrivals slow down; one line in the log says so.
+  An install where one account runs many agents at once raises
+  `MCP_MAX_SESSIONS_PER_USER`.
 
 ## Self-hosting notes
 
 - No compose changes: the MCP server runs in-process in the backend.
+- Live sessions are held in memory. A restart of the backend ends all of
+  them, and every connected client initializes again at about the same
+  time: expect a short burst of `initialize` requests after a deploy, and
+  `404` answers to requests that still carry an old session id.
 - OAuth discovery needs the `.well-known` nginx pass-through — see the
   **PROD deployment steps** in [mcp-oauth.md](mcp-oauth.md).
 - The contract stability rules (what may change when, how tools retire)

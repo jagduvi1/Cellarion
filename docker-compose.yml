@@ -154,6 +154,7 @@ services:
       # Capacity knobs (all optional; unset or empty keeps the in-code defaults).
       - SSE_MAX_STREAMS=${SSE_MAX_STREAMS:-}
       - MCP_MAX_SESSIONS=${MCP_MAX_SESSIONS:-}
+      - MCP_MAX_SESSIONS_PER_USER=${MCP_MAX_SESSIONS_PER_USER:-}
       - OAUTH_REFRESH_GRACE_S=${OAUTH_REFRESH_GRACE_S:-}
       - INDEXNOW_KEY=${INDEXNOW_KEY:-}
       # Registry Bridge (self-hosted installs). The env block enumerates vars,

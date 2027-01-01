@@ -17,7 +17,19 @@
 const crypto = require('crypto');
 const eventBus = require('../services/eventBus');
 
-const MAX_SESSIONS_PER_USER = 3;
+// One person rarely has more than three clients in use at once; an install
+// with more (several agents on one account) raises it with
+// MCP_MAX_SESSIONS_PER_USER.
+const MAX_SESSIONS_PER_USER = Math.max(1, parseInt(process.env.MCP_MAX_SESSIONS_PER_USER, 10) || 3);
+// At the per-user cap a new session evicts the user's stalest one. That is
+// right for a person who opens one more client, and a loop for many clients
+// that are all in use: the evicted client is told 404, initializes again and
+// evicts the next one. So a user gets EVICTIONS_PER_WINDOW arrivals at the cap
+// per EVICTION_WINDOW_MS that evict; past that a new session is refused
+// (stateless fallback, nothing destroyed). Refused arrivals count too, so the
+// evictions only come back once the arrivals have slowed down.
+const EVICTIONS_PER_WINDOW = 8;
+const EVICTION_WINDOW_MS = 10 * 60 * 1000;
 // A session holds a live server with its tool registrations, so this cap is
 // tighter than the event bus's stream cap. Above it, new sessions fall back to
 // stateless (no pushes), nothing breaks. MCP_MAX_SESSIONS overrides.
@@ -37,6 +49,8 @@ const sessions = new Map(); // sessionId -> session
 // open by a hung handler.
 const draining = new Map(); // sessionId -> session
 let perUserCounts = new Map(); // userIdString -> n
+// userIdString -> { times: arrivals at the per-user cap, oldest first, warnedAt }
+const capArrivals = new Map();
 let sweepTimer = null;
 // A drain older than this is force-closed: no legitimate tool call runs
 // for minutes, so the request is hung and the transport would leak.
@@ -54,12 +68,36 @@ function ensureSweeper() {
     for (const s of [...draining.values()]) {
       if (now - s.drainingSince > DRAIN_MAX_MS) closeSessionIo(s, `${s.pendingDestroy}_drain_timeout`);
     }
-    if (sessions.size === 0 && draining.size === 0 && sweepTimer) {
+    for (const [userKey, seen] of capArrivals) {
+      if (now - seen.times[seen.times.length - 1] >= EVICTION_WINDOW_MS) capArrivals.delete(userKey);
+    }
+    if (sessions.size === 0 && draining.size === 0 && capArrivals.size === 0 && sweepTimer) {
       clearInterval(sweepTimer);
       sweepTimer = null;
     }
   }, SWEEP_EVERY_MS);
   sweepTimer.unref?.(); // never hold the process (or jest) open
+}
+
+/**
+ * Note one more arrival at the per-user cap and say whether this user's
+ * arrivals have turned into a loop (see EVICTIONS_PER_WINDOW): true means
+ * "refuse, do not evict".
+ */
+function arrivesInALoop(userKey) {
+  const now = Date.now();
+  const seen = capArrivals.get(userKey) || { times: [], warnedAt: 0 };
+  const recent = seen.times.filter((t) => now - t < EVICTION_WINDOW_MS);
+  const loop = recent.length >= EVICTIONS_PER_WINDOW;
+  recent.push(now);
+  // Only the newest EVICTIONS_PER_WINDOW arrivals decide the next one.
+  seen.times = recent.slice(-EVICTIONS_PER_WINDOW);
+  if (loop && now - seen.warnedAt >= EVICTION_WINDOW_MS) {
+    seen.warnedAt = now;
+    console.warn(`[mcp] user ${userKey} keeps arriving at the per-user session cap (${MAX_SESSIONS_PER_USER}) — new sessions fall back to stateless until the arrivals slow down`);
+  }
+  capArrivals.set(userKey, seen); // the sweeper forgets them once they are older than the window
+  return loop;
 }
 
 /**
@@ -91,6 +129,7 @@ function createSession({ userId, tokenId }) {
   // its stream cap. Global cap stays a refusal — evicting ANOTHER user's
   // live session to seat this one would trade a known cost for a stranger's.
   if ((perUserCounts.get(userKey) || 0) >= MAX_SESSIONS_PER_USER) {
+    if (arrivesInALoop(userKey)) return null;
     // Prefer a session with nothing in flight; among those, the stalest.
     let oldest = null;
     for (const s of sessions.values()) {
@@ -208,6 +247,7 @@ function destroySession(sessionId, reason = 'closed') {
 // draining. A draining transport must not keep serving a revoked credential.
 function dropUserSessions(userId) {
   const key = String(userId);
+  capArrivals.delete(key);
   for (const s of [...sessions.values()]) {
     if (s.userId === key) destroySession(s.id, 'user_dropped');
   }
@@ -250,4 +290,5 @@ module.exports = {
   createSession, getSession, destroySession, closeAllSessions, sessionCounts,
   beginRequest, endRequest,
   MAX_SESSIONS_PER_USER, MAX_SESSIONS_GLOBAL, IDLE_TTL_MS, ABSOLUTE_TTL_MS, DRAIN_MAX_MS,
+  EVICTIONS_PER_WINDOW, EVICTION_WINDOW_MS,
 };
