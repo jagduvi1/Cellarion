@@ -106,7 +106,10 @@ export default function TastingGuest() {
         {({ flushEntries }) => user && (
           <div className="tasting-ask">
             <p className="tasting-ask-title">{t('tastings.guest.claimTitle', 'Move your entries to your account?')}</p>
-            <p className="tasting-ask-text">{t('tastings.guest.claimText', 'You joined this tasting as a guest and are signed in now. Moving them keeps what you entered with your account.')}</p>
+            <p className="tasting-ask-text">{t('tastings.guest.claimText', 'You joined this tasting as a guest and are signed in now. Moving them keeps what you entered with your account.')}{' '}
+              {/* The guest's name does not move along: the server then shows the account's (backend services/tastingShared displayNames). */}
+              {t('tastings.guest.claimName', { name: user.displayName || user.username, defaultValue: 'The others will then see you as {{name}}.' })}
+            </p>
             <div className="tasting-ask-actions">
               <button type="button" className="btn btn-primary" onClick={() => claim(flushEntries)} disabled={claiming}>{t('tastings.guest.claimYes', 'Move them')}</button>
             </div>

@@ -129,5 +129,5 @@ test('with the results a guess that named it says the wine, for either glass', a
   }));
   show(tastingView({ ...ASKED, status: 'revealed', flight: [{ ...LINEUP[0], letters: ['A', 'B'] }, LINEUP[1]], glasses, leaderboard: [{ taster: 't-ben', points: 20, of: 20 }] }));
   await screen.findByText('Best guessers');
-  expect([...document.querySelectorAll('.tasting-ranked-guess')].map((line) => line.textContent)).toEqual(Array(2).fill('10 of 10 points: Brovia — Barolo Cannubi 2016'));
+  expect([...document.querySelectorAll('.tasting-ranked-guess')].map((line) => line.textContent)).toEqual(Array(2).fill('Guess: Brovia — Barolo Cannubi 2016 (10 of 10 points)'));
 });

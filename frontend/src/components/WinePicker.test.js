@@ -71,7 +71,7 @@ describe('WinePicker Smart Search — read-only', () => {
       );
     });
     // and it says so, rather than implying the wine was added
-    expect(screen.getByText(/not in the wine register/i)).toBeInTheDocument();
+    expect(screen.getByText(/not in the wine registry/i)).toBeInTheDocument();
   });
 
   test('a matched registry wine still passes its _id', async () => {
@@ -186,7 +186,7 @@ describe('drunk bottles are pickable, and the stored text carries the producer, 
   test('a response without a consumed list (older server) still renders', async () => {
     apiFetch.mockResolvedValue(jsonRes({ bottles: [], wines: [JERMANN] }));
     await setup();
-    expect(screen.getByText('Wine register')).toBeInTheDocument();
+    expect(screen.getByText('Wine registry')).toBeInTheDocument();
     expect(screen.queryByText('Recently drunk')).not.toBeInTheDocument();
   });
 });

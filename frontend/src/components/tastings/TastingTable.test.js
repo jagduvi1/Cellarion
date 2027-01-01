@@ -51,7 +51,7 @@ test('a tasting without grid fields shows no grid control, and its page is in th
   expect(radios()).toEqual([]);
   expect(screen.queryByText('Tasting grid')).toBeNull();
   const entry = document.querySelector('.tasting-glass-entry');
-  expect([...entry.children].map((el) => el.className.split(' ')[0])).toEqual(['tasting-score', 'tasting-note', 'help-text', 'tasting-guess', 'tasting-save-state']);
+  expect([...entry.children].map((el) => el.className.split(' ')[0])).toEqual(['tasting-score', 'help-text', 'tasting-note', 'help-text', 'tasting-guess', 'tasting-save-state']);
 });
 
 test('with a grid the glass goes from what is found in it to what is concluded: grid, guess, score, note', () => {
@@ -74,6 +74,26 @@ test('each touch hands on that field alone, for the glass it was made at; the hi
   expect([nose.maxLength, nose.placeholder]).toEqual([160, 'What do you smell?']);
   fireEvent.blur(nose);
   expect(flush).toHaveBeenCalled();
+});
+
+test('the words on how to give a score stand under the slider they are about until there is a score, and keep their room after it', () => {
+  show({ gridFields: [], guessFields: [{ field: 'vintage', points: 10 }] });
+  const how = screen.getByText('Drag, tap − and +, or type a score.');
+  expect(how.previousElementSibling.className).toMatch(/^tasting-score/);
+  expect(how).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Higher' }));
+  expect(how).toBeInTheDocument();
+  expect(how).not.toBeVisible();
+});
+
+test('each of the two lines in their own words says what to look for, one field at a time too', () => {
+  for (const drill of [false, true]) {
+    const { unmount } = show({ gridFields: ['appearance', 'nose'], drill });
+    expect(screen.getByRole('textbox', { name: 'Appearance' }).placeholder).toBe('What colour is it, and how deep?');
+    if (drill) fireEvent.click(button('Next'));
+    expect(screen.getByRole('textbox', { name: 'Aroma / Nose' }).placeholder).toBe('What do you smell?');
+    unmount();
+  }
 });
 
 test('a glass whose levels are all placed still has its score to come: the table opens on it, and its dot does not say that it is scored', () => {
@@ -169,7 +189,7 @@ test('nobody is asked to guess at the bottle they brought, all at once or one fi
   at('Wine C');
   expect(dots().map(([name]) => name)).toEqual(['Acidity', 'Your score']);
   at('Wine B');
-  expect(dots().map(([name]) => name)).toEqual(['Acidity', 'Vintage', 'Your score']);
+  expect(dots().map(([name]) => name)).toEqual(['Acidity', 'Your guess: Vintage', 'Your score']);
 });
 
 describe('one field at a time', () => {
@@ -195,7 +215,7 @@ describe('one field at a time', () => {
     // Whoever does not see it hears where they are.
     expect(document.activeElement).toBe(document.querySelector('.tasting-grid-card h3'));
     fireEvent.click(button('Next'));
-    expect([cardName(), screen.getAllByRole('textbox').length]).toEqual(['Vintage', 1]);
+    expect([cardName(), screen.getAllByRole('textbox').length]).toEqual(['Your guess: Vintage', 1]);
     fireEvent.click(button('Next'));
     // The last card is what a glass without a grid shows, and the way to the next glass.
     expect(cardName()).toBe('Your score');
@@ -229,7 +249,7 @@ describe('one field at a time', () => {
   test('a dot for each field says which are filled in and leads there; a glass opens at its first empty field', () => {
     drill({}, { C: { grid: { nose: 'roses', acidity: 2 }, guess: { vintage: '2016' } } });
     expect(cardName()).toBe('Body');
-    expect(dots()).toEqual([['Aroma / Nose', true, null], ['Acidity', true, null], ['Body', false, 'step'], ['Vintage', true, null], ['Your score', false, null]]);
+    expect(dots()).toEqual([['Aroma / Nose', true, null], ['Acidity', true, null], ['Body', false, 'step'], ['Your guess: Vintage', true, null], ['Your score', false, null]]);
     fireEvent.click(document.querySelectorAll('.tasting-grid-dot')[0]);
     expect(screen.getByRole('textbox', { name: 'Aroma / Nose' }).value).toBe('roses');
     // On the next glass it starts from the top; the first card has nothing before it.
@@ -289,7 +309,7 @@ describe('one field at a time', () => {
 
   test('a grape that is being typed is the taster\'s, whatever they press next', () => {
     drill({ gridFields: ['acidity'], guessFields: [{ field: 'grape', points: 10 }] }, { C: { grid: { acidity: 2 } } });
-    expect(cardName()).toBe('Grape');
+    expect(cardName()).toBe('Your guess: Grape');
     const field = screen.getByRole('combobox');
     act(() => { field.focus(); });
     fireEvent.change(field, { target: { value: 'Nebbiolo' } });
@@ -325,7 +345,7 @@ describe('one field at a time', () => {
     expect(at(3)).toEqual(['Your score', 'Your score']);
     expect(at(0)).toEqual(['Acidity', 'Acidity']);
     // A card that is gone gives way to the first one with nothing in it.
-    expect(at(1)).toEqual(['Vintage', 'Acidity']);
+    expect(at(1)).toEqual(['Your guess: Vintage', 'Acidity']);
   });
 
   test('where the wines are ranked the last card is the note, and the order stands under the glass', () => {

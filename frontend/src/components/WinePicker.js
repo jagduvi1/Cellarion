@@ -11,7 +11,7 @@ import { Archive, BookOpen, Plus, Wine } from 'lucide-react';
 
 /**
  * Wine search picker for journal pairings.
- * Flow: type to search → your bottles + wine register → AI identify fallback
+ * Flow: type to search → your bottles + wine registry → AI identify fallback
  *
  * READ-ONLY by design — this component must never create a registry wine, and
  * must not import findOrCreateWine. A journal pairing does not need a registry
@@ -154,7 +154,7 @@ export default function WinePicker({ value, onChange, placeholder, smartSearch =
         setSelected(true);
         setShowResults(false);
         onChange({ bottle: null, wine: null, vintage: '', wineName: label });
-        setAiNote(t('journal.aiNotInRegistry', "Not in the wine register — we'll save the name with your entry."));
+        setAiNote(t('journal.aiNotInRegistry', "Not in the wine registry — we'll save the name with your entry."));
         return;
       }
       setAiError(t('journal.aiNoResult', "Couldn't identify that wine. You can type the name yourself."));
@@ -251,10 +251,10 @@ export default function WinePicker({ value, onChange, placeholder, smartSearch =
             </>
           )}
 
-          {/* Wines from register */}
+          {/* Wines from the registry */}
           {results.wines.length > 0 && (
             <>
-              <div className="wine-picker__section-label">{t('journal.wineRegister', 'Wine register')}</div>
+              <div className="wine-picker__section-label">{t('journal.wineRegister', 'Wine registry')}</div>
               {results.wines.map(w => (
                 <button key={w._id} type="button" className="wine-picker__option" onClick={() => selectWine(w)}>
                   <span className="wine-picker__option-icon"><Icon icon={BookOpen} /></span>

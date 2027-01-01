@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import { plannedHostView, answer } from './__fixtures__/tasting';
 
 // Setting a tasting up: the date is saved when the host leaves the field,
@@ -178,6 +178,18 @@ test('the switch saves flavourMode, and one that is on is turned off', () => {
   expect(JSON.parse(auth.apiFetch.mock.calls[0][1].body)).toEqual({ flavourMode: 'free' });
 });
 
+test('what a flight is, is said where the wines go in; of an open tasting nothing is said about bags', () => {
+  const start = () => document.querySelector('.tasting-start .help-text').textContent;
+  const flight = () => screen.getByRole('heading', { name: 'The flight' }).nextElementSibling.textContent;
+  const blind = renderSetup(plannedHostView());
+  expect(flight()).toMatch(/^A flight is a group of wines poured together\. The letters are dealt at random/);
+  expect(start()).toMatch(/to bag the bottles/);
+  blind.unmount();
+  renderSetup(plannedHostView({ mode: 'open' }));
+  expect(flight()).toBe('A flight is a group of wines poured together. Here they are in pouring order.');
+  expect(start()).toBe('Everyone in the tasting can start tasting.');
+});
+
 describe('each taster brings a bottle', () => {
   const bringing = (over = {}) => plannedHostView({ mode: 'double_blind', keyHolder: 'bringers', bring: true, ...over });
 
@@ -203,8 +215,22 @@ describe('each taster brings a bottle', () => {
     expect(screen.getByText(/You do not see what the others bring before you reveal it/)).toBeTruthy();
     const start = screen.getByRole('button', { name: 'Start the tasting' });
     expect(start.disabled).toBe(false);
+    // Said under the button and in the question: nobody is notified of the start.
+    const ask = /Everyone sees the letter of the bottle they brought, and nobody the others'\. Ask them to open the tasting then, and to write the letter on their bottle\.$/;
+    expect(screen.getByText(ask).textContent).toMatch(/^You can start ahead of the evening to bag the bottles/);
     fireEvent.click(start);
-    expect(screen.getByText(/Everyone sees the letter of the bottle they brought/)).toBeTruthy();
+    expect(within(screen.getByRole('dialog')).getByText(ask)).toBeTruthy();
+  });
+
+  test('the host is told that only their own bottle is theirs to put in, and nothing of it where they bring them all', () => {
+    const OWN = 'Add your own bottle here. The others add theirs on their own phones.';
+    for (const over of [{}, { mode: 'open', keyHolder: 'host' }]) {
+      const { unmount } = renderSetup(bringing(over));
+      expect(screen.getByText(OWN).closest('.tasting-card').querySelector('h2').textContent).toBe('The flight');
+      unmount();
+    }
+    renderSetup(plannedHostView());
+    expect(screen.queryByText(OWN)).toBeNull();
   });
 
   test('semi-blind: the host is told that the list comes with the start, for them as for everyone, and that it never says whose', () => {

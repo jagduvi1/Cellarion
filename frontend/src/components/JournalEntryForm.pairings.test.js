@@ -118,7 +118,7 @@ describe('a grid belongs to the wine it was filled in for', () => {
   const type = (value) => fireEvent.change(input(), { target: { value } });
   const pick = async (index) => {
     type('some wine');
-    await screen.findByText('Wine register');
+    await screen.findByText('Wine registry');
     fireEvent.click(document.querySelectorAll('.wine-picker__option')[index]);
   };
   const shown = () => screen.queryByText('tar and roses');

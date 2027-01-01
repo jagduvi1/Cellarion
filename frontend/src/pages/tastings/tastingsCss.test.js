@@ -105,6 +105,32 @@ test('a wine brought into view has its name below the clock and the notch, not b
   expect(rule('.tasting-table')['scroll-margin-top']).toBe('env(safe-area-inset-top, 0px)');
 });
 
+test('what is tapped is a thumb high, and the space beside a tick is a part of it', () => {
+  const picker = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../components/WinePicker.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const heights = {
+    tick: rule('.tasting-switch')['min-height'],
+    arrow: rule('.tasting-icon-btn').height,
+    letter: rule('.tasting-dot').height,
+    cross: rule('.tasting-chosen button').height,
+    found: rule('.wine-picker__option', picker)['min-height'],
+  };
+  for (const [what, height] of Object.entries(heights)) expect([what, rem(height) >= 2.5]).toEqual([what, true]);
+  // A margin between two rows belongs to neither.
+  expect(rule('.tasting-switch').margin).toBeUndefined();
+  expect(rule('.tasting-guess-setup li .tasting-switch')).toEqual({ flex: '1', 'align-self': 'stretch' });
+  // A line of 20 px that opens something, and the space above and below it.
+  const [above] = rule('.tasting-ranked-all summary,\n.tasting-answer summary').padding.split(' ');
+  expect(20 + 2 * 16 * rem(above)).toBeGreaterThanOrEqual(40);
+});
+
+test('nothing under the score moves as the field it is typed in turns back into the number', () => {
+  const number = rule('.tasting-score-number');
+  const [above] = rule('.tasting-score-value').padding.split(' ');
+  const size = rem(number['font-size']) * Number(number['line-height']) + 2 * rem(above);
+  expect(size).toBeGreaterThan(rem(rule('.tasting-score-field')['min-height']));
+  expect(rem(rule('.tasting-score-row')['min-height'])).toBeCloseTo(size, 3);
+});
+
 test('the search field stands clear of what is under it', () => {
   const { body } = rules.find(({ selector }) => selector === '.tastings-search');
   expect(body).toMatch(/margin(-bottom)?:/);

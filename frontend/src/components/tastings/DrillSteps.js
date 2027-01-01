@@ -37,7 +37,7 @@ export default function DrillSteps({ tasting, asked, entry, vocabulary, flavours
   const steps = [
     ...gridFieldsOf(tasting).map((field) => ({ key: `grid.${field}`, field, grid: true, name: gridFieldText(t, field), done: isPlaced(entry.grid, field) })),
     ...(flavours ? [{ key: 'flavours', flavours: true, name: flavoursText(t), done: entry.flavours.length > 0 }] : []),
-    ...asked.map((field) => ({ key: `guess.${field}`, field, name: guessFieldText(t, field), done: isGuessed(entry.guess, field) })),
+    ...asked.map((field) => ({ key: `guess.${field}`, field, name: `${t('tastings.guess.yours', 'Your guess')}: ${guessFieldText(t, field)}`, done: isGuessed(entry.guess, field) })),
     { key: 'last', name: lastName, done: lastDone },
   ];
   // The card the taster is on, from when they touch one. Until then it is the

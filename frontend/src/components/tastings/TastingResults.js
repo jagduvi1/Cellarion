@@ -80,14 +80,18 @@ Spread.propTypes = { glass: PropTypes.object.isRequired, valueOf: PropTypes.func
  * scores, and what the reader pays of its cost.
  *
  * `answers` is null for a guest; for a member it holds the two callbacks,
- * each of which resolves when the answer has been stored. `onReveal` takes the
- * host, who is waited for until a wine is revealed, to where that is done.
+ * each of which resolves when the answer has been stored. A guest who is
+ * `signedIn` has an account already, and the page around this one offers to move
+ * their entries there. `onReveal` takes the host, who is waited for until a wine
+ * is revealed, to where that is done.
  */
-export default function TastingResults({ tasting, answers, onReveal }) {
+export default function TastingResults({ tasting, answers, signedIn = false, onReveal }) {
   const { t } = useTranslation();
   const location = useLocation();
   const [busy, setBusy] = useState(null);
   const [saved, setSaved] = useState(null);
+  // A bottle was marked as drunk from here: its row is gone, and the last one takes the card along.
+  const [moved, setMoved] = useState(false);
   const glasses = tasting.glasses || [];
   const ranking = isRanked(tasting);
   const revealed = glasses.filter((g) => g.revealed).sort(ranking ? byFlight : byRank);
@@ -123,14 +127,16 @@ export default function TastingResults({ tasting, answers, onReveal }) {
   const guessers = (tasting.leaderboard || []).filter((row) => row.of > 0)
     .map((row, _, all) => ({ ...row, place: 1 + all.filter((other) => share(other) > share(row)).length }));
   const points = (earned) => t('tastings.guess.earned', { points: number(earned.points), of: number(earned.of), defaultValue: '{{points}} of {{of}} points' });
+  // A name alone would read as their note, and the points first as part of their score. At a faulty wine there was nothing to earn.
+  const guessOf = (g, s) => {
+    const guess = [said(s.guess) || '–', !g.faulty && `(${points(s.points)})`].filter(Boolean).join(' ');
+    return t('tastings.guess.given', { guess, defaultValue: 'Guess: {{guess}}' });
+  };
   // What one taster gave a wine beside their score, which stands by their name: by the parts of glassOrder.
   const given = (g, s) => ({
     grid: <GridSummary grid={s.grid} />,
     flavours: s.flavours?.length > 0 && <span className="tasting-ranked-flavours">{s.flavours.map((word) => word.name).join(', ')}</span>,
-    // A guess at a faulty wine is there to read; there was nothing to earn.
-    guess: s.points && (!g.faulty || said(s.guess)) && (
-      <span className="tasting-ranked-guess">{[!g.faulty && points(s.points), said(s.guess)].filter(Boolean).join(': ')}</span>
-    ),
+    guess: s.points && (!g.faulty || said(s.guess)) && <span className="tasting-ranked-guess">{guessOf(g, s)}</span>,
     note: s.note && <span className="tasting-ranked-note">{s.note}</span>,
   });
 
@@ -182,10 +188,9 @@ export default function TastingResults({ tasting, answers, onReveal }) {
             {tasting.guestsDeletedAt
               ? t('tastings.guest.keptUntil', { date: formatDay(tasting.guestsDeletedAt), defaultValue: 'You joined as a guest. Your name and what you entered are deleted on {{date}}.' })
               : t('tastings.guest.kept', 'You joined as a guest. Your name and what you entered are deleted 30 days after the tasting closes.')}
-            {' '}
-            {t('tastings.guest.keepThem', 'Create a free account to keep them.')}
+            {!signedIn && <> {t('tastings.guest.keepThem', 'Create a free account to keep them.')}</>}
           </p>
-          <Link className="btn btn-secondary btn-small" to="/login?mode=register" state={{ from: location.pathname }}>{t('tastings.guest.signUp', 'Create an account')}</Link>
+          {!signedIn && <Link className="btn btn-secondary btn-small" to="/login?mode=register" state={{ from: location.pathname }}>{t('tastings.guest.signUp', 'Create an account')}</Link>}
         </div>
       )}
 
@@ -303,7 +308,7 @@ export default function TastingResults({ tasting, answers, onReveal }) {
               <li key={g.letter}>
                 <span className="tasting-ask-wine">{wineLine(g.wine)}</span>
                 <span className="tasting-ask-actions">
-                  <button type="button" className="btn btn-primary btn-small" disabled={busy !== null} onClick={() => answer(g.letter, () => answers.bottle(g.letter, true))}>
+                  <button type="button" className="btn btn-primary btn-small" disabled={busy !== null} onClick={async () => { const done = await answer(g.letter, () => answers.bottle(g.letter, true)); if (done && done.drunk) setMoved(true); }}>
                     {t('tastings.ask.drunkYes', 'Drunk')}
                   </button>
                   <button type="button" className="btn btn-secondary btn-small" disabled={busy !== null} onClick={() => answer(g.letter, () => answers.bottle(g.letter, false))}>
@@ -315,6 +320,7 @@ export default function TastingResults({ tasting, answers, onReveal }) {
           </ul>
         </div>
       )}
+      {moved && <p className="alert alert-success" role="status">{t('tastings.ask.drunkDone', 'Moved to your history. You can move a bottle back from there for two days.')}</p>}
 
       {hidden.length > 0 && revealed.length > 0 && (
         <p className="tasting-hidden-left">
@@ -328,5 +334,6 @@ export default function TastingResults({ tasting, answers, onReveal }) {
 TastingResults.propTypes = {
   tasting: PropTypes.object.isRequired,
   answers: PropTypes.shape({ notes: PropTypes.func.isRequired, bottle: PropTypes.func.isRequired }),
+  signedIn: PropTypes.bool,
   onReveal: PropTypes.func,
 };

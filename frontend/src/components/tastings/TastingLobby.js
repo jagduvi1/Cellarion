@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import PropTypes from 'prop-types';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -5,7 +6,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { respondToTasting } from '../../api/tastings';
 import { scaleLabel } from '../../utils/ratingUtils';
 import {
-  asksForFlavours, flavoursAskedText, gridFieldsOf, isRanked, joinWaitingText, lineupLine, rankedAtRevealText, seatsFullText, seatsTakenText, shownAtRevealText,
+  asksForFlavours, flavoursAskedText, gridFieldsOf, guessFieldText, isRanked, joinWaitingText, lineupLine, rankedAtRevealText, seatsFullText, seatsTakenText, shownAtRevealText,
 } from '../../config/tastings';
 import { GridFields } from './GridSetup';
 import YourBottle from './YourBottle';
@@ -45,10 +46,11 @@ InLine.propTypes = { tasting: PropTypes.object.isRequired, guest: PropTypes.bool
  * Before the tasting starts, for everyone but the host, and for whoever has no
  * seat at any stage: an invitation to answer (as long as a yes would let them in:
  * once every wine is revealed it says that instead), or a place in the line for a seat, then what
- * to expect and, for somebody seated, who is coming. The page updates by itself
- * when the host starts, and when a seat is theirs. It says before anyone writes
- * that a score and a note are shown to the whole table at the reveal, and with a
- * tasting grid, or where they name flavours, that all they enter is. Where each taster brings a
+ * to expect and, for somebody seated, who is coming, they themselves in bold
+ * under the name the others read. The page updates by itself when the host
+ * starts, and when a seat is theirs. It says before anyone writes that a score
+ * and a note are shown to the whole table at the reveal, and with a tasting grid,
+ * or where they name flavours, that all they enter is. Where each taster brings a
  * bottle an invitation says so, and once it is accepted this is where they say
  * which.
  */
@@ -59,7 +61,12 @@ export default function TastingLobby({ tasting, session, act, onDeclined, vocabu
   const queues = tasting.me.offer === 'waiting';
   // A free seat is not for them where others wait for it: the count would deny what is said below it.
   const counted = Boolean(tasting.seats) && !(queues && tasting.counts.tasters < tasting.seats);
-  const others = tasting.tasters.filter((taster) => !taster.me && taster.state === 'joined');
+  const people = [
+    { id: 'host', name: tasting.host.name },
+    ...tasting.tasters.filter((taster) => taster.state === 'joined' && taster.role !== 'host'),
+  ].filter((person) => person.name);
+  // A helper who holds the key knows the wines, and is asked for no guess (backend services/tastingGuessTable).
+  const guessed = tasting.me.role === 'helper' && tasting.keyHolder === 'helper' ? [] : tasting.guessFields;
   const gridded = gridFieldsOf(tasting).length > 0;
   const flavoured = asksForFlavours(tasting);
 
@@ -97,6 +104,7 @@ export default function TastingLobby({ tasting, session, act, onDeclined, vocabu
             ? t('tastings.lobby.ownScale', 'Score on the scale you are used to. Your score and note for a wine are shown to everyone in the tasting when the host reveals it.')
             : t('tastings.lobby.scale', { scale: scaleLabel(tasting.scale, t), defaultValue: 'Scored on: {{scale}}. Your score and note for a wine are shown to everyone in the tasting when the host reveals it.' })}
         </p>
+        {guessed.length > 0 && <p>{t('tastings.guess.yours', 'Your guess')}: {guessed.map(({ field }) => guessFieldText(t, field)).join(', ')}</p>}
         {gridded && (
           <div className="tasting-grid-asked">
             <span>{t('tastings.grid.title', 'Tasting grid')}</span>
@@ -123,7 +131,9 @@ export default function TastingLobby({ tasting, session, act, onDeclined, vocabu
       {joined && (
         <div className="tasting-card">
           <h2>{t('tastings.people.title', 'People')}</h2>
-          <p className="tasting-breaks">{[tasting.host.name, ...others.filter((taster) => taster.role !== 'host').map((taster) => taster.name)].filter(Boolean).join(', ')}</p>
+          <p className="tasting-breaks">
+            {people.map(({ id, name, me }, i) => <Fragment key={id}>{i > 0 && ', '}{me ? <strong>{name}</strong> : name}</Fragment>)}
+          </p>
           {tasting.seats && <p>{seatsTakenText(t, tasting)}</p>}
           {tasting.status === 'planned' && (
             <p className="help-text" role="status">{t('tastings.lobby.waiting', 'The host has not started yet. This page updates by itself when they do.')}</p>

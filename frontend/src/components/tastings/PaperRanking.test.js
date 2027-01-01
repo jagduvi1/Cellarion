@@ -299,7 +299,7 @@ describe('typed in on two phones of the host\'s', () => {
     view = { ...view, version: view.version + 1, glasses: view.glasses.map((g) => (g.flight === 1
       ? { ...g, revealed: true, wine: wine(g.letter), paper: undefined, scoredBy: undefined, scores: g.paper, result: { ...tastingView().glasses[0].result, average: 1, count: 1 } } : g)) };
     await tick(4100);
-    expect(screen.getByRole('alert').textContent).toMatch(/^Wine A \(Per\) was revealed/);
+    expect(screen.getByRole('alert').textContent).toMatch(/^Your last change to wine A \(Per\) came after it was revealed/);
     expect(sent).toEqual([]);
   });
 
@@ -418,7 +418,7 @@ describe('while the tasting goes on', () => {
         : g)),
     };
     await tick(4100);
-    expect(screen.getByRole('alert').textContent).toMatch(/^Wine A \(Olga\) was revealed before what you entered for it arrived/);
+    expect(screen.getByRole('alert').textContent).toMatch(/^Your last change to wine A \(Olga\) came after it was revealed/);
     // What is revealed is the server's to tell, and takes no more.
     expect(screen.queryByRole('textbox', { name: 'Per, wine A' })).toBeNull();
     const per = screen.getByRole('row', { name: /^Per/ });

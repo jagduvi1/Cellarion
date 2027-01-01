@@ -187,10 +187,16 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary, pape
 
   const startExplained = () => {
     if (tasting.mode === 'open') return t('tastings.setup.startOpen', 'Everyone in the tasting can start tasting.');
-    if (tasting.bring) return t('tastings.setup.startBring', 'Each wine gets a letter. Everyone sees the letter of the bottle they brought, and nobody the others\'.');
+    if (tasting.bring) return t('tastings.setup.startBring', 'Each wine gets a letter. Everyone sees the letter of the bottle they brought, and nobody the others\'. Ask them to open the tasting then, and to write the letter on their bottle.');
     if (tasting.keyHolder === 'helper') return t('tastings.setup.startHelper', { name: helper?.name, defaultValue: 'Each wine gets a letter. {{name}} sees which letter goes on which bottle; you see only letters.' });
     if (tasting.keyHolder === 'split') return t('tastings.setup.startSplit', { name: helper?.name, defaultValue: 'You get the order to number the bags in, and {{name}} a card that turns each number into a letter.' });
     return t('tastings.setup.startBlind', 'Each wine gets a letter, and you get the key: which letter to write on which bottle.');
+  };
+  // Under the button. Of an open tasting no bottle is bagged, and where everyone bags their own, only the tasting tells them the letter.
+  const startHelp = () => {
+    if (tasting.mode === 'open') return startExplained();
+    const ahead = t('tastings.setup.startHelp', 'You can start ahead of the evening to bag the bottles; the tasters begin when they sit down.');
+    return tasting.bring ? `${ahead} ${startExplained()}` : ahead;
   };
 
   return (
@@ -292,9 +298,10 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary, pape
         <h2>{t('tastings.flight.title', 'The flight')}</h2>
         <p className="help-text">
           {tasting.mode === 'open'
-            ? t('tastings.flight.orderOpen', 'In pouring order.')
-            : t('tastings.flight.orderBlind', 'The letters are dealt at random when you start, so this order gives nothing away.')}
+            ? t('tastings.flight.orderOpen', 'A flight is a group of wines poured together. Here they are in pouring order.')
+            : t('tastings.flight.orderBlind', 'A flight is a group of wines poured together. The letters are dealt at random when you start, so this order gives nothing away.')}
         </p>
+        {tasting.bring && <p className="help-text">{t('tastings.setup.bringOwn', 'Add your own bottle here. The others add theirs on their own phones.')}</p>}
         <FlightEditor tasting={tasting} act={act} vocabulary={vocabulary} />
       </div>
 
@@ -308,9 +315,7 @@ export default function TastingSetup({ tasting, act, onDeleted, vocabulary, pape
         <button type="button" className="btn btn-primary tasting-wide-btn" disabled={Boolean(blocked)} onClick={() => setStarting(true)}>
           {t('tastings.setup.start', 'Start the tasting')}
         </button>
-        {blocked
-          ? <p className="help-text">{blocked}</p>
-          : <p className="help-text">{t('tastings.setup.startHelp', 'You can start ahead of the evening to bag the bottles; the tasters begin when they sit down.')}</p>}
+        <p className="help-text">{blocked || startHelp()}</p>
         <DeleteTasting tasting={tasting} act={act} onDeleted={onDeleted} />
       </div>
 

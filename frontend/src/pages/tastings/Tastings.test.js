@@ -13,7 +13,8 @@ vi.mock('react-i18next', async () => {
 let auth;
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => auth }));
 let flags;
-vi.mock('../../utils/featureFlags', () => ({ useFeature: () => true, useFeatureFlags: () => flags }));
+let offered;
+vi.mock('../../utils/featureFlags', () => ({ useFeature: () => offered, useFeatureFlags: () => flags }));
 
 const { default: Tastings } = await import('./Tastings');
 
@@ -31,6 +32,7 @@ const pause = async () => { await act(async () => { await vi.advanceTimersByTime
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
+  offered = true;
   flags = [{ key: 'tastings', state: 'everyone' }];
   auth = { apiFetch: vi.fn(async (url) => list(url.includes('?q=') ? [row(3)] : rows(7))) };
 });
@@ -63,6 +65,18 @@ test('a tasting whose write-up has a page is marked, the others are not', async 
   renderPage();
   expect((await screen.findByText('Evening 1')).textContent).toBe('Evening 1 Published');
   expect(screen.getByText('Evening 2').textContent).toBe('Evening 2');
+});
+
+test('the list leads to what Help says about tastings, for whoever has that section there', async () => {
+  const { unmount } = renderPage();
+  await screen.findByText('Evening 7');
+  expect(screen.getByRole('link', { name: 'Help' }).getAttribute('href')).toBe('/help#tastings');
+  unmount();
+  // Invited by somebody who has them.
+  offered = false;
+  renderPage();
+  await screen.findByText('Evening 7');
+  expect(screen.queryByRole('link', { name: 'Help' })).toBeNull();
 });
 
 describe('while tastings are in early access', () => {

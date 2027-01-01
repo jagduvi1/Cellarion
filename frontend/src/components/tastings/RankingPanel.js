@@ -81,10 +81,10 @@ export default function RankingPanel({ tasting, entries, flight }) {
                 {!ranked && <span className="tasting-order-open">{t('tastings.rank.none', 'Not ranked yet')}</span>}
                 {isFaulty(letter) && <span className="tasting-tag tasting-tag--faulty">{faultyText(t)}</span>}
               </span>
-              <button type="button" className="tasting-icon-btn tasting-order-btn" data-letter={letter} data-way="up" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`${name}: ${t('tastings.flight.up', 'Move up')}`}>
+              <button type="button" className="tasting-icon-btn" data-letter={letter} data-way="up" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`${name}: ${t('tastings.flight.up', 'Move up')}`}>
                 <Icon icon={ArrowUp} />
               </button>
-              <button type="button" className="tasting-icon-btn tasting-order-btn" data-letter={letter} data-way="down" disabled={i === rows.length - 1} onClick={() => move(i, 1)} aria-label={`${name}: ${t('tastings.flight.down', 'Move down')}`}>
+              <button type="button" className="tasting-icon-btn" data-letter={letter} data-way="down" disabled={i === rows.length - 1} onClick={() => move(i, 1)} aria-label={`${name}: ${t('tastings.flight.down', 'Move down')}`}>
                 <Icon icon={ArrowDown} />
               </button>
             </li>

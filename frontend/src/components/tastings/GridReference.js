@@ -33,6 +33,7 @@ export default function GridReference({ tasting, row, act }) {
       <summary>
         {t('bottleDetail.tastingProfile', 'Tasting profile')} <ProfileSource sources={sourcesOf(levels)} />
       </summary>
+      <p className="help-text">{t('tastings.flight.profileHelp', 'What the tasters\' answers are compared with after the reveal. You can leave it empty.')}</p>
       {Object.entries(levels).map(([field, range]) => (
         <LevelInput
           key={field}

@@ -253,7 +253,7 @@ export default function FlightEditor({ tasting, act, vocabulary }) {
         ))}
       </ol>
 
-      {tasting.can.addWines && !full && <AddWine onAdd={add} busy={busy} asks={asks} />}
+      {tasting.can.addWines && !full && <AddWine onAdd={add} busy={busy} asks={asks} mode={tasting.mode} />}
       {removing && (
         <ConfirmModal
           title={<span className="tasting-breaks">{removeText(removing)}</span>}

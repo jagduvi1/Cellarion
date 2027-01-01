@@ -69,6 +69,9 @@ function JoinLink({ tasting, act }) {
             {!qr && <button type="button" className="btn btn-secondary btn-small" onClick={showQr}>{t('tastings.people.showQr', 'Show QR code')}</button>}
             <button type="button" className="tasting-link-btn" onClick={() => setConfirmReset(true)}>{t('tastings.people.newLink', 'Make a new link')}</button>
           </div>
+          {tasting.status === 'planned' && (
+            <p className="help-text">{t('tastings.people.linkNext', 'Send the link to your guests: they show in the list below as they join. Nobody can taste before you tap “Start the tasting” at the foot of this page.')}</p>
+          )}
           {qr && <img className="tasting-join-qr" src={qr} alt={t('tastings.people.qrAlt', 'QR code of the join link')} />}
         </>
       )}

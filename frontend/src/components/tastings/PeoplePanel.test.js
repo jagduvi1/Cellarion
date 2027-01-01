@@ -61,6 +61,17 @@ test('a QR code asked for before a new link was made never lands under the new l
   expect(screen.getByRole('button', { name: 'Show QR code' })).toBeTruthy();
 });
 
+test('by an open link the host reads what comes next, until the start', () => {
+  const next = () => screen.queryByText(/^Send the link to your guests: they show in the list below as they join\. Nobody can taste before you tap “Start the tasting”/);
+  const open = { join: { open: true, code: 'OLDCODEOLDCODEOLDCODE1' } };
+  const { rerender } = render(<PeoplePanel tasting={plannedHostView(open)} act={act_} />);
+  expect(next()).toBeTruthy();
+  rerender(<PeoplePanel tasting={plannedHostView({ ...open, status: 'running' })} act={act_} />);
+  expect(next()).toBeNull();
+  rerender(<PeoplePanel tasting={plannedHostView()} act={act_} />);
+  expect(next()).toBeNull();
+});
+
 test('a QR code of the link on screen is shown', async () => {
   auth.apiFetch = vi.fn(async () => answer({ url: 'x', dataUrl: 'data:image/png;base64,now' }));
   render(<PeoplePanel tasting={plannedHostView({ join: { open: true, code: 'OLDCODEOLDCODEOLDCODE1' } })} act={act_} />);

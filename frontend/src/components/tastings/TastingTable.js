@@ -139,7 +139,11 @@ export default function TastingTable({ tasting, entries, vocabulary, flavourWord
           <dd>{myPlace || t('tastings.rank.none', 'Not ranked yet')}</dd>
         </dl>
       ) : (
-        <ScoreInput value={entry.score} scale={scale} onChange={(score) => entries.edit(glass.letter, { score })} />
+        <>
+          <ScoreInput value={entry.score} scale={scale} onChange={(score) => entries.edit(glass.letter, { score })} />
+          {/* It keeps its room once there is a score, which a typed one gets as its field is left: what is pressed then does not move away. */}
+          <p className="help-text" style={entry.score === null ? undefined : { visibility: 'hidden' }}>{t('tastings.table.hint', 'Drag, tap − and +, or type a score.')}</p>
+        </>
       )}
     </>
   );
@@ -261,7 +265,7 @@ export default function TastingTable({ tasting, entries, vocabulary, flavourWord
               {noting}
             </DrillSteps>
           ) : glassOrder(tasting).map((part) => <Fragment key={part}>{parts[part]}</Fragment>)}
-          <SaveState state={state} empty={ranking || drilling ? null : t('tastings.table.hint', 'Drag, tap − and +, or type a score.')} />
+          <SaveState state={state} />
         </div>
       ) : (
         <p className="tasting-glass-locked-line">{t('tastings.table.notOpen', 'This wine cannot be scored right now.')}</p>

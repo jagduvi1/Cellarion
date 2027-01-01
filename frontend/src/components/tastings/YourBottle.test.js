@@ -201,8 +201,7 @@ describe('once the tasting runs', () => {
     expect(screen.queryByText(/The host sees that you brought a bottle/)).toBeNull();
     server = atTable({ myWines: [{ ...BAROLO, letter: 'D' }] });
     fireEvent.click(screen.getByRole('button', { name: 'pick a bottle' }));
-    // Also that the others can tell: a new glass, and in a semi-blind tasting a new name with it.
-    expect(await screen.findByText(/^Brovia Barolo gets the next letter, and cannot be taken out again\. The others see .*semi-blind tasting which wine it is\.$/)).toBeTruthy();
+    expect(await screen.findByText('Brovia Barolo gets the next letter, and cannot be taken out again. The others see the new glass at once, but not which wine it is.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'common.cancel' }));
     await waitFor(() => expect(screen.queryByText(/gets the next letter/)).toBeNull());
     expect(apiFetch).not.toHaveBeenCalled();
@@ -211,6 +210,15 @@ describe('once the tasting runs', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Add Bottle' }));
     expect(await screen.findByText('Bag your bottle and write D on it.')).toBeTruthy();
     expect(sent()).toEqual([['POST', '/api/tastings/tasting1/my-wines', { wines: [{ bottleId: 'b1' }], shown: { status: 'running', mode: 'blind' } }]]);
+  });
+
+  test('where the others read the wines too, the question about a late one says that they see which it is', async () => {
+    for (const over of [{ mode: 'semi_blind' }, { mode: 'open', keyHolder: 'host' }]) {
+      const { unmount } = asMember(atTable({ myWines: [], ...over }));
+      fireEvent.click(screen.getByRole('button', { name: 'pick a bottle' }));
+      expect(await screen.findByText('Brovia Barolo gets the next letter, and cannot be taken out again. The others see the new glass at once, and which wine it is.')).toBeTruthy();
+      unmount();
+    }
   });
 
   test('the host reads the letters of their own bottles here, and adds in the flight', () => {

@@ -53,13 +53,13 @@ describe('"Mark your bottles as drunk?"', () => {
     const asked = [[[glass('A', ranked())], { method: 'rank' }], [[glass('A', scored(), { faulty: true })], {}]];
     for (const [own, over] of asked) {
       const said = drunkPromise(t, evening(own, over), own);
-      expect(said).toMatch(/with your note where you gave one\. No leaves it in your cellar\.$/);
+      expect(said).toMatch(/with your note where you gave one\. “Keep” leaves it in your cellar\.$/);
       expect(said).not.toMatch(/score/);
     }
   });
 
   test('with one faulty among several it says so of that one', () => {
     const own = [glass('A', scored()), glass('B', scored(), { faulty: true })];
-    expect(drunkPromise(t, evening(own), own)).toBe(`Yes moves a bottle to your history on the day of the tasting, with your score and note where you gave them. No leaves it in your cellar. ${NOTE_ALONE}`);
+    expect(drunkPromise(t, evening(own), own)).toBe(`“Drunk” moves a bottle to your history on the day of the tasting, with your score and note where you gave them. “Keep” leaves it in your cellar. ${NOTE_ALONE}`);
   });
 });

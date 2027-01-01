@@ -54,10 +54,11 @@ describe('setting it up', () => {
     const grid = await screen.findByRole('group', { name: 'Tasting grid' });
     const box = (name) => within(grid).queryByRole('checkbox', { name });
     expect(within(grid).getAllByRole('checkbox').map((one) => one.checked)).toEqual(Array(9).fill(false));
-    expect(within(grid).queryByText(/Tick what each taster assesses/)).toBeNull();
+    // What the ticks are for is said before the first one is made.
+    expect(within(grid).getByText(/^Tick what each taster assesses.*After the reveal everyone sees how the group placed each wine/)).toBeTruthy();
+    expect(box('One field at a time, in a fixed order')).toBeNull();
     fireEvent.click(box('Tannin'));
     await waitFor(() => expect(box('One field at a time, in a fixed order')).toBeTruthy());
-    expect(within(grid).getByText(/After the reveal everyone sees how the group placed each wine/)).toBeTruthy();
     fireEvent.click(box('Appearance'));
     fireEvent.click(box('One field at a time, in a fixed order'));
     await waitFor(() => expect(sent()).toHaveLength(3));
@@ -147,6 +148,8 @@ describe('what the tasters are compared with', () => {
     renderRoom();
     const first = await openOf('Brovia — Barolo Cannubi 2016');
     expect(first.querySelector('summary').textContent).toMatch(/Tasting profile AI-generated/);
+    // It looks like the grid a taster fills in, and is none: nothing has to be entered here.
+    expect(first.querySelector('summary').nextElementSibling.textContent).toBe('What the tasters\' answers are compared with after the reveal. You can leave it empty.');
     expect([...first.querySelectorAll('.tasting-grid-step--known')].map((one) => one.getAttribute('aria-label'))).toEqual(['4 medium+', '5 high', '1 light', '2 medium-']);
     expect(within(first).queryAllByRole('radio', { checked: true })).toEqual([]);
     // Words are written, not compared.
@@ -291,6 +294,23 @@ describe('the results', () => {
     expect(structure().querySelector('.tasting-grid-legend').textContent).toBe('YouGroupTasting profile Curator-verified');
     // It is something to compare with, and nobody is told that it is right.
     expect(document.body.textContent).not.toMatch(/correct|answer key|right answer/i);
+  });
+
+  test('who tasted alone is not compared with themselves: no group, and no count that reads as the level', () => {
+    const alone = (answers) => ({
+      counts: { ...tastingView().counts, tasters: 1 },
+      glasses: [withGrid({ levels: { acidity: { counts: [0, 0, 0, 0, answers], answers, average: 5, mine: 5 }, body: { counts: [0, 0, 0, 0, 0], answers: 0, average: null, mine: null } } }), ...hidden],
+    });
+    const mine = show(alone(1));
+    expect(structure().querySelector('.tasting-grid-legend').textContent).toBe('YouTasting profile Curator-verified');
+    const [strip] = within(structure()).getAllByRole('img');
+    expect(strip.getAttribute('aria-label')).toBe('Acidity. You: 5 high. Tasting profile: 4 medium+ – 5 high');
+    expect([strip.querySelector('.tasting-grid-strip').textContent, strip.querySelector('.tasting-grid-mean'), strip.querySelectorAll('.tasting-grid-cell--mine').length]).toEqual(['', null, 1]);
+    expect(structure().querySelector('.tasting-grid-level-word').textContent).toBe('5');
+    mine.unmount();
+    // The others were guests whose entries are deleted: what the group said stays.
+    show(alone(3));
+    expect(structure().querySelector('.tasting-grid-legend').textContent).toBe('YouGroupTasting profile Curator-verified');
   });
 
   test('where the host set a step beside what the AI wrote, each level says whose it is', () => {

@@ -62,9 +62,10 @@ MyGroups.propTypes = { title: PropTypes.string.isRequired, rows: PropTypes.array
  * (pages/tastings/TastingGroup).
  *
  * The `tastings` flag decides who is offered "New tasting" (and the menu
- * entry). A member who was invited sees their tastings here either way. While
- * the flag is in early access, whoever has it can say what they think of it from
- * here; a demo account cannot file the ticket that makes.
+ * entry). A member who was invited sees their tastings here either way. Whoever
+ * has it finds what Help says about tastings from here, a section that goes by the
+ * same flag, and while it is in early access can say what they think of it; a
+ * demo account cannot file the ticket that makes.
  */
 export default function Tastings() {
   const { t } = useTranslation();
@@ -243,8 +244,11 @@ export default function Tastings() {
         </section>
       )))}
 
-      {canHost && early && !user?.isDemo && (
-        <p><button type="button" className="tasting-link-btn" onClick={() => setTelling(true)}>{t('earlyAccess.giveFeedback', 'Give feedback')}</button></p>
+      {canHost && (
+        <p className="tastings-foot">
+          <Link className="tasting-link-btn" to="/help#tastings">{t('nav.help', 'Help')}</Link>
+          {early && !user?.isDemo && <button type="button" className="tasting-link-btn" onClick={() => setTelling(true)}>{t('earlyAccess.giveFeedback', 'Give feedback')}</button>}
+        </p>
       )}
       <Suspense fallback={null}>
         {telling && <BetaFeedbackModal feature="tastings" onClose={() => setTelling(false)} />}

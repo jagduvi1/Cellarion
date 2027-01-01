@@ -163,14 +163,14 @@ describe('at the table', () => {
     const dots = () => [...document.querySelectorAll('.tasting-grid-dot')].map((dot) => [dot.getAttribute('aria-label'), dot.className.includes('--done')]);
     fireEvent.click(screen.getByRole('button', { name: 'Next wine' }));
     fireEvent.click(screen.getAllByRole('button', { name: 'Wine C' }).at(-1));
-    expect([letter(), name(), dots()]).toEqual(['Wine C', 'Flavours', [['Aroma / Nose', true], ['Flavours', false], ['Vintage', false], ['Your score', false]]]);
+    expect([letter(), name(), dots()]).toEqual(['Wine C', 'Flavours', [['Aroma / Nose', true], ['Flavours', false], ['Your guess: Vintage', false], ['Your score', false]]]);
     // A tap that not every browser gives the focus to.
     fireEvent.click(screen.getByRole('button', { name: 'Cherries' }));
     expect([name(), chosen()]).toEqual(['Flavours', ['Cherries']]);
     act(() => { field().focus(); });
     fireEvent.change(field(), { target: { value: 'tar' } });
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    expect([name(), edits.at(-1)]).toEqual(['Vintage', ['C', { flavours: words('Cherries', 'tar') }]]);
+    expect([name(), edits.at(-1)]).toEqual(['Your guess: Vintage', ['C', { flavours: words('Cherries', 'tar') }]]);
     expect(dots()[1]).toEqual(['Flavours', true]);
   });
 

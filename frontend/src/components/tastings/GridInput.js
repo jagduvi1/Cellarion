@@ -18,7 +18,7 @@ export function GridLine({ field, value, onChange, onLeave, named = false }) {
         type="text"
         maxLength={MAX[field]}
         value={value || ''}
-        placeholder={field === 'nose' ? t('reviews.aromaPlaceholder', 'What do you smell?') : undefined}
+        placeholder={field === 'nose' ? t('reviews.aromaPlaceholder', 'What do you smell?') : t('tastings.table.appearanceHint', 'What colour is it, and how deep?')}
         onChange={(e) => onChange(e.target.value)}
         onBlur={onLeave}
         onKeyDown={leaveOnEnter}

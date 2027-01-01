@@ -28,11 +28,12 @@ const EMPTY_PICK = { bottle: null, wine: null, wineName: '', vintage: '' };
  * `asks` says why a wine added now is asked about first. In a running tasting it
  * gets its letter at once, and the others see the new glass, and in a semi-blind
  * one the line-up grows by its wine in the same moment.
- *   'stays'  it cannot be taken out again either: the question says both
+ *   'stays'  it cannot be taken out again either: the question says both, and
+ *            by the `mode` of the tasting whether the others read which wine it is
  *   'told'   it can, by the host who holds the key, but not from what the others
  *            have read: which wine the new glass is
  */
-export default function AddWine({ onAdd, busy, guest = false, asks = null }) {
+export default function AddWine({ onAdd, busy, guest = false, asks = null, mode }) {
   const { t } = useTranslation();
   const [pick, setPick] = useState(EMPTY_PICK);
   const [pickerKey, setPickerKey] = useState(0);
@@ -98,7 +99,7 @@ export default function AddWine({ onAdd, busy, guest = false, asks = null }) {
             value={pick}
             onChange={onPick}
             smartSearch={false}
-            placeholder={t('tastings.flight.search', 'Search your cellar or the registry, or type a wine')}
+            placeholder={t('tastings.flight.search', 'Search or type a wine')}
             onTyped={addTyped}
             onOpen={setListOpen}
           />
@@ -137,7 +138,9 @@ export default function AddWine({ onAdd, busy, guest = false, asks = null }) {
             <span className="tasting-breaks">
               {asks === 'told'
                 ? t('tastings.flight.lateTold', { wine: asking.called, defaultValue: '{{wine}} gets the next letter. The others see the new glass and the new wine in their list at the same moment, so they know which wine it is.' })
-                : t('tastings.bring.late', { wine: asking.called, defaultValue: '{{wine}} gets the next letter, and cannot be taken out again. The others see the new glass at once, and in a semi-blind tasting which wine it is.' })}
+                : mode === 'semi_blind' || mode === 'open'
+                  ? t('tastings.bring.lateSeen', { wine: asking.called, defaultValue: '{{wine}} gets the next letter, and cannot be taken out again. The others see the new glass at once, and which wine it is.' })
+                  : t('tastings.bring.late', { wine: asking.called, defaultValue: '{{wine}} gets the next letter, and cannot be taken out again. The others see the new glass at once, but not which wine it is.' })}
             </span>
           )}
           confirmLabel={t('addBottle.title', 'Add Bottle')}
@@ -155,4 +158,5 @@ AddWine.propTypes = {
   busy: PropTypes.bool,
   guest: PropTypes.bool,
   asks: PropTypes.oneOf(['stays', 'told']),
+  mode: PropTypes.string,
 };

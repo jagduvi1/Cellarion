@@ -52,7 +52,7 @@ export default function YourBottle({ tasting, session, act, vocabulary }) {
       {blind && planned && !rows.length && (
         <p className="help-text">{t('tastings.bring.help', 'Say which wine you bring. The host sees that you brought a bottle, and until the reveal nobody is told which wine is yours.')}</p>
       )}
-      <AddWine onAdd={add} busy={busy} guest={session.guest} asks={planned ? null : 'stays'} />
+      <AddWine onAdd={add} busy={busy} guest={session.guest} asks={planned ? null : 'stays'} mode={tasting.mode} />
     </>
   );
   // At the table the scoring comes first: a taster without a bottle gets one line to open.

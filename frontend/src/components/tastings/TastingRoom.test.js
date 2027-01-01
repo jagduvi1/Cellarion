@@ -21,6 +21,7 @@ vi.mock('../WinePicker', () => ({
 const { default: TastingRoom } = await import('./TastingRoom');
 const { GUEST, countUnsent, forgetAccountsUnsent, forgetUnsent, keepUnsent, readUnsent } = await import('../../utils/tastingStore');
 const { announceSignOut } = await import('../../utils/signedOut');
+const { resetBackToCloseForTests } = await import('../../utils/useBackToClose');
 
 let view;
 let session;
@@ -138,6 +139,7 @@ describe('the results', () => {
 
   test('a guest is told how long their scores are kept, and is never asked about a cellar', async () => {
     session.guest = true;
+    auth.user = null;
     view = tastingView({ status: 'closed', guestsDeletedAt: '2027-02-09T20:00:00.000Z', me: { ...tastingView().me, guest: true }, prompts: { notes: false, notesSaved: false } });
     renderRoom();
     expect(await screen.findByText(/You joined as a guest\. Your name and what you entered are deleted on/)).toBeTruthy();
@@ -179,7 +181,31 @@ describe('each taster brings a bottle', () => {
     const name = 'Wolfeschlegelsteinhausenbergerdorffmaier';
     view = tastingView({ status: 'planned', glasses: null, tasters: tastingView().tasters.map((one) => (one.id === 't-ben' ? { ...one, name } : one)) });
     renderRoom();
-    expect((await screen.findByText(`Hanna, ${name}`)).className).toBe('tasting-breaks');
+    const people = (await screen.findByRole('heading', { name: 'People' })).nextElementSibling;
+    expect([people.textContent, people.className]).toEqual([`Hanna, Me, ${name}`, 'tasting-breaks']);
+  });
+
+  test('whoever has joined finds themselves among the people, by the name the others read, also as the first', async () => {
+    const me = tastingView().tasters.filter((one) => one.id === 't-me').map((one) => ({ ...one, name: 'Nora' }));
+    view = tastingView({ status: 'planned', glasses: null, tasters: [...tastingView().tasters.filter((one) => one.role === 'host'), ...me] });
+    renderRoom();
+    const people = (await screen.findByRole('heading', { name: 'People' })).nextElementSibling;
+    expect([people.textContent, people.querySelector('strong').textContent]).toEqual(['Hanna, Nora', 'Nora']);
+  });
+
+  test('the lobby says what there will be to guess, and nothing of it to a helper who holds the key', async () => {
+    const asked = { status: 'planned', glasses: null, guessFields: [{ field: 'grape', points: 10 }, { field: 'vintage', points: 10 }] };
+    view = tastingView(asked);
+    const first = renderRoom();
+    expect(await screen.findByText('Your guess: Grape, Vintage')).toBeTruthy();
+    first.unmount();
+    for (const over of [{ ...asked, mode: 'double_blind', keyHolder: 'helper', me: { ...tastingView().me, role: 'helper' } }, { ...asked, guessFields: [] }]) {
+      view = tastingView(over);
+      const shown = renderRoom();
+      await screen.findByRole('heading', { name: 'People' });
+      expect(screen.queryByText(/^Your guess/)).toBeNull();
+      shown.unmount();
+    }
   });
 
   test('the lobby has no heading over wines nobody has put in yet: it counts them', async () => {
@@ -632,6 +658,46 @@ describe('on a phone, where a page is longer than the screen', () => {
     expect(scrollTo).toHaveBeenCalledTimes(2);
   });
 
+  const settled = (status, can) => hostView({
+    status,
+    glasses: hostView().glasses.map((g) => ({ ...tastingView().glasses[0], letter: g.letter })),
+    can: { ...hostView().can, reveal: false, score: false, addWines: false, ...can },
+  });
+  const closedByHost = () => ({
+    ...settled('closed', { close: false, edit: false, writeup: true, publish: true }),
+    writeup: { text: '', published: false, token: null, publishedAt: null, editedAt: null, takenDown: false, page: { name: 'Friday flight', date: null, mode: 'blind', method: 'score', scale: '100', text: '', wines: [] } },
+  });
+
+  test('a host who closes the tasting from their own side stays there, at the top, where the write-up now is', async () => {
+    view = settled('revealed', {});
+    renderRoom();
+    await tick(0);
+    fireEvent.click(screen.getByRole('tab', { name: 'Host' }));
+    expect(screen.getByText(/Afterwards you can write a page about the evening here\.$/)).toBeTruthy();
+    await moveOn(closedByHost());
+    expect(screen.getByRole('tab', { name: 'Host' }).getAttribute('aria-selected')).toBe('true');
+    expect(document.querySelector('.tasting-host h2').textContent).toBe('Write-up');
+    expect(scrollTo.mock.calls).toEqual([[0, 0]]);
+  });
+
+  test('the page goes to its top once more when the dialog that closed the tasting has left the history, where the browser puts it back', async () => {
+    vi.useRealTimers();
+    resetBackToCloseForTests();
+    window.history.replaceState({ usr: null, key: 'page', idx: 0 }, '');
+    const onDialogEntry = [];
+    scrollTo.mockImplementation(() => onDialogEntry.push(Boolean(window.history.state.cellarionDialog)));
+    view = settled('revealed', {});
+    auth.apiFetch = vi.fn(async () => { view = { ...closedByHost(), version: view.version + 1 }; return answer({ tasting: view }); });
+    renderRoom();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Host' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close the tasting' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close it' }));
+    expect(await screen.findByRole('heading', { name: 'Write-up' })).toBeTruthy();
+    await waitFor(() => expect(onDialogEntry).toEqual([true, false]));
+    expect(scrollTo.mock.calls).toEqual([[0, 0], [0, 0]]);
+    window.history.replaceState(null, '');
+  });
+
   test('from the foot of one wine to the next the page goes up to its name, and stays where it is when that is in sight', async () => {
     renderRoom();
     await tick(0);
@@ -728,7 +794,9 @@ describe('what a screen reader is told', () => {
   test('the line that says whether a score is saved is announced on its own, not the whole table with it', async () => {
     renderRoom();
     await screen.findByText('Wine C');
-    expect(screen.getByRole('status').textContent).toMatch(/Drag, tap/);
+    expect(screen.getByRole('status').textContent).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'Higher' }));
+    expect(screen.getByRole('status').textContent).toBe('Saving…');
     expect(document.querySelector('.tasting-table').closest('[aria-live]')).toBeNull();
   });
 
@@ -986,7 +1054,7 @@ describe('what a taster is told', () => {
     await screen.findByText('Wine C');
     fireEvent.click(screen.getByRole('button', { name: 'Higher' }));
     expect(await screen.findByText(/Wine C was taken out of the tasting/, {}, { timeout: 3000 })).toBeTruthy();
-    expect(screen.queryByText(/was revealed before what you entered/)).toBeNull();
+    expect(screen.queryByText(/came after it was revealed/)).toBeNull();
   });
 });
 
