@@ -24,6 +24,21 @@ export function storedKeys(prefix, area = 'local') {
   } catch { return []; }
 }
 
+/**
+ * Whether the browser keeps nothing for this site. Browsers have one setting
+ * for cookies and storage, so the refresh cookie is refused too and no session
+ * outlives the page. Read from the storage getter: it writes nothing, and
+ * navigator.cookieEnabled can say true all the same.
+ */
+export function siteDataBlocked() {
+  try {
+    void window.localStorage;
+    return false;
+  } catch (err) {
+    return err?.name === 'SecurityError';
+  }
+}
+
 export function removeStored(key, area = 'local') {
   try { storageArea(area).removeItem(key); } catch { /* nothing stored to remove */ }
 }

@@ -4,6 +4,7 @@ import { useTranslation, Trans } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import useVersion from '../hooks/useVersion';
 import { wasSessionExpired } from '../utils/sessionExpired';
+import { siteDataBlocked } from '../utils/safeStorage';
 import { stashPostLoginRedirect } from '../utils/postLoginRedirect';
 import { stashSignupSourceForSso } from '../utils/signupSource';
 // Checked before submitting, so a newcomer learns the rules in their own
@@ -71,6 +72,9 @@ function Login() {
   // dev double-mount, and to the parallel sign-outs a burst of refused
   // requests sets off, which can finish after this page has mounted.
   const [sessionEnded] = useState(() => wasSessionExpired());
+  // Logging in works without cookies, but lasts only until the page is closed:
+  // without a word about it, that looks like an app that does not open.
+  const [cookiesBlocked] = useState(siteDataBlocked);
 
   const { t } = useTranslation();
   const { login, register } = useAuth();
@@ -328,6 +332,10 @@ function Login() {
           <div className="alert alert-info" role="status">
             {t('auth.sessionEnded', 'Your session ended. Log in again to pick up where you left off.')}
           </div>
+        )}
+
+        {cookiesBlocked && (
+          <div className="alert alert-warning" role="status">{t('auth.cookiesBlocked')}</div>
         )}
 
         <div className="mode-toggle">

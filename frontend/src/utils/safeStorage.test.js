@@ -1,4 +1,4 @@
-import { readStored, writeStored, removeStored } from './safeStorage';
+import { readStored, writeStored, removeStored, siteDataBlocked } from './safeStorage';
 
 // A browser that blocks site data throws from the storage getters themselves,
 // before any getItem/setItem is reached.
@@ -70,5 +70,29 @@ describe('with site data blocked', () => {
       expect(() => writeStored('k', 'v', area)).not.toThrow();
       expect(() => removeStored('k', area)).not.toThrow();
     }
+  });
+});
+
+describe('siteDataBlocked', () => {
+  const localStorageIs = (descriptor) => Object.defineProperty(globalThis, 'localStorage', { configurable: true, ...descriptor });
+
+  it('is true when the browser blocks site data', () => {
+    blockStorage();
+    expect(siteDataBlocked()).toBe(true);
+  });
+
+  it('is false with working storage, and writes nothing to find out', () => {
+    const store = memoryStorage();
+    store.setItem = vi.fn();
+    localStorageIs({ value: store });
+    expect(siteDataBlocked()).toBe(false);
+    expect(store.setItem).not.toHaveBeenCalled();
+  });
+
+  it('is false where only web storage is missing or full: cookies may work there', () => {
+    localStorageIs({ value: null });
+    expect(siteDataBlocked()).toBe(false);
+    localStorageIs({ value: { setItem() { throw new DOMException('full', 'QuotaExceededError'); } } });
+    expect(siteDataBlocked()).toBe(false);
   });
 });
