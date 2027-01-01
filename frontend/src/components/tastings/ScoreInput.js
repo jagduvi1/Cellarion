@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Minus, Plus } from 'lucide-react';
 import Icon from '../Icon';
 import { leaveOnEnter } from './leaveOnEnter';
+import useHeldSlider from '../../hooks/useHeldSlider';
 import { SCALE_META, isValidRating } from '../../utils/ratingUtils';
 import { formatNumber } from '../../utils/appLocale';
 import { SCORE_STEP } from '../../config/tastings';
@@ -24,10 +25,9 @@ export function scoreText(value, scale) {
  * and +, or tap the number and type. Nothing is chosen until the taster
  * touches it — an untouched slider is not a score.
  *
- * A browser moves the slider to a finger the moment it lands on it, before it
- * knows whether the finger will scroll the page. So what a finger does there is
- * shown at once, and is the score when the finger is lifted; where the page took
- * the touch to scroll, nobody is told of it and the score is what it was.
+ * What a finger does on the slider is shown at once, and is the score when the
+ * finger is lifted; one that scrolled the page leaves the score as it was
+ * (hooks/useHeldSlider).
  *
  * The number is drawn large as text and becomes a field only while it is
  * being typed: on a phone every text field is held at the size that stops
@@ -42,11 +42,6 @@ export default function ScoreInput({ value, scale, onChange, disabled = false })
   // What the field held when it opened: leaving it untouched changes nothing.
   const opened = useRef('');
   const field = useRef(null);
-  // A finger on the slider: 'down', or 'scrolls' from when the page took it until it is lifted; null for none.
-  const finger = useRef(null);
-  // Where the finger has the slider: the ref for the event that ends it, the state to draw it.
-  const held = useRef(null);
-  const [dragged, setDragged] = useState(null);
 
   useEffect(() => { if (typing && field.current) { field.current.focus(); field.current.select(); } }, [typing]);
 
@@ -55,21 +50,10 @@ export default function ScoreInput({ value, scale, onChange, disabled = false })
   // The first nudge of an untouched score starts in the upper middle of the
   // scale, where most wines at a tasting land, not at its floor.
   const start = snap(meta.min + (meta.max - meta.min) * 0.7, step);
-  const shown = dragged ?? value;
+  const slider = useHeldSlider({ read: fit, onSet: onChange });
+  const shown = slider.held ?? value;
   const empty = shown === null || shown === undefined;
   const nudge = (by) => set(empty ? start : shown + by);
-
-  const hold = (next) => { held.current = next; setDragged(next); };
-  const slide = (next) => {
-    if (finger.current === 'down') hold(fit(next));
-    else if (!finger.current) set(next);
-  };
-  const lift = () => {
-    finger.current = null;
-    if (held.current === null) return;
-    onChange(held.current);
-    hold(null);
-  };
 
   const open = () => {
     opened.current = scoreText(value, scale);
@@ -133,19 +117,7 @@ export default function ScoreInput({ value, scale, onChange, disabled = false })
         step={step}
         value={empty ? start : shown}
         disabled={disabled}
-        onChange={(e) => slide(Number(e.target.value))}
-        // A mouse never scrolls by pressing, so it sets the score as it goes.
-        // Anything else is kept on the slider until it is lifted: a browser does
-        // that for a finger, and a pen lifted beside the slider would not be heard.
-        onPointerDown={(e) => {
-          finger.current = e.pointerType === 'mouse' ? null : 'down';
-          if (finger.current) e.currentTarget.setPointerCapture?.(e.pointerId);
-        }}
-        onPointerCancel={() => { if (finger.current) finger.current = 'scrolls'; hold(null); }}
-        onPointerUp={lift}
-        // A touch the page took has no pointer up, only these.
-        onTouchEnd={lift}
-        onTouchCancel={() => { hold(null); finger.current = null; }}
+        {...slider.handlers}
         aria-label={t('tastings.score.label', 'Your score')}
         aria-valuetext={empty ? t('tastings.score.none', 'No score yet') : `${scoreText(shown, scale)} ${meta.suffix}`}
       />

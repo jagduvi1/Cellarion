@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import BottleFilterModal from './BottleFilterModal';
 
 vi.mock('react-i18next', () => ({
@@ -267,7 +267,7 @@ describe('BottleFilterModal — price paid', () => {
     expect(onApply).not.toHaveBeenCalled();
     fireEvent.change(from(), { target: { value: '' } });
     fireEvent.blur(from());
-    expect(onApply).toHaveBeenLastCalledWith({ ...filters, minPrice: '', maxPrice: '', priceCurrency: '' });
+    expect(onApply).toHaveBeenLastCalledWith({ ...filters, minPrice: '', maxPrice: '', priceCurrency: '', includeUnpriced: '' });
   });
 
   test('a range chosen in another currency keeps it, and "Clear all" takes the range off', () => {
@@ -275,5 +275,35 @@ describe('BottleFilterModal — price paid', () => {
     expect(screen.getAllByText('SEK')).toHaveLength(2);
     fireEvent.click(screen.getByText('cellarDetail.clearAllFilters'));
     expect(onApply).toHaveBeenLastCalledWith(expect.objectContaining({ minPrice: '', maxPrice: '', priceCurrency: '' }));
+  });
+
+  describe('with the cellar\'s own prices', () => {
+    const prices = { stops: [10, 20, 40], lowest: 10, highest: 40, unpriced: 5 };
+    const pill = () => screen.queryByRole('button', { name: /cellarDetail\.includeUnpriced|^Include bottles without a price/ });
+
+    test('the slider sets a bound with its currency', () => {
+      const { onApply, filters } = renderModal({}, { priceCurrency: 'CHF', prices });
+      fireEvent.change(screen.getByRole('slider', { name: 'Highest price' }), { target: { value: '1' } });
+      expect(onApply).toHaveBeenLastCalledWith({ ...filters, minPrice: '', maxPrice: '20', priceCurrency: 'CHF' });
+    });
+
+    test('the switch is added to the range, and goes away with its last bound and with "Clear all"', () => {
+      const { onApply, filters } = renderModal({ maxPrice: '20', priceCurrency: 'CHF' }, { priceCurrency: 'CHF', prices });
+      fireEvent.click(pill());
+      expect(onApply).toHaveBeenLastCalledWith({ ...filters, includeUnpriced: '1' });
+      cleanup();
+
+      const on = renderModal({ maxPrice: '20', priceCurrency: 'CHF', includeUnpriced: '1' }, { priceCurrency: 'CHF', prices });
+      fireEvent.change(screen.getByRole('slider', { name: 'Highest price' }), { target: { value: '2' } });
+      expect(on.onApply).toHaveBeenLastCalledWith(expect.objectContaining({ maxPrice: '', priceCurrency: '', includeUnpriced: '' }));
+      fireEvent.click(screen.getByText('cellarDetail.clearAllFilters'));
+      expect(on.onApply).toHaveBeenLastCalledWith(expect.objectContaining({ maxPrice: '', priceCurrency: '', includeUnpriced: '' }));
+    });
+
+    test('the switch is no filter of its own', () => {
+      renderModal({ includeUnpriced: '1' }, { priceCurrency: 'CHF', prices });
+      expect(pill()).toBeNull();
+      expect(screen.queryByText('cellarDetail.clearAllFilters')).toBeNull();
+    });
   });
 });

@@ -195,6 +195,16 @@ describe('offline answers — what was paid', () => {
     expect(list('sort=price&maxPrice=30&priceCurrency=EUR')).toEqual([b1, b3]);
   });
 
+  it('the switch keeps what has no price beside a range, a price without a rate too, and does nothing without one', () => {
+    rates = { USD: 1, EUR: 0.8, SEK: 10 };
+    expect(list('sort=price&minPrice=40&priceCurrency=EUR&includeUnpriced=1')).toEqual([b2, b4]);
+    expect(list('sort=price&maxPrice=20&priceCurrency=EUR&includeUnpriced=1')).toEqual([b1, b4]);
+    expect(list('sort=price&minPrice=40&priceCurrency=EUR&includeUnpriced=0')).toEqual([b2]);
+    expect(list('sort=price&includeUnpriced=1')).toEqual([b1, b3, b2, b4]);
+    rates = null;
+    expect(list('sort=-createdAt&minPrice=40&priceCurrency=EUR&includeUnpriced=1').sort()).toEqual([b1, b2, b4].sort());
+  });
+
   it('several currencies are ordered by what they are worth, not by the bare number', () => {
     rates = { USD: 1, EUR: 0.8, SEK: 10 };
     expect(list('sort=price')).toEqual([b1, b3, b2, b4]);

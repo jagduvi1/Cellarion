@@ -50,6 +50,7 @@ const nothingCanMatch = (limit, skip) => ({ bottles: [], total: 0, limit, skip, 
  *   maxRating    — maximum normalised rating (0-100); with minRating it is a range
  *   minPrice / maxPrice — what was paid, both included, in priceCurrency (default: the user's own);
  *                  a bottle without a price is in no range (services/bottlePrice)
+ *   includeUnpriced — '1': beside minPrice / maxPrice, the bottles without a price too
  *   maturity     — 'declining','late','peak','early','not-ready','none' — one, or
  *                  several comma-separated (OR-combined)
  *   sort         — 'createdAt'|'vintage'|'price'|'rating'|'name'|'maturity' with optional leading '-' for descending

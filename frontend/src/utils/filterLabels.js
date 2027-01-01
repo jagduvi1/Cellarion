@@ -48,9 +48,23 @@ export function ratingRangeLabel(t, minNorm, maxNorm, scale) {
   return rangeLabel(t, minNorm, maxNorm, (n) => formatRating(fromNormalized(n, scale), scale));
 }
 
-/** Chip text for a range of what was paid: "50 EUR and up", "20 EUR to 50 EUR". null when neither bound is set. */
-export function priceRangeLabel(t, min, max, currency) {
-  return rangeLabel(t, min, max, (n) => `${formatPrice(n, { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ${currency}`);
+/** An amount of the price filter with its currency: "50 EUR", "12.5 EUR". */
+export const priceText = (amount, currency) => `${formatPrice(amount, { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ${currency}`;
+
+/**
+ * The price filter of a bottle list when it is off. Its parts go together: the
+ * currency and the bottles without a price mean something beside a bound only.
+ */
+export const NO_PRICE_RANGE = { minPrice: '', maxPrice: '', priceCurrency: '', includeUnpriced: '' };
+
+/**
+ * Chip text for a range of what was paid: "50 EUR and up", "20 EUR to 50 EUR",
+ * and with `includeUnpriced` "20 EUR to 50 EUR, or no price". null when neither
+ * bound is set.
+ */
+export function priceRangeLabel(t, min, max, currency, includeUnpriced) {
+  const range = rangeLabel(t, min, max, (n) => priceText(n, currency));
+  return range && includeUnpriced ? t('cellarDetail.priceChipOrNone', '{{range}}, or no price', { range }) : range;
 }
 
 function rangeLabel(t, min, max, fmt) {

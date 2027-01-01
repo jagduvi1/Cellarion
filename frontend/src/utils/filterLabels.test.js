@@ -62,4 +62,10 @@ describe('priceRangeLabel — what was paid, with its currency', () => {
     expect(priceRangeLabel(t, '0', '', 'EUR')).toBe('0 EUR and up');
     expect(priceRangeLabel(t, '', undefined, 'EUR')).toBeNull();
   });
+  test('says when bottles without a price are included, beside a bound only', () => {
+    expect(priceRangeLabel(t, '20', '50', 'EUR', '1')).toBe('20 EUR to 50 EUR, or no price');
+    expect(priceRangeLabel(t, '50', '', 'CHF', '1')).toBe('50 CHF and up, or no price');
+    expect(priceRangeLabel(t, '50', '', 'CHF', '')).toBe('50 CHF and up');
+    expect(priceRangeLabel(t, '', '', 'EUR', '1')).toBeNull();
+  });
 });
