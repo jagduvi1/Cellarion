@@ -276,11 +276,11 @@ describe('what each person is sent', () => {
   test('the leaderboard measures everyone against the same total, without the faulty wine', () => {
     const italy = { wine: null, country: { id: null, name: 'Italy' } };
     const entries = ['B', 'C', 'A'].map((_, i) => ({ taster: T_GUEST, wine: `bbbbbbbbbbbbbbbbbbbbbbb${i + 1}`, score: 90, scale: '100', normalized: 80, note: '', guess: italy }));
-    entries.push({ ...entries[0], taster: T_HOST, guess: null });
+    entries.push({ ...entries[0], taster: T_TASTER, guess: null });
     const t = tasting({ entries, status: 'revealed' }, { revealed: ['A', 'B', 'C'] });
-    expect(viewFor(t, T_TASTER).leaderboard).toEqual([{ taster: T_GUEST, points: 30, of: 30 }, { taster: T_HOST, points: 0, of: 30 }]);
+    expect(viewFor(t, T_TASTER).leaderboard).toEqual([{ taster: T_GUEST, points: 30, of: 30 }, { taster: T_TASTER, points: 0, of: 30 }]);
     const view = viewFor(mark(t, 'B'), T_TASTER);
-    expect(view.leaderboard).toEqual([{ taster: T_GUEST, points: 20, of: 20 }, { taster: T_HOST, points: 0, of: 20 }]);
+    expect(view.leaderboard).toEqual([{ taster: T_GUEST, points: 20, of: 20 }, { taster: T_TASTER, points: 0, of: 20 }]);
     const { scores, result } = view.glasses.find((g) => g.letter === 'B');
     // What was entered for it is there to read, with nothing earned.
     expect(scores.map((s) => [s.score, s.points.points, s.points.of, s.guess?.country.name ?? null])).toEqual([[90, 0, 0, 'Italy'], [90, 0, 0, null]]);

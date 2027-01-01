@@ -12,7 +12,8 @@ jest.mock('../models/Cellar', () => ({}));
 jest.mock('../models/Tasting', () => ({}));
 jest.mock('../models/User', () => ({}));
 
-const { buildView, holdsKey, closedRecordOf } = require('./tastingView');
+const { buildView, closedRecordOf } = require('./tastingView');
+const { holdsKey } = require('../config/tastings');
 const { toNormalized } = require('../utils/ratingUtils');
 
 const HOST = 'aaaaaaaaaaaaaaaaaaaaaaa1';
@@ -309,6 +310,27 @@ describe('the answer of a revealed wine', () => {
     t.wines[2].revealedAt = new Date();
     expect(viewFor(t, T_ANNA).leaderboard.map((row) => row.taster).sort()).toEqual([T_ANNA, T_BEN]);
   });
+
+  test('whoever holds the key is asked for no guess while others taste, and one that was sent all the same earns nothing', () => {
+    const t = guessed(['vintage']);
+    const said = (taster, vintage) => ({ taster, wine: WINE_IDS[0], score: 90, scale: '100', normalized: null, note: '', guess: { vintage }, updatedAt: new Date() });
+    t.entries = [said(T_HOST, '2016'), said(T_ANNA, '2015')];
+    const host = viewFor(t, T_HOST);
+    expect(host.glasses.map((g) => g.noGuess)).toEqual([true, true, true]);
+    expect(viewFor(t, T_ANNA).glasses.some((g) => 'noGuess' in g)).toBe(false);
+    for (const view of [host, viewFor(t, T_ANNA)]) {
+      expect(view.leaderboard).toEqual([{ taster: T_ANNA, points: 5, of: 30 }]);
+      const [hosts, annas] = view.glasses.find((g) => g.letter === 'C').scores;
+      // The score counts as it did.
+      expect([hosts.score, 'points' in hosts, 'guess' in hosts, annas.points.points]).toEqual([90, false, false, 5]);
+    }
+    // Alone at the table they practise, and everything is asked and counted.
+    const alone = { ...t, tasters: t.tasters.filter((row) => row._id === T_HOST), entries: [said(T_HOST, '2016')] };
+    const mine = viewFor(alone, T_HOST);
+    expect([mine.me.holdsKey, mine.glasses.some((g) => g.noGuess), mine.leaderboard]).toEqual([true, false, [{ taster: T_HOST, points: 10, of: 30 }]]);
+    // Where nothing is guessed there is nothing to say.
+    expect(viewFor(tasting(), T_HOST).glasses.some((g) => 'noGuess' in g)).toBe(false);
+  });
 });
 
 describe('each taster brings a bottle', () => {
@@ -445,6 +467,22 @@ describe('each taster brings a bottle', () => {
     const host = viewFor(only, T_HOST);
     expect(host.glasses[0].my.guess.wine).toBe(host.lineup.find((row) => row.wine.name === NAMES[ANNAS]).id);
     expect(host.leaderboard.map((row) => row.points)).toEqual([10, 10]);
+  });
+
+  test('nobody guesses at the bottle they brought: the glass says so to them alone, and nobody is shown points for it', () => {
+    const t = bringing({ guessFields: [{ field: 'country', points: 10 }] });
+    t.entries = [HOSTS, ANNAS].map((i) => ({
+      taster: T_ANNA, wine: WINE_IDS[i], score: 80, scale: '100', normalized: null, note: '', updatedAt: new Date(),
+      guess: { wine: null, grapes: [], country: { id: null, name: `Country ${i}` }, region: null, appellation: '', vintage: '', producer: '', price: null },
+    }));
+    const asked = (id) => viewFor(t, id).glasses.filter((g) => !g.noGuess).map((g) => g.letter);
+    expect([T_HOST, T_ANNA, T_GUEST, T_BEN].map(asked)).toEqual([['A', 'B'], ['B', 'C'], ['A', 'C'], ['A', 'B', 'C']]);
+    t.wines.forEach((wine) => { wine.revealedAt = new Date(); });
+    for (const id of [T_ANNA, T_BEN]) {
+      const view = viewFor(t, id);
+      expect(view.leaderboard).toEqual([{ taster: T_ANNA, points: 10, of: 20 }]);
+      expect(view.glasses.filter((g) => g.scores.length).map((g) => [g.letter, g.scores[0].points?.points ?? null])).toEqual([['A', null], ['C', 10]]);
+    }
   });
 
   test('the one who brought a wine is told what it is and which letter to write on it, and nobody else\'s', () => {

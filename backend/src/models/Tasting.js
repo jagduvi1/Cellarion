@@ -250,7 +250,7 @@ const tasterSchema = new mongoose.Schema({
   // Where something is guessed: what they earned and what there was to earn,
   // frozen when the tasting closes, since what a wine was can go later on: its
   // price goes with whoever paid it. On their own row, so it goes with them.
-  // Not there for somebody who entered nothing (services/tastingGuessTable).
+  // Not there for somebody who is not in that table (services/tastingGuessTable).
   guessed: {
     type: new mongoose.Schema({ points: { type: Number, required: true }, of: { type: Number, required: true } }, { _id: false }),
     default: undefined,

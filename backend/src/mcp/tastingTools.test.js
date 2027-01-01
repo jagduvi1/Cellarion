@@ -953,6 +953,15 @@ describe('the guessing game', () => {
     expect(res.written_by_others).toEqual(expect.arrayContaining(['wines.scores.guess']));
   });
 
+  test('a glass the user does not guess at has no my_guess, so that an assistant asks for none', async () => {
+    const shown = guessing();
+    shown.glasses = [{ ...shown.glasses[0], noGuess: true }, { letter: 'B', flight: 1, revealed: false, wine: null, my: null }];
+    views.getView.mockResolvedValue({ view: shown });
+    const { glasses } = parse(await tool('get_tasting').handler({ tasting_id: T }, CTX)).data;
+    expect(glasses.map((g) => 'my_guess' in g)).toEqual([false, true]);
+    expect(tool('score_wine').inputSchema.guess.description).toMatch(/The user's own earns nothing on a glass without my_guess/);
+  });
+
   test('a revealed wine\'s answer goes out as the view gives it: only what was asked, a price with its currency', async () => {
     const priced = guessing();
     Object.assign(priced, { guessFields: [{ field: 'price', points: 10 }], currency: 'SEK' });
@@ -1157,13 +1166,15 @@ describe('each taster brings a bottle', () => {
     expect(tool('bring_wine').description).toMatch(/semi_blind one tell them too that the others see one wine and one glass more at the same moment/);
   });
 
-  test('the descriptions say that what a bottle cost is the user\'s to tell, and that the host guesses like everyone', () => {
+  test('the descriptions say that what a bottle cost is the user\'s to tell, and who does not guess', () => {
     const add = tool('bring_wine').inputSchema.add.element ?? tool('bring_wine').inputSchema.add.unwrap().element;
     expect(add.shape.bottle_id.description).toMatch(/What it cost is not taken along/);
     expect(tool('update_tasting').inputSchema.add_wines.unwrap().element.shape.bottle_id.description).toMatch(/from the user's own cellar cost becomes the wine's price/);
-    // The host plays like everyone, "which wine" included: no text says otherwise.
-    expect(tool('create_tasting').inputSchema.guess_fields.description).toMatch(/What the tasters guess about each glass, the host among them/);
-    expect(tool('tasting_results').description).toMatch(/guess_leaderboard, everyone's points over the revealed wines, the host's too, all out of the same total/);
+    expect(tool('create_tasting').inputSchema.guess_fields.description).toMatch(/Whoever holds the key .*guess only while nobody else tastes, and nobody guesses at a bottle they brought/);
+    expect(tool('get_tasting').description).toMatch(/my_guess \(not there on a glass the user does not guess at, because they hold the key while others taste or brought the bottle/);
+    expect(tool('tasting_results').description).toMatch(/guess_leaderboard, each taster's points over the revealed wines out of what those were worth to them: a bottle they brought counts neither for nor against them, so of can differ, and the best share of it comes first/);
+    expect(tool('tasting_results').description).toMatch(/nobody is in it who entered nothing for one of these wines, nor who held the key while others tasted/);
+    // The host of one each taster brings a bottle to plays like everyone, "which wine" included: no text says otherwise.
     expect(tool('get_tasting').description).toMatch(/the host gets the tasters' line-up as lineup once it has started: which wines there are, and not who brought which/);
     for (const text of [INSTRUCTIONS, ...allTools().filter((t) => TOOLS.includes(t.name)).flatMap((t) => [t.description, ...Object.values(t.inputSchema).map((field) => field.description || '')])]) {
       expect(text).not.toMatch(/not (?:shown the line-up|asked of a host)/);

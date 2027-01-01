@@ -54,7 +54,7 @@ FlightTitle.propTypes = { tasting: PropTypes.object.isRequired, flight: PropType
 
 /**
  * The wines a sheet to guess on names under its table: in a semi-blind tasting
- * everyone with a phone can open that list, and guesses out of the same total.
+ * everyone with a phone can open that list.
  * By name, and without the letters of the ones that are revealed. Before the
  * start the host of a tasting each taster brings a bottle to is not told what
  * the others brought: then there is no list.

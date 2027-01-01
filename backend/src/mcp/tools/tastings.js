@@ -323,7 +323,8 @@ function tastingOut(view) {
             ? { my_rank: g.my ? g.my.rank : null }
             : { my_score: g.my ? g.my.score : null, my_scale: g.my ? g.my.scale : null }),
           my_note: g.my ? g.my.note || null : null,
-          ...(view.guessFields.length ? { my_guess: g.my ? factsOut(g.my.guess) : null } : {}),
+          // Not on a glass the caller does not guess at, so that nobody asks them to.
+          ...(view.guessFields.length && !g.noGuess ? { my_guess: g.my ? factsOut(g.my.guess) : null } : {}),
           ...(gridOn(view) ? { my_grid: g.my ? g.my.grid : null } : {}),
           ...(asksForFlavours(view) ? { my_flavours: wordsOf(g.my) } : {}),
           ...(g.scoredBy ? { scored_by: g.scoredBy.map((id) => nameOf.get(String(id)) || 'a taster') } : {}),
@@ -370,7 +371,7 @@ const settingsShape = {
   key_holder: z.enum(KEY_HOLDERS).optional().describe('Who may know which letter is which wine before the reveal. host for open, semi_blind and blind. In a double_blind tasting: helper (one taster bags the bottles and gets the key) or split (the host numbers the bags, the helper gets a card from bag number to letter, nobody has both). bringers is never chosen: a tasting with bring on has it by itself unless the mode is open, and no other value fits there'),
   bring: z.boolean().optional().describe('true = each taster brings a bottle and puts it in the flight themselves (bring_wine, or on their own screen), and the host is a taster like the others. Unless the mode is open nobody, the host included, is told what another taster brought before its reveal. In a semi_blind tasting everyone matches the glasses to one list of the wines, which says of none who brought it: the tasters read it as it fills, the host once the tasting has started. Only before the start; while a bottle somebody else brought is in the flight it cannot be turned off, nor the mode set to one that tells more of the wines than it did when that bottle was put in (open tells the most, then semi_blind, then blind and double_blind alike)'),
   guess_fields: z.array(z.object({ field: z.enum(GUESS_FIELDS), points: z.number().min(0).max(GUESS_POINTS.max).optional() })).max(GUESS_FIELDS.length).optional()
-    .describe(`What the tasters guess about each glass, the host among them, each field with its points (${GUESS_POINTS.standard} when left out); [] turns guessing off. wine = "which wine of the line-up is this", a semi_blind tasting only. Partial credit: another region of the right country and a vintage within two years earn half, a price within 15% all and within 30% half, a blend the share of its grapes that match. A field a wine has no answer for earns nobody anything`),
+    .describe(`What the tasters guess about each glass, each field with its points (${GUESS_POINTS.standard} when left out); [] turns guessing off. Whoever holds the key (the host of a blind or semi_blind tasting, the helper of a double_blind one) knows the wines: they guess only while nobody else tastes, and nobody guesses at a bottle they brought. wine = "which wine of the line-up is this", a semi_blind tasting only. Partial credit: another region of the right country and a vintage within two years earn half, a price within 15% all and within 30% half, a blend the share of its grapes that match. A field a wine has no answer for earns nobody anything`),
   grid_fields: z.array(z.enum(GRID_FIELDS)).max(GRID_FIELDS.length).optional()
     .describe('The tasting grid: what each taster assesses per glass, the host among them, beside the score and the guess. appearance and nose are a line in their own words, the others levels on five steps. [] turns the grid off; before the start only'),
   drill: z.boolean().optional().describe('true = the app shows a taster one field at a time, in a fixed order. In a tasting that has it on take the user through grid_fields in order, then the flavours where flavour_mode is not off, then the guess, then the score. It needs grid_fields and can change until the tasting is closed'),
@@ -446,7 +447,7 @@ registerTool({
   description:
     'One tasting as the user may see it: its settings, who is in it, the wines by what they are where the user may know them (flight) and, once it '
     + 'has started and the user has a seat, the glasses by letter with what the user entered: my_score (or, where method is rank, my_rank: their place for it in its flight, from the '
-    + 'reveal on among the sound wines), my_note, my_guess and, where the host turned them on, my_grid (the tasting grid, grid_fields) and my_flavours (flavour_mode). A hidden glass has no wine for '
+    + 'reveal on among the sound wines), my_note, my_guess (not there on a glass the user does not guess at, because they hold the key while others taste or brought the bottle: ask for no guess) and, where the host turned them on, my_grid (the tasting grid, grid_fields) and my_flavours (flavour_mode). A hidden glass has no wine for '
     + 'somebody who may not know it: that is the tasting working, not missing data, so never work a hidden wine out from other tools. '
     + 'flight, for the host: a row for each bottle with its wine_entry_id (for update_tasting), the bag number and, where something is guessed or the '
     + 'prices are shown (show_prices), answer: what the wine is and cost, which the guesses are judged against. In a double_blind tasting the '
@@ -530,7 +531,7 @@ registerTool({
     + 'it cost: of a wine another taster than the host brought, only what that taster said. currency is what the tasting counts in; a '
     + 'price on record in another one is given with its own and earned nobody points either. Where something is guessed there are also guess_fields, each '
     + 'taster\'s guess with its points (guess_points of guess_points_of; a lineup_id is a row of get_tasting → flight, or lineup) and '
-    + 'guess_leaderboard, everyone\'s points over the revealed wines, the host\'s too, all out of the same total (nobody is in it who entered nothing for one of these wines). In a closed tasting it stays what it was at the closing, also where a price has gone since and the '
+    + 'guess_leaderboard, each taster\'s points over the revealed wines out of what those were worth to them: a bottle they brought counts neither for nor against them, so of can differ, and the best share of it comes first (nobody is in it who entered nothing for one of these wines, nor who held the key while others tasted). In a closed tasting it stays what it was at the closing, also where a price has gone since and the '
     + 'glasses add up to less. '
     + 'With a tasting grid (grid_fields) each taster\'s grid stands with their score, and each wine has structure: for every level that is asked how many '
     + 'placed it on each step (counts, step 1 first), how many did (answers), the average, and the user\'s own step (mine). The steps: ' + STEPS + '. tasting_profile is what '
@@ -594,7 +595,7 @@ registerTool({
       // What is guessed, and the currency a price guess, or a shown price, is counted in.
       ...(view.guessFields.length ? { guess_fields: view.guessFields } : {}),
       ...(view.guessFields.length || view.showPrices ? { currency: view.currency } : {}),
-      // The guessing game: each taster's points over the revealed wines, all out of the same total.
+      // The guessing game: each taster's points over the revealed wines they guess at, out of what those were worth.
       ...(view.leaderboard ? { guess_leaderboard: view.leaderboard.map((row) => ({ taster: nameOf.get(String(row.taster)) || 'a taster', points: row.points, of: row.of })) } : {}),
       // How the user's own steps lie to the others' and to the wines' profiles.
       ...(view.calibration ? { my_calibration: view.calibration.map(({ field, group, profile }) => ({ field, vs_group: group, vs_profile: profile })) } : {}),
@@ -959,7 +960,7 @@ registerTool({
     scale: z.enum(SCALES).optional().describe('Only where the tasting lets each taster choose (own_scale). It is remembered for the glasses that follow, also when sent with nothing else'),
     note: z.string().max(LIMITS.note).nullable().optional(),
     guess: z.object({ ...FACTS_INPUT, lineup_id: lineupId.optional().describe('In a semi_blind tasting: the wine of the line-up this glass is (get_tasting → lineup where it is there, else flight → lineup_id)') }).nullable().optional()
-      .describe('What the user thinks the wine is. Send what the USER said: you may know the wine from their cellar, they are the one guessing'),
+      .describe('What the user thinks the wine is. Send what the USER said: you may know the wine from their cellar, they are the one guessing. The user\'s own earns nothing on a glass without my_guess (get_tasting)'),
     grid: GRID_INPUT.nullable().optional()
       .describe(`What the user makes of the glass, for the fields the tasting asks for. appearance and nose are a line each; the levels are steps: ${STEPS}. Send what the USER said, never a level of your own and never one read from the registry or their cellar`),
     flavours: z.array(z.string().min(FLAVOUR_TEXT.min).max(LIMITS.flavourText)).max(LIMITS.flavours).nullable().optional()
@@ -1219,7 +1220,7 @@ registerTool({
     + 'out: get_tasting → ask_save_notes): true writes the evening into their journal — one private entry, a wine a line with their score, '
     + 'note, flavours and grid (two entries when they scored more wines than one entry holds) — and puts their score on each bottle of the flight that is their '
     + 'own (one they put in the flight and that belongs to them) and still in the cellar; where the wines were ranked the line has the rank '
-    + '("2/6", second of six) and no bottle is rated; false writes nothing. bottles answers "mark it as '
+    + '("#2/6", second of six) and no bottle is rated; false writes nothing. bottles answers "mark it as '
     + 'drunk?" for a bottle the user put in the flight, once its wine is revealed (get_tasting → glasses → ask_mark_drunk), by letter: '
     + 'drunk:true marks it as drunk on the day of the tasting with their note and, where the wines were scored, their score, as consume_bottle does, and frees its rack slot '
     + '(already_gone: it had left the cellar before, and nothing was changed on it); '

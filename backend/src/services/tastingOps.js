@@ -1144,7 +1144,7 @@ async function revealWines({ req, via }, id, what) {
  * two, the best buy, and what everybody earned in the guessing. An evening that
  * is recorded has no wine hidden any more.
  * → { results: [one for each wine, in order], headToHead, bestValue,
- *     guessed: [{ taster, points, of }], for whoever entered anything where something is guessed }
+ *     guessed: [{ taster, points, of }], for whoever is in the table of the guessers }
  */
 function recordOf(tasting) {
   const live = { ...tasting, wines: tasting.wines.map((w) => ({ ...w, revealedAt: w.revealedAt || new Date(), result: null })) };

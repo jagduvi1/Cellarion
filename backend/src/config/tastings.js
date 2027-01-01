@@ -33,6 +33,14 @@ const BRINGERS_ONLY = Object.freeze(['bringers']);
 const keyHoldersFor = (mode, bring = false) => (bring && mode !== 'open' ? BRINGERS_ONLY : KEY_HOLDERS_BY_MODE[mode]);
 /** Does this key holder need a taster who helps the host: somebody who bags the bottles, or turns bag numbers into letters? */
 const needsHelper = (keyHolder) => keyHolder === 'helper' || keyHolder === 'split';
+/** Does this taster hold the key: may they know which letter is which wine before the reveal? */
+function holdsKey(tasting, me) {
+  if (tasting.keyHolder === 'host') return me.role === 'host';
+  if (tasting.keyHolder === 'helper') return me.role === 'helper';
+  // split: the host knows the bags, the helper the card, nobody both.
+  // bringers: each knows the wine they brought, and nobody the others'.
+  return false;
+}
 
 // The rating scales of utils/ratingUtils.
 const SCALES = Object.freeze(['5', '20', '100']);
@@ -311,7 +319,7 @@ function letterAt(index) {
 const byLetter = (a, b) => (a.letter.length - b.letter.length) || a.letter.localeCompare(b.letter);
 
 module.exports = {
-  MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, keyHoldersFor, needsHelper, SCALES, METHODS, isRanked, REVEAL_STEPS, STATUSES, ROLES, TASTER_STATES,
+  MODES, KEY_HOLDERS, KEY_HOLDERS_BY_MODE, keyHoldersFor, needsHelper, holdsKey, SCALES, METHODS, isRanked, REVEAL_STEPS, STATUSES, ROLES, TASTER_STATES,
   GUESS_FIELDS, GUESS_POINTS, asksForPrice, showsPrices, GRID_FIELDS, GRID_TEXTS, GRID_LEVELS, GRID_STEPS, GRID_TEXT_MAX, CALIBRATION_MIN_WINES, gridFieldDefs,
   FLAVOUR_MODES, asksForFlavours, FLAVOUR_WORDS, FLAVOUR_GROUP, LIMITS, GROUP, GROUP_INVITE_RETENTION_DAYS, COPIED_SETTINGS, HOSTS_OWN_SETTINGS, GUEST_RETENTION_DAYS, AUTO_CLOSE_REVEALED_DAYS, AUTO_CLOSE_IDLE_DAYS,
   SEAT_NOTICE_AFTER_MS, INVITATION_RINGS, WRITEUP_REPORT_RETENTION_DAYS, WRITEUP_REPORTS, RATE, letterAt, byLetter,

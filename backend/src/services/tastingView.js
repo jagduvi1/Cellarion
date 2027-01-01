@@ -22,7 +22,9 @@
  * open, the wine is revealed, they hold the key, or they brought it. A glass
  * never carries a wine's id or its pick key: the id belongs to the host's
  * flight rows, the pick key to the rows of a line-up, and a "which wine" guess
- * names its wine by that key.
+ * names its wine by that key. Where something is guessed, `noGuess` marks the
+ * glasses the asker does not guess at (services/tastingGuessTable guessingIn), and
+ * what anybody entered for one of theirs goes out without a guess or points.
  *
  * That a glass came out of a faulty bottle (services/tastingFaulty) everyone at
  * the table is told, by its letter. The host's flight row says it only where it
@@ -91,10 +93,10 @@ const Tasting = require('../models/Tasting');
 const TastingGroup = require('../models/TastingGroup');
 const { isValidId } = require('../utils/validation');
 const { CONSUMED_STATUSES } = require('../config/constants');
-const { GUEST_RETENTION_DAYS, LIMITS, GROUP, isRanked, asksForPrice, showsPrices, asksForFlavours, byLetter } = require('../config/tastings');
+const { GUEST_RETENTION_DAYS, LIMITS, GROUP, holdsKey, isRanked, asksForPrice, showsPrices, asksForFlavours, byLetter } = require('../config/tastings');
 const { tallyFor, scoreOn, soundPlaces, tallyForOthers } = require('./tastingTally');
 const { isDone } = require('./tastingGuess');
-const { lineupRowsOf, judgeOf, guessTable } = require('./tastingGuessTable');
+const { lineupRowsOf, judgeOf, guessingIn, guessTable } = require('./tastingGuessTable');
 const { levelsAsked, gridOut, levelsOut, referenceOut, calibrationOf } = require('./tastingGrid');
 const { flavoursOf, profileFlavours, flavoursOut } = require('./tastingFlavours');
 const { tastingStats } = require('./tastingStats');
@@ -114,15 +116,6 @@ const sameId = (a, b) => String(a) === String(b);
 // The number of the bag a wine goes in: the one it was dealt at the start
 // (or when it came late), and before the start its place in the flight.
 const bagOf = (wine, index) => wine.bag || index + 1;
-
-/** Does this taster hold the key: may they know which letter is which wine before the reveal? */
-function holdsKey(tasting, me) {
-  if (tasting.keyHolder === 'host') return me.role === 'host';
-  if (tasting.keyHolder === 'helper') return me.role === 'helper';
-  // split: the host knows the bags, the helper the card, nobody both.
-  // bringers: each knows the wine they brought, and nobody the others'.
-  return false;
-}
 
 /** Did this person put the wine in the flight themselves? */
 const isMine = (wine, me) => Boolean(me.user && wine.addedBy && sameId(wine.addedBy, me.user));
@@ -259,6 +252,7 @@ function buildView(tasting, me, ctx) {
   if (showsPrices(tasting) && !asksForPrice(guessFields)) told.push('price');
   const rowOf = lineupRowsOf(tasting);
   const pointsFor = judgeOf(tasting, rowOf);
+  const guessesAt = guessingIn(tasting);
   const ranking = isRanked(tasting);
   const soundPlaceOf = ranking ? soundPlaces(tasting) : undefined;
   const rankOut = (entry, revealed = false) => (ranking ? { rank: revealed ? soundPlaceOf(entry) : entry.rank ?? null } : {});
@@ -378,6 +372,7 @@ function buildView(tasting, me, ctx) {
         revealed,
         revealedAt: wine.revealedAt,
         ...faultyOut(wine),
+        ...(guessing && !guessesAt(me._id, wine) ? { noGuess: true } : {}),
         wine: mayKnow(wine) ? identityOf(wine, me, ctx) : null,
         my: mine
           ? { score: mine.score, scale: mine.scale, ...rankOut(mine, revealed), note: mine.note, updatedAt: mine.updatedAt, ...(guessing ? { guess: guessOut(mine.guess, rowOf) } : {}), ...gridFor(mine), ...flavoursFor(mine) }
@@ -387,7 +382,7 @@ function buildView(tasting, me, ctx) {
         glass.result = resultOut(tally.get(String(wine._id)), ranking ? soundPlaceOf(mine) : scoreOn(mine, tasting.scale));
         glass.scores = forWine.map((e) => ({
           taster: e.taster, score: e.score, scale: e.scale, normalized: e.normalized, ...rankOut(e, true), note: e.note,
-          ...(guessing ? { guess: guessOut(e.guess, rowOf), points: pointsFor(wine, e.guess) } : {}), ...gridFor(e), ...flavoursFor(e),
+          ...(guessing && guessesAt(e.taster, wine) ? { guess: guessOut(e.guess, rowOf), points: pointsFor(wine, e.guess) } : {}), ...gridFor(e), ...flavoursFor(e),
         }));
         if (levels.length) Object.assign(glass, { levels: levelsOut(wine, forWine, mine, levels), ...referenceFor(wine) });
         if (flavoured) glass.flavours = flavoursOut(wine, forWine, mine, profileFor(wine));
@@ -788,8 +783,8 @@ function closedRecordOf(tasting) {
 // What a closed record is made of, and nothing beside it: the notes, the grids and the flavours of an evening are most of what
 // it weighs, and a page reads up to GROUP.statTastings of them.
 const RECORD_FIELDS = [
-  'name date startedAt status mode method scale currency guessFields tasters._id tasters.user tasters.state tasters.guessed',
-  ...['_id', 'letter', 'flight', 'faulty', 'pick', 'revealedAt', 'wineDefinition', 'label'].map((field) => `wines.${field}`),
+  'name date startedAt status mode keyHolder bring method scale currency guessFields tasters._id tasters.user tasters.role tasters.state tasters.guessed',
+  ...['_id', 'letter', 'flight', 'faulty', 'pick', 'revealedAt', 'wineDefinition', 'broughtBy', 'label'].map((field) => `wines.${field}`),
   ...['country', 'region', 'appellation', 'grapes', 'producer', 'vintage', 'price', 'currency'].map((field) => `wines.answer.${field}`),
   ...['average', 'count', 'spread', 'low', 'high', 'rank'].map((field) => `wines.result.${field}`),
   ...['taster', 'wine', 'score', 'scale', 'normalized', 'rank', 'guess'].map((field) => `entries.${field}`),
@@ -834,6 +829,6 @@ async function publicPage(token) {
 }
 
 module.exports = {
-  buildView, viewOf, getView, listTastings, holdsKey, publicPage,
+  buildView, viewOf, getView, listTastings, publicPage,
   closedRecordOf, closedRecords, registryOf, calledIn,
 };

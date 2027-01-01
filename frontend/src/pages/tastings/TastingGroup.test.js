@@ -252,6 +252,12 @@ describe('the evenings', () => {
     expect(screen.queryByText('Best wines')).toBeNull();
     expect(screen.queryByText('Best guessers')).toBeNull();
     unmount();
+    // Nor a table in which nobody has a point, as on the results of an evening.
+    now = groupView({ guessers: [{ memberId: 'm-hanna', name: 'Hanna', me: false, points: 0, of: 40, tastings: 2 }] });
+    const nothing = renderPage();
+    await screen.findByText('People');
+    expect(screen.queryByText('Best guessers')).toBeNull();
+    nothing.unmount();
     now = groupView({
       best: [{ ...won({ scale: '5', average: 4.8 }), scores: 4, tasting: { name: 'Barolo night', date: null } }],
       guessers: [{ memberId: 'm-hanna', name: 'Hanna', me: false, points: 20, of: 40, tastings: 2 }, { memberId: 'm-anna', name: 'Anna', me: true, points: 30, of: 60, tastings: 3 }],

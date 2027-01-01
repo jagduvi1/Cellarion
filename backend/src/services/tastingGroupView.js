@@ -31,6 +31,7 @@ const { GROUP, GROUP_INVITE_RETENTION_DAYS } = require('../config/tastings');
 const { toNormalized } = require('../utils/ratingUtils');
 const { parsePagination } = require('../utils/pagination');
 const { closedRecords, registryOf, calledIn } = require('./tastingView');
+const { byShare } = require('./tastingGuessTable');
 const { seatedIn, offerTo } = require('./tastingSeats');
 const { round2 } = require('./tastingTally');
 const { namesFor } = require('./tastingNames');
@@ -78,7 +79,7 @@ function guessRecord(group, me, records, nameOf) {
     const theirs = records.flatMap((record) => record.guessers.filter((one) => sameId(one.user, row.user)));
     const sum = (key) => round2(theirs.reduce((total, one) => total + one[key], 0));
     return { memberId: row._id, name: nameOf(row.user), me: sameId(row._id, me._id), points: sum('points'), of: sum('of'), tastings: theirs.length };
-  }).filter((row) => row.of > 0).sort((a, b) => (b.points / b.of - a.points / a.of) || (b.of - a.of));
+  }).filter((row) => row.of > 0).sort(byShare);
 }
 
 const wineOut = (row, registry) => ({

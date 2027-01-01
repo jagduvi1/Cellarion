@@ -78,9 +78,11 @@ test.each([['scored', { method: 'score' }], ['ranked', { method: 'rank' }], ['wi
 test('a guess is judged once, though the glass and the table of the guessers both tell what it earned', () => {
   const tasting = evening({ people: 12, wines: 8 });
   const { view, judged } = workOf(tasting, tasting.tasters[1]);
-  expect(view.leaderboard).toHaveLength(12);
+  // The host holds the key, so what they entered is judged nowhere.
+  expect(view.leaderboard).toHaveLength(11);
+  const judgedEntries = tasting.entries.filter((entry) => entry.taster !== tasting.tasters[0]._id).length;
   // And once for each wine what there was to earn on it.
-  expect(judged).toBe(tasting.entries.length + tasting.wines.length);
+  expect(judged).toBe(judgedEntries + tasting.wines.length);
   const told = view.glasses.reduce((sum, glass) => sum + glass.scores.find((row) => row.taster === tasting.tasters[3]._id).points.points, 0);
   expect(view.leaderboard.find((row) => row.taster === tasting.tasters[3]._id).points).toBe(told);
 });

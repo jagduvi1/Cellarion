@@ -23,7 +23,9 @@ import { asksForPrice, faultyText, isRanked, wineLine } from '../../config/tasti
  * What the key holder needs to prepare the bottles. The host of a blind
  * tasting sees which letter goes on which wine; the host of a split tasting
  * sees the order to number the bags in; the helper sees their side of it
- * (the wines by letter, or the card from bag number to letter).
+ * (the wines by letter, or the card from bag number to letter). The helper has no
+ * tab of their own for it: it stands above the glass they score, where others can
+ * see their phone, so their wines by letter are folded until they open them.
  */
 export function KeyCard({ tasting }) {
   const { t } = useTranslation();
@@ -57,17 +59,20 @@ export function KeyCard({ tasting }) {
   if (!tasting.me.holdsKey) return null;
   const rows = (tasting.glasses || []).filter((g) => !g.revealed && g.wine);
   if (!rows.length) return null;
-  return (
-    <div className="tasting-key">
-      <h2>{t('tastings.key.keyTitle', 'The key')}</h2>
+  const title = t('tastings.key.keyTitle', 'The key');
+  const key = (
+    <>
       <p className="help-text">{t('tastings.key.keyHelp', 'Write each letter on its bottle or bag. Only you can see this.')}</p>
       <ul className="tasting-key-rows">
         {rows.map((g) => (
           <li key={g.letter}><strong>{g.letter}</strong><Icon icon={ArrowRight} size="sm" className="tasting-key-arrow" /><span>{wineLine(g.wine)}</span></li>
         ))}
       </ul>
-    </div>
+    </>
   );
+  return tasting.me.role === 'host'
+    ? <div className="tasting-key"><h2>{title}</h2>{key}</div>
+    : <details className="tasting-card tasting-mine"><summary>{title}</summary>{key}</details>;
 }
 KeyCard.propTypes = { tasting: PropTypes.object.isRequired };
 

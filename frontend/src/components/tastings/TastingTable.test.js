@@ -116,6 +116,62 @@ describe('who reads what is entered', () => {
   });
 });
 
+describe('a tasting that is not open, on the screen of whoever holds the key', () => {
+  const NAMED = { B: { name: 'Chablis Les Clos', producer: 'Dauvissat', vintage: '2020' }, C: { name: 'Gran Reserva', producer: 'Tondonia', vintage: '2011' } };
+  /** As the server answers them: with every wine by name. `mark` says that there are others who taste. */
+  const holding = (mark, over = {}) => ({
+    gridFields: [], guessFields: [{ field: 'vintage', points: 10 }],
+    me: { ...tastingView().me, tasterId: 't-host', role: 'host', holdsKey: true },
+    glasses: tastingView().glasses.map((g) => ({ ...g, ...(mark ? { noGuess: true } : {}), wine: NAMED[g.letter] || g.wine })),
+    ...over,
+  });
+  const named = () => document.querySelector('.tasting-glass-wine').textContent;
+
+  test('no name stands above a wine to score until it is revealed, whether others taste or not, and one field at a time neither', () => {
+    for (const mark of [true, false]) {
+      for (const drilled of [{}, { gridFields: FIELDS, drill: true }]) {
+        const { unmount } = show(holding(mark, drilled));
+        expect([letter(), named()]).toEqual(['Wine C', 'Served blind']);
+        expect(document.body.textContent).not.toMatch(/Tondonia|Gran Reserva|Chablis/);
+        fireEvent.click(button('Wine A, revealed'));
+        expect(named()).toMatch(/Barolo Cannubi/);
+        unmount();
+      }
+    }
+  });
+
+  test('where the wines are open the name is there, for them as for everybody', () => {
+    show(holding(false, { mode: 'open' }));
+    expect(named()).toMatch(/Gran Reserva/);
+  });
+
+  test('they are asked for no guess while others taste, and for one when they taste alone', () => {
+    const { unmount } = show(holding(true));
+    expect(screen.queryByText('Your guess')).toBeNull();
+    expect(screen.getByRole('slider')).toBeTruthy();
+    unmount();
+    show(holding(false));
+    expect(screen.getByText('Your guess')).toBeTruthy();
+  });
+});
+
+test('nobody is asked to guess at the bottle they brought, all at once or one field at a time, and its name stays: it is their own', () => {
+  const glasses = tastingView().glasses.map((g) => (g.letter === 'C' ? { ...g, noGuess: true, wine: { name: 'Gran Reserva', producer: 'Tondonia', vintage: '2011' } } : { ...g, my: null }));
+  const bringing = { glasses, bring: true, keyHolder: 'bringers', guessFields: [{ field: 'vintage', points: 10 }], gridFields: ['acidity'] };
+  const at = (one) => fireEvent.click(button(one));
+  const { unmount } = show(bringing);
+  at('Wine C');
+  expect([document.querySelector('.tasting-glass-wine').textContent.includes('Gran Reserva'), screen.queryByText('Your guess')]).toEqual([true, null]);
+  at('Wine B');
+  expect(screen.getByText('Your guess')).toBeTruthy();
+  unmount();
+  show({ ...bringing, drill: true });
+  at('Wine C');
+  expect(dots().map(([name]) => name)).toEqual(['Acidity', 'Your score']);
+  at('Wine B');
+  expect(dots().map(([name]) => name)).toEqual(['Acidity', 'Vintage', 'Your score']);
+});
+
 describe('one field at a time', () => {
   const drill = (over = {}, mine) => {
     vi.useFakeTimers();
@@ -251,6 +307,25 @@ describe('one field at a time', () => {
     expect(document.querySelector('.tasting-grid-card')).toBeNull();
     expect(screen.getByRole('radio', { name: '2 medium-', checked: true })).toBeTruthy();
     expect(screen.getAllByRole('radiogroup')).toHaveLength(2);
+  });
+
+  test('when the guess goes, since somebody else has joined whoever holds the key, they stay on the card they are on', () => {
+    vi.useFakeTimers();
+    const alone = { gridFields: ['acidity'], drill: true, guessFields: [{ field: 'vintage', points: 10 }, { field: 'price', points: 10 }] };
+    const joined = { ...alone, glasses: tastingView().glasses.map((g) => ({ ...g, noGuess: true })), version: 6 };
+    const at = (dot) => {
+      const shown = render(<Table tasting={tastingView(alone)} mine={{}} />);
+      fireEvent.click(document.querySelectorAll('.tasting-grid-dot')[dot]);
+      const before = cardName();
+      shown.rerender(<Table tasting={tastingView(joined)} mine={{}} />);
+      const after = cardName();
+      shown.unmount();
+      return [before, after];
+    };
+    expect(at(3)).toEqual(['Your score', 'Your score']);
+    expect(at(0)).toEqual(['Acidity', 'Acidity']);
+    // A card that is gone gives way to the first one with nothing in it.
+    expect(at(1)).toEqual(['Vintage', 'Acidity']);
   });
 
   test('where the wines are ranked the last card is the note, and the order stands under the glass', () => {

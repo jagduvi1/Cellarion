@@ -129,7 +129,8 @@ describeWithMongo('the same wine twice (real MongoDB)', () => {
       await api('POST', `/${id}/reveal`, HOST, { all: true });
       const after = await viewOf(id, ANNA);
       expect(rowNamed(after, 'Barolo Cannubi').letters).toEqual([...letters].sort());
-      expect(boardOf(after)).toEqual({ 'Hanna Host': 30, Carla: 30 });
+      // Carla brought one of the three: there is nothing to earn on that.
+      expect(boardOf(after)).toEqual({ 'Hanna Host': 30, Carla: 20 });
     });
 
     test('of one that is revealed everybody reads its letter, and of the others only that there are two more', async () => {
@@ -178,7 +179,8 @@ describeWithMongo('the same wine twice (real MongoDB)', () => {
     test('a wine nobody has a year for is one wine too, however each of them says so', async () => {
       // A bottle saved without a vintage is NV in its cellar; the search field left empty, or a name typed in, says nothing.
       expect(await evening('NV', {})).toEqual({ rows: [2], glasses: 2, points: 20 });
-      expect(await evening('Unknown', { vintage: 'NV' }, 'Brovia Barolo Cannubi NV')).toEqual({ rows: [3], glasses: 3, points: 30 });
+      // The third is Carla's own, which earns her nothing.
+      expect(await evening('Unknown', { vintage: 'NV' }, 'Brovia Barolo Cannubi NV')).toEqual({ rows: [3], glasses: 3, points: 20 });
     });
   });
 

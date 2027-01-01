@@ -7963,7 +7963,7 @@
     },
     "mode": {
       "blind": "Blind",
-      "blindHint": "The tasters see only letters. You hold the key.",
+      "blindHint": "The tasters see only letters. You hold the key, so you know the wines. With Double blind a helper holds it, and you taste blind too.",
       "doubleBlind": "Double blind",
       "doubleBlindHint": "Only letters, and you taste blind too: a helper holds the key.",
       "open": "Open",

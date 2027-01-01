@@ -247,7 +247,7 @@ describe('each taster brings a bottle', () => {
     expect(await offered()).toEqual(everyones);
   });
 
-  test('at a semi-blind table everyone who matches the glasses reads the list of the wines, the host of a bring tasting too; a host with the key has no use for it', async () => {
+  test('at a semi-blind table everyone who matches the glasses reads the list of the wines, the host of a bring tasting and a host with the key too', async () => {
     const lineup = [{ wine: { name: 'Barolo Cannubi', producer: 'Brovia', vintage: '2016' }, letters: ['A'] }, { wine: { name: 'Rioja', producer: 'Tondonia', vintage: '2011' } }];
     const listed = async () => {
       const list = (await screen.findByText('The wines, in no particular order')).closest('details');
@@ -255,6 +255,7 @@ describe('each taster brings a bottle', () => {
     };
     for (const seen of [
       hostView({ mode: 'semi_blind', bring: true, keyHolder: 'bringers', me: { ...hostView().me, holdsKey: false }, lineup, flight: [{ revealed: false, letter: null, wine: null, broughtBy: 'Ben' }] }),
+      hostView({ mode: 'semi_blind', lineup }),
       tastingView({ mode: 'semi_blind', flight: lineup }),
     ]) {
       view = seen;
@@ -263,10 +264,6 @@ describe('each taster brings a bottle', () => {
       expect(await listed()).toEqual(['A Brovia — Barolo Cannubi 2016', 'Tondonia — Rioja 2011']);
       shown.unmount();
     }
-    view = hostView({ mode: 'semi_blind' });
-    renderRoom();
-    await screen.findByText('Wine C');
-    expect(screen.queryByText('The wines, in no particular order')).toBeNull();
   });
 
   test('when the host shows the prices with the results in, whoever brought a wine can still say what it cost, and reads that everyone may be shown it', async () => {
@@ -434,6 +431,31 @@ describe('the host', () => {
     const key = screen.getByText('The key').closest('.tasting-key');
     expect(key.textContent).toContain('BDauvissat — Chablis Les Clos 2020');
     expect(key.textContent).not.toContain('Barolo'); // revealed already
+  });
+
+  test('a helper with the key finds it folded above the glasses, and no other name of a hidden wine on the page they score on', async () => {
+    const helper = { ...tastingView().me, role: 'helper', holdsKey: true };
+    view = tastingView({ mode: 'double_blind', keyHolder: 'helper', me: helper, glasses: hostView().glasses });
+    renderRoom();
+    const key = (await screen.findByText('The key')).closest('details');
+    expect(key.open).toBe(false);
+    expect(within(key).getAllByRole('listitem', { hidden: true }).map((li) => li.textContent)).toEqual(['BDauvissat — Chablis Les Clos 2020', 'CTondonia — Rioja 2011']);
+    const besideTheKey = () => {
+      const page = document.body.cloneNode(true);
+      [...page.querySelectorAll('details')].find((one) => one.textContent.startsWith('The key')).remove();
+      return page.textContent;
+    };
+    for (const letter of ['B', 'C']) {
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(`^Wine ${letter}`) }));
+      expect(screen.getByText('Served blind')).toBeTruthy();
+      expect(besideTheKey()).not.toMatch(/Dauvissat|Chablis|Tondonia|Rioja/);
+    }
+  });
+
+  test('the card of a helper who turns bag numbers into letters stays open: it names no wine', async () => {
+    view = tastingView({ mode: 'double_blind', keyHolder: 'split', me: { ...tastingView().me, role: 'helper' }, card: [{ bag: 1, letter: 'B' }] });
+    renderRoom();
+    expect((await screen.findByRole('heading', { name: 'Your card' })).closest('details')).toBeNull();
   });
 
   test('can delete the tasting at every stage after the start too, from the foot of their side, and only on a yes', async () => {

@@ -443,7 +443,7 @@ describeWithMongo('a tasting whose wines are ranked (real MongoDB)', () => {
       expect(saved.body).toMatchObject({ saved: true, bottlesRated: 0 });
       const entry = await JournalEntry.findById(saved.body.journalEntries[0]).lean();
       expect(entry.pairings.map((p) => [p.wineName, p.notes])).toEqual([
-        ['Brovia — Barolo Cannubi', '2/3 — tar, roses'], ['Bravo', '1/3'], ['Charlie', '3/3'], ['Delta', '2/2'], ['Echo', '1/2'],
+        ['Brovia — Barolo Cannubi', '#2/3 — tar, roses'], ['Bravo', '#1/3'], ['Charlie', '#3/3'], ['Delta', '#2/2'], ['Echo', '#1/2'],
       ]);
       expect((await Bottle.findById(bottle).lean()).rating ?? null).toBeNull();
 
@@ -464,8 +464,8 @@ describeWithMongo('a tasting whose wines are ranked (real MongoDB)', () => {
         const { journalEntries } = (await api('POST', `/${id}/notes`, user, { save: true })).body;
         return (await JournalEntry.findById(journalEntries[0]).lean()).pairings.map((p) => [p.wineName, p.notes]);
       };
-      expect(await linesOf(HOST)).toEqual([['Alfa', '2/3'], ['Bravo', '1/3'], ['Charlie', '3/3']]);
-      expect(await linesOf(ANNA)).toEqual([['Alfa', '2/4'], ['Bravo', '3/4'], ['Charlie', '4/4'], ['Late', '1/4']]);
+      expect(await linesOf(HOST)).toEqual([['Alfa', '#2/3'], ['Bravo', '#1/3'], ['Charlie', '#3/3']]);
+      expect(await linesOf(ANNA)).toEqual([['Alfa', '#2/4'], ['Bravo', '#3/4'], ['Charlie', '#4/4'], ['Late', '#1/4']]);
     });
 
     test('a member\'s export has their own ranks, by letter', async () => {
