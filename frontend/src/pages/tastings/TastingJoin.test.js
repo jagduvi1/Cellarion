@@ -158,6 +158,18 @@ test('a link that no longer lets people in says so, and offers nothing to fill i
   expect(screen.queryByRole('textbox')).toBeNull();
 });
 
+test('a member who opens the link after the evening gets from there to their tastings, where theirs is; a visitor without an account does not', async () => {
+  fetchMock.mockImplementation(async () => answer({ error: 'This link no longer lets people join.', code: 'tasting_join_closed' }, 404));
+  const visitor = renderPage();
+  await screen.findByText(/^This link no longer lets people join\./);
+  expect(screen.queryByRole('link')).toBeNull();
+  visitor.unmount();
+
+  auth.user = { id: 'u1', username: 'cleo' };
+  renderPage();
+  expect((await screen.findByRole('link', { name: 'All tastings' })).getAttribute('href')).toBe('/tastings');
+});
+
 test('a refusal on joining (the tasting is full) is said on the page, and the visitor stays', async () => {
   fetchMock.mockImplementation(async (url, options = {}) => (options.method === 'POST'
     ? answer({ error: 'This tasting is full.', code: 'tasting_full' }, 409)

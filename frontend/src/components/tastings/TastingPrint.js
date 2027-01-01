@@ -7,7 +7,7 @@ import { scoreText } from './ScoreInput';
 import { byRank } from './TastingResults';
 import SITE_URL from '../../config/siteUrl';
 import { SCALE_META } from '../../utils/ratingUtils';
-import { appLocale, formatDateTime } from '../../utils/appLocale';
+import { appLocale, formatDayTime } from '../../utils/appLocale';
 import { asksForFlavours, averageRankText, faultyText, gridFieldsOf, guessFieldText, isRanked, letterAt, lineupLine, lineupOf, methodText, rankedAtRevealText, shownAtRevealText, wineLine } from '../../config/tastings';
 
 // Where a sheet of paper, which has no link to tap, says there is more to read.
@@ -266,7 +266,7 @@ export default function TastingPrint({ tasting }) {
       {what && (
         <div className={`tasting-print${what === 'sheets' && tasting.guessFields.length > GUESSES_UPRIGHT ? ' tasting-print--wide' : ''}`}>
           <h1>{tasting.name}</h1>
-          {(tasting.date || tasting.place) && <p>{[tasting.date && formatDateTime(tasting.date), tasting.place].filter(Boolean).join(' · ')}</p>}
+          {(tasting.date || tasting.place) && <p>{[tasting.date && formatDayTime(tasting.date), tasting.place].filter(Boolean).join(' · ')}</p>}
           {what === 'sheets' ? <Sheet tasting={tasting} rows={rows} /> : byFlight(tasting, revealed).map(({ flight, rows: glasses }) => (
             <Fragment key={flight}>
               <FlightTitle tasting={tasting} flight={flight} />

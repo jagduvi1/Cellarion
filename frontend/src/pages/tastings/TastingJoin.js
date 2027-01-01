@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import { getTastingInvite, joinTasting, joinTastingAsGuest } from '../../api/tastings';
 import { friendlyError, messageForResponse } from '../../utils/friendlyError';
-import { formatDateTime } from '../../utils/appLocale';
+import { formatDayTime } from '../../utils/appLocale';
 import { readGuestKey, readJoinedTasting, writeGuestKey, writeJoinedTasting } from '../../utils/tastingStore';
 import { LIMITS, joinWaitingText, seatsFullText, shownAtRevealText } from '../../config/tastings';
 import './Tastings.css';
@@ -95,7 +95,11 @@ export default function TastingJoin() {
       <Helmet><meta name="robots" content="noindex" /></Helmet>
       <p className="tasting-join-brand">Cellarion</p>
       {closed ? (
-        <p className="empty-state">{t('tastings.join.closed', 'This link no longer lets people join. Ask the host for a new one.')}</p>
+        <>
+          <p className="empty-state">{t('tastings.join.closed', 'This link no longer lets people join. Ask the host for a new one.')}</p>
+          {/* They may have a seat in it already: then it is in their list. */}
+          {user && <p><Link to="/tastings">{t('tastings.all', 'All tastings')}</Link></p>}
+        </>
       ) : !invite ? (
         error ? <p className="alert alert-error" role="alert">{error}</p> : <p className="loading">{t('common.loading', 'Loading…')}</p>
       ) : (
@@ -103,7 +107,7 @@ export default function TastingJoin() {
           <h1>{invite.name}</h1>
           <p className="tasting-head-meta">
             {invite.host && <span>{t('tastings.hostedBy', { name: invite.host, defaultValue: 'Hosted by {{name}}' })}</span>}
-            {invite.date && <span>{formatDateTime(invite.date)}</span>}
+            {invite.date && <span>{formatDayTime(invite.date)}</span>}
             {invite.place && <span>{invite.place}</span>}
           </p>
           {invite.bring && <p>{t('tastings.setup.bring', 'Each taster brings a bottle')}</p>}

@@ -111,7 +111,7 @@ describe('what a bottle cost, typed in without a connection', () => {
     await openPage();
     online = false;
     await enter(price(), '45');
-    fireEvent.click(screen.getByRole('tab', { name: 'Results' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Results 1' }));
     await tick(0);
     online = true;
     await tick(6100);

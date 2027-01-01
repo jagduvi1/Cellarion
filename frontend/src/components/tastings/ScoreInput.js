@@ -24,6 +24,11 @@ export function scoreText(value, scale) {
  * and +, or tap the number and type. Nothing is chosen until the taster
  * touches it — an untouched slider is not a score.
  *
+ * A browser moves the slider to a finger the moment it lands on it, before it
+ * knows whether the finger will scroll the page. So what a finger does there is
+ * shown at once, and is the score when the finger is lifted; where the page took
+ * the touch to scroll, nobody is told of it and the score is what it was.
+ *
  * The number is drawn large as text and becomes a field only while it is
  * being typed: on a phone every text field is held at the size that stops
  * the browser zooming in, which is too small to read back across a table.
@@ -37,15 +42,34 @@ export default function ScoreInput({ value, scale, onChange, disabled = false })
   // What the field held when it opened: leaving it untouched changes nothing.
   const opened = useRef('');
   const field = useRef(null);
+  // A finger on the slider: 'down', or 'scrolls' from when the page took it until it is lifted; null for none.
+  const finger = useRef(null);
+  // Where the finger has the slider: the ref for the event that ends it, the state to draw it.
+  const held = useRef(null);
+  const [dragged, setDragged] = useState(null);
 
   useEffect(() => { if (typing && field.current) { field.current.focus(); field.current.select(); } }, [typing]);
 
-  const set = (next) => onChange(next === null ? null : clamp(snap(next, step), meta.min, meta.max));
+  const fit = (next) => clamp(snap(next, step), meta.min, meta.max);
+  const set = (next) => onChange(fit(next));
   // The first nudge of an untouched score starts in the upper middle of the
   // scale, where most wines at a tasting land, not at its floor.
   const start = snap(meta.min + (meta.max - meta.min) * 0.7, step);
-  const empty = value === null || value === undefined;
-  const nudge = (by) => set(empty ? start : value + by);
+  const shown = dragged ?? value;
+  const empty = shown === null || shown === undefined;
+  const nudge = (by) => set(empty ? start : shown + by);
+
+  const hold = (next) => { held.current = next; setDragged(next); };
+  const slide = (next) => {
+    if (finger.current === 'down') hold(fit(next));
+    else if (!finger.current) set(next);
+  };
+  const lift = () => {
+    finger.current = null;
+    if (held.current === null) return;
+    onChange(held.current);
+    hold(null);
+  };
 
   const open = () => {
     opened.current = scoreText(value, scale);
@@ -66,7 +90,7 @@ export default function ScoreInput({ value, scale, onChange, disabled = false })
   return (
     <div className={`tasting-score${empty ? ' tasting-score--empty' : ''}`}>
       <div className="tasting-score-row">
-        <button type="button" className="tasting-score-nudge" onClick={() => nudge(-step)} disabled={disabled || (!empty && value <= meta.min)} aria-label={t('tastings.score.lower', 'Lower')}>
+        <button type="button" className="tasting-score-nudge" onClick={() => nudge(-step)} disabled={disabled || (!empty && shown <= meta.min)} aria-label={t('tastings.score.lower', 'Lower')}>
           <Icon icon={Minus} size="lg" />
         </button>
         {typing ? (
@@ -91,13 +115,13 @@ export default function ScoreInput({ value, scale, onChange, disabled = false })
             // The name says the score the button shows, then what tapping it does.
             aria-label={empty
               ? t('tastings.score.type', 'Type a score')
-              : `${scoreText(value, scale)} ${meta.suffix}. ${t('tastings.score.type', 'Type a score')}`}
+              : `${scoreText(shown, scale)} ${meta.suffix}. ${t('tastings.score.type', 'Type a score')}`}
           >
-            <span className="tasting-score-number">{empty ? '–' : scoreText(value, scale)}</span>
+            <span className="tasting-score-number">{empty ? '–' : scoreText(shown, scale)}</span>
             <span className="tasting-score-suffix">{meta.suffix}</span>
           </button>
         )}
-        <button type="button" className="tasting-score-nudge" onClick={() => nudge(step)} disabled={disabled || (!empty && value >= meta.max)} aria-label={t('tastings.score.higher', 'Higher')}>
+        <button type="button" className="tasting-score-nudge" onClick={() => nudge(step)} disabled={disabled || (!empty && shown >= meta.max)} aria-label={t('tastings.score.higher', 'Higher')}>
           <Icon icon={Plus} size="lg" />
         </button>
       </div>
@@ -107,11 +131,23 @@ export default function ScoreInput({ value, scale, onChange, disabled = false })
         min={meta.min}
         max={meta.max}
         step={step}
-        value={empty ? start : value}
+        value={empty ? start : shown}
         disabled={disabled}
-        onChange={(e) => set(Number(e.target.value))}
+        onChange={(e) => slide(Number(e.target.value))}
+        // A mouse never scrolls by pressing, so it sets the score as it goes.
+        // Anything else is kept on the slider until it is lifted: a browser does
+        // that for a finger, and a pen lifted beside the slider would not be heard.
+        onPointerDown={(e) => {
+          finger.current = e.pointerType === 'mouse' ? null : 'down';
+          if (finger.current) e.currentTarget.setPointerCapture?.(e.pointerId);
+        }}
+        onPointerCancel={() => { if (finger.current) finger.current = 'scrolls'; hold(null); }}
+        onPointerUp={lift}
+        // A touch the page took has no pointer up, only these.
+        onTouchEnd={lift}
+        onTouchCancel={() => { hold(null); finger.current = null; }}
         aria-label={t('tastings.score.label', 'Your score')}
-        aria-valuetext={empty ? t('tastings.score.none', 'No score yet') : `${scoreText(value, scale)} ${meta.suffix}`}
+        aria-valuetext={empty ? t('tastings.score.none', 'No score yet') : `${scoreText(shown, scale)} ${meta.suffix}`}
       />
       <div className="tasting-score-ends" aria-hidden="true">
         <span>{meta.min}</span>

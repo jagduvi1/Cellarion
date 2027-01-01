@@ -9,6 +9,9 @@
  * nor a `catch { }`).
  */
 
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 
 vi.mock('../api/wines', () => ({ identifyWineByText: vi.fn() }));
@@ -129,6 +132,24 @@ describe('WinePicker Smart Search — read-only', () => {
 
     expect(await screen.findByText(/couldn't identify that wine/i)).toBeInTheDocument();
   });
+});
+
+test('a journal entry has no row for what was typed, which it keeps without being asked, and the return key does nothing of its own', async () => {
+  const { onChange } = await setup();
+  expect(screen.getByText('No wines found')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /as typed/ })).toBeNull();
+  const calls = onChange.mock.calls.length;
+  // true: nothing prevented the key.
+  expect(fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' })).toBe(true);
+  expect(screen.getByText('No wines found')).toBeInTheDocument();
+  expect(onChange.mock.calls).toHaveLength(calls);
+});
+
+test('a long name takes another line instead of being cut off before the year and the producer that stand behind it', () => {
+  const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'WinePicker.css'), 'utf8');
+  const [, rule] = css.match(/\.wine-picker__option-text \{([^}]*)\}/);
+  expect(rule).toContain('overflow-wrap: anywhere');
+  expect(rule).not.toMatch(/nowrap|ellipsis|overflow: hidden/);
 });
 
 describe('drunk bottles are pickable, and the stored text carries the producer, not the vintage', () => {

@@ -226,7 +226,7 @@ describe('on the page of the tasting', () => {
     expect(read()).toEqual(['Wine B', '', null]);
     fireEvent.click(screen.getByRole('button', { name: 'Next wine' }));
     expect(read()).toEqual(['Wine C', text, 'true']);
-    fireEvent.click(screen.getByRole('tab', { name: 'Results' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Results 1' }));
     fireEvent.click(screen.getByRole('tab', { name: 'Score' }));
     fireEvent.click(screen.getByRole('button', { name: 'Wine C' }));
     expect(read()).toEqual(['Wine C', text, 'true']);

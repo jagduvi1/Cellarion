@@ -375,6 +375,8 @@
 
 .tasting-table {
   touch-action: pan-y;
+  /* Brought into view it stops below the status bar, which the page is drawn behind in a home-screen install. */
+  scroll-margin-top: env(safe-area-inset-top, 0px);
 }
 
 .tasting-glass-nav {

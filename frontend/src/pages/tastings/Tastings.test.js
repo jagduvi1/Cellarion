@@ -12,7 +12,8 @@ vi.mock('react-i18next', async () => {
 });
 let auth;
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => auth }));
-vi.mock('../../utils/featureFlags', () => ({ useFeature: () => true }));
+let flags;
+vi.mock('../../utils/featureFlags', () => ({ useFeature: () => true, useFeatureFlags: () => flags }));
 
 const { default: Tastings } = await import('./Tastings');
 
@@ -30,6 +31,7 @@ const pause = async () => { await act(async () => { await vi.advanceTimersByTime
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
+  flags = [{ key: 'tastings', state: 'everyone' }];
   auth = { apiFetch: vi.fn(async (url) => list(url.includes('?q=') ? [row(3)] : rows(7))) };
 });
 afterEach(() => vi.useRealTimers());
@@ -47,11 +49,51 @@ test('a member with six tastings is given no search field, one with seven is', a
   expect(field()).toBeTruthy();
 });
 
+test('a tasting says its day and its time, without the seconds', async () => {
+  const evening = new Date(2027, 0, 2, 20, 0, 0);
+  auth.apiFetch = vi.fn(async () => list([row(1, { date: evening.toISOString() })]));
+  renderPage();
+  const link = (await screen.findByText('Evening 1')).closest('a');
+  expect(link.textContent).toContain('2027');
+  expect(link.textContent).not.toMatch(/00:00/);
+});
+
 test('a tasting whose write-up has a page is marked, the others are not', async () => {
   auth.apiFetch = vi.fn(async () => list([row(1, { published: true }), row(2)]));
   renderPage();
   expect((await screen.findByText('Evening 1')).textContent).toBe('Evening 1 Published');
   expect(screen.getByText('Evening 2').textContent).toBe('Evening 2');
+});
+
+describe('while tastings are in early access', () => {
+  const give = () => screen.queryByRole('button', { name: 'Give feedback' });
+  beforeEach(() => { flags = [{ key: 'tastings', state: 'beta' }]; });
+
+  test('a member can say what they think of them from the list, in the form that is sent with the feature\'s name', async () => {
+    renderPage();
+    await screen.findByText('Evening 7');
+    fireEvent.click(give());
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Good fun' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send feedback' }));
+    await waitFor(() => expect(auth.apiFetch).toHaveBeenCalledWith('/api/support', expect.objectContaining({ method: 'POST' })));
+    const [, options] = auth.apiFetch.mock.calls.find(([url]) => url === '/api/support');
+    expect(JSON.parse(options.body)).toEqual({ category: 'beta', feature: 'tastings', message: 'Good fun' });
+  });
+
+  test('a demo account is not asked: it cannot file a ticket', async () => {
+    auth.user = { isDemo: true };
+    renderPage();
+    await screen.findByText('Evening 7');
+    expect(give()).toBeNull();
+  });
+
+  test('the link goes when they are out for everyone', async () => {
+    flags = [{ key: 'tastings', state: 'everyone' }];
+    renderPage();
+    await screen.findByText('Evening 7');
+    expect(give()).toBeNull();
+  });
 });
 
 test('what is typed is sent once, after a pause, and the field stays while fewer are listed', async () => {

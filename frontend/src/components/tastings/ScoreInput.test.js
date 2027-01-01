@@ -100,6 +100,80 @@ test('stars move in tenths, as everywhere else in the app, so what is shown is w
   expect(String(onChange.mock.lastCall[0])).toMatch(/^4\.[23]$/);
 });
 
+describe('a finger on the slider', () => {
+  const slider = () => screen.getByRole('slider');
+  // jsdom has no PointerEvent, so the kind of pointer is put on by hand.
+  const pointer = (type, pointerType = 'touch', pointerId = 1) => {
+    fireEvent(slider(), Object.assign(new MouseEvent(type, { bubbles: true }), { pointerType, pointerId }));
+  };
+  const lands = (at) => {
+    pointer('pointerdown');
+    fireEvent.change(slider(), { target: { value: at } });
+  };
+  const lifted = () => { pointer('pointerup'); fireEvent.touchEnd(slider()); };
+
+  test.each([[90, '90pts'], [null, '–pts']])('that scrolls the page leaves a score of %s as it was, and nobody is told of it', (start, shown) => {
+    const onChange = vi.fn();
+    render(<Harness start={start} onChange={onChange} />);
+    lands('64');
+    pointer('pointercancel');
+    // A slanted one goes on moving the slider while the page scrolls.
+    fireEvent.change(slider(), { target: { value: '70' } });
+    fireEvent.touchEnd(slider());
+    expect(onChange).not.toHaveBeenCalled();
+    expect(readout().textContent).toBe(shown);
+    // And the slider is free again for whoever works it without a finger.
+    fireEvent.change(slider(), { target: { value: '88' } });
+    expect(onChange).toHaveBeenLastCalledWith(88);
+  });
+
+  test('that drags it sideways shows the score on the way, and sets it once, when it is lifted', () => {
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} />);
+    lands('64');
+    fireEvent.change(slider(), { target: { value: '81' } });
+    expect(readout().textContent).toBe('81pts');
+    expect(onChange).not.toHaveBeenCalled();
+    lifted();
+    expect(onChange.mock.calls).toEqual([[81]]);
+    expect(readout().textContent).toBe('81pts');
+  });
+
+  test('that only taps sets the score, also where the browser sends no pointer up', () => {
+    const onChange = vi.fn();
+    render(<Harness start={90} onChange={onChange} />);
+    lands('75');
+    fireEvent.touchEnd(slider());
+    expect(onChange.mock.calls).toEqual([[75]]);
+  });
+
+  test('a pen is kept on the slider until it is lifted, so lifting it beside the slider sets the score; a mouse is not', () => {
+    const onChange = vi.fn();
+    render(<Harness start={87} onChange={onChange} />);
+    slider().setPointerCapture = vi.fn();
+    pointer('pointerdown', 'mouse', 1);
+    expect(slider().setPointerCapture).not.toHaveBeenCalled();
+    pointer('pointerdown', 'pen', 7);
+    expect(slider().setPointerCapture.mock.calls).toEqual([[7]]);
+    fireEvent.change(slider(), { target: { value: '75' } });
+    expect(onChange).not.toHaveBeenCalled();
+    // A pen sends no touch events: this is all the slider hears of the lift.
+    pointer('pointerup', 'pen', 7);
+    expect(onChange.mock.calls).toEqual([[75]]);
+  });
+
+  test('a mouse sets the score as it goes: pressing never scrolls a page', () => {
+    const onChange = vi.fn();
+    render(<Harness start={90} onChange={onChange} />);
+    pointer('pointerdown', 'mouse');
+    fireEvent.change(slider(), { target: { value: '64' } });
+    fireEvent.change(slider(), { target: { value: '70' } });
+    expect(onChange.mock.calls).toEqual([[64], [70]]);
+    pointer('pointerup', 'mouse');
+    expect(onChange).toHaveBeenCalledTimes(2);
+  });
+});
+
 test('tapping the number and tapping away changes nothing, also for a score finer than the field shows', () => {
   const onChange = vi.fn();
   render(<Harness scale="5" start={4.25} onChange={onChange} />);

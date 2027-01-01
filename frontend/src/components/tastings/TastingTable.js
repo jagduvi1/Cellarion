@@ -77,6 +77,8 @@ export default function TastingTable({ tasting, entries, vocabulary, flavourWord
     if (typingIn && table.current && table.current.contains(typingIn) && typingIn.matches('input, textarea')) typingIn.blur();
     entries.flush();
     setWhere({ letter: glasses[to].letter, index: to, led });
+    // From the foot of one wine to the name of the next: nothing in between says which wine it is.
+    if (table.current.getBoundingClientRect().top < 0) table.current.scrollIntoView({ block: 'start' });
   };
   const onTouchStart = (e) => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; };
   const onTouchEnd = (e) => {

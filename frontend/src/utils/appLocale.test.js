@@ -1,6 +1,6 @@
 import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest';
 import i18n from 'i18next';
-import { appLocale, formatDate, formatTime, formatDateTime, formatNumber, formatPrice } from './appLocale';
+import { appLocale, formatDate, formatTime, formatDateTime, formatDayTime, formatNumber, formatPrice } from './appLocale';
 
 const MARCH_14 = new Date(Date.UTC(2024, 2, 14, 15, 7, 9));
 const UTC = { timeZone: 'UTC' };
@@ -95,6 +95,13 @@ describe('formatTime and formatDateTime', () => {
       MARCH_14.toLocaleString('nb', { dateStyle: 'medium', timeStyle: 'short', ...UTC }),
     );
   });
+});
+
+test('formatDayTime writes the day and the time of an evening, without its seconds', () => {
+  const evening = new Date(2027, 0, 2, 20, 0, 0);
+  expect(formatDayTime(evening)).toBe(evening.toLocaleString(appLocale(), { dateStyle: 'medium', timeStyle: 'short' }));
+  expect(formatDayTime(evening)).not.toMatch(/00:00/);
+  expect(formatDayTime(null)).toBe('');
 });
 
 describe('formatNumber', () => {

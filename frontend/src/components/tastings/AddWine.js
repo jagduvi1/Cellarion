@@ -10,8 +10,9 @@ const EMPTY_PICK = { bottle: null, wine: null, wineName: '', vintage: '' };
 /**
  * Find a wine and put it in a tasting: the host's flight (FlightEditor) and a
  * taster's own bottle (YourBottle). A bottle is added the moment it is picked;
- * what was typed waits for the button. So does a wine of the registry, which
- * is kept there without its vintage: the year is asked for first, since the
+ * what was typed waits for the return key or its button, which is the last row
+ * of the list while that is open. A wine of the registry waits for a button too.
+ * It is kept there without its vintage: the year is asked for first, since the
  * line-up of a semi-blind tasting takes two bottles for one wine only when
  * they are of the same year (backend services/tastingLineup), and a wine that
  * is in keeps the label it came with. It can be left empty. A guest has no
@@ -35,6 +36,8 @@ export default function AddWine({ onAdd, busy, guest = false, asks = null }) {
   const { t } = useTranslation();
   const [pick, setPick] = useState(EMPTY_PICK);
   const [pickerKey, setPickerKey] = useState(0);
+  // The list of found wines lies over the button for what was typed, and has a row for it.
+  const [listOpen, setListOpen] = useState(false);
   const [notice, setNotice] = useState('');
   // The wine being asked about: { wine, called }.
   const [asking, setAsking] = useState(null);
@@ -90,7 +93,15 @@ export default function AddWine({ onAdd, busy, guest = false, asks = null }) {
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTyped(); } }}
           />
         ) : (
-          <WinePicker key={pickerKey} value={pick} onChange={onPick} smartSearch={false} placeholder={t('tastings.flight.search', 'Search your cellar or the registry, or type a wine')} />
+          <WinePicker
+            key={pickerKey}
+            value={pick}
+            onChange={onPick}
+            smartSearch={false}
+            placeholder={t('tastings.flight.search', 'Search your cellar or the registry, or type a wine')}
+            onTyped={addTyped}
+            onOpen={setListOpen}
+          />
         )}
         {askYear && (
           <div className="tasting-flight-year">
@@ -109,10 +120,10 @@ export default function AddWine({ onAdd, busy, guest = false, asks = null }) {
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addWithYear(); } }}
               />
             </label>
-            <button type="button" className="btn btn-secondary" disabled={busy || !yearStands} onClick={addWithYear}>{t('wishlist.addWine', 'Add Wine')}</button>
+            <button type="button" className="btn btn-primary" disabled={busy || !yearStands} onClick={addWithYear}>{t('wishlist.addWine', 'Add Wine')}</button>
           </div>
         )}
-        {typed && (
+        {typed && !listOpen && (
           <button type="button" className="btn btn-secondary" disabled={busy} onClick={addTyped}>
             {t('tastings.flight.addTyped', { name: typed, defaultValue: 'Add “{{name}}” as typed' })}
           </button>

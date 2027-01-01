@@ -242,6 +242,12 @@ export const flavoursAskedText = (t) => t('tastings.flavours.setup', 'The taster
 export const typedVintage = (text) => text.toUpperCase().replace(/[^0-9NV]/g, '');
 /** Is this a whole vintage: a year there has been, or NV? The server's twin is utils/validation parseAndValidateVintage. */
 export const isVintage = (text) => text === 'NV' || (/^\d{4}$/.test(text) && Number(text) >= 1900 && Number(text) <= new Date().getFullYear());
+/** The vintage somebody meant who is done typing: two figures are the latest year that ends in them ("18" is 2018, "98" is 1998). Empty for what is none. */
+export const wholeVintage = (text) => {
+  const year = new Date().getFullYear();
+  const meant = /^\d{2}$/.test(text) ? String(year - ((year - Number(text)) % 100)) : text;
+  return isVintage(meant) ? meant : '';
+};
 
 export function revealStepText(t, step) {
   if (step === 'wine') return t('tastings.reveal.stepWine', 'After each wine');

@@ -2,7 +2,7 @@ import PropTypes from 'prop-types';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { SCALE_META } from '../../utils/ratingUtils';
-import { formatDate, formatDateTime, formatNumber } from '../../utils/appLocale';
+import { formatDate, formatDayTime, formatNumber } from '../../utils/appLocale';
 import { scoreText } from './ScoreInput';
 import { averageRankText, joinWaitingText, modeText, seatsFullText, statusText, wineLine } from '../../config/tastings';
 
@@ -18,7 +18,7 @@ WineName.propTypes = { wine: PropTypes.object.isRequired };
 /** An evening that is still to come says its time, one that is over the day it was. */
 const whenOf = (row) => {
   if (!row.date) return null;
-  return row.status === 'planned' || row.status === 'running' ? formatDateTime(row.date) : formatDate(row.date);
+  return row.status === 'planned' || row.status === 'running' ? formatDayTime(row.date) : formatDate(row.date);
 };
 
 /** An evening that is still to come or under way says how the reader stands in it. That they wait for a seat stands where its stage does. */

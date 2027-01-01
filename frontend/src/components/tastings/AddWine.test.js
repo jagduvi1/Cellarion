@@ -118,7 +118,78 @@ test('two quick taps add the wine once, and one that was not added keeps the win
   fireEvent.keyDown(year(), { key: 'Enter' });
   await act(async () => { onItsWay.resolve(answer({ error: 'no' }, 500)); });
   expect(sent).toHaveLength(1);
-  expect([field().value, year().value]).toEqual(['Barolo Cannubi', '2016']);
+  // The field says whose Barolo was picked, so it can be checked before it is added.
+  expect([field().value, year().value]).toEqual(['Brovia Barolo Cannubi', '2016']);
+});
+
+describe('a wine that is not in the list is added as it was typed', () => {
+  const typed = () => screen.getAllByRole('button', { name: 'Add “bar” as typed' });
+  const search = async (answered) => {
+    const base = auth.apiFetch;
+    auth.apiFetch = vi.fn(async (url, options) => (url.startsWith('/api/journal/wine-search') ? answered() : base(url, options)));
+    render(<Room start={lobby()} />);
+    fireEvent.change(field(), { target: { value: 'bar' } });
+  };
+
+  test.each([
+    ['other wines', () => answer(FOUND), () => screen.findByText('Wine register')],
+    ['nothing', () => answer({ bottles: [], consumed: [], wines: [] }), () => screen.findByText('No wines found')],
+  ])('from the last row of the list, where the search found %s', async (what, answered, listed) => {
+    await search(answered);
+    await listed();
+    // One way to do it, and in the list: a button under it would be covered by it.
+    expect(typed()).toHaveLength(1);
+    const list = document.querySelector('.wine-picker__dropdown');
+    expect(list.lastElementChild).toBe(typed()[0]);
+    await act(async () => { fireEvent.click(typed()[0]); });
+    expect(wines()).toEqual([[{ name: 'bar' }]]);
+    await waitFor(() => expect(field().value).toBe(''));
+  });
+
+  test('with the return key', async () => {
+    await search(() => answer(FOUND));
+    await screen.findByText('Wine register');
+    await act(async () => { fireEvent.keyDown(field(), { key: 'Enter' }); });
+    expect(wines()).toEqual([[{ name: 'bar' }]]);
+  });
+
+  test('with the return key before the search has answered, and the late answer does not open the list over the add', async () => {
+    const late = deferred();
+    const onItsWay = deferred();
+    served = () => onItsWay.promise;
+    await search(() => late.promise);
+    await waitFor(() => expect(auth.apiFetch.mock.calls.some(([url]) => url.startsWith('/api/journal/wine-search'))).toBe(true));
+    await act(async () => { fireEvent.keyDown(field(), { key: 'Enter' }); });
+    await act(async () => { late.resolve(answer(FOUND)); });
+    expect(screen.queryByText('Wine register')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Barolo Cannubi/ })).toBeNull();
+    await act(async () => { onItsWay.resolve(answer({ tasting: lobby(), added: 1, skipped: [] })); });
+    expect(wines()).toEqual([[{ name: 'bar' }]]);
+    expect(field().value).toBe('');
+  });
+
+  test('with the return key before the search has begun, which then never runs', async () => {
+    const onItsWay = deferred();
+    served = () => onItsWay.promise;
+    await search(() => answer(FOUND));
+    await act(async () => { fireEvent.keyDown(field(), { key: 'Enter' }); });
+    await act(() => new Promise((r) => { setTimeout(r, 400); }));
+    expect(auth.apiFetch.mock.calls.filter(([url]) => url.startsWith('/api/journal/wine-search'))).toEqual([]);
+    expect(screen.queryByText('Wine register')).toBeNull();
+    await act(async () => { onItsWay.resolve(answer({ tasting: lobby(), added: 1, skipped: [] })); });
+    expect(wines()).toEqual([[{ name: 'bar' }]]);
+  });
+
+  test.each([
+    ['refused', async () => answer({ error: 'Too many requests' }, 429)],
+    ['never answered', async () => { throw new TypeError('Failed to fetch'); }],
+  ])('from the button, where the search was %s, which the page says instead of looking empty', async (what, answered) => {
+    await search(answered);
+    expect(await screen.findByText('Wine lookup is unavailable right now.')).toBeTruthy();
+    expect(screen.queryByText('No wines found')).toBeNull();
+    await act(async () => { fireEvent.click(typed()[0]); });
+    expect(wines()).toEqual([[{ name: 'bar' }]]);
+  });
 });
 
 test('a late one is asked about by its year too, and another search forgets the year of the wine before', async () => {
