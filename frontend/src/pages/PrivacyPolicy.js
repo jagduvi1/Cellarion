@@ -34,7 +34,7 @@ function PrivacyPolicy() {
       </Helmet>
       <div className="privacy-container">
         <h1>Privacy Policy</h1>
-        <p className="privacy-updated">Last updated: 28 December 2026 — Version 2026-12-28</p>
+        <p className="privacy-updated">Last updated: 2 January 2027 — Version 2027-01-02</p>
 
         <section className="privacy-changes" aria-labelledby="changes">
           <h2 id="changes">{t('policyChanges.title', 'What is new in this version')}</h2>
@@ -80,7 +80,7 @@ function PrivacyPolicy() {
           <li><strong>When you last used Cellarion:</strong> the date (a day, no time) you last signed in, used the app, or had an API token or a connected AI assistant act for you. It is kept only to find accounts nobody uses any more (see section 7), is part of your data export, and is deleted with your account. While an unused account is on its way to deletion, when we emailed you about it and the date we gave are kept with it too.</li>
           <li><strong>Profile information:</strong> optional display name, bio, and profile visibility preference.</li>
           <li><strong>Cellar data:</strong> bottles, cellars, racks, tasting notes, ratings, purchase information, and wine images you add to your account.</li>
-          <li><strong>Community / forum data:</strong> discussions and replies you post, reactions you add to other users' replies, threads you subscribe to ("watch"), and read-state markers tracking which threads you've opened (used to drive the unread indicator).</li>
+          <li><strong>Community / forum data:</strong> discussions and replies you post, reactions you add to other users' replies, threads you subscribe to ("watch"), and read-state markers tracking which threads you've opened (used to drive the unread indicator) and how far you have read in each, so that a thread opens where you stopped.</li>
           <li><strong>Activity logs:</strong> actions you take in the app (e.g. adding a bottle, logging in) are logged with your user ID, IP address, and browser user-agent for security and service maintenance purposes. If you are a guest at a tasting, the log says what was done and when, without your name, IP address or browser. If far too many requests come from one address, that address and its browser are logged, also without an account.</li>
           <li><strong>Web server log:</strong> like any website, our web server notes every request for a short time: the address of the page, the page you came from, the time, your IP address and your browser. It is used only to keep the service running and safe. The log overwrites itself as it fills up, normally within a few days.</li>
           <li><strong>Consent records:</strong> timestamps of when you accepted this privacy policy and consented to data processing.</li>

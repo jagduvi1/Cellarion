@@ -14,7 +14,7 @@
  * frontend/src/config/policyChanges.js: the prompt shows it, and policyChanges.test.js
  * holds the three together.
  */
-const CURRENT_PRIVACY_POLICY_VERSION = '2026-12-28';
+const CURRENT_PRIVACY_POLICY_VERSION = '2027-01-02';
 
 // The Registry Data Terms (frontend/src/pages/RegistryTerms.js, "/terms"):
 // the licence a person accepts before a Registry Bridge key or a Registry API

@@ -9,6 +9,7 @@
  * the policy cannot go out without a word on what it changes.
  */
 export const policyChanges = (t) => [
+  { version: '2027-01-02', items: [t('policyChanges.forumPlace', 'In the forum we also keep how far you have read in each thread, so that it opens where you stopped.')] },
   {
     version: '2026-12-28',
     items: [
