@@ -8,7 +8,9 @@
  * already holds: the producer, the geography and type as `hints` (pre-filled
  * on the admin page like an import's), the grapes as suggestedGrapes, the
  * label photo, and the drink windows set there as proposedWindows. Nothing
- * reaches the registry from here. An admin resolves the request, creating the
+ * reaches the registry from here. A wine the registry already has, written the
+ * same, is linked at once (services/contributionAutolink). Otherwise an admin
+ * resolves the request, creating the
  * wine as the registry's rules want it or linking one the registry already
  * has, and the windows then wait in the maturity queue as suggestions for a
  * curator to adjust and review (services/wineRequestOps).

@@ -12,6 +12,7 @@ const { runMcpSnapshotScrub } = require('./mcpSnapshotRetentionJob');
 const { runScanImageRetentionSweep } = require('./scanImageRetentionJob');
 const { runWineDraftExpirySweep } = require('./wineDraftExpiryJob');
 const { runUncheckedWineSweep } = require('./uncheckedWineSweepJob');
+const { linkWaitingContributions } = require('./contributionAutolink');
 const { runSearchIndexReconcile } = require('./searchReconcileJob');
 const { runSecurityAlertCheck } = require('./securityAlertJob');
 const { runSecurityWatch } = require('./securityWatch');
@@ -412,6 +413,18 @@ function startScheduler() {
     }
   });
 
+  // Wines self-hosted installs contributed that still wait for an admin, tried
+  // again: daily at 05:38 UTC. The registry may have the wine since the request
+  // came in (published, or renamed to what the install calls it).
+  cron.schedule('38 5 * * *', async () => {
+    try {
+      const r = await linkWaitingContributions();
+      if (r.linked) console.log('[scheduler] Waiting contributions linked:', JSON.stringify(r));
+    } catch (err) {
+      console.error('[scheduler] Linking waiting contributions failed:', err);
+    }
+  });
+
   // ECB exchange-rate history: daily at 03:19 UTC until it has run once (a
   // SiteConfig marker), a single read after that. Adds the rates of the days
   // before the first daily rate fetch; a failed fetch waits for the next day
@@ -437,7 +450,7 @@ function startScheduler() {
     }
   });
 
-  console.log('[scheduler] Cron jobs registered (active-user-weeks weekly Mon 01:23, wine-draft-expiry hourly :23, unchecked-wine-sweep daily 05:10 UTC, exchange-rate-history daily 03:19 UTC (until done once), drink-window daily 06:00 UTC, new-member-emails daily 17:00 UTC (off until turned on), value-snapshot weekly Sun 01:00 UTC, community-price weekly Sun 02:00 UTC, search-reconcile daily 02:37, user-deletion daily 03:00 UTC, cellar-retention daily 04:00 UTC, recommendation-email-scrub daily 04:30 UTC, label-scan-retention daily 04:45 UTC, security-spike every 15 min, climate-offline every 15 min, ai-cap-alert every 15 min offset, demo-sweep every 15 min offset, label-crops every 10 min offset, registry-health weekly Mon 05:00 UTC, embed-sweep weekly Mon 05:30 UTC, bridge-refresh weekly Mon 06:30 UTC, bridge-contributions hourly :47, smtp-pass-expiry daily 07:07 UTC, api-deprecation-reminders daily 08:11 UTC, inactive-accounts daily 09:13 UTC (off until turned on))');
+  console.log('[scheduler] Cron jobs registered (active-user-weeks weekly Mon 01:23, wine-draft-expiry hourly :23, unchecked-wine-sweep daily 05:10 UTC, contribution-autolink daily 05:38 UTC, exchange-rate-history daily 03:19 UTC (until done once), drink-window daily 06:00 UTC, new-member-emails daily 17:00 UTC (off until turned on), value-snapshot weekly Sun 01:00 UTC, community-price weekly Sun 02:00 UTC, search-reconcile daily 02:37, user-deletion daily 03:00 UTC, cellar-retention daily 04:00 UTC, recommendation-email-scrub daily 04:30 UTC, label-scan-retention daily 04:45 UTC, security-spike every 15 min, climate-offline every 15 min, ai-cap-alert every 15 min offset, demo-sweep every 15 min offset, label-crops every 10 min offset, registry-health weekly Mon 05:00 UTC, embed-sweep weekly Mon 05:30 UTC, bridge-refresh weekly Mon 06:30 UTC, bridge-contributions hourly :47, smtp-pass-expiry daily 07:07 UTC, api-deprecation-reminders daily 08:11 UTC, inactive-accounts daily 09:13 UTC (off until turned on))');
 }
 
 /**

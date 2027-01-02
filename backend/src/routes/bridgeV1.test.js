@@ -27,6 +27,7 @@ jest.mock('../services/accountOps', () => ({ createWineRequest: jest.fn() }));
 // (services/registryContributionIntake.test.js); here the route's wiring.
 jest.mock('../services/registryContributionIntake', () => ({ parseContribution: jest.fn(), fileContribution: jest.fn() }));
 jest.mock('../services/contributionGate', () => ({ checkContributionGate: jest.fn() }));
+jest.mock('../services/contributionAutolink', () => ({ linkKnownContribution: jest.fn().mockResolvedValue(null) }));
 jest.mock('../services/notifications', () => ({ createNotifications: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('../services/audit', () => ({ logAudit: jest.fn() }));
 jest.mock('../utils/clientIp', () => ({ rateLimitKey: (req) => req.ip || '127.0.0.1' }));
@@ -436,6 +437,17 @@ describe('POST /contributions — a wine an install created, into the hosted int
     expect(global.__bridgeQuotaSpends).toEqual(['contributions']);
     expect(logAudit).toHaveBeenCalledWith(expect.anything(), 'bridge.contribution.forwarded', { type: 'wineRequest', id: 'r9' },
       expect.objectContaining({ key: 'k1', instanceHost: 'cellar.example.org', windows: 1 }));
+  });
+
+  test('a wine the registry already has is linked on arrival, and the answer says so', async () => {
+    const { linkKnownContribution } = require('../services/contributionAutolink');
+    const wineRequest = { _id: 'r10', status: 'pending', wineName: 'Clos Example' };
+    parseContribution.mockReturnValue({ contribution: parsed });
+    fileContribution.mockResolvedValue({ wineRequest, reused: false });
+    linkKnownContribution.mockImplementationOnce(async (r) => { r.status = 'resolved'; return { _id: 'w1' }; });
+    const res = await call('POST', '/api/bridge/v1/contributions', body);
+    expect(linkKnownContribution).toHaveBeenCalledWith(wineRequest, { req: expect.anything() });
+    expect(await res.json()).toEqual({ request: { id: 'r10', status: 'resolved', wineName: 'Clos Example', reused: false } });
   });
 
   test('the same wine still pending answers 200 with that request, and is not audited again', async () => {
