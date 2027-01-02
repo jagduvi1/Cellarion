@@ -1,0 +1,133 @@
+.thread-slider {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The first and the latest day. In line with the text of the handle. */
+.thread-slider__end {
+  font: var(--text-ui);
+  font-weight: 600;
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 0.5rem 0 2rem;
+  background: none;
+  border: none;
+  color: var(--color-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.thread-slider__end:hover {
+  text-decoration: underline;
+}
+
+/* A finger that is put down here moves the handle and never the page. The
+   handle is 60px high and stands with its middle on the line, so there is half
+   of it above and below. */
+.thread-slider__track {
+  position: relative;
+  flex: 1;
+  min-height: 2rem;
+  margin: 32px 0;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.thread-slider__bar,
+.thread-slider__unread {
+  position: absolute;
+  left: 13px;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--color-text-muted);
+  opacity: 0.35;
+}
+
+.thread-slider__unread {
+  background: var(--color-primary);
+  opacity: 0.45;
+}
+
+/* These words come and go while the slider moves. A touch belongs to what it
+   began on, and the end of one that began on a word that is gone is not heard. */
+.thread-slider__here,
+.thread-slider__text {
+  pointer-events: none;
+}
+
+.thread-slider__here {
+  position: absolute;
+  left: 9px;
+  width: 12px;
+  height: 2px;
+  background: var(--color-text-muted);
+}
+
+.thread-slider__here span {
+  font: var(--text-caption);
+  position: absolute;
+  left: 23px;
+  top: -0.5rem;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.thread-slider__handle {
+  position: absolute;
+  left: 0;
+  right: 0;
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-left: 10px;
+  border-radius: var(--radius-sm);
+  transform: translateY(-50%);
+  cursor: grab;
+}
+
+.thread-slider__handle:active {
+  cursor: grabbing;
+}
+
+.thread-slider__handle::before {
+  content: '';
+  flex: none;
+  width: 10px;
+  height: 46px;
+  border-radius: 5px;
+  background: var(--color-primary);
+}
+
+.thread-slider__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.thread-slider__text b {
+  font: var(--text-body);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  color: var(--color-text);
+}
+
+.thread-slider__text small {
+  font: var(--text-caption);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text-muted);
+}
+
+/* A phone on its side: the line is what there is room for. */
+@media (max-height: 480px) {
+  .thread-slider__end {
+    display: none;
+  }
+}

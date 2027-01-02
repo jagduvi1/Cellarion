@@ -27,6 +27,8 @@ const { sendDiscussionReplyEmail, EMAIL_VERIFICATION_ENABLED } = require('../ser
 const { parsePagination } = require('../utils/pagination');
 const { isValidId, coerceStringQuery } = require('../utils/validation');
 const asyncHandler = require('../utils/asyncHandler');
+const { sendServiceFail } = require('../utils/serviceResult');
+const { listReplies, savePlace, getTimeline, withNumbers } = require('../services/threadReplies');
 const { DISCUSSIONS_PER_PAGE, DISCUSSIONS_MAX_PER_PAGE, DISCUSSION_MAX_LENGTHS } = require('../config/constants');
 const { errorBody } = require('../config/errorCodes');
 
@@ -45,6 +47,13 @@ async function findDiscussionByIdOrSlug(idOrSlug) {
     ? { _id: idOrSlug }
     : { slug: String(idOrSlug).toLowerCase() };
   return Discussion.findOne(filter);
+}
+
+// Only the id, for the routes that read a thread's replies. An ObjectId is taken
+// as it is: a thread that does not exist has no replies.
+async function findDiscussionId(idOrSlug) {
+  if (isValidId(idOrSlug)) return idOrSlug;
+  return (await Discussion.findOne({ slug: String(idOrSlug).toLowerCase() }).select('_id'))?._id ?? null;
 }
 
 // Check if the requesting user is banned from discussions; returns error response or null
@@ -679,91 +688,34 @@ router.delete('/:idOrSlug', requireAuth, requireModeratorOrAdmin, async (req, re
 // ─── Replies ────────────────────────────────────────────────────────────────
 
 // GET /api/discussions/:idOrSlug/replies - List replies for a discussion (public).
-// :idOrSlug accepts both ObjectId and slug; we resolve it to an ObjectId before
-// querying replies (which always reference the discussion by ObjectId).
-router.get('/:idOrSlug/replies', optionalAuth, async (req, res) => {
-  try {
-    const { idOrSlug } = req.params;
-    let discussionId;
-    if (isValidId(idOrSlug)) {
-      discussionId = idOrSlug;
-    } else {
-      const discussion = await Discussion.findOne({ slug: String(idOrSlug).toLowerCase() }).select('_id');
-      if (!discussion) return res.status(404).json({ error: 'Discussion not found' });
-      discussionId = discussion._id;
-    }
-    const { page, limit, offset: skip } = parsePagination(req.query, { limit: DISCUSSIONS_PER_PAGE, maxLimit: DISCUSSIONS_MAX_PER_PAGE });
+// Pages as everywhere (?page or ?offset, ?limit), or the page that holds a
+// certain reply: ?number=, ?reply=<id>, ?resume=1 (services/threadReplies).
+// ?resume is where the member stopped, so a token that has run out is refused
+// and not read as a visitor's: the thread would open at the top.
+router.get('/:idOrSlug/replies', optionalAuth, asyncHandler(async (req, res) => {
+  if (req.query.resume === '1' && req.tokenRefused) return res.status(401).json({ error: 'Token expired' });
+  const discussionId = await findDiscussionId(req.params.idOrSlug);
+  if (!discussionId) return res.status(404).json({ error: 'Discussion not found' });
+  const result = await listReplies(discussionId, { query: req.query, userId: req.user?.id, seesRemoved: isModerator(req.user) });
+  if (!result.ok) return sendServiceFail(res, result);
+  const { replies, total, page, pages, place } = result;
+  return res.json({ replies, total, page, pages, place });
+}));
 
-    const [replies, total] = await Promise.all([
-      DiscussionReply.find({ discussion: discussionId })
-        .sort({ createdAt: 1 })
-        .skip(skip)
-        .limit(limit)
-        .populate('author', 'username displayName roles contribution.tier contribution.specialty')
-        .populate({ path: 'wineDefinition', select: 'name producer type colour', populate: { path: 'country', select: 'name' } }),
-      DiscussionReply.countDocuments({ discussion: discussionId })
-    ]);
+// GET /api/discussions/:idOrSlug/timeline - When each reply was written and by whom (public)
+router.get('/:idOrSlug/timeline', optionalAuth, asyncHandler(async (req, res) => {
+  const discussionId = await findDiscussionId(req.params.idOrSlug);
+  if (!discussionId) return res.status(404).json({ error: 'Discussion not found' });
+  return res.json(await getTimeline(discussionId));
+}));
 
-    // Aggregate reaction counts per (reply, kind) for the page in one query
-    // and, when the requester is logged in, also pull which kinds they've
-    // reacted with so the UI can render the toggle state.
-    const replyIds = replies.map(r => r._id);
-    const reactionCountsByReply = new Map(); // replyId → { kind: count }
-    const myReactionsByReply = new Map();    // replyId → [kind]
-
-    if (replyIds.length > 0) {
-      const counts = await DiscussionReaction.aggregate([
-        { $match: { reply: { $in: replyIds } } },
-        { $group: { _id: { reply: '$reply', kind: '$kind' }, count: { $sum: 1 } } }
-      ]);
-      for (const row of counts) {
-        const replyKey = row._id.reply.toString();
-        if (!reactionCountsByReply.has(replyKey)) reactionCountsByReply.set(replyKey, {});
-        reactionCountsByReply.get(replyKey)[row._id.kind] = row.count;
-      }
-
-      if (req.user) {
-        const mine = await DiscussionReaction.find({
-          user: req.user.id,
-          reply: { $in: replyIds }
-        }).select('reply kind').lean();
-        for (const r of mine) {
-          const replyKey = r.reply.toString();
-          if (!myReactionsByReply.has(replyKey)) myReactionsByReply.set(replyKey, []);
-          myReactionsByReply.get(replyKey).push(r.kind);
-        }
-      }
-    }
-
-    const isMod = isModerator(req.user);
-    const enriched = replies.map(r => {
-      const obj = r.toObject();
-      const replyKey = r._id.toString();
-      obj.reactions = reactionCountsByReply.get(replyKey) || {};
-      obj.myReactions = myReactionsByReply.get(replyKey) || [];
-      // Never leak deletedBody to non-mods (or anonymous viewers)
-      if (!isMod) delete obj.deletedBody;
-      return obj;
-    });
-
-    // Mark this thread as read for the current user. Fire-and-forget upsert
-    // — the response doesn't depend on it, and a transient failure shouldn't
-    // surface to the caller. Reading replies is the strongest "I've seen
-    // this thread" signal (the user is actively scrolling content).
-    if (req.user) {
-      DiscussionRead.findOneAndUpdate(
-        { user: req.user.id, discussion: discussionId },
-        { $set: { lastReadAt: new Date() } },
-        { upsert: true }
-      ).catch(() => {});
-    }
-
-    res.json({ replies: enriched, total, page, pages: Math.ceil(total / limit) });
-  } catch (err) {
-    console.error('List replies error:', err);
-    res.status(500).json({ error: 'Failed to list replies' });
-  }
-});
+// PUT /api/discussions/:idOrSlug/place { reply: <id> } - The furthest reply this member has had on the screen
+router.put('/:idOrSlug/place', requireAuth, requireNonDemo, asyncHandler(async (req, res) => {
+  const discussionId = await findDiscussionId(req.params.idOrSlug);
+  if (!discussionId) return res.status(404).json({ error: 'Discussion not found' });
+  const result = await savePlace(discussionId, req.user.id, req.body?.reply);
+  return result.ok ? res.status(204).end() : sendServiceFail(res, result);
+}));
 
 // POST /api/discussions/:idOrSlug/replies - Create a reply
 router.post('/:idOrSlug/replies', requireAuth, requireNonDemo, async (req, res) => {
@@ -873,7 +825,8 @@ router.post('/:idOrSlug/replies', requireAuth, requireNonDemo, async (req, res) 
       console.error('[discussions] replier lookup failed after the reply was saved:', err.message);
     }
     const replierName = replier?.displayName || replier?.username || 'Someone';
-    const link = `/community/discussions/${discussion.slug || discussion._id}`;
+    // Every notice about this reply opens the thread at it.
+    const link = `/community/discussions/${discussion.slug || discussion._id}#reply-${reply._id}`;
     const fullUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}${link}`;
     const replyTextPreview = visibleText(cleanBody).slice(0, 280);
     const notified = new Set();
@@ -999,7 +952,7 @@ router.post('/:idOrSlug/replies', requireAuth, requireNonDemo, async (req, res) 
       console.error('[discussions] reply populate failed after the reply was saved:', err.message);
     }
 
-    res.status(201).json({ reply });
+    res.status(201).json({ reply: await withNumbers(reply) });
   } catch (err) {
     console.error('Create reply error:', err);
     res.status(500).json({ error: 'Failed to create reply' });

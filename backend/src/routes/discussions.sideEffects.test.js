@@ -21,7 +21,7 @@ jest.mock('../middleware/auth', () => ({
   requireModeratorOrAdmin: (_req, _res, next) => next(),
   isModerator: () => false,
 }));
-jest.mock('../services/audit', () => ({ logAudit: jest.fn() }));
+jest.mock('../services/audit', () => ({ logAudit: jest.fn(), logger: { warn: jest.fn() } }));
 jest.mock('../services/indexNow', () => ({ submitUrls: jest.fn() }));
 jest.mock('../services/notifications', () => ({
   createNotification: jest.fn(),
@@ -72,7 +72,7 @@ const http = require('http');
 const Discussion = require('../models/Discussion');
 const DiscussionWatch = require('../models/DiscussionWatch');
 const User = require('../models/User');
-const { logAudit } = require('../services/audit');
+const { logAudit, logger } = require('../services/audit');
 const { createNotifications } = require('../services/notifications');
 const { extractMentions } = require('../utils/mentionParser');
 const router = require('./discussions');
@@ -172,6 +172,15 @@ describe('creating a reply', () => {
     expect(mockReplySave).toHaveBeenCalledTimes(1);
     expect(logAudit).toHaveBeenCalledWith(expect.anything(), 'discussion_reply.create', expect.anything(), expect.anything());
     expect(errorSpy).toHaveBeenCalled();
+  });
+
+  test('a reply whose number could not be looked up is still a 201 with the reply', async () => {
+    const res = await newReply();
+
+    expect(res.status).toBe(201);
+    expect((await res.json()).reply.body).toBe('Give it two more years.');
+    expect(mockReplySave).toHaveBeenCalledTimes(1);
+    expect(logger.warn).toHaveBeenCalledWith(expect.anything(), 'a new reply could not be numbered');
   });
 
   test('a failed save is still a 500', async () => {

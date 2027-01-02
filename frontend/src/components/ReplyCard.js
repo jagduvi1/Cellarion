@@ -7,25 +7,39 @@ import WineReferenceCard from './WineReferenceCard';
 import CellarCredBadge from './CellarCredBadge';
 import ConfirmModal from './ConfirmModal';
 import ReactionPicker, { REACTIONS } from './ReactionPicker';
+import FoldedText from './thread/FoldedText';
 import { sanitizeForumRender } from '../utils/sanitizeForumRender';
 import { isDeletedUser, authorDisplayName } from '../utils/deletedUser';
 import timeAgo from '../utils/timeAgo';
 import './ReplyCard.css';
 
-function QuoteBlock({ quote }) {
+// A button where there is a way to the quoted post (onOpen), else only its words.
+function QuoteBlock({ quote, onOpen }) {
   const { t } = useTranslation();
   if (!quote || !quote.body) return null;
-  return (
-    <div className="reply-card__quote">
-      <div className="reply-card__quote-author">
+  const words = (
+    <>
+      <span className="reply-card__quote-author">
         {t('discussions.quoteAttribution', { name: quote.authorName || t('common.unknown') })}
-      </div>
-      <div className="reply-card__quote-body">{quote.body}</div>
-    </div>
+      </span>
+      <span className="reply-card__quote-body">{quote.body}</span>
+    </>
+  );
+  if (!onOpen) return <div className="reply-card__quote">{words}</div>;
+  return (
+    <button type="button" className="reply-card__quote reply-card__quote--open" onClick={onOpen} title={t('discussions.thread.openQuote')}>
+      {words}
+    </button>
   );
 }
 
-export default function ReplyCard({ reply, discussionId, onReply, onEdit, onDelete, onReport }) {
+/**
+ * One reply of a thread. `reply.number` is its place in the thread and
+ * `reply.quote.number` that of the post it quotes, which `onOpenQuote(reply)`
+ * goes to. `lit` lights it up for a moment, again each time it changes; `whole`
+ * shows all of a long text. Its address is "#reply-<id>".
+ */
+export default function ReplyCard({ reply, discussionId, isNew = false, lit, whole = false, onOpenQuote, onReply, onEdit, onDelete, onReport }) {
   const { t } = useTranslation();
   const { apiFetch, user } = useAuth();
   // Reactions: counts come from the server (`reply.reactions = { kind: count }`)
@@ -128,10 +142,20 @@ export default function ReplyCard({ reply, discussionId, onReply, onEdit, onDele
     }
   };
 
+  // How the thread finds this reply (utils/threadScroll), and an address does.
+  const place = { id: `reply-${reply._id}`, 'data-reply-number': reply.number };
+  const light = lit !== undefined && <span key={lit} className="reply-card__light" aria-hidden="true" />;
+  const number = reply.number && (
+    <Link to={`#reply-${reply._id}`} replace className="reply-card__number" aria-label={t('discussions.thread.linkTo', { number: reply.number })}>
+      {reply.number}
+    </Link>
+  );
+
   // Soft-deleted reply: show a muted placeholder
   if (reply.isDeleted) {
     return (
-      <div className="reply-card reply-card--deleted">
+      <div className="reply-card reply-card--deleted" {...place}>
+        {light}
         <div className="reply-card__header">
           <Link to={`/users/${author._id}`} className="reply-card__author">
             <span className="reply-card__avatar reply-card__avatar--deleted">?</span>
@@ -139,6 +163,7 @@ export default function ReplyCard({ reply, discussionId, onReply, onEdit, onDele
           </Link>
           <span className="reply-card__time">{timeAgo(reply.createdAt)}</span>
           <span className="badge reply-card__deleted-badge">{t('discussions.removed')}</span>
+          {number}
         </div>
 
         <div className="reply-card__body reply-card__body--deleted">
@@ -163,7 +188,8 @@ export default function ReplyCard({ reply, discussionId, onReply, onEdit, onDele
   }
 
   return (
-    <div className="reply-card">
+    <div className={`reply-card${isNew ? ' reply-card--new' : ''}`} {...place}>
+      {light}
       <div className="reply-card__header">
         {authorDeleted ? (
           <span className="reply-card__author reply-card__author--deleted">
@@ -185,14 +211,14 @@ export default function ReplyCard({ reply, discussionId, onReply, onEdit, onDele
         {reply.updatedAt !== reply.createdAt && (
           <span className="reply-card__edited">{t('discussions.editedSuffix')}</span>
         )}
+        {number}
       </div>
 
-      {reply.quote?.body && <QuoteBlock quote={reply.quote} />}
+      {reply.quote?.body && (
+        <QuoteBlock quote={reply.quote} onOpen={reply.quote.number && onOpenQuote ? () => onOpenQuote(reply) : null} />
+      )}
       {reply.wineDefinition && <WineReferenceCard wine={reply.wineDefinition} />}
-      <div
-        className="reply-card__body discussion-body"
-        dangerouslySetInnerHTML={{ __html: sanitizeForumRender(reply.body) }}
-      />
+      <FoldedText className="reply-card__body discussion-body" html={sanitizeForumRender(reply.body)} whole={whole} />
 
       <div className="reply-card__footer">
         {/* Reaction chips: existing reactions ordered by the curated REACTIONS

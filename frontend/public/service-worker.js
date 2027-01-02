@@ -193,6 +193,12 @@ const CACHEABLE_API_PATTERNS = [
   '/api/bottles/',   // bottle detail
 ];
 
+// How far somebody has read in a forum thread: written again and again while
+// they read, and in none of the answers above.
+function isThreadPlace(url) {
+  return /^\/api\/discussions\/[^/]+\/place$/.test(url.pathname);
+}
+
 // Except a history section's next page ("Load more": ?reason / ?before). It
 // always asks the server: a copy kept from an earlier visit could say nothing
 // is left after that bottle when bottles were logged elsewhere since, and every
@@ -309,7 +315,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') {
     // Our own API only — a POST to another origin's /api/ (the analytics
     // beacon) must not wipe every account's cache.
-    if (url.origin === self.location.origin && url.pathname.startsWith('/api/')) {
+    if (url.origin === self.location.origin && url.pathname.startsWith('/api/') && !isThreadPlace(url)) {
       // A write can change what other accounts see too (a shared cellar), so
       // every account's cache on this device goes, not only the writer's.
       deleteApiCaches();

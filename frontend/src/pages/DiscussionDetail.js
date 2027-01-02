@@ -3,14 +3,14 @@ import { lazy } from '../utils/lazyWithReload';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
+import useThreadReplies from '../hooks/useThreadReplies';
 import {
-  getDiscussion, deleteDiscussion,
-  getDiscussionReplies, createReply, updateReply, deleteReply,
+  getDiscussion, deleteDiscussion, createReply, updateReply, deleteReply,
   pinDiscussion, lockDiscussion, moveDiscussion, moveDiscussionLanguage, getForumLanguages,
   reportDiscussion, reportReply
 } from '../api/discussions';
 import CategoryBadge, { CATEGORY_SLUGS } from '../components/CategoryBadge';
-import ReplyCard from '../components/ReplyCard';
+import ThreadReplies from '../components/thread/ThreadReplies';
 import WineReferenceCard from '../components/WineReferenceCard';
 import WineSearchPicker from '../components/WineSearchPicker';
 import Modal from '../components/Modal';
@@ -41,15 +41,11 @@ function DiscussionDetail() {
   const id = idOrSlug;
 
   const [discussion, setDiscussion] = useState(null);
-  const [replies, setReplies] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
+  const thread = useThreadReplies({ apiFetch, threadId: id, readerId: user?.id });
 
   // Reply form
-  const replyTextareaRef = useRef(null);
+  const replyTextareaRef = thread.scroll.composer;
   const [replyBody, setReplyBody] = useState('');
   const [replyTextLength, setReplyTextLength] = useState(0);
   const [quoteData, setQuoteData] = useState(null); // { replyId, authorName, body }
@@ -89,7 +85,7 @@ function DiscussionDetail() {
   const isMod = user && (user.roles?.includes('moderator') || user.roles?.includes('admin'));
 
   // Latest-wins guard so an out-of-order response for a previous thread can't
-  // overwrite the current thread's header/replies (mirrors CellarDetail/History).
+  // overwrite the current thread's header (mirrors CellarDetail/History).
   const fetchSeq = useRef(0);
 
   const fetchDiscussion = useCallback(async (seq) => {
@@ -102,9 +98,10 @@ function DiscussionDetail() {
         setError(null);
         // Canonicalise the URL: if the user landed on the ObjectId form but the
         // discussion has a slug, swap to the slug URL via history.replaceState
-        // (no navigation, no extra render). Same trick WineDetail uses.
+        // (no navigation, no extra render). Same trick WineDetail uses. The
+        // hash stays: it names the reply the address leads to.
         if (data.discussion?.slug && data.discussion.slug !== idOrSlug) {
-          window.history.replaceState(window.history.state, '', `/community/discussions/${data.discussion.slug}`);
+          window.history.replaceState(window.history.state, '', `/community/discussions/${data.discussion.slug}${window.location.hash}`);
         }
       } else {
         setError(data.error || t('discussions.failedLoadDiscussion'));
@@ -115,35 +112,34 @@ function DiscussionDetail() {
     }
   }, [apiFetch, idOrSlug, t]);
 
-  const fetchReplies = useCallback(async (p, replace = false, seq = fetchSeq.current) => {
-    try {
-      if (replace) setLoading(true);
-      else setLoadingMore(true);
-
-      const res = await getDiscussionReplies(apiFetch, id, `page=${p}&limit=30`);
-      const data = await res.json();
-
-      if (seq !== fetchSeq.current) return; // superseded by a newer thread load
-      if (res.ok) {
-        setReplies(prev => replace ? data.replies : [...prev, ...data.replies]);
-        setPage(p);
-        setHasMore(p < data.pages);
-      }
-    } catch {
-      // silent
-    } finally {
-      if (seq === fetchSeq.current) {
-        setLoading(false);
-        setLoadingMore(false);
-      }
-    }
-  }, [apiFetch, id]);
-
   useEffect(() => {
-    const seq = ++fetchSeq.current;
-    fetchDiscussion(seq);
-    fetchReplies(1, true, seq);
-  }, [fetchDiscussion, fetchReplies]);
+    fetchDiscussion(++fetchSeq.current);
+  }, [fetchDiscussion]);
+
+  // What a reply's buttons do. Stable, so that typing in the composer does not
+  // draw every reply of a long thread again.
+  const quoteReply = useCallback((r) => {
+    const authorName = authorDisplayName(r.author, t, t('common.unknown'));
+    // r.body is HTML — strip to plain text for the quote preview.
+    // The backend independently rebuilds the persisted snapshot
+    // from the server-side body, so this is preview-only.
+    const plain = extractForumPlainText(r.body);
+    const snippet = plain.length > 300 ? plain.slice(0, 300) + '…' : plain;
+    setQuoteData({ replyId: r._id, authorName, body: snippet });
+    // Scroll the composer into view
+    setTimeout(() => {
+      thread.scroll.leaveForComposer();
+      replyTextareaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 50);
+  }, [t, thread.scroll, replyTextareaRef]);
+  const startEdit = useCallback((r) => {
+    setEditingReply(r);
+    setEditBody(r.body);
+    // Seed the visible-length counter so the Save button isn't
+    // disabled before the user edits anything.
+    setEditTextLength(extractForumPlainText(r.body).length);
+  }, []);
+  const startReport = useCallback((r) => setReportTarget({ type: 'reply', id: r._id }), []);
 
   const handleSubmitReply = async (e) => {
     e.preventDefault();
@@ -164,13 +160,13 @@ function DiscussionDetail() {
       const data = await res.json();
 
       if (res.ok) {
-        setReplies(prev => [...prev, { ...data.reply, liked: false }]);
         setReplyBody('');
         setReplyTextLength(0);
         setQuoteData(null);
         setReplyWine(null);
         // Update discussion reply count locally
         setDiscussion(prev => prev ? { ...prev, replyCount: prev.replyCount + 1 } : prev);
+        thread.addOwn(data.reply);
       } else {
         setReplyError(data.error || t('discussions.failedPostReply'));
       }
@@ -190,7 +186,9 @@ function DiscussionDetail() {
       const res = await updateReply(apiFetch, id, editingReply._id, { body: editBody });
       const data = await res.json();
       if (res.ok) {
-        setReplies(prev => prev.map(r => r._id === editingReply._id ? { ...r, ...data.reply, liked: r.liked } : r));
+        // Only what an edit changes: the rest of the answer lacks what the list adds to a reply.
+        const { body, updatedAt } = data.reply;
+        thread.change(editingReply._id, (r) => ({ ...r, body, updatedAt }));
         setEditingReply(null);
         setEditBody('');
       } else {
@@ -206,9 +204,8 @@ function DiscussionDetail() {
   const handleDeleteReply = async (reply) => {
     const res = await deleteReply(apiFetch, id, reply._id);
     if (!res.ok) throw httpError(res, await res.json().catch(() => null));
-    const data = await res.json();
     // Update reply in-place to show soft-deleted state
-    setReplies(prev => prev.map(r => r._id === reply._id ? { ...r, ...data.reply, isDeleted: true, body: t('discussions.replyRemoved') } : r));
+    thread.markRemoved(reply._id, t('discussions.replyRemoved'));
     setConfirmDeleteReply(null);
   };
 
@@ -320,7 +317,7 @@ function DiscussionDetail() {
     );
   }
 
-  if (!discussion || loading) {
+  if (!discussion || thread.state === 'loading') {
     return <div className="discussion-detail"><p className="discussion-detail__loading">{t('common.loading')}</p></div>;
   }
 
@@ -448,47 +445,19 @@ function DiscussionDetail() {
       {/* Replies */}
       <div className="discussion-detail__replies">
         <h2 className="discussion-detail__section-title">{t('discussions.repliesTitle')}</h2>
-        {replies.length === 0 ? (
-          <p className="discussion-detail__no-replies">{t('discussions.noReplies')}</p>
+        {thread.state === 'open' ? (
+          <ThreadReplies
+            thread={thread}
+            threadId={id}
+            onReply={user && !discussion.isLocked ? quoteReply : null}
+            onEdit={user ? startEdit : null}
+            onDelete={user ? setConfirmDeleteReply : null}
+            onReport={user ? startReport : null}
+          />
         ) : (
-          replies.map(reply => (
-            <ReplyCard
-              key={reply._id}
-              reply={reply}
-              discussionId={id}
-              onReply={!user || discussion.isLocked ? null : (r) => {
-                const authorName = authorDisplayName(r.author, t, t('common.unknown'));
-                // r.body is HTML — strip to plain text for the quote preview.
-                // The backend independently rebuilds the persisted snapshot
-                // from the server-side body, so this is preview-only.
-                const plain = extractForumPlainText(r.body);
-                const snippet = plain.length > 300 ? plain.slice(0, 300) + '…' : plain;
-                setQuoteData({ replyId: r._id, authorName, body: snippet });
-                // Scroll the composer into view
-                setTimeout(() => {
-                  if (replyTextareaRef.current) {
-                    replyTextareaRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                  }
-                }, 50);
-              }}
-              onEdit={user ? (r) => {
-                setEditingReply(r);
-                setEditBody(r.body);
-                // Seed the visible-length counter so the Save button isn't
-                // disabled before the user edits anything.
-                setEditTextLength(extractForumPlainText(r.body).length);
-              } : null}
-              onDelete={user ? (r) => setConfirmDeleteReply(r) : null}
-              onReport={user ? (r) => setReportTarget({ type: 'reply', id: r._id }) : null}
-            />
-          ))
-        )}
-
-        {hasMore && (
-          <div className="discussions__load-more">
-            <button className="btn btn-secondary" onClick={() => fetchReplies(page + 1)} disabled={loadingMore}>
-              {loadingMore ? t('common.loading') : t('discussions.loadMoreReplies')}
-            </button>
+          <div className="alert alert-error" role="alert">
+            {friendlyError(thread.state, t)}{' '}
+            <button type="button" className="btn btn-secondary btn-small" onClick={thread.reopen}>{t('common.retry')}</button>
           </div>
         )}
       </div>
@@ -668,6 +637,7 @@ function DiscussionDetail() {
       <JumpToReplyButton
         composerRef={replyTextareaRef}
         enabled={!!user && !discussion.isLocked}
+        onJump={thread.scroll.leaveForComposer}
       />
     </div>
   );

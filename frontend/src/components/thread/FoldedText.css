@@ -1,0 +1,32 @@
+.folded-text {
+  /* hidden, not clip: the browser's own search can still scroll to a word in
+     here, and FoldedText unfolds the text when it does. */
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 3rem), transparent);
+}
+
+.folded-text__toggle {
+  font: var(--text-ui);
+  font-weight: 600;
+  min-height: 44px;
+  padding: 0.25rem 0;
+  background: none;
+  border: none;
+  color: var(--color-primary);
+  cursor: pointer;
+}
+
+.folded-text__toggle:hover {
+  text-decoration: underline;
+}
+
+@media print {
+  .folded-text {
+    max-height: none !important;
+    mask-image: none;
+  }
+
+  .folded-text__toggle {
+    display: none;
+  }
+}
