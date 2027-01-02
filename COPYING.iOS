@@ -1,0 +1,20 @@
+Cellarion and Apple's App Store
+
+Cellarion is licensed under the GNU Affero General Public License, version 3
+(AGPL-3.0). The Cellarion developers are aware that the terms of service that
+apply to apps distributed via Apple's App Store services may conflict with
+rights granted under that license.
+
+The copyright holders of Cellarion who have made this statement do not wish
+this conflict to prevent the otherwise-compliant distribution of Cellarion's
+apps, or of apps derived from Cellarion's code, via the App Store. Therefore,
+we have committed not to pursue any license violation that results solely from
+the conflict between the AGPL-3.0 and the Apple App Store terms of service.
+
+In other words: as long as you comply with the AGPL-3.0 in all other respects,
+including its requirements to provide users with the source code and the text
+of the license, we will not object to your distribution of an app made from
+Cellarion's code through the App Store.
+
+This statement has been made by the maintainer of Cellarion (jagduvi1) and by
+every contributor whose contribution carries it, as CONTRIBUTING.md describes.

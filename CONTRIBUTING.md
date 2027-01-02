@@ -107,4 +107,8 @@ Cellarion is maintained by one person. Expect a first response within about a we
 
 ## License
 
-Cellarion is licensed under the [GNU Affero General Public License v3.0](LICENSE). By contributing, you agree that your contribution is licensed under the same terms. Your DCO sign-off is the record of that. The example code of the developer guide (the samples in `backend/src/openapi/guide.js` and `example-add-on.mjs`) is the exception: it is under [MIT-0](https://spdx.org/licenses/MIT-0.html), and so is a change to it.
+Cellarion is licensed under the [GNU Affero General Public License v3.0](LICENSE). By contributing, you agree that your contribution is licensed under the same terms, and that the statement in [COPYING.iOS](COPYING.iOS) covers it: your contribution may be used in Cellarion's phone apps, and you will not object to their distribution through Apple's App Store as long as the license is followed in every other respect. Your DCO sign-off is the record of that.
+
+A contribution made before January 2027 is covered by that statement only where its author has agreed to it.
+
+The example code of the developer guide (the samples in `backend/src/openapi/guide.js` and `example-add-on.mjs`) is the exception: it is under [MIT-0](https://spdx.org/licenses/MIT-0.html), and so is a change to it.
