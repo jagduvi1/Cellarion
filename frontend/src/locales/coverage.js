@@ -40,17 +40,18 @@ export const BETA_BELOW = 0.85;
 // other graduation out of beta — see TRANSLATING.md, and remember
 // backend/src/config/languages.js.
 //
-// Empty today: French and German were completed by AI and checked against the
-// current English with a fixed word list, and ship labelled unreviewed
-// (UNREVIEWED below) until a speaker reviews them in Weblate.
-export const MACHINE_DRAFTED = new Set([]);
+// Italian is a first draft that no speaker has reviewed yet. French and German
+// were completed by AI and checked against the current English with a fixed
+// word list, and ship labelled unreviewed (UNREVIEWED below) until a speaker
+// reviews them in Weblate.
+export const MACHINE_DRAFTED = new Set(['it']);
 
 // A regional variant inherits its base language's status: an `fr-CA` directory
 // branched from a drafted `fr` is drafted too until reviewed.
 const listed = (set, code) =>
   set.has(code) || set.has(String(code || '').split(/[-_]/)[0]);
 
-// `drafted` lets the tests exercise the rule while the real set is empty.
+// `drafted` lets the tests exercise the rule without relying on the real set.
 export const isMachineDrafted = (code, drafted = MACHINE_DRAFTED) => listed(drafted, code);
 
 // Languages no speaker has read yet. Distinct from MACHINE_DRAFTED on purpose:
