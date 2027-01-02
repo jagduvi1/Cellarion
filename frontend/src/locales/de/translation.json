@@ -4073,7 +4073,7 @@
         "summary": "Viele Flaschen auf einmal verschieben, entnehmen, reservieren oder löschen.",
         "d1": "Tippe in der Flaschenliste deines Kellers auf „Auswählen“ (oder halte eine Flasche gedrückt) und hake die Flaschen an. Hakst du einen Stapel an, werden alle seine Flaschen angehakt.",
         "d2": "„Alle auswählen“ hakt jede in der Liste geladene Flasche an.",
-        "d3": "Dann wähle eine Aktion: Verschieben (in einen anderen Keller), Kauf, Trinken, Reservieren, Trinkfenster, Liste (zu einer Weinliste hinzufügen) oder Löschen. Mit aktiviertem frühem Zugang gibt es auch Entnahmeliste.",
+        "d3": "Dann wähle eine Aktion: Verschieben (in einen anderen Keller), Kauf, Trinken, Reservieren, Trinkfenster, Entnahmeliste, Liste (zu einer Weinliste hinzufügen) oder Löschen.",
         "d4": "Kauf und Trinkfenster ändern nur, was du ausfüllst. Was leer bleibt, bleibt bei jeder Flasche, wie es ist.",
         "d5": "Trinken entnimmt die Flaschen mit einem gemeinsamen Datum aus dem Keller. Bewerte sie später einzeln im Verlauf.",
         "d6": "Reservieren markiert Flaschen als vergeben: Gib eine Person oder einen Anlass, ein Jahr oder beides an. Reservierte Flaschen tauchen nicht in Trinkvorschlägen auf, und Trinken lässt sie in Ruhe, außer du hakst „Die reservierten auch entnehmen“ an.",

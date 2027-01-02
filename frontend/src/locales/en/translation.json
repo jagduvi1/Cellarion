@@ -4627,7 +4627,7 @@
         "summary": "Move, take out, reserve or delete many bottles at once.",
         "d1": "In your cellar's bottle list, tap \"Select\" (or press and hold a bottle) and tick the bottles. Ticking a stack ticks all its bottles.",
         "d2": "\"Select all\" ticks every bottle loaded in the list.",
-        "d3": "Then choose an action: Move (to another cellar), Purchase, Drink, Reserve, Drink window, List (add to a wine list) or Delete. With early access on, Pick list is there too.",
+        "d3": "Then choose an action: Move (to another cellar), Purchase, Drink, Reserve, Drink window, Pick list, List (add to a wine list) or Delete.",
         "d4": "Purchase and Drink window change only what you fill in. Anything left blank stays as it is on each bottle.",
         "d5": "Drink takes the bottles out of the cellar with one date. Rate them one by one later in the History.",
         "d6": "Reserve marks bottles as spoken for: give a person or occasion, a year, or both. Reserved bottles are left out of drink suggestions, and Drink leaves them alone unless you tick \"Take the reserved ones out too\".",

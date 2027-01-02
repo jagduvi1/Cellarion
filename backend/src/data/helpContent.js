@@ -13,10 +13,7 @@
  * may differ a little. When a screen changes, update both. The frontend's
  * utils/helpSections.test.js checks that the two list the same sections.
  *
- * `route` is null when a section has no page of its own. Pick lists keep
- * null on purpose: the Help page offers their page only to members who see
- * it in the menu, which a route here would override. Their text holds
- * whichever state their flag is in (it changes without a deploy).
+ * `route` is null when a section has no page of its own.
  *
  * `feature` names the flag of a section about something that is not out yet
  * (config/featureFlags): both consumers ask sectionsFor, which leaves it out
@@ -165,7 +162,7 @@ const sections = [
     details: [
       'In your cellar\'s bottle list, tap "Select" (or press and hold a bottle) and tick the bottles. Ticking a stack ticks all its bottles.',
       '"Select all" ticks every bottle loaded in the list.',
-      'Then choose an action: Move (to another cellar), Purchase, Drink, Reserve, Drink window, List (add to a wine list) or Delete. If you have pick lists, Pick list is there too.',
+      'Then choose an action: Move (to another cellar), Purchase, Drink, Reserve, Drink window, Pick list, List (add to a wine list) or Delete.',
       'Purchase and Drink window change only what you fill in. Anything left blank stays as it is on each bottle.',
       'Drink takes the bottles out of the cellar with one date. Rate them one by one later in the History.',
       'Reserve marks bottles as spoken for: give a person or occasion, a year, or both. Reserved bottles are left out of drink suggestions, and Drink leaves them alone unless you tick "Take the reserved ones out too".',

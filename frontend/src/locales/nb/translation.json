@@ -5477,7 +5477,7 @@
         "summary": "Flytt, ta ut, reserver eller slett mange flasker på én gang.",
         "d1": "Trykk på «Velg» i flaskelisten i kjelleren (eller hold fingeren på en flaske), og kryss av flaskene. Krysser du av for en stabel, blir alle flaskene i den valgt.",
         "d2": "«Velg alle» krysser av alle flaskene som er lastet inn i listen.",
-        "d3": "Velg så en handling: «Flytt» (til en annen kjeller), «Kjøpsinfo», «Ta ut», «Reserver», «Drikkevindu», «Vinliste» (legg til på en vinliste) eller «Slett». Har du slått på tidlig tilgang, finnes også «Plukkliste».",
+        "d3": "Velg så en handling: «Flytt» (til en annen kjeller), «Kjøpsinfo», «Ta ut», «Reserver», «Drikkevindu», «Plukkliste», «Vinliste» (legg til på en vinliste) eller «Slett».",
         "d4": "«Kjøpsinfo» og «Drikkevindu» endrer bare det du fyller ut. Det du lar stå tomt, blir som det er på hver flaske.",
         "d5": "«Ta ut» tar flaskene ut av kjelleren med samme dato. Vurder dem én og én senere i historikken.",
         "d6": "«Reserver» merker flasker som holdt av: fyll ut en person eller anledning, et år eller begge deler. Reserverte flasker tas ikke med i forslag om hva du kan drikke, og «Ta ut» lar dem være i fred hvis du ikke krysser av for «Ta ut de reserverte også».",

@@ -8,7 +8,7 @@ const {
 // Pick lists: named lists of the user's own
 // bottles to fetch, shown with cellar, rack and slot. Each route is a thin
 // wrapper over services/pickListOps, which the MCP tools share. Open to every
-// member: the early-access flag (pickLists) only decides who sees the screens.
+// member.
 
 const router = express.Router();
 router.use(requireAuth);
