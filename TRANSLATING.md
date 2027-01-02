@@ -78,6 +78,12 @@ The admin back-office (`admin*`, `moderationReports` — roughly 14 % of all str
 
 Coverage is counted in *units*, the same way Weblate counts them: a plural family is one unit however many forms your language needs, so languages with richer plural rules aren't penalised. The maths lives in `frontend/src/locales/coverage.js`; the number the app shows is computed at build time from the locale files themselves, so it is never stale.
 
+## License
+
+Your translations are licensed like Cellarion itself, under the [GNU Affero General Public License v3.0](LICENSE). By translating, you also agree that the statement in [COPYING.iOS](COPYING.iOS) covers them: they may be used in Cellarion's phone apps, and you will not object to their distribution through Apple's App Store as long as the license is followed in every other respect.
+
+A translation made before January 2027 is covered by that statement only where its author has agreed to it.
+
 ## Notes for developers
 
 - **Administering the Weblate project** (inviting reviewers, granting the Review role, what never to click, billing and trial state) is documented separately in [`docs/weblate-operations.md`](docs/weblate-operations.md).
