@@ -1,9 +1,8 @@
-/* The shared top of the vintage page and the bottle page (WineHeader.js,
-   early access). The photo box has a fixed size, so the text starts at the
-   same place with a photo, a square label shot and the drawn bottle. Its
-   height is that of the text beside it with a one-line name (120 px on
-   desktop, about 130 on a phone, where the last line wraps), so the photo
-   never makes the top taller. */
+/* The shared top of the wine, vintage and bottle pages (WineHeader.js). The
+   photo box has a fixed size, so the text starts at the same place with a
+   photo, a square label shot and the drawn bottle. Its height is that of the
+   text beside it with a one-line name (120 px on desktop, about 130 on a phone,
+   where the last line wraps), so the photo never makes the top taller. */
 
 .wine-header {
   margin-bottom: 1rem;

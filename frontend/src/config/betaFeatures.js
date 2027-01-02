@@ -7,12 +7,6 @@
  */
 export function betaFeatureText(t, key) {
   switch (key) {
-    case 'bottlesFirst':
-      return {
-        name: t('earlyAccess.features.bottlesFirst.name', 'Your bottles first on the vintage page'),
-        description: t('earlyAccess.features.bottlesFirst.description', 'A wine and vintage\'s page opens on your bottles, as a table: where each one sits, its price, the shop and when it was bought. Choose Select to set the purchase details of several bottles at once, or the pencil to edit one. The vintage and the wine follow below.'),
-        where: t('earlyAccess.features.bottlesFirst.where', 'On a vintage\'s page: tap a wine in your cellar.'),
-      };
     case 'tastings':
       return {
         name: t('earlyAccess.features.tastings.name', 'Tastings'),
@@ -24,12 +18,6 @@ export function betaFeatureText(t, key) {
         name: t('earlyAccess.features.addOns.name', 'Add-ons'),
         description: t('earlyAccess.features.addOns.description', 'Do you build an app or a service for people who like wine? Register it as an add-on, so that members can connect it to their account. It can add something to Cellarion, but never delete what a member has.'),
         where: t('earlyAccess.features.addOns.where', 'In the menu, under Add-ons: Build your own.'),
-      };
-    case 'winePages':
-      return {
-        name: t('earlyAccess.features.winePages.name', 'New wine, vintage and bottle pages'),
-        description: t('earlyAccess.features.winePages.description', 'Three pages with one job each and the same look. The vintage page is the main one: all your bottles of a wine and year, with a menu on each to open, drink, show in the rack or edit it. The bottle page is short, with only what belongs to that bottle. The wine page shows which vintages you have.'),
-        where: t('earlyAccess.features.winePages.where', 'Tap a wine in your cellar.'),
       };
     default:
       return { name: key, description: '', where: '' };

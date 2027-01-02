@@ -41,21 +41,3 @@ export function sweetnessFilterValueOf(wine) {
   if (wine.nonWine === true || wine.type === 'fortified') return '';
   return wine.sweetnessCategory || SWEETNESS_NOT_STATED;
 }
-
-/**
- * The wine of a bottle a write just answered with, carrying the reading the
- * page already holds. A write to a bottle answers with its wine but without
- * the category (only the reads work it out), and it changes nothing on the
- * wine — so while the answer is about the same wine, its reading stays.
- * Another wine (the bottle was moved to one) carries nothing over.
- */
-export function keepSweetnessReading(prevWine, nextWine) {
-  if (!nextWine || typeof nextWine !== 'object' || 'sweetnessCategory' in nextWine) return nextWine;
-  if (!prevWine || typeof prevWine !== 'object' || !('sweetnessCategory' in prevWine)) return nextWine;
-  if (!nextWine._id || String(prevWine._id) !== String(nextWine._id)) return nextWine;
-  return {
-    ...nextWine,
-    sweetnessCategory: prevWine.sweetnessCategory,
-    sweetnessCategoryBasis: prevWine.sweetnessCategoryBasis ?? null,
-  };
-}

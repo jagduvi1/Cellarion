@@ -124,8 +124,8 @@ test('places and grapes link to their pages only when the page exists; related w
   expect(screen.getByText('Tuscany is one of Italy’s most iconic wine regions.')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Aria di Caiarossa' })).toHaveAttribute('href', '/wines/caiarossa-aria-di-caiarossa');
   expect(screen.getByRole('link', { name: 'Costa Toscana Bianco' })).toHaveAttribute('href', '/wines/podere-la-regola-costa-toscana-bianco');
-  const details = document.querySelector('.wd-details');
-  expect(within(details).getByText('Italy').tagName).not.toBe('A');
+  const facts = screen.getByRole('heading', { name: 'winePages.facts' }).closest('section');
+  expect(within(facts).getByText('Italy').tagName).not.toBe('A');
 });
 
 test('without a context the page shows the wine and none of the new cards', async () => {
@@ -145,7 +145,7 @@ test('the region and country show in the reader\'s language in the details and t
     body = { wine: WINE, context: CONTEXT };
     renderPage();
     await screen.findByText('wineDetail.whenToDrink');
-    const values = [...document.querySelectorAll('.wd-detail-value')].map((v) => v.textContent);
+    const values = [...document.querySelectorAll('.wp-row dd')].map((v) => v.textContent);
     expect(values).toEqual(expect.arrayContaining(['Toscana', 'Italia']));
     expect(screen.getByText(/^, Italia$/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'wineDetail.moreAbout|{"name":"Toscana"}' })).toHaveAttribute('href', '/regions/tuscany');

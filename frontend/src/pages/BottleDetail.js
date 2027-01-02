@@ -8,7 +8,7 @@ import { TRASH_DAYS } from '../utils/trash';
 import { withinRestoreWindow } from '../utils/restoreWindow';
 import { wineRequestState } from '../utils/wineRequestState';
 import { bottleNoticeName } from '../components/BottleUndoNotice';
-import { lookupMaturityProfile, lookupPriceHistory } from '../api/somm';
+import { lookupMaturityProfile } from '../api/somm';
 import { isOnOrder, formatArrivalMonth, isArrivalLate } from '../utils/onOrder';
 import { isReserved, reservationSummary } from '../utils/reservation';
 import OpenBottlePanel from '../components/bottle/OpenBottlePanel';
@@ -26,12 +26,10 @@ import WineHeader from '../components/WineHeader';
 import Modal from '../components/Modal';
 import ConsumedDetails from '../components/bottle/ConsumedDetails';
 import EditForm from '../components/bottle/EditForm';
-import ViewDetails from '../components/bottle/ViewDetails';
 import BottlePlace from '../components/bottle/BottlePlace';
 import DraftWineBanner from '../components/bottle/DraftWineBanner';
 import BottleFacts from '../components/winePages/BottleFacts';
 import MaturityPill from '../components/winePages/MaturityPill';
-import { useFeature } from '../utils/featureFlags';
 import { bottlePhase } from '../utils/bottlePhase';
 import { getMyWineProposals } from '../api/wineProposals';
 import BottleJourney from '../components/BottleJourney';
@@ -39,9 +37,6 @@ import OwnerInquiryCard from '../components/bottle/OwnerInquiryCard';
 import DeclinedFixCard from '../components/bottle/DeclinedFixCard';
 import DeclinedRequestCard from '../components/bottle/DeclinedRequestCard';
 import PersonalDataCard from '../components/bottle/PersonalDataCard';
-import LotHistory from '../components/bottle/LotHistory';
-import TastingProfileCard from '../components/bottle/TastingProfileCard';
-import WineReviewsCard from '../components/bottle/WineReviewsCard';
 import CollapsibleBlock from '../components/CollapsibleBlock';
 import { useCollapsedBlocks } from '../utils/collapsedBlocks';
 import { useContributionReviewed } from '../utils/contributionReview';
@@ -57,10 +52,8 @@ import './BottleDetail.css';
 import '../components/winePages/winePages.css';
 import { isSafeInternalPath } from '../utils/postLoginRedirect';
 import { backPlaceLabel, cellarListFrom, RETURNING } from '../utils/useBackHere';
-import { keepSweetnessReading } from '../utils/sweetnessCategory';
 
 // Lazy-load heavy components only needed on user interaction
-const ReportWineModal = lazy(() => import('../components/ReportWineModal'));
 const MoveBottleModal = lazy(() => import('../components/MoveBottleModal'));
 const ChangeWineModal = lazy(() => import('../components/ChangeWineModal'));
 const ConsumeModal = lazy(() => import('../components/ConsumeModal').then(m => ({ default: m.ConsumeModal })));
@@ -75,8 +68,6 @@ function BottleDetail() {
   const taxonomyNames = useTaxonomyNames();
   const { id: cellarId, bottleId } = useParams();
   const { apiFetch, user } = useAuth();
-  // The short page: only what belongs to this bottle.
-  const newPages = useFeature('winePages');
   const [photosOpen, setPhotosOpen] = useState(false);
   const [photoAddOpen, setPhotoAddOpen] = useState(false);
   // Whether "Add a photo" says a curator reviews the photo or that it is
@@ -113,7 +104,7 @@ function BottleDetail() {
   const fromVintage = typeof location.state?.fromVintage === 'string' && location.state.fromVintage.startsWith('/cellars/')
     ? location.state.fromVintage
     : null;
-  // Opened from the pencil in the vintage page's bottle table: straight into
+  // Opened from "Edit this bottle" in the vintage page's bottle table: straight into
   // the edit form, and back to the vintage page once it is saved or
   // cancelled — the edit was the errand. 'pending' until the bottle has
   // loaded, 'open' while that form is up, then done: a later reload opens
@@ -134,9 +125,6 @@ function BottleDetail() {
   const [lotSiblingIds, setLotSiblingIds] = useState([]);
   const [lotMsg, setLotMsg] = useState(null);
   const [vintageProfile, setVintageProfile] = useState(null);
-  // Bumped when the consumed card shares the bottle as a review: the reviews card reloads.
-  const [reviewsVersion, setReviewsVersion] = useState(0);
-  const [priceHistory, setPriceHistory] = useState(null);
   const [currentRelease, setCurrentRelease] = useState(null);
   const [rates, setRates] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -148,13 +136,11 @@ function BottleDetail() {
   // The wine "Change wine" opens with: the one a curator named (a question,
   // a reply, a fix that was not applied), or none.
   const [changeWineTo, setChangeWineTo] = useState(null);
-  // The viewer's own suggested fixes for this wine, as the wine record
-  // section read them, with the wine they are about.
+  // The viewer's own suggested fixes for this wine, with the wine they are about.
   const [myProposals, setMyProposals] = useState({ wineId: null, rows: [] });
-  // The short page (flag winePages) has no wine record section to bring them.
   const loadedWineId = bottle?.wineDefinition?._id || null;
   useEffect(() => {
-    if (!newPages || !loadedWineId || user?.isDemo) return undefined;
+    if (!loadedWineId || user?.isDemo) return undefined;
     let cancelled = false;
     (async () => {
       try {
@@ -164,22 +150,17 @@ function BottleDetail() {
       } catch { /* the page works without them */ }
     })();
     return () => { cancelled = true; };
-  }, [newPages, loadedWineId, apiFetch, user?.isDemo]);
+  }, [loadedWineId, apiFetch, user?.isDemo]);
   const [bdMoreOpen, setBdMoreOpen] = useState(false); // ⋮ overflow (Move, Added by mistake)
   const [restoreBusy, setRestoreBusy] = useState(false);
   const [arriveBusy, setArriveBusy] = useState(false);
   const [restoreError, setRestoreError] = useState(null);
   const [mistakeOpen, setMistakeOpen] = useState(false);
   const [mistakeBusy, setMistakeBusy] = useState(false);
-  // Bumped to send the reader to the wine record in "suggest a fix" mode —
-  // wrong DATA is corrected there, with the right value, not reported in prose.
-  const [suggestFixSignal, setSuggestFixSignal] = useState(0);
-  // Cards that fold to their title row and stay folded, as on the vintage
-  // page. The SAME block names as there: the same card folded on
-  // one page is folded on the other — "the stuff I don't want to see" is not
-  // per page. Remembered on the account (preferences.collapsedBlocks).
-  const { isCollapsed, toggle: toggleBlock, expand: expandBlocks } = useCollapsedBlocks({ startFolded: newPages });
-  const blockProps = (blockId, label) => ({ id: blockId, label, collapsed: isCollapsed(blockId), onToggle: () => toggleBlock(blockId) });
+  // "Your wine data" folds to its title row and stays folded, here and on the
+  // vintage page alike: one block name for both, remembered on the account
+  // (preferences.collapsedBlocks).
+  const { isCollapsed, toggle: toggleBlock } = useCollapsedBlocks();
   // What the last draft publish / attach did; survives the refetch that
   // unmounts the draft banner.
   const [draftNotice, setDraftNotice] = useState(null);
@@ -187,8 +168,6 @@ function BottleDetail() {
   const [pickOpen, setPickOpen] = useState(false);
   const [barcodeOpen, setBarcodeOpen] = useState(false);
   const [addMoreMsg, setAddMoreMsg] = useState(null); // success banner after "Add more bottles"
-  const [reportWineOpen, setReportWineOpen] = useState(false);
-  const [reportDefaultReason, setReportDefaultReason] = useState(null);
   const [recommendOpen, setRecommendOpen] = useState(false);
   const [journalPromptOpen, setJournalPromptOpen] = useState(false);
   // What the list we go back to should say (with Undo) about this bottle —
@@ -255,15 +234,12 @@ function BottleDetail() {
         // Fetch the sommelier maturity profile. NV bottles (non-vintage
         // Champagne / Cap Classique blends) get a profile too — somms can set a
         // drink window for them — so we fetch it for NV as well; only truly
-        // unknown vintages are skipped. Price history stays vintage-specific.
+        // unknown vintages are skipped. The rates are for a bottle with a year.
         const wine = data.bottle?.wineDefinition;
         const vintage = data.bottle?.vintage;
         if (wine?._id && vintage && vintage !== 'Unknown') {
           fetchVintageProfile(wine._id, vintage);
-          if (vintage !== 'NV') {
-            fetchPriceHistory(wine._id, vintage);
-            fetchRates().then(r => { if (r) setRates(r); });
-          }
+          if (vintage !== 'NV') fetchRates().then(r => { if (r) setRates(r); });
         }
       } else {
         setError(data.error || 'Failed to load bottle');
@@ -285,23 +261,6 @@ function BottleDetail() {
     }
   };
 
-  const fetchPriceHistory = async (wineId, vintage) => {
-    try {
-      const res = await lookupPriceHistory(apiFetch, wineId, vintage);
-      const data = await res.json();
-      if (res.ok) setPriceHistory(data.history || []);
-      else setPriceHistory([]);
-    } catch {
-      setPriceHistory([]);
-    }
-  };
-
-  // The page's own bottle replaced by a write's answer: the wine keeps the
-  // sweetness reading the page read with it (utils/sweetnessCategory).
-  const takeBottle = (updated) => setBottle((prev) => (updated && typeof updated === 'object'
-    ? { ...updated, wineDefinition: keepSweetnessReading(prev?.wineDefinition, updated.wineDefinition) }
-    : updated));
-
   // Moved to Other from the edit form or a drunk bottle's editor: the page
   // shows the drink as Other at once. Not a reload: that closes an open edit
   // form, and the move's message with it. A draft also loses its type and
@@ -320,7 +279,7 @@ function BottleDetail() {
   const handleBottleUpdated = (updated, lotOutcome = null) => {
     if (editErrand.current === 'open' && !lotOutcome?.error) { endEditErrand(); return; }
     editErrand.current = null;
-    takeBottle(updated);
+    setBottle(updated);
     setEditing(false);
     setLotMsg(lotOutcome);
   };
@@ -586,7 +545,12 @@ function BottleDetail() {
   // visitors are left out: writes are requireNonDemo and their ephemeral
   // accounts would orphan rows a shared cellar can see.
   const personalCard = !user?.isDemo && (
-    <CollapsibleBlock {...blockProps('vintage.personal', t('personalData.title', 'Your wine data'))}>
+    <CollapsibleBlock
+      id="vintage.personal"
+      label={t('personalData.title', 'Your wine data')}
+      collapsed={isCollapsed('vintage.personal')}
+      onToggle={() => toggleBlock('vintage.personal')}
+    >
       <PersonalDataCard key={wine?._id || 'no-wine'} apiFetch={apiFetch} bottleId={bottleId} currentUserId={user?.id} wineId={wine?._id} vintage={bottle?.vintage} />
     </CollapsibleBlock>
   );
@@ -679,8 +643,8 @@ function BottleDetail() {
       kind={t('bottleDetail.kind', 'Bottle')}
       wine={wine}
       vintage={bottle?.vintage}
-      phase={newPages && !isConsumed ? <MaturityPill {...phase} /> : null}
-      line={bottle && (newPages || (!isConsumed && !onOrderNow)) ? <>
+      phase={!isConsumed ? <MaturityPill {...phase} /> : null}
+      line={bottle ? <>
         {!isConsumed && !onOrderNow && <BottlePlace bottle={bottle} rackInfo={rackInfo} cellarHasRacks={cellarHasRacks} cellarId={cellarId} canEdit={canEdit} />}
         {vintageHref && (
           <Link to={vintageHref}>
@@ -694,7 +658,7 @@ function BottleDetail() {
   );
 
   return (
-    <div className={`bottle-detail-page${newPages ? ' wp-page' : ''}`}>
+    <div className="bottle-detail-page wp-page">
       {error && (
         <div className="alert alert-error" role="alert">
           {error}
@@ -801,7 +765,7 @@ function BottleDetail() {
 
       {/* ── Consumption details (history bottles only) ── */}
       {isConsumed && (
-        <ConsumedDetails bottle={bottle} canEdit={canEditConsumed} onUpdate={takeBottle} onReviewSaved={() => setReviewsVersion((v) => v + 1)} onMovedToOther={markWineOther} />
+        <ConsumedDetails bottle={bottle} canEdit={canEditConsumed} onUpdate={setBottle} onMovedToOther={markWineOther} />
       )}
 
       {/* Undo an accidental removal — only within the 2-day restore window */}
@@ -835,10 +799,10 @@ function BottleDetail() {
           onImageUploaded={(url) => setPendingImage(url)}
           onMovedToOther={markWineOther}
         />
-      ) : newPages ? (
-        // The short page (flag winePages): this bottle on the left, what the
-        // member keeps about it and its history on the right. What it shares
-        // with its vintage is on the vintage page.
+      ) : (
+        // A short page: this bottle on the left, what the member keeps about it
+        // and its history on the right. What it shares with its vintage is on
+        // the vintage page.
         <div className="wp-grid">
           <div className="wp-col">
             {draftNotice && <div className="alert alert-success" role="status">{draftNotice}</div>}
@@ -860,64 +824,7 @@ function BottleDetail() {
             <div className="card wp-card wp-journey"><BottleJourney bottle={bottle} /></div>
           </div>
         </div>
-      ) : (
-        <ViewDetails
-          bottle={bottle}
-          vintageProfile={vintageProfile}
-          priceHistory={priceHistory}
-          currentRelease={currentRelease}
-          rates={rates}
-          userCurrency={user?.preferences?.currency || 'USD'}
-          canEdit={canEdit}
-          hasImage={!!(defaultImage || pendingImage || bottle.wineDefinition?.image)}
-          onEdit={() => setEditing(true)}
-          suggestFixSignal={suggestFixSignal}
-          recordFold={blockProps('vintage.record', t('wineRecord.title', 'Wine record'))}
-          onRemove={() => setConsumeOpen(true)}
-          onReportWine={(reason) => { setReportWineOpen(true); setReportDefaultReason(typeof reason === 'string' ? reason : null); }}
-          wineDraft={bottle.wineDraft || null}
-          onDraftChanged={takeDraftChange}
-          onWineChanged={fetchBottle}
-          onChangeWine={openChangeWine}
-          // Kept as it is when the same list for the same wine comes again.
-          onProposalsLoaded={(rows) => setMyProposals((had) => (had.rows === rows && had.wineId === (wine?._id || null) ? had : { wineId: wine?._id || null, rows }))}
-          onBottleChange={(patch) => setBottle(prev => ({ ...prev, ...patch }))}
-          draftNotice={draftNotice}
-        />
       )}
-
-      {!newPages && <>
-      {personalCard}
-
-      {/* ── The viewer's other bottles of this wine, and what happened to the
-          ones already drunk. Hides itself when
-          there is nothing to say. Personal, so it sits with the personal
-          cards, above the registry's profile and the community reviews. ── */}
-      <CollapsibleBlock {...blockProps('vintage.history', t('lotHistory.title', 'This wine in your cellar'))}>
-        <LotHistory
-          apiFetch={apiFetch}
-          bottleId={bottleId}
-          vintage={bottle?.vintage}
-          isOwner={userRole === 'owner'}
-          vintageHref={vintageHref}
-        />
-      </CollapsibleBlock>
-
-      {/* ── Tasting profile (generated or curator-verified, vintage-neutral;
-          "not yet assessed" when there is none) — shared with the vintage
-          page ── */}
-      <CollapsibleBlock {...blockProps('vintage.tasting', t('bottleDetail.tastingProfile', 'Tasting profile'))}>
-        <TastingProfileCard
-          wine={wine}
-          onReport={() => { setReportDefaultReason('wrong_tasting_profile'); setReportWineOpen(true); }}
-        />
-      </CollapsibleBlock>
-
-      {/* ── Reviews (the wine's and this vintage's; shared with the vintage page) ── */}
-      <CollapsibleBlock {...blockProps('vintage.reviews', t('reviews.communityReviews', 'Reviews'))}>
-        <WineReviewsCard wine={wine} vintage={bottle?.vintage} communityRating={wine?.communityRating} refreshKey={reviewsVersion} />
-      </CollapsibleBlock>
-      </>}
 
       </>}
 
@@ -1001,9 +908,6 @@ function BottleDetail() {
           </DialogBox>
         </div>
       )}
-
-      {/* ── Cellar journey: discreet history footer (added → moved → consumed) ── */}
-      {!editing && !newPages && <BottleJourney bottle={bottle} />}
 
       <Suspense fallback={null}>
         {/* The shared top's photo: the gallery with "Set as default", the
@@ -1111,23 +1015,6 @@ function BottleDetail() {
               setBottle((prev) => ({ ...prev, barcode: code || null }));
               setAddMoreMsg(code ? t('barcodeScan.saved', 'Barcode saved: {{code}}', { code }) : t('barcodeScan.removed', 'Barcode removed.'));
             }}
-          />
-        )}
-
-        {reportWineOpen && bottle?.wineDefinition && (
-          <ReportWineModal
-            wine={bottle.wineDefinition}
-            defaultReason={reportDefaultReason}
-            // Offered only where the record's own suggest actions are (not the
-            // demo, not a private draft — same gate as WineRecordSection) AND
-            // while the record is on screen: the edit form replaces it, and the
-            // tasting-profile report button stays clickable there, so the
-            // hand-off would have been a dead click.
-            onSuggestFix={!editing && !user?.isDemo && bottle.wineDefinition.draft !== true
-              // The form opens in the wine record: unfold it if it is folded.
-              ? () => { setReportWineOpen(false); setReportDefaultReason(null); expandBlocks('vintage.record'); setSuggestFixSignal(n => n + 1); }
-              : undefined}
-            onClose={() => { setReportWineOpen(false); setReportDefaultReason(null); }}
           />
         )}
 

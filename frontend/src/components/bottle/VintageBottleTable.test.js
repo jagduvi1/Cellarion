@@ -29,7 +29,7 @@ const bottle = (id, extra = {}) => ({
 
 const renderTable = (bottles, props = {}) => render(
   <MemoryRouter>
-    <VintageBottleTable bottles={bottles} cellarId="c1" fromPath="/cellars/c1/vintages/w1/2023" canEdit {...props} />
+    <VintageBottleTable bottles={bottles} cellarId="c1" fromPath="/cellars/c1/vintages/w1/2023" canEdit rowMenu={(b) => <span>menu {b._id}</span>} {...props} />
   </MemoryRouter>,
 );
 
@@ -98,6 +98,11 @@ test('the spare width goes to the note, or else to an empty column', () => {
   const spacer = rows()[0].querySelector('.cvt-fill');
   expect(spacer).toHaveAttribute('aria-hidden', 'true');
   expect(spacer).toBeEmptyDOMElement();
+});
+
+test('every row ends with its menu, for a viewer too', () => {
+  renderTable([bottle('b1'), bottle('b2')], { canEdit: false });
+  expect(rows().map((r) => r.lastElementChild.textContent)).toEqual(['menu b1', 'menu b2']);
 });
 
 describe('the way to the purchase details of several bottles', () => {

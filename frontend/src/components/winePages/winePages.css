@@ -1,5 +1,5 @@
-/* The wine, vintage and bottle pages (flag winePages): one width, one grid and
-   one kind of card on all three. Two columns on a computer, one on a phone,
+/* The wine, vintage and bottle pages: one width, one grid and one kind of card
+   on all three. Two columns on a computer, one on a phone,
    where the left column comes first. */
 .wp-page {
   max-width: var(--page-width-wide);

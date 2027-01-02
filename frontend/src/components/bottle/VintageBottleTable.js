@@ -9,7 +9,7 @@ import { formatDay, formatPrice } from '../../utils/appLocale';
 import { DOT } from '../../utils/dot';
 import { isReserved, reservationSummary } from '../../utils/reservation';
 import { glassesLeft, daysLeft, freshnessStatus } from '../../utils/openBottle';
-import { Bookmark, SquarePen, Wine } from 'lucide-react';
+import { Bookmark, Wine } from 'lucide-react';
 
 const BulkPurchaseModal = lazy(() => import('../BulkPurchaseModal'));
 
@@ -24,22 +24,20 @@ const COLUMNS = [
 ];
 
 /**
- * The bottles of one wine and vintage as a table on the vintage page (flag
- * bottlesFirst): where each sits, and of its size, price, shop and purchase
- * month only what differs between the bottles: a value every bottle shares
- * is said once above the table, and a column no bottle fills is left out.
+ * The bottles of one wine and vintage as a table on the vintage page: where
+ * each sits, and of its size, price, shop and purchase month only what differs
+ * between the bottles: a value every bottle shares is said once above the
+ * table, and a column no bottle fills is left out.
  * Its own note shows when the bottles do not share one. On a narrow screen
  * each row becomes two lines (CellarVintage.css), so nothing scrolls
- * sideways. The place opens the bottle's page; the pencil opens it straight
- * in its edit form, which returns here once saved. With more than one bottle, a
- * link sets the purchase details of several in one go, through the cellar
- * list's Purchase form and the same bulk route: "Change" after the values the
- * bottles share, or under the bottles what is missing ("Add shop"). Every
- * bottle starts ticked. `rowMenu(bottle, linkState)`
- * puts a menu of what can be done with the bottle in place of the pencil, for
- * a viewer too.
+ * sideways. The place opens the bottle's page; `rowMenu(bottle, linkState)`
+ * ends the row with a menu of what can be done with the bottle, for a viewer
+ * too. With more than one bottle, a link sets the purchase details of several
+ * in one go, through the cellar list's Purchase form and the same bulk route:
+ * "Change" after the values the bottles share, or under the bottles what is
+ * missing ("Add shop"). Every bottle starts ticked.
  */
-export default function VintageBottleTable({ id, bottles, cellarId, fromPath, cellarList, showNote, canEdit, onPurchaseSaved, rowMenu = null }) {
+export default function VintageBottleTable({ id, bottles, cellarId, fromPath, cellarList, showNote, canEdit, onPurchaseSaved, rowMenu }) {
   const { t } = useTranslation();
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState(() => new Set());
@@ -66,10 +64,10 @@ export default function VintageBottleTable({ id, bottles, cellarId, fromPath, ce
     return false;
   });
   // The spare width goes to the note, or else to an empty column before the
-  // pencil, so the values stay side by side instead of spreading out.
+  // menu, so the values stay side by side instead of spreading out.
   const spacer = !showNote;
   const allSelected = selected.size === bottles.length;
-  const linkState = (extra) => ({ fromVintage: fromPath, ...(cellarList ? { cellarList } : {}), ...extra });
+  const linkState = { fromVintage: fromPath, ...(cellarList ? { cellarList } : {}) };
 
   const toggleOne = (bottleId) => setSelected((prev) => {
     const next = new Set(prev);
@@ -147,7 +145,7 @@ export default function VintageBottleTable({ id, bottles, cellarId, fromPath, ce
               ))}
               {showNote && <th scope="col" className="cvt-fill">{t('cellarVintage.table.note', 'Note')}</th>}
               {spacer && <td className="cvt-fill" aria-hidden="true" />}
-              {(rowMenu || canEdit) && <th scope="col" className="cvt-edit" aria-label={rowMenu ? t('winePages.actions', 'Actions') : t('cellarVintage.table.edit', 'Edit this bottle')} />}
+              <th scope="col" className="cvt-edit" aria-label={t('winePages.actions', 'Actions')} />
             </tr>
           </thead>
           <tbody>
@@ -170,7 +168,7 @@ export default function VintageBottleTable({ id, bottles, cellarId, fromPath, ce
                   )}
                   <td className="cvt-place">
                     <span className="cvt-wrap">
-                      <Link to={`/cellars/${cellarId}/bottles/${b._id}`} state={linkState()}>{place}</Link>
+                      <Link to={`/cellars/${cellarId}/bottles/${b._id}`} state={linkState}>{place}</Link>
                     </span>
                     {(open || reserved) && (
                       <span className="cvt-badges">
@@ -199,20 +197,7 @@ export default function VintageBottleTable({ id, bottles, cellarId, fromPath, ce
                   })}
                   {showNote && <td className={`cvt-text cvt-note cvt-fill${note ? '' : ' cvt-unset'}`}>{note || empty}</td>}
                   {spacer && <td className="cvt-fill" aria-hidden="true" />}
-                  {rowMenu && <td className="cvt-edit">{rowMenu(b, linkState())}</td>}
-                  {!rowMenu && canEdit && (
-                    <td className="cvt-edit">
-                      <Link
-                        to={`/cellars/${cellarId}/bottles/${b._id}`}
-                        state={linkState({ edit: true })}
-                        className="cvt-edit-link"
-                        aria-label={t('cellarVintage.table.editOne', 'Edit the bottle at {{place}}', { place })}
-                        title={t('cellarVintage.table.edit', 'Edit this bottle')}
-                      >
-                        <Icon icon={SquarePen} size="sm" />
-                      </Link>
-                    </td>
-                  )}
+                  <td className="cvt-edit">{rowMenu(b, linkState)}</td>
                 </tr>
               );
             })}

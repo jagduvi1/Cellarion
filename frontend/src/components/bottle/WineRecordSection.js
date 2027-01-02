@@ -64,14 +64,14 @@ const sameGrapes = (a, b) => {
   return x.length === y.length && x.every((v, i) => v === y[i]);
 };
 
-function WineRecordSection({ wine, canSuggest, apiFetch, vintage, promptMissingGrapes = false, suggestSignal = 0, onWineChanged, onChangeWine = null, onProposalsLoaded = null }) {
+function WineRecordSection({ wine, canSuggest, apiFetch, vintage, promptMissingGrapes = false, suggestSignal = 0, onWineChanged, onChangeWine = null }) {
   const { t, i18n } = useTranslation();
   // The reader's language rides along on the fetch, and a key comes back
   // with a displayName in it when a translation exists. `name` stays the
   // identifier; only what is SHOWN changes.
   const lang = i18n?.language || null;
   const keyLabel = (key) => key.displayName || key.name;
-  // The bottle's vintage when this section sits on a bottle page: public
+  // The vintage when this section sits on a vintage page: public
   // values resolve that year's override over the wine-wide default, and a
   // new suggestion lands in that year's slot unless the user widens it.
   const bottleVintage = vintage && /^\d{4}$/.test(String(vintage)) ? String(vintage) : null;
@@ -80,12 +80,6 @@ function WineRecordSection({ wine, canSuggest, apiFetch, vintage, promptMissingG
   // somebody else's pending suggestion blocks a new one, and the page should
   // say so before a correction is typed, not after.
   const [slot, setSlot] = useState(null);
-  // The page is told the viewer's own suggestions as this section holds them
-  // (read, reset for another wine, a new one filed): the bottle page shows
-  // what a curator answered to one that was not applied (DeclinedFixCard).
-  const reportMine = useRef(onProposalsLoaded);
-  useEffect(() => { reportMine.current = onProposalsLoaded; });
-  useEffect(() => { reportMine.current?.(mine); }, [mine]);
   const [modal, setModal] = useState(null); // { field }
   const [proposed, setProposed] = useState('');
   const [proposedType, setProposedType] = useState('');
@@ -115,10 +109,10 @@ function WineRecordSection({ wine, canSuggest, apiFetch, vintage, promptMissingG
   const [valueModal, setValueModal] = useState(null); // { field } from publicFields
   const [valueInput, setValueInput] = useState('');
   const [valueReason, setValueReason] = useState('');
-  // Which slot a public-value suggestion lands in. On a bottle page the
+  // Which slot a public-value suggestion lands in. On a vintage page the
   // default is THIS vintage — a label or a one-year page is a fact about one
   // bottling, so filing it narrow is never wrong; widening to every vintage
-  // is the deliberate choice. Off a bottle page the user may type a year.
+  // is the deliberate choice. Without a vintage the user may type a year.
   const [valueScope, setValueScope] = useState('vintage'); // 'vintage' | 'wine'
   const [valueVintage, setValueVintage] = useState('');
   const [keyModal, setKeyModal] = useState(false);
@@ -168,7 +162,7 @@ function WineRecordSection({ wine, canSuggest, apiFetch, vintage, promptMissingG
     sectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
   }, [suggestSignal, canSuggest]);
 
-  // The bottle page stays mounted from one bottle to the next, so everything
+  // The page stays mounted from one wine to the next, so everything
   // that belongs to ONE wine goes when the wine changes — otherwise a failed
   // refetch left wine A's "Your suggestion …" lines (and A's review slot, which
   // can hide the Fix buttons) on wine B.
@@ -723,7 +717,7 @@ function WineRecordSection({ wine, canSuggest, apiFetch, vintage, promptMissingG
           <form onSubmit={submit} className="pd-form" ref={formRef}>
             {error && <div className="alert alert-error" style={{ marginBottom: 8 }}>{error}</div>}
 
-            {/* Only on a bottle page whose bottle the viewer may move
+            {/* Only where the page has one bottle that the viewer may move
                 (`onChangeWine`): a fix changes the record for everyone who has
                 the wine, which is not what a mis-filed bottle needs. */}
             {onChangeWine && OTHER_WINE_FIELDS.has(modal.field) && (

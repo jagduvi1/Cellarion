@@ -3,20 +3,19 @@ import ReactMarkdown from 'react-markdown';
 import rehypeSanitize from 'rehype-sanitize';
 import { profileText } from '../../utils/profileText';
 import TranslatedLine, { useOriginalText } from './TranslatedText';
-import { structureLabels, styleLabel } from '../../utils/structureLabels';
+import { styleLabel } from '../../utils/structureLabels';
 import StructureBars from '../winePages/StructureBars';
 
 /**
  * The wine's tasting profile (generated or curator-verified, vintage-neutral):
- * structure, flavours, the prose and the pairings — or an honest "not yet
- * assessed" when there is none. Shared by the bottle page and the vintage
- * page. `onReport` adds "Report tasting profile"; without it there is no
- * report action. `bars` draws the structure on five steps
- * (winePages/StructureBars) in place of the tags. A visitor who is not signed
- * in gets the structure as one line (`style`), which is shown as it is.
+ * structure on five steps (winePages/StructureBars), flavours, the prose and
+ * the pairings — or an honest "not yet assessed" when there is none. Shared by
+ * the vintage page and the wine page. `onReport` adds "Report tasting profile";
+ * without it there is no report action. A visitor who is not signed in gets the
+ * structure as one line (`style`), which is shown as it is.
  * `children` close the card (the wine page's serving line).
  */
-export default function TastingProfileCard({ wine, onReport, bars = false, children = null }) {
+export default function TastingProfileCard({ wine, onReport, children = null }) {
   const { t } = useTranslation();
   const [original, toggleOriginal] = useOriginalText();
   if (!wine) return null;
@@ -50,8 +49,6 @@ export default function TastingProfileCard({ wine, onReport, bars = false, child
   const text = profileText(ap, { original });
   const hasTranslation = profileText(ap).lang !== null;
   const lang = text.lang || undefined;
-  const structure = ap.style ? [styleLabel(ap.style, t)] : structureLabels(ap, t);
-  const drawn = bars && !ap.style;
   const flavours = text.flavors;
 
   return (
@@ -71,15 +68,14 @@ export default function TastingProfileCard({ wine, onReport, bars = false, child
         )}
       </div>
 
-      {drawn && <StructureBars profile={ap} />}
-      {!drawn && structure.length > 0 && (
+      {ap.style ? (
         <div className="bd-ai-group">
           <span className="bd-ai-group-label">{t('bottleDetail.structure', 'Structure')}</span>
           <div className="bd-ai-chips">
-            {structure.map((c, i) => <span key={`s${i}`} className="badge bd-ai-chip bd-ai-chip--style">{c}</span>)}
+            <span className="badge bd-ai-chip bd-ai-chip--style">{styleLabel(ap.style, t)}</span>
           </div>
         </div>
-      )}
+      ) : <StructureBars profile={ap} />}
       {flavours.length > 0 && (
         <div className="bd-ai-group">
           <span className="bd-ai-group-label">{t('bottleDetail.flavours', 'Flavours')}</span>

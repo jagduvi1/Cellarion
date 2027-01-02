@@ -1,7 +1,7 @@
 import { render, screen, fireEvent, within, cleanup } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 
-// The short bottle page (flag winePages): where it is, what it cost, its note,
+// The bottle page is short: where it is, what it cost, its note,
 // occasion and reservation, and the way to its vintage. What it shares with
 // the other bottles of the vintage is not repeated here.
 
@@ -11,14 +11,12 @@ vi.mock('react-i18next', () => {
 });
 vi.mock('../components/AuthImage', () => ({ default: ({ src }) => <img src={src} alt="" /> }));
 vi.mock('../components/bottle/HeroImage', () => ({ default: ({ isPending }) => <div data-testid="hero">{String(isPending)}</div> }));
-vi.mock('../components/bottle/ViewDetails', () => ({ default: () => <div data-testid="long-page" /> }));
-vi.mock('../components/bottle/EditForm', () => ({ default: () => null }));
+vi.mock('../components/bottle/EditForm', () => ({
+  default: ({ bottle, onSaved }) => <button type="button" onClick={() => onSaved({ ...bottle, notes: 'For the summer' })}>save-stub</button>,
+}));
 vi.mock('../components/BottleJourney', () => ({ default: () => null }));
 vi.mock('../components/bottle/OwnerInquiryCard', () => ({ default: () => null }));
 vi.mock('../components/bottle/PersonalDataCard', () => ({ default: () => <div data-testid="personal" /> }));
-vi.mock('../components/bottle/LotHistory', () => ({ default: () => null }));
-vi.mock('../components/bottle/TastingProfileCard', () => ({ default: () => <div data-testid="tasting" /> }));
-vi.mock('../components/bottle/WineReviewsCard', () => ({ default: () => <div data-testid="reviews" /> }));
 vi.mock('../components/bottle/ConsumedDetails', () => ({ default: () => <div data-testid="consumed" /> }));
 vi.mock('../components/ShareButton', () => ({ default: () => null }));
 vi.mock('../components/ImageUpload', () => ({ default: ({ bottleId, wineDefinitionId }) => <div data-testid="upload">{bottleId}:{wineDefinitionId}</div> }));
@@ -54,7 +52,6 @@ const setup = (over = {}) => {
 };
 
 const { default: BottleDetail } = await import('./BottleDetail');
-const { __setFeatureFlagsForTest } = await import('../utils/featureFlags');
 const renderPage = () => render(
   <MemoryRouter initialEntries={['/cellars/c1/bottles/b1']}>
     <Routes>
@@ -62,9 +59,6 @@ const renderPage = () => render(
     </Routes>
   </MemoryRouter>,
 );
-
-beforeEach(() => { __setFeatureFlagsForTest([{ key: 'winePages', state: 'everyone' }]); });
-afterEach(() => { __setFeatureFlagsForTest([]); });
 
 const facts = () => [...document.querySelectorAll('.wp-row')].map((r) => [r.querySelector('dt').textContent, r.querySelector('dd').textContent.trim()]);
 const FULL = {
@@ -85,7 +79,8 @@ test('only what belongs to this bottle, and the way to its vintage', async () =>
   expect(screen.getByText('For the cheese')).toBeInTheDocument();
   expect(screen.getByText('Anniversary')).toBeInTheDocument();
   expect(screen.getByTestId('personal')).toBeInTheDocument();
-  for (const id of ['long-page', 'tasting', 'reviews']) expect(screen.queryByTestId(id)).toBeNull();
+  // No tasting profile, reviews, price or wine record: those are the vintage's.
+  expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['winePages.servingToday', 'winePages.thisBottle']);
   expect(screen.getByRole('link', { name: /winePages\.toVintage/ })).toHaveAttribute('href', '/cellars/c1/vintages/w1/2016');
   // Its place, and where it is in its window, stand at the top.
   expect(screen.getByRole('link', { name: 'drinkOne.slot' })).toBeInTheDocument();
@@ -117,4 +112,13 @@ test('a fix of theirs answered with another wine still shows, read by the page i
     : answerAll(url)));
   renderPage();
   expect(await screen.findByText('The label says Brunate')).toBeInTheDocument();
+});
+
+test('a save in the edit form shows on the page at once', async () => {
+  setup({ bottle: FULL });
+  renderPage();
+  fireEvent.click((await screen.findAllByRole('button', { name: 'bottleDetail.editDetails' }))[0]);
+  fireEvent.click(screen.getByText('save-stub'));
+  expect(await screen.findByText('For the summer')).toBeInTheDocument();
+  expect(screen.queryByText('For the cheese')).toBeNull();
 });

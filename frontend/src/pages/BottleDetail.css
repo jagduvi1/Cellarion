@@ -411,11 +411,6 @@
 .bd-not-wine-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .bd-not-wine-confirm .bd-not-wine-note { flex-basis: 100%; }
 
-/* ── Details card ── */
-.bd-details {
-  margin-bottom: 1rem;
-}
-
 /* Folding cards, as on the vintage page. Each wrapper carries
    the 1rem gap: the shared folding rules zero a wrapped card's top margin
    (tasting profile and reviews had one), and the personal-data and history
@@ -433,58 +428,11 @@
   margin-bottom: 0;
 }
 
-/* The wine record folds inside the details card. Its inner "card" is only
-   there so the shared folding rules find the record's title row: flat, and
-   the fold button level with that row. */
-.bd-details .bd-record-fold,
-.bd-details .bd-record-fold:hover {
-  background: none;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  padding: 0;
-}
-
-.bd-details .cblock--nested > .cblock-toggle {
-  top: -0.15rem;
-  right: 0;
-}
-
-/* The record keeps the divider and spacing every section of this card has.
-   Inside its fold wrapper it is the only div, so it matched
-   .bd-section:last-of-type and lost them; the wrapper
-   carries them now, folded or not. */
-.bd-details > .cblock--nested {
-  margin-bottom: 1rem;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.bd-detail-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 0.75rem;
-  margin-bottom: 1.25rem;
-  padding-bottom: 1.25rem;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.bd-detail-item {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-}
-
 .bd-detail-label {
   font: var(--text-label);
   color: var(--color-text-muted);
   text-transform: uppercase;
   letter-spacing: 0.06em;
-}
-
-.bd-detail-value {
-  font: var(--text-body);
-  color: var(--color-text);
 }
 
 .bd-detail-converted {
@@ -556,15 +504,6 @@
   color: var(--color-text-secondary);
   font: var(--text-body);
   font-style: italic;
-}
-
-/* ── Purchase info ── */
-.bd-purchase {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
-  font: var(--text-meta);
-  color: var(--color-text-secondary);
 }
 
 .bd-purchase-link {
@@ -898,15 +837,6 @@
   text-align: right;
 }
 
-/* The way to a window of one's own: a line under the sommelier's window. */
-.bd-own-window-offer {
-  margin-top: 0.5rem;
-}
-
-.bd-section-label + .bd-own-window-offer {
-  margin-top: 0;
-}
-
 /* ── Reservation ("spoken for") ── */
 .bd-reservation {
   display: flex;
@@ -1023,9 +953,6 @@
 }
 
 @media (max-width: 600px) {
-  .bd-detail-grid {
-    grid-template-columns: 1fr 1fr;
-  }
 
   .bd-edit-grid {
     grid-template-columns: 1fr;
@@ -1468,8 +1395,7 @@
   box-shadow: none;
 }
 
-/* Which page this is — "Vintage" on the vintage page, "Bottle" on a bottle's
-   page (early access, where both exist for one wine and vintage). */
+/* Which page this is — "Vintage" on the vintage page, "Bottle" on a bottle's. */
 .page-kind-line {
   display: inline-flex;
   flex-wrap: wrap;
@@ -1483,4 +1409,3 @@
   background: var(--color-primary);
   color: var(--color-text-inverse);
 }
-

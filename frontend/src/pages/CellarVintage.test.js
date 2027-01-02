@@ -1,12 +1,12 @@
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 
-// One page per wine and vintage (out for everyone; the classic page is gone).
-// The same page for one bottle or many, always in the same order: the wine
-// (with its description), the vintage (the sommelier's window, what the
-// bottles share or that they differ), the bottles (one row each with what
-// differs between them). Drink, Edit vintage and Add are the actions;
-// viewers get none.
+// One page per wine and vintage, the same for one bottle or many: buttons for
+// the member's other vintages, the bottles as a table (one row each with what
+// differs between them, and a menu of what can be done with it), then one kind
+// of card: when to drink, the tasting profile, what was drunk, the member's own
+// data, the price, the record, the reviews. Drink, Edit vintage and Add are the
+// actions; viewers get none.
 
 vi.mock('react-i18next', () => {
   const t = (key, a, b) => {
@@ -22,7 +22,7 @@ vi.mock('../components/AuthImage', () => ({ default: ({ src, alt }) => <img src=
 vi.mock('../components/CellarNav', () => ({ default: () => <nav data-testid="cellar-nav" /> }));
 vi.mock('../components/bottle/WineRecordSection', () => ({ default: ({ suggestSignal }) => <div data-testid="wine-record">{suggestSignal}</div> }));
 vi.mock('../components/bottle/PersonalDataCard', () => ({ default: ({ bottleId, vintage, scope, vintageScopable }) => <div data-testid="personal-data">{bottleId}:{vintage}:{scope}:{String(vintageScopable)}</div> }));
-vi.mock('../components/bottle/LotHistory', () => ({ default: ({ bottleId, vintagePage }) => <div data-testid="lot-history">{bottleId}:{JSON.stringify(vintagePage)}</div> }));
+vi.mock('../components/bottle/LotHistory', () => ({ default: ({ bottleId, cellarId, fromPath, consumedCount }) => <div data-testid="lot-history">{[bottleId, cellarId, fromPath, consumedCount].join('|')}</div> }));
 vi.mock('../components/DrinkOneModal', () => ({
   default: ({ bottles, onDone }) => <button type="button" onClick={() => onDone(bottles[0], 'gifted')}>drink-stub:{bottles.length}</button>,
 }));
@@ -109,9 +109,10 @@ const renderPage = (at = '/cellars/c1/vintages/w1/2015') => render(
   </MemoryRouter>,
 );
 const { default: CellarVintage } = await import('./CellarVintage');
-const { __setFeatureFlagsForTest } = await import('../utils/featureFlags');
+const { __resetCollapsedSessionForTest } = await import('../utils/collapsedBlocks');
 
 beforeEach(() => {
+  __resetCollapsedSessionForTest();
   page = {
     cellar: { _id: 'c1', name: 'Home', userRole: 'owner', userColor: null },
     wine: WINE,
@@ -129,65 +130,69 @@ beforeEach(() => {
     if (url === '/api/bottles/b9') return ok({ bottle: bottle('b9', { status: 'drank' }) });
     return ok({});
   });
-  auth = { apiFetch: api, user: { id: 'u1', preferences: { ratingScale: '5', earlyAccess: true } } };
+  auth = { apiFetch: api, user: { id: 'u1', preferences: { ratingScale: '5' } } };
 });
 
-test('the wine, then the vintage, then the bottles — with the description', async () => {
-  renderPage();
-  const wineTitle = await screen.findByText('cellarVintageBeta.wineTitle');
-  const vintageTitle = screen.getByText('cellarVintageBeta.vintageTitle:{"vintage":"2015"}');
-  const bottlesTitle = screen.getByText('cellarVintage.bottlesTitle');
-  // Document order: wine → vintage → bottles.
-  expect(wineTitle.compareDocumentPosition(vintageTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(vintageTitle.compareDocumentPosition(bottlesTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+const tableRows = () => [...document.querySelectorAll('.cvt-table tbody tr')];
+const headings = () => screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
 
+test('the bottles first, then one kind of card, with the description', async () => {
+  renderPage();
+  await screen.findByText('wineDetail.whenToDrink');
+  expect(headings()).toEqual(['cellarVintage.bottlesTitle', 'wineDetail.whenToDrink', 'bottleDetail.tastingProfile', 'bottleDetail.priceEvolution']);
   expect(screen.getByText('Cassis, cedar and violets.')).toBeInTheDocument();
   // The wine is named once, in the top; a no-break space before each dot,
   // so a wrapped line never starts with one.
   expect(document.querySelector('.wine-header-origin').textContent).toBe('Château Margaux\u00a0· Margaux\u00a0· France');
-  expect(document.querySelector('.cvb-wine')).toBeNull();
   // The stock line heads the bottle list (no summary box above the page).
   const stock = document.querySelector('.cvb-bottles .cvb-stock');
   expect(stock).toHaveTextContent('cellarVintageBeta.rackSlots:{"rack":"Left wall","slots":"3, 7","count":2}');
   expect(stock).toHaveTextContent('cellarVintage.drunk:1');
   expect(stock).toHaveTextContent('cellarVintageBeta.paid:{"amount":"1,180 EUR","count":3}');
-  expect(document.querySelector('.cvb-summary')).toBeNull();
   // No cellar menu between the title and the page: it belongs to the cellar.
   expect(screen.queryByTestId('cellar-nav')).toBeNull();
   // The sommelier window, from the lookup.
   expect(screen.getByText('2030–2045')).toBeInTheDocument();
-  // Own data on this vintage or all vintages, never "this bottle"; the
-  // history card in its vintage-page form (drunk bottles + other vintages).
+  // Own data on this vintage or all vintages, never "this bottle"; the card of
+  // the bottles drunk from it is this cellar's, and knows the way back here.
   expect(screen.getByTestId('personal-data')).toHaveTextContent('b1:2015:vintage:true');
-  expect(screen.getByTestId('lot-history')).toHaveTextContent('b1:{"cellarId":"c1","fromPath":"/cellars/c1/vintages/w1/2015","consumedCount":1}');
+  expect(screen.getByTestId('lot-history')).toHaveTextContent('b1|c1|/cellars/c1/vintages/w1/2015|1');
 });
 
-test('what the bottles share shows once; what differs says so; each row shows what differs between bottles', async () => {
+test('what the bottles share shows once; each row shows what differs between them', async () => {
   renderPage();
   // The window is shared (one timeline, no "differs"), the notes are not.
   await screen.findByText('cellarVintageBeta.kindLine:{"count":3,"cellar":"Home"}');
   const windowBlock = screen.getByText('cellarVintage.yourWindow').closest('.cvb-block');
   expect(within(windowBlock).getByTestId('maturity-timeline')).toBeInTheDocument();
   expect(windowBlock).not.toHaveTextContent('cellarVintageBeta.windowDiffers');
-  expect(screen.getByText('cellarVintageBeta.notesDiffer')).toBeInTheDocument();
 
-  const rows = [...document.querySelectorAll('.cvb-bottle-list > li')];
+  const rows = tableRows();
   expect(rows).toHaveLength(3);
   expect(within(rows[0]).getByText(/drinkOne.slot:.*"rack":"Left wall","position":3/)).toBeInTheDocument();
   // Size only when it is not a standard bottle; price, shop.
   expect(within(rows[0]).getByText(/1500ml|1\.5/)).toBeInTheDocument();
-  expect(within(rows[0]).getByText(/400 EUR · Systembolaget/)).toBeInTheDocument();
+  expect(within(rows[0]).getByText('400 EUR')).toBeInTheDocument();
+  expect(within(rows[0]).getByText('Systembolaget')).toBeInTheDocument();
   expect(within(rows[1]).getByText('380 EUR')).toBeInTheDocument();
   expect(within(rows[2]).getByText('drinkOne.unplaced')).toBeInTheDocument();
-  // With differing notes, each row carries its own.
+  // With differing notes, each row carries its own, and no shared one is shown.
   expect(within(rows[2]).getByText('Gift from Anna')).toBeInTheDocument();
+  expect(document.querySelector('.cellar-vintage-notes')).toBeNull();
 });
 
-test('a row opens the bottle page, which is told to lead back here', async () => {
+test('a note every bottle shares closes their card, and is not repeated on the rows', async () => {
+  page.bottles = page.bottles.map((b) => ({ ...b, notes: 'En primeur' }));
   renderPage();
   await screen.findByText('cellarVintageBeta.kindLine:{"count":3,"cellar":"Home"}');
-  const rows = [...document.querySelectorAll('.cvb-bottle-list > li')];
-  fireEvent.click(within(rows[1]).getByRole('link'));
+  expect(screen.getAllByText('En primeur')).toHaveLength(1);
+  expect(document.querySelector('.cvb-bottles')).toContainElement(screen.getByText('En primeur'));
+});
+
+test('a row\'s place opens the bottle page, which is told to lead back here', async () => {
+  renderPage();
+  await screen.findByText('cellarVintageBeta.kindLine:{"count":3,"cellar":"Home"}');
+  fireEvent.click(within(tableRows()[1]).getByRole('link'));
   expect(screen.getByTestId('where').textContent).toBe('/cellars/c1/bottles/b2|{"fromVintage":"/cellars/c1/vintages/w1/2015"}');
 });
 
@@ -198,8 +203,7 @@ test('opened from a cellar list, the page leads back to it and hands it on to it
   renderPage({ pathname: '/cellars/c1/vintages/w1/2015', state: { cellarList: '/cellars/c2' } });
   await screen.findByText('cellarVintageBeta.kindLine:{"count":3,"cellar":"Home"}');
   expect(screen.getByText('bottleDetail.backToCellar').closest('a')).toHaveAttribute('href', '/cellars/c2');
-  const rows = [...document.querySelectorAll('.cvb-bottle-list > li')];
-  fireEvent.click(within(rows[1]).getByRole('link'));
+  fireEvent.click(within(tableRows()[1]).getByRole('link'));
   expect(screen.getByTestId('where').textContent)
     .toBe('/cellars/c1/bottles/b2|{"fromVintage":"/cellars/c1/vintages/w1/2015","cellarList":"/cellars/c2"}');
 });
@@ -268,7 +272,7 @@ test('"Suggest a fix to the wine" opens the record\'s suggest mode', async () =>
 // pick list" too, with the bottles to choose from.
 test('"Add to pick list" in the ⋮ menu offers the bottles of this vintage', async () => {
   renderPage();
-  await screen.findByText('cellarVintageBeta.wineTitle');
+  await screen.findByText('wineDetail.whenToDrink');
   fireEvent.click(screen.getAllByLabelText('cellarDetail.moreActions')[0]);
   fireEvent.click(screen.getByRole('menuitem', { name: /pickLists.addAction/ }));
   expect(await screen.findByTestId('pick-list')).toHaveTextContent('b1,b2,b3');
@@ -277,7 +281,7 @@ test('"Add to pick list" in the ⋮ menu offers the bottles of this vintage', as
 test('no "Add to pick list" for a viewer of a shared cellar', async () => {
   page.cellar.userRole = 'viewer';
   renderPage();
-  await screen.findByText('cellarVintageBeta.wineTitle');
+  await screen.findByText('wineDetail.whenToDrink');
   const more = screen.queryAllByLabelText('cellarDetail.moreActions');
   if (more.length) fireEvent.click(more[0]);
   expect(screen.queryByRole('menuitem', { name: /pickLists.addAction/ })).toBeNull();
@@ -288,8 +292,6 @@ test('the page says what it is: the vintage, with how many bottles and where', a
   await screen.findByText('cellarVintageBeta.kindLine:{"count":3,"cellar":"Home"}');
   expect(screen.getByText('cellarVintageBeta.kind')).toHaveClass('page-kind');
   expect(screen.getByText('cellarVintageBeta.kindLine:{"count":3,"cellar":"Home"}')).toBeInTheDocument();
-  // Each bottle row says it opens that bottle's own page.
-  expect(screen.getAllByText('cellarVintageBeta.viewBottle')).toHaveLength(3);
 });
 
 test('what belongs to the wine and the vintage is here: photos, price, reviews, curator questions', async () => {
@@ -370,7 +372,7 @@ test('how to serve the vintage today, by the window the page shows: the bottles\
 
   page = { ...page, wine: { ...WINE, nonWine: true } };
   renderPage();
-  await screen.findByText('cellarVintageBeta.wineTitle');
+  await screen.findByText('wineDetail.whenToDrink');
   expect(screen.queryByText(/serving\.temperature/)).toBeNull();
 });
 
@@ -454,26 +456,26 @@ test('a long list starts folded under its stock line; one toggle shows every row
   page.bottles = Array.from({ length: 8 }, (_, i) => bottle(`b${i + 1}`));
   renderPage();
   await screen.findByText('cellarVintageBeta.kindLine:{"count":8,"cellar":"Home"}');
-  expect(document.querySelectorAll('.cvb-bottle-list > li')).toHaveLength(0);
+  expect(tableRows()).toHaveLength(0);
   const toggle = document.querySelector('.cvb-bottles-toggle');
   expect(toggle).toHaveTextContent('cellarVintageBeta.showBottles:8');
   expect(toggle).toHaveAttribute('aria-expanded', 'false');
   fireEvent.click(toggle);
-  expect(document.querySelectorAll('.cvb-bottle-list > li')).toHaveLength(8);
+  expect(tableRows()).toHaveLength(8);
   // The same button, still in the page (focus stays on it), now folds.
   expect(document.querySelector('.cvb-bottles-toggle')).toBe(toggle);
   expect(toggle).toHaveTextContent('cellarVintageBeta.hideBottles');
   expect(toggle).toHaveAttribute('aria-expanded', 'true');
   expect(toggle).toHaveAttribute('aria-controls', 'cvb-bottle-list');
   fireEvent.click(toggle);
-  expect(document.querySelectorAll('.cvb-bottle-list > li')).toHaveLength(0);
+  expect(tableRows()).toHaveLength(0);
 });
 
 test('six bottles or fewer are never folded', async () => {
   page.bottles = Array.from({ length: 6 }, (_, i) => bottle(`b${i + 1}`));
   renderPage();
   await screen.findByText('cellarVintageBeta.kindLine:{"count":6,"cellar":"Home"}');
-  expect(document.querySelectorAll('.cvb-bottle-list > li')).toHaveLength(6);
+  expect(tableRows()).toHaveLength(6);
   expect(screen.queryByText(/cellarVintageBeta.(showBottles|hideBottles)/)).toBeNull();
 });
 
@@ -493,18 +495,9 @@ describe('the folded list and coming back to the page', () => {
     unmount();
     renderPage();
     await screen.findByText('cellarVintageBeta.kindLine:{"count":8,"cellar":"Home"}');
-    expect(document.querySelectorAll('.cvb-bottle-list > li')).toHaveLength(8);
+    expect(tableRows()).toHaveLength(8);
   });
 
-  test('when the notes differ and the list is folded, the hint opens the list', async () => {
-    page.bottles = Array.from({ length: 8 }, (_, i) => bottle(`b${i + 1}`, { notes: `Note ${i}` }));
-    renderPage();
-    await screen.findByText('cellarVintageBeta.kindLine:{"count":8,"cellar":"Home"}');
-    const hint = screen.getByText(/cellarVintageBeta.notesDiffer/);
-    fireEvent.click(within(hint).getByRole('button'));
-    expect(document.querySelectorAll('.cvb-bottle-list > li')).toHaveLength(8);
-    expect(within(hint).queryByRole('button')).toBeNull();
-  });
 });
 
 test('own data is told when "this vintage" cannot be scoped (an NV group of empty vintages)', async () => {
@@ -516,25 +509,27 @@ test('own data is told when "this vintage" cannot be scoped (an NV group of empt
 
 test('a vintage with a "%" in it does not crash the page (the router has decoded it already)', async () => {
   renderPage('/cellars/c1/vintages/w1/100%25');
-  expect(await screen.findByText('cellarVintageBeta.wineTitle')).toBeInTheDocument();
+  expect(await screen.findByText('wineDetail.whenToDrink')).toBeInTheDocument();
 });
 
-// Beta feedback 2026-10-12: every block folds, and stays folded next time.
+// Every card folds, and stays folded next time.
 describe('folding blocks', () => {
-  test('a section folded on the account starts folded; a click folds another and saves the whole list', async () => {
+  const block = (id) => document.querySelector(`[data-block="${id}"]`);
+
+  test('a card folded on the account starts folded; a click folds another and saves the whole list', async () => {
     auth.user.preferences.collapsedBlocks = ['vintage.bottles'];
     auth.updatePreferences = vi.fn().mockResolvedValue({ success: true });
     renderPage();
     await screen.findByText('cellarVintageBeta.kindLine:{"count":3,"cellar":"Home"}');
-    expect(document.getElementById('cvb-bottles-body')).not.toBeVisible();
-    expect(document.getElementById('cvb-wine-body')).toBeVisible();
+    expect(block('vintage.bottles')).toHaveClass('cblock--collapsed');
+    expect(block('vintage.vintage')).not.toHaveClass('cblock--collapsed');
 
-    const wineToggle = document.querySelector('[aria-controls="cvb-wine-body"]');
-    expect(wineToggle).toHaveAttribute('aria-expanded', 'true');
-    fireEvent.click(wineToggle);
-    expect(document.getElementById('cvb-wine-body')).not.toBeVisible();
-    expect(wineToggle).toHaveAttribute('aria-expanded', 'false');
-    await waitFor(() => expect(auth.updatePreferences).toHaveBeenLastCalledWith({ collapsedBlocks: ['vintage.bottles', 'vintage.wine'] }));
+    const toggle = block('vintage.vintage').querySelector('.cblock-toggle');
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(toggle);
+    expect(block('vintage.vintage')).toHaveClass('cblock--collapsed');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await waitFor(() => expect(auth.updatePreferences).toHaveBeenLastCalledWith({ collapsedBlocks: ['vintage.bottles', 'vintage.vintage'] }));
   });
 
   test('a card folds to its title row: the card stays, the block is marked folded and saved', async () => {
@@ -551,17 +546,15 @@ describe('folding blocks', () => {
     expect(within(tasting).getByText('bottleDetail.tastingProfile')).toBeInTheDocument();
   });
 
-  test('"Suggest a fix" unfolds the wine record it opens', async () => {
-    auth.user.preferences.collapsedBlocks = ['vintage.wine', 'vintage.record'];
+  test('"Suggest a fix" unfolds the wine record it opens, which starts folded', async () => {
     auth.updatePreferences = vi.fn().mockResolvedValue({ success: true });
     renderPage();
     await screen.findByText('cellarVintageBeta.kindLine:{"count":3,"cellar":"Home"}');
-    expect(document.getElementById('cvb-wine-body')).not.toBeVisible();
+    expect(block('vintage.record')).toHaveClass('cblock--collapsed');
     fireEvent.click(screen.getAllByLabelText('cellarDetail.moreActions')[0]);
     fireEvent.click(screen.getByText('cellarVintageBeta.editWine'));
-    expect(document.getElementById('cvb-wine-body')).toBeVisible();
-    expect(document.querySelector('[data-block="vintage.record"]')).not.toHaveClass('cblock--collapsed');
-    await waitFor(() => expect(auth.updatePreferences).toHaveBeenLastCalledWith({ collapsedBlocks: [] }));
+    expect(block('vintage.record')).not.toHaveClass('cblock--collapsed');
+    await waitFor(() => expect(auth.updatePreferences).toHaveBeenLastCalledWith({ collapsedBlocks: ['vintage.recordOpen'] }));
   });
 });
 
@@ -598,6 +591,18 @@ describe('the vintage\'s own drink window', () => {
     await screen.findByText('cellarVintageBeta.kindLine:{"count":3,"cellar":"Home"}');
     expect(windowBlock()).toHaveTextContent('cellarVintageBeta.windowDiffers cellarVintageBeta.windowSetForAll');
     expect(windowBlock()).not.toHaveTextContent('·');
+  });
+
+  test('the links wait for the sommelier\'s window, which the editor starts from', async () => {
+    page.bottles = page.bottles.map((b) => ({ ...b, ...noWindow }));
+    const base = api.getMockImplementation();
+    let answer;
+    api.mockImplementation((url, opts) => (url.startsWith('/api/somm/maturity/lookup') ? new Promise((resolve) => { answer = resolve; }) : base(url, opts)));
+    renderPage();
+    await screen.findByText('cellarVintageBeta.kindLine:{"count":3,"cellar":"Home"}');
+    expect(within(windowBlock()).queryByRole('button')).toBeNull();
+    answer(ok({ profile: null }));
+    expect(await within(windowBlock()).findByRole('button', { name: 'bottleDetail.windowSetOwn' })).toBeInTheDocument();
   });
 
   test('a viewer of a shared cellar with no window set gets no link', async () => {
@@ -713,7 +718,7 @@ describe('NV maturity', () => {
   test('a relative window with no bottle left to measure from shows no years and no badge', async () => {
     withProfile({ status: 'reviewed', relative: true, earlyFrom: 0, earlyUntil: 1, peakFrom: 1, peakUntil: 3, lateFrom: 3, lateUntil: 5 }, []);
     renderPage('/cellars/c1/vintages/w1/NV');
-    await screen.findByText('cellarVintageBeta.wineTitle');
+    await screen.findByText('wineDetail.whenToDrink');
     await waitFor(() => expect(api.mock.calls.some(([u]) => u.startsWith('/api/somm/maturity/lookup'))).toBe(true));
     await new Promise((r) => setTimeout(r, 20));
     expect(document.querySelector('.maturity-badge--declining')).toBeNull();
@@ -728,7 +733,7 @@ describe('NV maturity', () => {
 });
 
 describe('the shared top', () => {
-  test('the wine first: name and vintage, origin, the two pills and the bottle count; the wine card goes', async () => {
+  test('the wine first: name and vintage, origin, the two pills and the bottle count', async () => {
     renderPage();
     await screen.findByText('cellarVintageBeta.kindLine:{"count":3,"cellar":"Home"}');
     const header = document.querySelector('.wine-header');
@@ -736,9 +741,6 @@ describe('the shared top', () => {
     expect(header.querySelector('.wine-header-origin').textContent).toBe('Château Margaux · Margaux · France');
     expect(within(header).getByText('cellarVintageBeta.kind')).toHaveClass('page-kind');
     expect(header.querySelector('.wine-type-pill.red')).not.toBeNull();
-    // Named once: the card under "The wine" is gone, its heading stays.
-    expect(document.querySelector('.cvb-wine')).toBeNull();
-    expect(screen.getByText('cellarVintageBeta.wineTitle')).toBeInTheDocument();
     // No photo: the drawn bottle, not a button; "Add a photo" is in the menu.
     expect(screen.queryByLabelText('wineHeader.openPhotos')).toBeNull();
     expect(header.querySelector('.bottle-placeholder')).not.toBeNull();
@@ -775,63 +777,9 @@ describe('the shared top', () => {
   });
 });
 
-describe('your bottles first (early access, flag bottlesFirst)', () => {
-  beforeEach(() => { __setFeatureFlagsForTest([{ key: 'bottlesFirst', state: 'beta' }]); });
-  afterEach(() => { __setFeatureFlagsForTest([]); });
-
-  const tableRows = () => [...document.querySelectorAll('.cvt-table tbody tr')];
+describe('the purchase details of several bottles', () => {
   // Two of the three bottles have no shop.
   const PURCHASE = 'cellarVintage.table.addShop';
-
-  test('the bottles come first, as a table; then the vintage, the history, the wine', async () => {
-    renderPage();
-    const bottlesTitle = await screen.findByText('cellarVintage.bottlesTitle');
-    const vintageTitle = screen.getByText('cellarVintageBeta.vintageTitle:{"vintage":"2015"}');
-    const wineTitle = screen.getByText('cellarVintageBeta.wineTitle');
-    expect(bottlesTitle.compareDocumentPosition(vintageTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(vintageTitle.compareDocumentPosition(wineTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(vintageTitle.compareDocumentPosition(screen.getByTestId('lot-history')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(document.querySelector('.cvb-bottle-list')).toBeNull();
-
-    const rows = tableRows();
-    expect(rows).toHaveLength(3);
-    expect(within(rows[0]).getByText(/drinkOne.slot:.*"rack":"Left wall","position":3/)).toBeInTheDocument();
-    expect(within(rows[0]).getByText('400 EUR')).toBeInTheDocument();
-    expect(within(rows[0]).getByText('Systembolaget')).toBeInTheDocument();
-    expect(within(rows[1]).getByText('380 EUR')).toBeInTheDocument();
-    // The notes differ: each row carries its own, and the vintage points up.
-    expect(within(rows[2]).getByText('Gift from Anna')).toBeInTheDocument();
-    expect(screen.getByText('cellarVintageBeta.notesDifferAbove')).toBeInTheDocument();
-  });
-
-  test('every card sits inside one of the three sections and folds with it', async () => {
-    renderPage();
-    await screen.findByText('cellarVintage.bottlesTitle');
-    // What was drunk and the other vintages belong to the vintage; the
-    // reviews to the wine. None of them floats between the sections.
-    const vintageBody = document.getElementById('cvb-vintage-body');
-    const wineBody = document.getElementById('cvb-wine-body');
-    expect(vintageBody).toContainElement(screen.getByTestId('lot-history'));
-    expect(wineBody).toContainElement(screen.getByTestId('reviews'));
-
-    fireEvent.click(screen.getByRole('button', { name: /cellarVintageBeta.vintageTitle/ }));
-    expect(vintageBody).not.toBeVisible();
-    expect(screen.getByTestId('lot-history')).not.toBeVisible();
-  });
-
-  test('the place opens the bottle; the pencil opens it in its edit form', async () => {
-    renderPage();
-    await screen.findByText('cellarVintage.bottlesTitle');
-    fireEvent.click(within(tableRows()[1]).getByLabelText(/cellarVintage.table.editOne/));
-    expect(screen.getByTestId('where').textContent).toBe('/cellars/c1/bottles/b2|{"fromVintage":"/cellars/c1/vintages/w1/2015","edit":true}');
-  });
-
-  test('a row\'s place leads to the bottle page, told to lead back here', async () => {
-    renderPage();
-    await screen.findByText('cellarVintage.bottlesTitle');
-    fireEvent.click(within(tableRows()[0]).getByText(/drinkOne.slot/));
-    expect(screen.getByTestId('where').textContent).toBe('/cellars/c1/bottles/b1|{"fromVintage":"/cellars/c1/vintages/w1/2015"}');
-  });
 
   test('the link to the purchase details ticks every bottle; unticked ones are left out, then the page reloads', async () => {
     renderPage();
@@ -871,32 +819,29 @@ describe('your bottles first (early access, flag bottlesFirst)', () => {
     expect(screen.getByRole('button', { name: PURCHASE })).toBeInTheDocument();
   });
 
-  test('one bottle: a pencil, no link to the purchase details', async () => {
+  test('one bottle: no link to the purchase details', async () => {
     page.bottles = [page.bottles[0]];
     renderPage();
     await screen.findByText('cellarVintage.bottlesTitle');
     expect(screen.queryByRole('button', { name: PURCHASE })).toBeNull();
-    expect(within(tableRows()[0]).getByLabelText(/cellarVintage.table.editOne/)).toBeInTheDocument();
   });
 
-  test('a viewer of a shared cellar reads the table: no link to the purchase details, no pencil', async () => {
+  test('a viewer of a shared cellar reads the table: no link to the purchase details', async () => {
     page.cellar.userRole = 'viewer';
     renderPage();
     await screen.findByText('cellarVintage.bottlesTitle');
     expect(tableRows()).toHaveLength(3);
     expect(screen.queryByRole('button', { name: PURCHASE })).toBeNull();
-    expect(screen.queryByLabelText(/cellarVintage.table.editOne/)).toBeNull();
   });
 });
 
-describe('the main page of three (flag winePages)', () => {
+describe('the main page of three', () => {
   const OWN = [
     { vintage: '2018', bottles: 2, onOrder: 0, drunk: 0, status: 'early', cellars: [{ id: 'c1', name: 'Home', bottles: 2 }] },
     { vintage: '2015', bottles: 3, onOrder: 0, drunk: 1, status: 'early', cellars: [{ id: 'c1', name: 'Home', bottles: 3 }] },
   ];
   let own;
   beforeEach(() => {
-    __setFeatureFlagsForTest([{ key: 'bottlesFirst', state: 'everyone' }, { key: 'winePages', state: 'everyone' }]);
     own = OWN;
     const answer = api.getMockImplementation();
     api.mockImplementation(async (url, opts) => {
@@ -906,17 +851,11 @@ describe('the main page of three (flag winePages)', () => {
     });
     auth.updatePreferences = vi.fn().mockResolvedValue({ success: true });
   });
-  afterEach(() => { __setFeatureFlagsForTest([]); });
   const rowMenu = async (place) => fireEvent.click(await screen.findByRole('button', { name: new RegExp(`winePages.rowMenu.*${place}`) }));
 
-  test('buttons for the other vintages, the bottles, then one kind of card; the wine page is one link away', async () => {
+  test('buttons for the other vintages; the wine page is one link away', async () => {
     renderPage();
     expect(await screen.findByRole('link', { name: /^2018/ })).toHaveAttribute('href', '/cellars/c1/vintages/w1/2018');
-    const titles = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    expect(titles).toEqual(['cellarVintage.bottlesTitle', 'wineDetail.whenToDrink', 'bottleDetail.tastingProfile', 'bottleDetail.priceEvolution']);
-    // The old three sections are not on the page beside the cards.
-    expect(screen.queryByText('cellarVintageBeta.wineTitle')).toBeNull();
-    expect(screen.getByTestId('lot-history')).toHaveTextContent('"drunkOnly":true');
     expect(screen.getByRole('link', { name: /winePages\.toWine/ })).toHaveAttribute('href', '/wines/chateau-margaux');
   });
 
@@ -933,6 +872,13 @@ describe('the main page of three (flag winePages)', () => {
     await screen.findByText('wineDetail.whenToDrink');
     await waitFor(() => expect(api).toHaveBeenCalledWith('/api/wines/w1/own-vintages'));
     expect(screen.queryByRole('navigation', { name: 'winePages.yourVintages' })).toBeNull();
+  });
+
+  test('a row\'s menu opens that bottle in its edit form, told to lead back here', async () => {
+    renderPage();
+    await rowMenu('Left wall.*position.{1,3}:7');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'cellarVintage.table.edit' }));
+    expect(screen.getByTestId('where').textContent).toBe('/cellars/c1/bottles/b2|{"fromVintage":"/cellars/c1/vintages/w1/2015","edit":true}');
   });
 
   test('a row\'s menu drinks that bottle, not another', async () => {

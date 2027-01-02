@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 
@@ -9,8 +8,7 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom';
 // the confirm.
 //
 // The real question card, the real card for a fix that was not applied and
-// the real dialog; the wine record section is stood in for by what it tells
-// the page it read. Harness from BottleDetail.anotherBottle.test.js.
+// the real dialog. Harness from BottleDetail.anotherBottle.test.js.
 
 vi.mock('react-i18next', () => {
   const t = (key, a, b) => {
@@ -20,23 +18,9 @@ vi.mock('react-i18next', () => {
   return { useTranslation: () => ({ t, i18n: { language: 'en-GB' } }) };
 });
 vi.mock('../components/AuthImage', () => ({ default: () => null }));
-// The wine record section reads the viewer's own suggested fixes for the wine
-// on the page and tells the page; here it tells what the test says it read,
-// once for each wine.
-let myFixes;
-vi.mock('../components/bottle/ViewDetails', () => ({
-  default: ({ bottle, onProposalsLoaded }) => {
-    const wineId = bottle?.wineDefinition?._id;
-    useEffect(() => { onProposalsLoaded?.(myFixes); }, [wineId]);
-    return null;
-  },
-}));
 vi.mock('../components/bottle/PersonalDataCard', () => ({ default: () => null }));
 vi.mock('../components/bottle/EditForm', () => ({ default: () => null }));
 vi.mock('../components/BottleJourney', () => ({ default: () => null }));
-vi.mock('../components/bottle/LotHistory', () => ({ default: () => null }));
-vi.mock('../components/bottle/TastingProfileCard', () => ({ default: () => null }));
-vi.mock('../components/bottle/WineReviewsCard', () => ({ default: () => null }));
 vi.mock('../components/ShareButton', () => ({ default: () => null }));
 vi.mock('../components/CollapsibleBlock', () => ({ default: ({ children }) => <div>{children}</div> }));
 vi.mock('../utils/collapsedBlocks', () => ({
@@ -61,7 +45,8 @@ const RISERVA = { _id: 'w9', name: 'Barolo Riserva', producer: 'Pira', type: 're
 const QUESTION = { _id: 'i1', status: 'open', question: 'Is your bottle the Riserva?', wine: BAROLO, bottle: 'b1', responded: false, moveTo: RISERVA, movedAt: null };
 const NOT_APPLIED = { _id: 'p1', status: 'rejected', rejectReason: 'This record is the normale; your bottle is the Riserva.', moveTo: RISERVA, decidedAt: new Date().toISOString() };
 
-let api; let stored; let questions; let role;
+// `myFixes`: the viewer's own suggested fixes for the Barolo.
+let api; let stored; let questions; let role; let myFixes;
 beforeEach(() => {
   stored = BAROLO;
   questions = [];
@@ -73,6 +58,7 @@ beforeEach(() => {
       stored = RISERVA;
       return ok({ bottle: { _id: 'b1', wineDefinition: RISERVA }, alsoMoved: 0 });
     }
+    if (url === '/api/wine-proposals/mine?wine=w1') return ok({ proposals: myFixes });
     // The question card asks for the questions about the wine on the page.
     if (url.startsWith('/api/owner-inquiries/mine')) return ok({ inquiries: url.endsWith('wine=w1') ? questions : [] });
     return ok({});
@@ -154,6 +140,7 @@ test('a member who may only look at the cellar is shown the suggested wine, with
 
   expect(await screen.findByText('Is your bottle the Riserva?')).toBeInTheDocument();
   expect(screen.getByText('Pira — Barolo Riserva')).toBeInTheDocument();
+  await waitFor(() => expect(api.mock.calls.some(([url]) => url === '/api/wine-proposals/mine?wine=w1')).toBe(true));
   // This page IS the bottle, and it cannot be moved from here: they are not
   // sent to "the bottle" either.
   expect(screen.queryByText('bottleDetail.ownerInquiry.moveFromBottle')).not.toBeInTheDocument();
@@ -162,15 +149,14 @@ test('a member who may only look at the cellar is shown the suggested wine, with
 });
 
 test('a fix not applied for another wine than the one on the page is not shown on it', async () => {
-  // The wine record section reads per wine; what it read for the wine before
-  // must not show once the bottle is another wine.
+  // They are read per wine: what was read for the wine before must not show
+  // once the bottle is another wine.
   myFixes = [NOT_APPLIED];
   renderPage();
   expect(await screen.findByRole('heading', { name: 'bottleDetail.declinedFix.title' })).toBeInTheDocument();
 
   fireEvent.click(await moveButton());
   const box = await dialog();
-  myFixes = [];
   fireEvent.click(within(box).getByRole('button', { name: 'changeWine.confirm' }));
 
   expect(await screen.findByRole('heading', { name: /Barolo Riserva/ })).toBeInTheDocument();

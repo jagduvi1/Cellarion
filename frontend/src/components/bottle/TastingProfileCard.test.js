@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 
-// The tasting profile on the bottle and vintage pages. With a language set in
+// The tasting profile on the vintage and wine pages. With a language set in
 // SuperAdmin → AI the server sends the translated prose beside the English
 // while it is fresh (backend utils/profileLanguage); the card shows it, marked
 // with its language. A stale copy — made of an older English text — and a wine

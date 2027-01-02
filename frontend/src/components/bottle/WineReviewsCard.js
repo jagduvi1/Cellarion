@@ -11,15 +11,13 @@ const ReviewForm = lazy(() => import('../ReviewForm'));
 /**
  * The community reviews of a wine: the average, filters (everyone / mine /
  * the people I follow; this vintage / all vintages), the list with paging,
- * and "Write a Review". Shared by the bottle page and the vintage page — a
- * review belongs to the wine and a vintage, not to one bottle.
+ * and "Write a Review". On the vintage page: a review belongs to the wine and a
+ * vintage, not to one bottle.
  *
  * `communityRating` is the wine's stored aggregate; after a review is saved
- * or deleted it is dropped rather than shown stale. `refreshKey` changes when
- * a review was saved elsewhere on the page (a drunk bottle's "Share as
- * review"): the list reloads the same way.
+ * or deleted it is dropped rather than shown stale.
  */
-export default function WineReviewsCard({ wine, vintage, communityRating, refreshKey = 0 }) {
+export default function WineReviewsCard({ wine, vintage, communityRating }) {
   const { t } = useTranslation();
   const { apiFetch, user } = useAuth();
   const wineId = wine?._id;
@@ -31,7 +29,7 @@ export default function WineReviewsCard({ wine, vintage, communityRating, refres
   const [pages, setPages] = useState(0);
   const [formOpen, setFormOpen] = useState(false);
 
-  // Another wine (the bottle page moving to another bottle) brings its own aggregate.
+  // Another wine brings its own aggregate.
   useEffect(() => {
     setRating(communityRating?.reviewCount > 0 ? communityRating : null);
   }, [wineId, communityRating?.reviewCount, communityRating?.averageNormalized]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -71,8 +69,6 @@ export default function WineReviewsCard({ wine, vintage, communityRating, refres
   const changed = () => { load(1); setRating(null); };
   // An edit keeps the list on its page, so the edited review stays in view.
   const edited = () => { load(page); setRating(null); };
-  // A review saved elsewhere on the page.
-  useEffect(() => { if (refreshKey) changed(); }, [refreshKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!wine) return null;
   const scale = user?.preferences?.ratingScale || '5';

@@ -81,33 +81,3 @@ test('where there is no bottle to move (a vintage page, a drunk bottle) the form
 // The bottle page shows what a curator answered to a fix that was not applied
 // (DeclinedFixCard). It is told the viewer's own suggestions by this section,
 // which reads them anyway.
-describe('the page is told the viewer\'s own suggestions', () => {
-  const DECLINED = { _id: 'p1', status: 'rejected', rejectReason: 'This record is the white.', moveTo: { _id: 'w2', name: 'Hérésie Rouge', producer: 'Gérard Bertrand', type: 'red' } };
-
-  test('what was read for the wine, and nothing of the wine before when the wine changes', async () => {
-    getMyWineProposals.mockResolvedValue(ok({ proposals: [DECLINED] }));
-    const onProposalsLoaded = vi.fn();
-    const { rerender } = render(<WineRecordSection wine={WINE} canSuggest apiFetch={vi.fn()} onProposalsLoaded={onProposalsLoaded} />);
-
-    await waitFor(() => expect(onProposalsLoaded).toHaveBeenLastCalledWith([DECLINED]));
-
-    // Another wine on the same page: its own list, and the old one is not
-    // handed over again in between.
-    const OTHER = { ...WINE, _id: 'w2', name: 'Hérésie Rouge', type: 'red' };
-    let answer;
-    getMyWineProposals.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
-    onProposalsLoaded.mockClear();
-    rerender(<WineRecordSection wine={OTHER} canSuggest apiFetch={vi.fn()} onProposalsLoaded={onProposalsLoaded} />);
-    await waitFor(() => expect(onProposalsLoaded).toHaveBeenLastCalledWith([]));
-    answer(ok({ proposals: [] }));
-    await waitFor(() => expect(getMyWineProposals).toHaveBeenLastCalledWith(expect.any(Function), 'w2'));
-    expect(onProposalsLoaded.mock.calls.some(([rows]) => rows.length > 0)).toBe(false);
-  });
-
-  test('a page that does not ask is told nothing, and the section works as before', async () => {
-    getMyWineProposals.mockResolvedValue(ok({ proposals: [DECLINED] }));
-    render(<WineRecordSection wine={WINE} canSuggest apiFetch={vi.fn()} />);
-    await waitFor(() => expect(getMyWineProposals).toHaveBeenCalled());
-    expect(screen.getByText('Suggest a fix')).toBeInTheDocument();
-  });
-});

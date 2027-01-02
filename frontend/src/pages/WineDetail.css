@@ -1,8 +1,4 @@
-.wine-detail-page {
-  max-width: 640px;
-  margin: 2rem auto;
-  padding: 0 1rem;
-}
+
 
 /* ── AI tasting profile (shared visual language with BottleDetail's bd-ai-*) ── */
 .bd-ai-profile {
@@ -99,68 +95,6 @@
   object-fit: contain;
 }
 
-.wd-info {
-  padding: 1.5rem;
-}
-
-.wd-name {
-  font: var(--text-h1);
-  margin: 0 0 0.25rem;
-  color: var(--color-text);
-}
-
-.wd-producer {
-  font: var(--text-meta);
-  color: var(--color-text-secondary, #666);
-  margin: 0 0 0.75rem;
-}
-
-.wd-details {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.75rem;
-  margin-top: 1.25rem;
-  padding-top: 1.25rem;
-  border-top: 1px solid var(--color-border, #e5e5e5);
-}
-
-.wd-detail {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-}
-
-.wd-detail-label {
-  font: var(--text-label);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--color-text-secondary, #999);
-}
-
-.wd-detail-value {
-  font: var(--text-body);
-  color: var(--color-text);
-}
-
-.wd-rating {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-  margin-top: 1.25rem;
-  padding-top: 1.25rem;
-  border-top: 1px solid var(--color-border, #e5e5e5);
-}
-
-.wd-rating-value {
-  font: var(--text-title);
-  color: var(--color-text);
-}
-
-.wd-rating-count {
-  font: var(--text-meta);
-  color: var(--color-text-secondary, #888);
-}
-
 /* CTA banner for non-authenticated visitors */
 .wd-cta {
   margin-top: 1.5rem;
@@ -212,22 +146,7 @@
   background: rgba(255,255,255,0.25);
 }
 
-/* Actions for logged-in users */
-.wd-actions {
-  display: flex;
-  gap: 0.75rem;
-  margin-top: 1.5rem;
-  flex-wrap: wrap;
-}
-
 @media (max-width: 768px) {
-  .wine-detail-page {
-    margin: 1rem auto;
-  }
-
-  .wd-details {
-    grid-template-columns: 1fr;
-  }
 
   .wd-cta-actions {
     flex-direction: column;
@@ -298,10 +217,4 @@
   color: var(--color-primary);
   text-decoration: none;
   border-bottom: 1px dotted currentColor;
-}
-
-.bd-ai-pending-text {
-  margin: 0;
-  font: var(--text-meta);
-  color: var(--color-text-muted);
 }

@@ -2,12 +2,11 @@ import { useCallback, useRef, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 
 /**
- * The blocks of the wine and vintage page a member can fold away: its three
- * sections and the cards with a title of their own. The bottle page folds
- * the same cards under the same names (tasting, record, personal, history,
- * reviews), so a card folded on one page is folded on the other. Mirrors
- * backend config/constants COLLAPSIBLE_BLOCKS — the server refuses a name it
- * doesn't know.
+ * The cards of the vintage page a member can fold away. The bottle page folds
+ * "Your wine data" (personal) under the same name, so folded on one page it is
+ * folded on the other. 'vintage.wine' is no card: it stays for the accounts
+ * that have it in their list. Mirrors backend config/constants
+ * COLLAPSIBLE_BLOCKS — the server refuses a name it doesn't know.
  *
  * The folded set is remembered on the account (preferences.collapsedBlocks),
  * so a fold made on the phone is still there on the computer.
@@ -18,9 +17,9 @@ export const COLLAPSIBLE_BLOCKS = [
   'vintage.recordOpen', 'vintage.priceOpen',
 ];
 
-// Blocks that start folded on the pages of the flag winePages (`startFolded`),
-// with the name the list carries once the member has opened them. The list
-// can then say "opened" about a block that is folded for everyone else.
+// Blocks that start folded, with the name the list carries once the member has
+// opened them: it can then say "opened" about a block that is folded for
+// everyone else.
 const OPENED = { 'vintage.record': 'vintage.recordOpen', 'vintage.price': 'vintage.priceOpen' };
 
 /** The folded blocks stored on the account — known names only. */
@@ -66,7 +65,7 @@ export function __resetCollapsedSessionForTest() { session = null; }
  * two quick ones never overwrite each other, and saves are queued, so they
  * reach the server in order.
  */
-export function useCollapsedBlocks({ startFolded = false } = {}) {
+export function useCollapsedBlocks() {
   const { user, updatePreferences } = useAuth();
   const [collapsed, setCollapsed] = useState(() => startingList(user));
   const userRef = useRef(user);
@@ -94,15 +93,14 @@ export function useCollapsedBlocks({ startFolded = false } = {}) {
       })
       .catch(() => {});
   }, [updatePreferences]);
-  const opened = useCallback((id) => (startFolded ? OPENED[id] : undefined), [startFolded]);
-  const isCollapsed = useCallback((id) => (opened(id) ? !collapsed.includes(opened(id)) : collapsed.includes(id)), [collapsed, opened]);
-  const toggle = useCallback((id) => commit(toggledCollapsed(latest.current, opened(id) || id)), [commit, opened]);
+  const isCollapsed = useCallback((id) => (OPENED[id] ? !collapsed.includes(OPENED[id]) : collapsed.includes(id)), [collapsed]);
+  const toggle = useCallback((id) => commit(toggledCollapsed(latest.current, OPENED[id] || id)), [commit]);
   // Unfold blocks something on the page needs open (e.g. "Suggest a fix"
   // opening the wine record's form).
   const expand = useCallback((...ids) => {
     const next = latest.current.filter((b) => !ids.includes(b));
-    for (const id of ids) if (opened(id) && !next.includes(opened(id))) next.push(opened(id));
+    for (const id of ids) if (OPENED[id] && !next.includes(OPENED[id])) next.push(OPENED[id]);
     if (!sameList(next, latest.current)) commit(next);
-  }, [commit, opened]);
+  }, [commit]);
   return { isCollapsed, toggle, expand };
 }

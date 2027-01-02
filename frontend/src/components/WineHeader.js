@@ -11,13 +11,13 @@ import { ChevronLeft } from 'lucide-react';
 import './WineHeader.css';
 
 /**
- * The top of the vintage page and the bottle page: the wine first, the same
- * way on both.
+ * The top of the wine, vintage and bottle pages: the wine first, the same way
+ * on all three.
  *
  *   back-link row ............................ actions (desktop)
  *   [photo]  Name 2021
  *            Producer · Region · Country
- *            [Vintage|Bottle] [type]
+ *            [Wine|Vintage|Bottle] [type]
  *            the bottle count, or the slot and the link to the vintage
  *
  * The photo sits in a fixed box, so the text starts at the same place with a

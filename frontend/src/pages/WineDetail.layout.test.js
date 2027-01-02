@@ -1,8 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 
-// The wine page under the same top as the vintage and bottle pages (flag
-// winePages): a member sees which vintages they have of it, a visitor gets the
+// The wine page under the same top as the vintage and bottle pages: a member sees which vintages they have of it, a visitor gets the
 // same page without that, and with the structure as the one line they are sent.
 
 // t echoes the key and its options so a test can see what was interpolated.
@@ -47,10 +46,6 @@ const fetchWine = vi.fn(async () => ok(body));
 globalThis.fetch = fetchWine;
 
 const { default: WineDetail } = await import('./WineDetail');
-
-const { __setFeatureFlagsForTest } = await import('../utils/featureFlags');
-beforeEach(() => { __setFeatureFlagsForTest([{ key: 'winePages', state: 'everyone' }]); });
-afterEach(() => { __setFeatureFlagsForTest([]); });
 
 const renderPage = (state) => render(
   <MemoryRouter initialEntries={[{ pathname: `/wines/${WINE.slug}`, state }]}>
