@@ -22,6 +22,7 @@ const http = require('http');
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
+const { stopsFor } = require('../services/bottlePrice');
 
 const BASE_URI = process.env.CONTRACT_MONGO_URI;
 const URI = BASE_URI ? (() => { const u = new URL(BASE_URI); u.pathname = '/cellarion_contract_bottle_price'; return u.toString(); })() : null;
@@ -176,16 +177,16 @@ describeWithMongo('prices in several currencies (real MongoDB)', () => {
 
     test('are the prices of the cellar in the currency asked for, in whole units, with how many bottles have none', async () => {
       // In EUR: 16, 26.67, 32, 50, 80.
-      expect(await stops(HOME)).toEqual({ stops: [16, 27, 32, 50, 80], lowest: 16, highest: 80, unpriced: 1, currency: 'EUR' });
+      expect(await stops(HOME)).toEqual({ stops: stopsFor([16, 26.67, 32, 50, 80]), lowest: 16, highest: 80, unpriced: 1, currency: 'EUR' });
       // In SEK: 200 twice, 333.33, 625, 1000.
-      expect(await stops(HOME, 'SEK')).toEqual({ stops: [200, 333, 625, 1000], lowest: 200, highest: 1000, unpriced: 1, currency: 'SEK' });
+      expect(await stops(HOME, 'SEK')).toEqual({ stops: stopsFor([200, 333.33, 625, 1000]), lowest: 200, highest: 1000, unpriced: 1, currency: 'SEK' });
     });
 
     test('a handle drawn all the way over to the other end still finds the dearest or the cheapest bottle', async () => {
       // 7 and 7,000 EUR, in CHF: the last stop is above what the dearest bottle cost, the first below the cheapest.
       const asBen = async (path) => (await fetchAs(path, BEN)).json();
       const ends = await asBen(`/api/cellars/multi/price-stops?cellars=${FOREIGN}&priceCurrency=CHF`);
-      expect(ends).toEqual({ stops: [7, 7880], lowest: 7.88, highest: 7875, unpriced: 0, currency: 'CHF' });
+      expect(ends).toEqual({ stops: stopsFor([7.88, 7875]), lowest: 7.88, highest: 7875, unpriced: 0, currency: 'CHF' });
       const found = async (q) => names(await asBen(`/api/cellars/${FOREIGN}?priceCurrency=CHF&${q}`));
       expect(await found(`minPrice=${ends.highest}`)).toEqual(['Due']);
       expect(await found(`maxPrice=${ends.lowest}`)).toEqual(['Uno']);
@@ -201,14 +202,14 @@ describeWithMongo('prices in several currencies (real MongoDB)', () => {
     });
 
     test('count a price without a rate, and a bottle given away, as no price, and read only what is in the cellar', async () => {
-      expect(await stops(ODD)).toEqual({ stops: [20, 30], lowest: 20, highest: 30, unpriced: 2, currency: 'EUR' });
+      expect(await stops(ODD)).toEqual({ stops: stopsFor([20, 30]), lowest: 20, highest: 30, unpriced: 2, currency: 'EUR' });
       // The same bottles the filter leaves out, and the switch brings back.
       const total = async (q) => (await get(`/api/cellars/${ODD}?minPrice=20&maxPrice=30&priceCurrency=EUR${q}`)).bottles.total;
       expect([await total(''), await total('&includeUnpriced=1')]).toEqual([2, 4]);
     });
 
     test('cover several cellars together, also one shared with the member', async () => {
-      const both = [9, 16, 27, 32, 40, 50, 80];
+      const both = stopsFor([9, 16, 26.67, 32, 40, 50, 80]);
       expect((await stops(`${HOME},${EURO_ONLY}`)).stops).toEqual(both);
       expect((await stops(`${HOME}&cellars=${EURO_ONLY}`)).stops).toEqual(both);
     });

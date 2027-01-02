@@ -3,7 +3,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import PriceRangeFilter from './PriceRangeFilter';
 
 // "Price paid" in the filter window: the slider over the cellar's own prices,
-// the two fields beside it, and the switch for the bottles without a price.
+// and the switch for the bottles without a price.
 
 vi.mock('react-i18next', async () => {
   const en = (await import('../locales/en/translation.json')).default;
@@ -37,8 +37,6 @@ const HIGH = 'Highest price';
 const handle = (name) => screen.getByRole('slider', { name });
 const spoken = () => [LOW, HIGH].map((name) => handle(name).getAttribute('aria-valuetext'));
 const shown = () => Array.from(document.querySelectorAll('.price-slider-amounts span')).map((s) => s.textContent);
-const fields = () => ['min', 'max'].map((side) => document.querySelector(`#bfm-price-${side}`));
-const fieldValues = () => fields().map((f) => f.value);
 
 // jsdom has no PointerEvent, so the kind of pointer is put on by hand. Each
 // handle has a pointer of its own.
@@ -55,19 +53,25 @@ const drag = (name, ...places) => { press(name); draw(name); places.forEach((p) 
 describe('the slider', () => {
   test.each([
     ['not known, or the request failed', null], ['none', { stops: [], unpriced: 0 }], ['one', { stops: [12], unpriced: 0 }],
-  ])('is not there with stops: %s. The two fields work as they do without it', (_why, prices) => {
-    open({ prices });
+  ])('is not there with stops: %s. Nothing is shown then, but a range already chosen is said', (_why, prices) => {
+    const { container, unmount } = open({ prices });
+    expect(container).toBeEmptyDOMElement();
+    unmount();
+    open({ prices, min: '20', max: '50' });
     expect(screen.queryByRole('slider')).toBeNull();
-    fireEvent.change(fields()[0], { target: { value: '23.5' } });
-    fireEvent.keyDown(fields()[0], { key: 'Enter' });
-    expect(told).toEqual([['23.5', '']]);
+    expect(screen.getByText('20 EUR to 50 EUR')).toBeInTheDocument();
+  });
+
+  test('is the only way to choose: there is no field to type in', () => {
+    open({ min: '20' });
+    expect(screen.queryByRole('spinbutton')).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
   });
 
   test('goes from the lowest to the highest price of the cellar, each handle with a name and an amount', () => {
     open();
     expect(shown()).toEqual(['12 EUR', '400 EUR']);
     expect(spoken()).toEqual(['12 EUR', '400 EUR']);
-    expect(fieldValues()).toEqual(['', '']);
   });
 
   test.each(['touch', 'mouse', 'pen'])('moved with a %s, it shows the amount on the way and filters once, when it is let go', (kind) => {
@@ -82,7 +86,6 @@ describe('the slider', () => {
     expect(told).toEqual([]);
     lift(LOW, kind);
     expect(told).toEqual([['45', '']]);
-    expect(fieldValues()).toEqual(['45', '']);
   });
 
   test.each([
@@ -266,17 +269,6 @@ describe('the slider', () => {
     expect(shown()).toEqual(['5 EUR', '1,000 EUR']);
     drag(HIGH, 4, 5);
     expect(told).toEqual([['5', '']]);
-  });
-
-  test('follows the fields, and keeps what is typed in one while a handle moves', () => {
-    open();
-    fireEvent.change(fields()[0], { target: { value: '30' } });
-    fireEvent.blur(fields()[0]);
-    expect(handle(LOW).value).toBe('2');
-    fireEvent.change(fields()[0], { target: { value: '25' } });
-    drag(HIGH, 4);
-    expect(told[1]).toEqual(['25', '80']);
-    expect(fieldValues()).toEqual(['25', '80']);
   });
 });
 
