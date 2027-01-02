@@ -19,6 +19,7 @@ Cellarion lives on voluntary support: [Supporter, Patron and Benefactor](https:/
 - **On order and reserved:** wine that has not been delivered yet, and bottles set aside for somebody or for a day
 - **Pick lists:** the bottles to fetch, in the order you walk past them
 - **Offline:** browse your cellar, take out bottles and move them with no signal; the changes are sent when you are back online
+- **On your home screen:** Cellarion can be added to the home screen of a phone or to the Dock of a Mac, and it shows how, also on iPhone and iPad
 - **Statistics:** value over time, a world map, drink windows, a dashboard you build yourself, and your year in wine every New Year
 - **Import and export:** bring your bottles from Vivino, CellarTracker, Ploc, Oeno by Vintec, Ma Cave à Vins or any CSV, or from a photo of the receipt; take everything out again as JSON or as a ZIP with your photos
 
