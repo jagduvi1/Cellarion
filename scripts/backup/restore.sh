@@ -11,8 +11,9 @@
 #                     as <file>.pre-restore). Every target is listed and a
 #                     second confirmation is required. Use it when rebuilding
 #                     a machine.
-#   RESTORE_UMAMI=1   also reload the Umami analytics database (needs
-#                     UMAMI_DB_CONTAINER in backup.env and a running container).
+#   RESTORE_UMAMI=1   also replace the Umami analytics database with the
+#                     snapshot's (needs UMAMI_DB_CONTAINER in backup.env and a
+#                     running container). Restart Umami afterwards.
 #
 # For a FULL move to a new machine see docs/backup.md → "Moving everything to
 # a new VM": you need the config files BEFORE the containers exist, so that
@@ -54,7 +55,7 @@ SNAPSHOT="${1:-latest}"
 echo "About to RESTORE snapshot '$SNAPSHOT' from $RESTIC_REPOSITORY."
 echo "This DROPS and reloads the '$MONGO_DB' database and overwrites uploaded images."
 [ "${RESTORE_CONFIG:-0}" = 1 ] && echo "RESTORE_CONFIG=1: configuration files will be listed, then written back after a second confirmation."
-[ "${RESTORE_UMAMI:-0}" = 1 ] && echo "RESTORE_UMAMI=1: the Umami database will be reloaded."
+[ "${RESTORE_UMAMI:-0}" = 1 ] && echo "RESTORE_UMAMI=1: the Umami database will be emptied and loaded from the snapshot."
 read -rp "Type 'restore' to proceed: " confirm
 [ "$confirm" = "restore" ] || { echo "Aborted."; exit 1; }
 
@@ -153,8 +154,27 @@ fi
 
 if [ -f "$UMAMI_DUMP" ] && [ "${RESTORE_UMAMI:-0}" = 1 ]; then
   [ -n "$UMAMI_DB_CONTAINER" ] || { echo "[restore] RESTORE_UMAMI=1 but UMAMI_DB_CONTAINER is not set" >&2; exit 1; }
-  echo "[restore] reloading Umami database into $UMAMI_DB_CONTAINER…"
-  gunzip -c "$UMAMI_DUMP" | docker exec -i "$UMAMI_DB_CONTAINER" sh -c 'psql -q -U "$POSTGRES_USER" "$POSTGRES_DB"'
+  # pg_dump ends its output with this line (newer versions add one more below
+  # it). Without it the dump was cut short, and the tables it lacks are gone.
+  if ! gunzip -c "$UMAMI_DUMP" | tail -n 10 | grep -F 'PostgreSQL database dump complete' >/dev/null; then
+    echo "[restore] the Umami dump in the snapshot is not complete — the Umami database is left as it is" >&2
+    exit 1
+  fi
+  echo "[restore] replacing the Umami database in $UMAMI_DB_CONTAINER…"
+  # Umami makes its tables at its first start, so the database is rarely empty,
+  # and a dump cannot be loaded over tables that exist. Emptying and loading are
+  # one transaction that stops at the first error: all of it, or nothing.
+  {
+    echo 'DROP SCHEMA public CASCADE;'
+    echo 'CREATE SCHEMA public AUTHORIZATION pg_database_owner;'
+    echo 'GRANT USAGE ON SCHEMA public TO PUBLIC;'
+    echo "COMMENT ON SCHEMA public IS 'standard public schema';"
+    gunzip -c "$UMAMI_DUMP"
+  } | docker exec -i "$UMAMI_DB_CONTAINER" sh -c 'PGOPTIONS="-c client_min_messages=warning" psql -q -o /dev/null -v ON_ERROR_STOP=1 --single-transaction -U "$POSTGRES_USER" -d "$POSTGRES_DB"' || {
+    echo "[restore] the Umami database could not be replaced — it is as it was before" >&2
+    exit 1
+  }
+  echo "[restore] Umami database replaced. Restart Umami (docker compose restart umami): it holds on to the old tables until then."
 fi
 
 echo "[restore] done."

@@ -249,8 +249,10 @@ unreachable; with them, this is the order:
    with the password that is in `MONGO_URI`, then the backup user above.
    ```bash
    cd scripts/backup && ./restore.sh latest            # Mongo + images
-   RESTORE_UMAMI=1 ./restore.sh latest                 # add analytics history
+   RESTORE_UMAMI=1 ./restore.sh latest                 # the same, and the analytics history
    ```
+   With `RESTORE_UMAMI=1` the Umami database is emptied first (Umami makes its
+   tables when it starts, so it is never empty here). Restart Umami afterwards.
 7. **Rebuild the derived index** — restart the backend; Meilisearch
    re-indexes from Mongo. The wine vectors for the AI chat come back with the
    database itself.

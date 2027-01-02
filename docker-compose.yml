@@ -342,6 +342,9 @@ services:
       - DATABASE_URL=postgresql://umami:${UMAMI_DB_PASSWORD}@umami-db:5432/umami
       - DATABASE_TYPE=postgresql
       - APP_SECRET=${UMAMI_APP_SECRET}
+      # The dashboard then asks nobody else: no icons of the referring sites from
+      # DuckDuckGo, no counting pixel and no update check at umami.is.
+      - PRIVATE_MODE=1
     deploy:
       resources:
         limits:
