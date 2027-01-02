@@ -20,8 +20,8 @@ export const getBottle = (apiFetch, id) =>
   apiFetch(`/api/bottles/${id}${textLanguageQuery()}`);
 
 /**
- * The viewer's own story with this bottle's wine: their other bottles of it,
- * and vintage, how many remain and what happened to the ones already drunk.
+ * The viewer's own story with this bottle's wine and vintage: how many of their
+ * bottles of it remain, and what happened to the ones already drunk.
  */
 export const fetchLotHistory = (apiFetch, id) =>
   apiFetch(`/api/bottles/${id}/lot-history`);
