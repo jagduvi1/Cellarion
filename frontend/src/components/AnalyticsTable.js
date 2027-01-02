@@ -16,7 +16,6 @@ import {
   listDashboards, createDashboard, updateDashboard,
   listViews, saveView, updateView, deleteView, starPreset,
 } from '../api/analytics';
-import { useFeature } from '../utils/featureFlags';
 import Icon from './Icon';
 import { Star } from 'lucide-react';
 import './AnalyticsTable.css';
@@ -149,8 +148,6 @@ export default function AnalyticsTable({ cellarId }) {
   // Edit mode (components/AnalyticsTableEdit): Vintage, Price and Currency
   // typed in place. Leaving it reloads the rows (reloadKey), which stay put
   // while it is on.
-  // The Edit button is behind the 'tableEdit' flag (config/featureFlags).
-  const canEdit = useFeature('tableEdit');
   const [editing, setEditing] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const edit = useTableEdits({ apiFetch, t, preferredCurrency: user?.preferences?.currency || '' });
@@ -597,7 +594,7 @@ export default function AnalyticsTable({ cellarId }) {
               {t('analytics.columns', 'Columns')} ({shownColumns.length})
             </button>
           )}
-          {!grouping.on && (canEdit || editing) && (
+          {!grouping.on && (
             <button
               className={`chip at-chip ${editing ? 'at-apply' : ''}`}
               onClick={() => (editing ? stopEditing() : setEditing(true))}

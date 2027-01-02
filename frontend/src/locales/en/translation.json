@@ -7254,16 +7254,6 @@
     "feedbackSent": "Your feedback is with the Cellarion team. The answer comes like a support reply: in the app under Support, and by email unless you turned those off.",
     "openSupport": "Open Support",
     "features": {
-      "yearInWine": {
-        "name": "Your year in wine",
-        "description": "Your year from your own bottles: what you opened and added, the grape, region and country you drank most, your best bottle and the one you waited longest for. A short run-through you can skip, and a picture to share, with or without what it cost.",
-        "where": "At the top of the Statistics page."
-      },
-      "tableEdit": {
-        "name": "Edit prices and vintages in the table",
-        "description": "Fill in prices and fix vintages for many bottles at once, like in a spreadsheet: type, press Enter to go down the column or Tab to go along the row. Changes save on their own.",
-        "where": "On the Dashboard, in the Table tab: the Edit button."
-      },
       "bottlesFirst": {
         "name": "Your bottles first on the vintage page",
         "description": "A wine and vintage's page opens on your bottles, as a table: where each one sits, its price, the shop and when it was bought. Choose Select to set the purchase details of several bottles at once, or the pencil to edit one. The vintage and the wine follow below.",
@@ -7278,11 +7268,6 @@
         "name": "Add-ons",
         "description": "Do you build an app or a service for people who like wine? Register it as an add-on, so that members can connect it to their account. It can add something to Cellarion, but never delete what a member has.",
         "where": "In the menu, under Add-ons: Build your own."
-      },
-      "regionMap": {
-        "name": "Your wines on the map",
-        "description": "A map with a dot on every region you have wine from, bigger the more bottles there are. Choose a part of the world or a country to come closer, and tap a dot to see the bottles.",
-        "where": "On the Statistics page."
       },
       "winePages": {
         "name": "New wine, vintage and bottle pages",

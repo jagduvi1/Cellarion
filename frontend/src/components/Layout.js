@@ -34,7 +34,6 @@ const LOGO_DARK_PNG   = '/cellarion-logo-dark.png';
 
 function Layout({ children }) {
   const { t } = useTranslation();
-  const yearInWineOn = useFeature('yearInWine');
   const tastingsOn = useFeature('tastings');
   const addOnsOn = useFeature('addOns');
   const { user, updatePreferences } = useAuth();
@@ -434,7 +433,7 @@ function Layout({ children }) {
       {/* The installed app asks once whether to keep the cellar offline */}
       <OfflinePrompt />
       {/* The first opening after New Year: an invitation to the year that just ended */}
-      {user && yearInWineOn && <Suspense fallback={null}><YearInWineInvite /></Suspense>}
+      {user && <Suspense fallback={null}><YearInWineInvite /></Suspense>}
 
       <main id="main-content" className="main-content" tabIndex={-1}>
         {/* Offline: a page that needs the network gets a calm notice instead of

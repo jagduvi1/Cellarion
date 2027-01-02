@@ -21,9 +21,9 @@ export function bannerYear(now = new Date()) {
   return now.getMonth() === 0 ? now.getFullYear() - 1 : null;
 }
 
-/** The year whose opening the Statistics page announces: the running one, all of December. Else null. */
+/** The year whose opening the Statistics page announces: the running one, from 15 December. Else null. */
 export function teaserYear(now = new Date()) {
-  return now.getMonth() === 11 ? now.getFullYear() : null;
+  return now.getMonth() === 11 && now.getDate() >= 15 ? now.getFullYear() : null;
 }
 
 /**

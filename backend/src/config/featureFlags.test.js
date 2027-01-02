@@ -35,25 +35,31 @@ describe('the registry', () => {
     expect(new Set(featureFlags.FEATURE_KEYS).size).toBe(featureFlags.FEATURE_KEYS.length);
   });
 
-  test('a flag with no stored row runs in its default state, in beta since the day it entered the code', () => {
-    const f = featureFlags.get('tableEdit');
-    expect(f).toEqual(expect.objectContaining({ key: 'tableEdit', state: 'beta', releasedAt: null, forumPath: null }));
-    expect(f.betaAt).toBe(new Date('2026-12-12').toISOString());
+  test('a flag with no stored row runs in its default state; a key the code does not know has none', () => {
+    for (const { key, defaultState } of featureFlags.FEATURES) {
+      expect(featureFlags.get(key)).toEqual(expect.objectContaining({ key, state: defaultState, betaAt: null, releasedAt: null, forumPath: null }));
+    }
     expect(featureFlags.get('noSuchFeature')).toBeNull();
+  });
+
+  test('a flag in beta without a date of its own reports the day it entered the code', () => {
+    featureFlags.set({ tastings: { state: 'beta' } });
+    expect(featureFlags.get('tastings').betaAt).toBe(new Date('2026-12-22').toISOString());
   });
 });
 
 describe('who sees what', () => {
   test('beta: only users with early access on; everyone: all users; off: nobody', () => {
-    expect(featureFlags.enabledKeys(true)).toContain('tableEdit');
-    expect(featureFlags.enabledKeys(false)).not.toContain('tableEdit');
+    featureFlags.set({ tastings: { state: 'beta' } });
+    expect(featureFlags.enabledKeys(true)).toContain('tastings');
+    expect(featureFlags.enabledKeys(false)).not.toContain('tastings');
 
-    featureFlags.set({ tableEdit: { state: 'everyone' } });
-    expect(featureFlags.enabledKeys(false)).toContain('tableEdit');
+    featureFlags.set({ tastings: { state: 'everyone' } });
+    expect(featureFlags.enabledKeys(false)).toContain('tastings');
 
     for (const state of ['off', 'superadmin']) {
-      featureFlags.set({ tableEdit: { state } });
-      expect(featureFlags.enabledKeys(true)).not.toContain('tableEdit');
+      featureFlags.set({ tastings: { state } });
+      expect(featureFlags.enabledKeys(true)).not.toContain('tastings');
     }
   });
 
@@ -65,10 +71,10 @@ describe('who sees what', () => {
   });
 
   test('what anybody may know of a feature that only the super admin has: that it is off', () => {
-    featureFlags.set({ addOns: { state: 'superadmin' }, tableEdit: { state: 'everyone' } });
-    expect(['addOns', 'tableEdit', 'bottlesFirst', 'noSuchFeature'].map(featureFlags.publicState)).toEqual(['off', 'everyone', 'beta', 'off']);
+    featureFlags.set({ addOns: { state: 'superadmin' }, tastings: { state: 'everyone' } });
+    expect(['addOns', 'tastings', 'noSuchFeature'].map(featureFlags.publicState)).toEqual(['off', 'everyone', 'off']);
     expect(featureFlags.superAdminKeys()).toEqual(['addOns']);
-    expect(['addOns', 'tableEdit', 'noSuchFeature'].map(featureFlags.isOnlyForSuperAdmin)).toEqual([true, false, false]);
+    expect(['addOns', 'tastings', 'noSuchFeature'].map(featureFlags.isOnlyForSuperAdmin)).toEqual([true, false, false]);
     // The panel is told the truth.
     expect(featureFlags.get('addOns').state).toBe('superadmin');
   });
@@ -82,19 +88,20 @@ describe('who sees what', () => {
   });
 
   test('only a real true opts in', () => {
-    expect(featureFlags.enabledKeys('true')).not.toContain('tableEdit');
-    expect(featureFlags.enabledKeys(undefined)).not.toContain('tableEdit');
+    featureFlags.set({ tastings: { state: 'beta' } });
+    expect(featureFlags.enabledKeys('true')).not.toContain('tastings');
+    expect(featureFlags.enabledKeys(undefined)).not.toContain('tastings');
   });
 });
 
 describe('load', () => {
   test('reads the stored rows, cleans them, and drops keys the code no longer knows', async () => {
     stored({
-      tableEdit: { state: 'everyone', betaAt: '2026-10-11T08:00:00.000Z', releasedAt: '2026-11-01T08:00:00.000Z', forumPath: '/community/discussions/vintage-page' },
+      tastings: { state: 'everyone', betaAt: '2026-10-11T08:00:00.000Z', releasedAt: '2026-11-01T08:00:00.000Z', forumPath: '/community/discussions/vintage-page' },
       retiredFeature: { state: 'beta' },
     });
     await featureFlags.load();
-    expect(featureFlags.get('tableEdit')).toEqual(expect.objectContaining({
+    expect(featureFlags.get('tastings')).toEqual(expect.objectContaining({
       state: 'everyone', betaAt: '2026-10-11T08:00:00.000Z', releasedAt: '2026-11-01T08:00:00.000Z',
       forumPath: '/community/discussions/vintage-page',
     }));
@@ -102,25 +109,24 @@ describe('load', () => {
   });
 
   test('a flag released straight from off was never in beta: no "in beta since" date', async () => {
-    stored({ tableEdit: { state: 'everyone', releasedAt: '2026-11-01T08:00:00.000Z' } });
+    stored({ tastings: { state: 'everyone', releasedAt: '2026-11-01T08:00:00.000Z' } });
     await featureFlags.load();
-    expect(featureFlags.get('tableEdit')).toEqual(expect.objectContaining({ state: 'everyone', betaAt: null, releasedAt: '2026-11-01T08:00:00.000Z' }));
-    featureFlags.set({ tableEdit: { state: 'off' } });
-    expect(featureFlags.get('tableEdit').betaAt).toBeNull();
+    expect(featureFlags.get('tastings')).toEqual(expect.objectContaining({ state: 'everyone', betaAt: null, releasedAt: '2026-11-01T08:00:00.000Z' }));
+    featureFlags.set({ tastings: { state: 'off' } });
+    expect(featureFlags.get('tastings').betaAt).toBeNull();
   });
 
   test('a corrupt state falls back to the default, never to everyone', async () => {
-    stored({ tableEdit: { state: 'EVERYBODY!', betaAt: 'not a date' } });
+    stored({ tastings: { state: 'EVERYBODY!', betaAt: 'not a date' } });
     await featureFlags.load();
-    expect(featureFlags.get('tableEdit').state).toBe('beta');
-    expect(featureFlags.get('tableEdit').betaAt).toBe(new Date('2026-12-12').toISOString());
+    expect(featureFlags.get('tastings')).toEqual(expect.objectContaining({ state: 'off', betaAt: null }));
   });
 
   test('a database error keeps the defaults', async () => {
     SiteConfig.findOne.mockReturnValue({ lean: async () => { throw new Error('db down'); } });
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     await featureFlags.load();
-    expect(featureFlags.get('tableEdit').state).toBe('beta');
+    expect(featureFlags.get('tastings').state).toBe('off');
     warn.mockRestore();
   });
 });

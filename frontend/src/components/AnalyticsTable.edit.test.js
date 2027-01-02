@@ -17,8 +17,6 @@ vi.mock('../contexts/AuthContext', () => ({
   useAuth: () => ({ apiFetch: vi.fn(), user: { preferences: { currency: 'SEK' } } }),
 }));
 vi.mock('./AnalyticsCharts', () => ({ default: () => null }));
-// The Edit button is behind the 'tableEdit' early-access flag.
-vi.mock('../utils/featureFlags', () => ({ useFeature: vi.fn(() => true) }));
 
 const jsonRes = (body, status = 200) => ({ ok: status < 300, status, json: () => Promise.resolve(body) });
 const CATALOGUE = [
@@ -44,7 +42,6 @@ vi.mock('../api/bottles', () => ({ bulkEditBottles: vi.fn() }));
 const analytics = await import('../api/analytics');
 const { listCellars } = await import('../api/cellars');
 const { bulkEditBottles } = await import('../api/bottles');
-const { useFeature } = await import('../utils/featureFlags');
 
 // The member's chosen columns (Node 25's own localStorage stub lacks the methods).
 const stored = new Map();
@@ -56,7 +53,6 @@ vi.stubGlobal('localStorage', {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useFeature.mockReturnValue(true);
   stored.set('cellarion_analytics_columns', JSON.stringify(['wine.producer', 'bottle.vintage', 'purchase.price']));
   analytics.getAnalyticsCatalogue.mockResolvedValue(jsonRes({ fields: CATALOGUE }));
   analytics.listViews.mockResolvedValue(jsonRes({ views: [], starredPresets: [] }));
@@ -67,20 +63,6 @@ beforeEach(() => {
     saved: edits.map((e) => ({ id: e.id, vintage: e.fields.vintage ?? '2013', price: e.fields.price ?? null, currency: 'SEK' })),
     skipped: [],
   }));
-});
-
-test('without the tableEdit flag there is no Edit button', async () => {
-  useFeature.mockReturnValue(false);
-  render(<AnalyticsTable />);
-  await screen.findAllByText('G.D. Vajra');
-  expect(useFeature).toHaveBeenCalledWith('tableEdit');
-  expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
-});
-
-test('shows no Beta badge', async () => {
-  render(<AnalyticsTable />);
-  await screen.findAllByText('G.D. Vajra');
-  expect(screen.queryByText(/beta/i)).toBeNull();
 });
 
 test('Edit turns Vintage and Price into inputs, asks for the currency, and Done editing saves then reloads', async () => {

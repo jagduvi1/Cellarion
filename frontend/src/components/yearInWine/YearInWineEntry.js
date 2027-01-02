@@ -1,20 +1,16 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useFeature } from '../../utils/featureFlags';
 import { bannerYear, teaserYear } from '../../utils/yearInWine';
 import './YearInWineEntry.css';
 
 /**
  * The way in to Your year in wine from the Statistics page. A year opens when
- * it is over: in December a banner says the running year opens on 1 January,
+ * it is over: from 15 December a banner says the running year opens on 1 January,
  * with no way in before that for anyone; in January a banner leads to the
  * year that just ended, and the rest of the year there is a quiet link.
- * Nothing while the feature is off for this member.
  */
 export default function YearInWineEntry({ now }) {
   const { t } = useTranslation();
-  const on = useFeature('yearInWine');
-  if (!on) return null;
   const today = now || new Date();
   const ready = bannerYear(today);
   if (ready != null) {
