@@ -609,6 +609,7 @@
   border: none;
   border-radius: var(--radius-sm);
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
 }
 
