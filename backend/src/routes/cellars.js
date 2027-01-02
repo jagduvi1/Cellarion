@@ -37,7 +37,7 @@ const {
   QUANTITY_SORT, byWineName, sortBottlesByProducer, sortGroupsByQuantity, loadGroupedBottlePage,
 } = require('../services/cellarGroupedPage');
 const { PRODUCER_SORT } = require('../utils/producerOrder');
-const { readPriceRange, sortByPrice, priceSortsInDb } = require('../services/bottlePrice');
+const { readPriceRange, readPriceCurrency, priceStops, sortByPrice, priceSortsInDb } = require('../services/bottlePrice');
 // Bottles across several cellars at once: the cellars a user can read, the
 // query over a set of them, and its facets.
 const {
@@ -161,6 +161,24 @@ router.post('/', async (req, res) => {
 // unauthorized id in ?cellars is silently dropped (never leaks another user's
 // bottles).
 
+/**
+ * The readable cellars among ?cellars=id1,id2,…: { cellarIds, accessibleMap
+ * (id → cellar, all the user can read) }. With none of them it answers the
+ * request itself (400 without an id, 403 otherwise) and returns null.
+ */
+async function selectedCellars(req, res) {
+  // One value, or the same parameter several times.
+  const requested = [].concat(req.query.cellars).map(coerceStringQuery).join(',')
+    .split(',').map(s => s.trim()).filter(isValidId);
+  if (requested.length === 0) { res.status(400).json({ error: 'No cellars selected' }); return null; }
+
+  const accessible = await resolveAccessibleCellars(req.user.id);
+  const accessibleMap = new Map(accessible.map(c => [c._id.toString(), c]));
+  const cellarIds = [...new Set(requested)].filter(id => accessibleMap.has(id));
+  if (cellarIds.length === 0) { res.status(403).json({ error: 'No accessible cellars selected' }); return null; }
+  return { cellarIds, accessibleMap };
+}
+
 // GET /api/cellars/multi/bottles?cellars=id1,id2,...&search=&type=&...
 // Active bottles across the selected cellars (flat list, no grouping/racks).
 /**
@@ -181,14 +199,9 @@ async function openNowFor(cellarIds, cellarsById = null) {
 
 router.get('/multi/bottles', async (req, res) => {
   try {
-    const requested = String(req.query.cellars || '')
-      .split(',').map(s => s.trim()).filter(isValidId);
-    if (requested.length === 0) return res.status(400).json({ error: 'No cellars selected' });
-
-    const accessible = await resolveAccessibleCellars(req.user.id);
-    const accessibleMap = new Map(accessible.map(c => [c._id.toString(), c]));
-    const cellarIds = [...new Set(requested)].filter(id => accessibleMap.has(id));
-    if (cellarIds.length === 0) return res.status(403).json({ error: 'No accessible cellars selected' });
+    const selected = await selectedCellars(req, res);
+    if (!selected) return;
+    const { cellarIds, accessibleMap } = selected;
 
     await normalizeTaxonomyQuery(req.query);
     // ?group=1 collapses identical bottles (same cellar + wine + vintage +
@@ -260,19 +273,24 @@ router.get('/multi/bottles', async (req, res) => {
   }
 });
 
+// GET /api/cellars/multi/price-stops?cellars=id1,id2,...&priceCurrency=EUR
+// { stops, lowest, highest, unpriced, currency } for the price slider of the
+// filter window, over one cellar or several (services/bottlePrice priceStops).
+// The window asks as it opens; the lists themselves carry none of it.
+router.get('/multi/price-stops', asyncHandler(async (req, res) => {
+  const selected = await selectedCellars(req, res);
+  if (!selected) return;
+  res.json(await priceStops(selected.cellarIds, await readPriceCurrency(req.query, req.user.id)));
+}));
+
 // GET /api/cellars/multi/history?cellars=id1,id2,...&search=&type=&...
 // Consumed/gifted/sold bottles across the selected cellars, newest gone first
 // or, with ?limit, in the order ?sort names (services/cellarHistory).
 router.get('/multi/history', async (req, res) => {
   try {
-    const requested = String(req.query.cellars || '')
-      .split(',').map(s => s.trim()).filter(isValidId);
-    if (requested.length === 0) return res.status(400).json({ error: 'No cellars selected' });
-
-    const accessible = await resolveAccessibleCellars(req.user.id);
-    const accessibleMap = new Map(accessible.map(c => [c._id.toString(), c]));
-    const cellarIds = [...new Set(requested)].filter(id => accessibleMap.has(id));
-    if (cellarIds.length === 0) return res.status(403).json({ error: 'No accessible cellars selected' });
+    const selected = await selectedCellars(req, res);
+    if (!selected) return;
+    const { cellarIds, accessibleMap } = selected;
 
     // ?limit pages it, as the single-cellar history does; without it, all.
     const history = historyPaging(req.query);

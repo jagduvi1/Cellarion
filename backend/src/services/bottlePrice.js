@@ -1,11 +1,13 @@
 /**
  * What was paid for bottles, compared across currencies: the price range
- * filter and the price order of every bottle list. Two amounts compare as the
- * bottle card shows them, converted at the rate of their price day
- * (utils/paidPrice), never as bare numbers: 200 SEK is less than 50 EUR.
+ * filter, the stops of its slider and the price order of every bottle list.
+ * Two amounts compare as the bottle card shows them, converted at the rate of
+ * their price day (utils/paidPrice), never as bare numbers: 200 SEK is less
+ * than 50 EUR.
  *
  * Callers: GET /api/cellars/:id (routes/cellars), GET /api/cellars/multi/*
- * (services/crossCellarQuery), GET /api/bottles (services/bottleListQuery),
+ * (services/crossCellarQuery), GET /api/cellars/multi/price-stops,
+ * GET /api/bottles (services/bottleListQuery),
  * services/bottleSearch, services/cellarHistory, and the MCP tools
  * search_bottles and list_history through the last two.
  */
@@ -15,12 +17,16 @@ const { paidPriceConverter } = require('../utils/paidPrice');
 const { getOrCreateDailySnapshot, getRecentSnapshot } = require('../utils/exchangeRates');
 const { normalizeCurrency, isSupportedCurrency } = require('../config/currencies');
 const { coerceStringQuery } = require('../utils/validation');
+const { NOT_IN_CELLAR_STATUSES } = require('../config/constants');
 const { logger } = require('./audit');
 
 /** What a comparison reads of a bottle, for a caller that selects fields. */
 const PAID_FIELDS = 'price currency priceSetAt purchaseDate';
 const DEFAULT_CURRENCY = 'USD';
 const RECENT_RATE_DAYS = 30;
+const MAX_PRICE_STOPS = 40;
+// A large stop is rounded to this many digits: 1 234 567 is 1 230 000.
+const STOP_DIGITS = 3;
 
 const currencyOf = (bottle) => normalizeCurrency(bottle.currency) || DEFAULT_CURRENCY;
 const hasPrice = (bottle) => typeof bottle.price === 'number' && bottle.price > 0;
@@ -49,10 +55,19 @@ async function amountIn(bottles, currency) {
   };
 }
 
+/** ?priceCurrency, or the currency the user chose in Settings when it names none we know. */
+async function readPriceCurrency(query, userId) {
+  const asked = normalizeCurrency(coerceStringQuery(query.priceCurrency));
+  if (isSupportedCurrency(asked)) return asked;
+  const user = await User.findById(userId).select('preferences.currency').lean();
+  return normalizeCurrency(user?.preferences?.currency) || DEFAULT_CURRENCY;
+}
+
 /**
- * ?minPrice / ?maxPrice, in ?priceCurrency (without one, the currency the user
- * chose in Settings). Either bound may be left out. Returns
- * { min, max, currency }, or null when neither is a usable number.
+ * ?minPrice / ?maxPrice, in ?priceCurrency (readPriceCurrency). Either bound
+ * may be left out; ?includeUnpriced=1 beside one keeps the bottles without a
+ * price. Returns { min, max, currency, includeUnpriced }, or null when neither
+ * bound is a usable number.
  */
 async function readPriceRange(query, userId) {
   const bound = (value) => {
@@ -63,30 +78,73 @@ async function readPriceRange(query, userId) {
   const min = bound(query.minPrice);
   const max = bound(query.maxPrice);
   if (min === null && max === null) return null;
-  const asked = normalizeCurrency(coerceStringQuery(query.priceCurrency));
-  if (isSupportedCurrency(asked)) return { min, max, currency: asked };
-  const user = await User.findById(userId).select('preferences.currency').lean();
-  return { min, max, currency: normalizeCurrency(user?.preferences?.currency) || DEFAULT_CURRENCY };
+  return {
+    min, max, currency: await readPriceCurrency(query, userId), includeUnpriced: coerceStringQuery(query.includeUnpriced) === '1',
+  };
 }
 
 /**
  * A test for `range` (readPriceRange) over `bottles`: (bottle) => whether what
  * was paid lies in it, both bounds included. A bottle without a price, or with
- * one that cannot be converted, is not in any range.
+ * one that cannot be converted, is in no range: only `range.includeUnpriced`
+ * keeps it.
  */
 async function priceRangeTest(bottles, range) {
   const amountOf = await amountIn(bottles, range.currency);
   return (bottle) => {
     const amount = amountOf(bottle);
-    return amount !== null
-      && (range.min === null || amount >= range.min)
-      && (range.max === null || amount <= range.max);
+    if (amount === null) return !!range.includeUnpriced;
+    return (range.min === null || amount >= range.min) && (range.max === null || amount <= range.max);
   };
 }
 
 /** The bottles of `bottles` in `range`; all of them without one. */
 async function filterByPrice(bottles, range) {
   return range ? bottles.filter(await priceRangeTest(bottles, range)) : bottles;
+}
+
+// `amount` as a stop, in whole units of its currency.
+function wholeStop(amount, round) {
+  const unit = 10 ** Math.max(0, String(Math.floor(amount)).length - STOP_DIGITS);
+  return round(amount / unit) * unit;
+}
+
+/**
+ * The amounts a price slider stops at, for what was paid, lowest first. They
+ * follow the prices, not an even scale: one dear bottle would squeeze all the
+ * others into its first part. Every price is a stop while they are few; more
+ * are taken at even shares of the bottles. The first stop is not above the
+ * lowest price and the last not below the highest, so the two together leave
+ * no price out. The other way round they would: no bottle cost as much as a
+ * last stop that was rounded up, so priceStops sends the exact prices too.
+ * None with fewer than two different prices: there is nothing to choose between.
+ */
+function stopsFor(amounts) {
+  let own = [...new Set(amounts)];
+  if (own.length < 2) return [];
+  if (own.length > MAX_PRICE_STOPS) {
+    const share = (amounts.length - 1) / (MAX_PRICE_STOPS - 1);
+    own = Array.from({ length: MAX_PRICE_STOPS }, (_, i) => amounts[Math.round(i * share)]);
+  }
+  const last = own.length - 1;
+  return [...new Set(own.map((amount, i) => wholeStop(amount, i === 0 ? Math.floor : i === last ? Math.ceil : Math.round)))];
+}
+
+/**
+ * What the price slider of the filter window needs of the bottles now in
+ * `cellarIds` (already checked for access), converted as the range filter
+ * converts them: { stops (stopsFor), lowest and highest: the exact prices at
+ * their two ends, null without any, unpriced: how many of the bottles have no
+ * comparable price, currency }. Caller: GET /api/cellars/multi/price-stops.
+ */
+async function priceStops(cellarIds, currency) {
+  const bottles = await Bottle.find({ cellar: { $in: cellarIds }, status: { $nin: NOT_IN_CELLAR_STATUSES } })
+    .select(`${PAID_FIELDS} -_id`).lean();
+  const amounts = bottles.map(await amountIn(bottles, currency)).filter((amount) => amount !== null).sort((a, b) => a - b);
+  return {
+    stops: stopsFor(amounts), lowest: amounts[0] ?? null, highest: amounts[amounts.length - 1] ?? null,
+    unpriced: bottles.length - amounts.length, currency,
+  };
 }
 
 /**
@@ -118,5 +176,6 @@ async function priceSortsInDb(match) {
 }
 
 module.exports = {
-  PAID_FIELDS, readPriceRange, priceRangeTest, filterByPrice, priceOrderValue, sortByPrice, priceSortsInDb,
+  PAID_FIELDS, readPriceCurrency, readPriceRange, priceRangeTest, filterByPrice, priceStops, stopsFor,
+  priceOrderValue, sortByPrice, priceSortsInDb,
 };

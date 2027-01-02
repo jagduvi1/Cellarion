@@ -105,7 +105,8 @@ function filterBottles(idx, cellarId, params) {
     const currency = params.get('priceCurrency') || 'USD';
     list = list.filter((b) => {
       const paid = b.price > 0 ? paidIn(b, currency) : null;
-      return paid !== null && (minPrice === null || paid >= minPrice) && (maxPrice === null || paid <= maxPrice);
+      if (paid === null) return params.get('includeUnpriced') === '1';
+      return (minPrice === null || paid >= minPrice) && (maxPrice === null || paid <= maxPrice);
     });
   }
   const maturity = listParam(params, 'maturity');

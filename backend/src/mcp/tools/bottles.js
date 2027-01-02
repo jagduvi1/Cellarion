@@ -101,6 +101,7 @@ registerTool({
     min_price: z.number().min(0).optional().describe('Paid at least this much per bottle'),
     max_price: z.number().min(0).optional().describe('Paid at most this much per bottle'),
     currency: z.string().max(10).optional().describe('Currency of min_price / max_price (default: the user\'s own); prices in other currencies are converted'),
+    include_unpriced: z.boolean().optional().describe('Keep bottles without a price in a price range'),
     reserved: z.enum(['only', 'exclude']).optional()
       .describe('only = just reserved ("spoken for") bottles; exclude = hide them'),
     limit: z.number().int().min(1).max(50).default(20),
@@ -116,6 +117,7 @@ registerTool({
     // The same range, read and applied as on the cellar page (services/bottlePrice).
     const priceRange = await readPriceRange({
       minPrice: args.min_price?.toString(), maxPrice: args.max_price?.toString(), priceCurrency: args.currency,
+      includeUnpriced: args.include_unpriced ? '1' : undefined,
     }, ctx.user.id);
     // The values as the search and the list read them: comma-separated.
     const sweetness = Array.isArray(args.sweetness) && args.sweetness.length ? args.sweetness.join(',') : undefined;
@@ -150,7 +152,7 @@ registerTool({
       warnings.push('reserved filter runs on the database path — free-text matching was skipped for this query.');
     }
     const statusFilter = args.status === 'on_order' ? ORDERED_STATUS : (args.status || 'active');
-    if (priceRange) warnings.push('Bottles without a price are left out by min_price / max_price.');
+    if (priceRange && !priceRange.includeUnpriced) warnings.push('Bottles without a price are left out by min_price / max_price.');
     if ((query || args.type || sweetness || priceRange) && !args.reserved) {
       const res = await bottleSearch.searchBottles(query, {
         cellarIds: cellarIds.map(String),

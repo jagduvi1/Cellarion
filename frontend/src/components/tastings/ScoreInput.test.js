@@ -103,8 +103,8 @@ test('stars move in tenths, as everywhere else in the app, so what is shown is w
 describe('a finger on the slider', () => {
   const slider = () => screen.getByRole('slider');
   // jsdom has no PointerEvent, so the kind of pointer is put on by hand.
-  const pointer = (type, pointerType = 'touch', pointerId = 1) => {
-    fireEvent(slider(), Object.assign(new MouseEvent(type, { bubbles: true }), { pointerType, pointerId }));
+  const pointer = (type, pointerType = 'touch', pointerId = 1, on = slider()) => {
+    fireEvent(on, Object.assign(new MouseEvent(type, { bubbles: true }), { pointerType, pointerId }));
   };
   const lands = (at) => {
     pointer('pointerdown');
@@ -147,19 +147,17 @@ describe('a finger on the slider', () => {
     expect(onChange.mock.calls).toEqual([[75]]);
   });
 
-  test('a pen is kept on the slider until it is lifted, so lifting it beside the slider sets the score; a mouse is not', () => {
+  test('a pen lifted beside the slider sets the score, without being captured: a captured one no longer moves the slider', () => {
     const onChange = vi.fn();
     render(<Harness start={87} onChange={onChange} />);
     slider().setPointerCapture = vi.fn();
-    pointer('pointerdown', 'mouse', 1);
-    expect(slider().setPointerCapture).not.toHaveBeenCalled();
     pointer('pointerdown', 'pen', 7);
-    expect(slider().setPointerCapture.mock.calls).toEqual([[7]]);
     fireEvent.change(slider(), { target: { value: '75' } });
     expect(onChange).not.toHaveBeenCalled();
-    // A pen sends no touch events: this is all the slider hears of the lift.
-    pointer('pointerup', 'pen', 7);
+    // A pen sends no touch events: this is all there is to hear of the lift.
+    pointer('pointerup', 'pen', 7, document.body);
     expect(onChange.mock.calls).toEqual([[75]]);
+    expect(slider().setPointerCapture).not.toHaveBeenCalled();
   });
 
   test('a mouse sets the score as it goes: pressing never scrolls a page', () => {

@@ -190,8 +190,9 @@
   margin-top: 0.35rem;
 }
 
-/* "Count the bottles I drank", under the rating range. */
-.bfm-drunk-ratings {
+/* A switch or a word on what a range does, under its fields: "Count the
+   bottles I drank", "Include bottles without a price". */
+.bfm-range-option {
   margin-top: 0.75rem;
 }
 

@@ -1,0 +1,98 @@
+/* "Price paid" in the filter window: one line with two handles, each its own
+   range input over the whole width. Only the handles take a touch, so a finger
+   beside them scrolls the window and the lower input can be reached. */
+.price-slider-amounts {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font: var(--text-ui);
+  color: var(--color-text);
+}
+
+.price-slider-line {
+  position: relative;
+  isolation: isolate;
+  height: var(--price-handle);
+}
+
+/* The line, and the part of it between the handles. Their middles travel from
+   half a handle inside one end to half a handle inside the other. */
+.price-slider-line::before,
+.price-slider-line::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 2px);
+  left: calc(var(--price-handle) / 2);
+  right: calc(var(--price-handle) / 2);
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--color-border);
+}
+
+.price-slider-line::after {
+  left: calc(var(--price-handle) / 2 + (100% - var(--price-handle)) * var(--price-from));
+  right: calc(var(--price-handle) / 2 + (100% - var(--price-handle)) * (1 - var(--price-to)));
+  background: var(--color-primary);
+}
+
+.price-slider-handle {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  outline: none;
+  pointer-events: none;
+}
+
+.price-slider-handle--top {
+  z-index: 2;
+}
+
+.price-slider-handle::-webkit-slider-runnable-track {
+  height: 100%;
+  background: transparent;
+}
+
+.price-slider-handle::-moz-range-track {
+  background: transparent;
+}
+
+/* The dot is 24px; the clear border around it makes the rest of the area a
+   finger can take, and is the ring that shows the focus. The two browsers need
+   a rule each: one unknown selector drops a whole list. */
+.price-slider-handle::-webkit-slider-thumb {
+  appearance: none;
+  box-sizing: border-box;
+  width: var(--price-handle);
+  height: var(--price-handle);
+  border: 8px solid transparent;
+  border-radius: 50%;
+  background: var(--color-primary) padding-box;
+  box-shadow: inset 0 0 0 2px var(--color-surface);
+  cursor: grab;
+  pointer-events: auto;
+}
+
+.price-slider-handle::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--price-handle);
+  height: var(--price-handle);
+  border: 8px solid transparent;
+  border-radius: 50%;
+  background: var(--color-primary) padding-box;
+  box-shadow: inset 0 0 0 2px var(--color-surface);
+  cursor: grab;
+  pointer-events: auto;
+}
+
+.price-slider-handle:focus-visible::-webkit-slider-thumb {
+  border-color: rgba(var(--color-primary-rgb), 0.35);
+}
+
+.price-slider-handle:focus-visible::-moz-range-thumb {
+  border-color: rgba(var(--color-primary-rgb), 0.35);
+}

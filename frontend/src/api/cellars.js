@@ -14,6 +14,15 @@ export const getCellarMaturityCounts = (apiFetch, id) =>
   apiFetch(`/api/cellars/${id}/maturity-counts`);
 
 /**
+ * What the price slider of the filter window stands on, for one cellar or
+ * several: { stops, lowest, highest, unpriced, currency }, the amounts it stops
+ * at, the exact lowest and highest price, and how many bottles have no price.
+ * `signal` cancels a request the window no longer needs.
+ */
+export const getPriceStops = (apiFetch, cellarIds, currency, { signal } = {}) =>
+  apiFetch(`/api/cellars/multi/price-stops?${new URLSearchParams({ cellars: cellarIds.join(','), priceCurrency: currency })}`, { signal });
+
+/**
  * The rating a bottle of this wine and vintage would show once added to the
  * cellar, from the bottles of it the member drank: { drunkRating: { rating
  * (0–100), count } | null }. `signal` cancels a lookup the form no longer needs.
