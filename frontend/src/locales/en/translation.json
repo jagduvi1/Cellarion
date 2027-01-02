@@ -6547,7 +6547,21 @@
   "installPrompt": {
     "message": "Install Cellarion for quick access",
     "install": "Install",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "showSteps": "Show how",
+    "homeScreen": {
+      "message": "Add Cellarion to your home screen",
+      "step1": "Tap the Share button, a square with an arrow pointing up. If you do not see it, open the browser menu first.",
+      "step2": "Choose “Add to Home Screen”. You may have to scroll down or open the full list to find it.",
+      "step3": "Tap “Add”."
+    },
+    "dock": {
+      "message": "Add Cellarion to your Dock",
+      "step1": "Open the File menu at the top of the screen.",
+      "step2": "Choose “Add to Dock”.",
+      "step3": "Click “Add”.",
+      "needs": "Your Mac needs macOS Sonoma or newer for this."
+    }
   },
   "wineSearchPicker": {
     "placeholder": "Search for a wine...",
