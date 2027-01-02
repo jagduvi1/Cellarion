@@ -4204,7 +4204,7 @@
         "summary": "Déplacez, sortez, réservez ou supprimez plusieurs bouteilles à la fois.",
         "d1": "Dans la liste des bouteilles de votre cave, appuyez sur « Sélectionner » (ou appuyez longuement sur une bouteille) et cochez les bouteilles. Cocher une pile coche toutes ses bouteilles.",
         "d2": "« Tout sélectionner » coche toutes les bouteilles chargées dans la liste.",
-        "d3": "Choisissez ensuite une action : Déplacer (vers une autre cave), Achat, Boire, Réserver, Fenêtre de dégustation, Liste (ajouter à une liste de vins) ou Supprimer. Avec l'accès anticipé activé, Liste de sortie est aussi proposée.",
+        "d3": "Choisissez ensuite une action : Déplacer (vers une autre cave), Achat, Boire, Réserver, Fenêtre de dégustation, Liste de sortie, Liste (ajouter à une liste de vins) ou Supprimer.",
         "d4": "Achat et Fenêtre de dégustation ne modifient que ce que vous remplissez. Tout champ laissé vide reste inchangé sur chaque bouteille.",
         "d5": "Boire sort les bouteilles de la cave avec une seule date. Notez-les une par une plus tard dans l'Historique.",
         "d6": "Réserver marque des bouteilles comme promises : indiquez une personne ou une occasion, une année, ou les deux. Les bouteilles réservées sont exclues des suggestions de dégustation, et Boire ne les touche pas, sauf si vous cochez « Sortir aussi les bouteilles réservées ».",

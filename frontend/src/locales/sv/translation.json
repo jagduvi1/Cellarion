@@ -4344,7 +4344,7 @@
         "summary": "Flytta, ta ut, reservera eller ta bort många flaskor på en gång.",
         "d1": "Tryck på ”Välj” i källarens flasklista (eller håll fingret på en flaska) och kryssa för flaskorna. Kryssar du för en grupp kryssas alla dess flaskor.",
         "d2": "”Välj alla” kryssar för alla flaskor som har lästs in i listan.",
-        "d3": "Välj sedan en åtgärd: Flytta (till en annan källare), Inköp, Drick, Reservera, Drickfönster, Lista (lägg till i en vinlista) eller Ta bort. Med tidig åtkomst påslagen finns även Plocklista.",
+        "d3": "Välj sedan en åtgärd: Flytta (till en annan källare), Inköp, Drick, Reservera, Drickfönster, Plocklista, Lista (lägg till i en vinlista) eller Ta bort.",
         "d4": "Inköp och Drickfönster ändrar bara det du fyller i. Allt som lämnas tomt förblir som det är på varje flaska.",
         "d5": "Drick tar ut flaskorna ur källaren med ett och samma datum. Sätt betyg på dem en i taget senare i Historik.",
         "d6": "Reservera markerar flaskor som upptagna: ange en person eller ett tillfälle, ett år eller båda. Reserverade flaskor tas inte med i dricksförslagen, och Drick lämnar dem orörda om du inte kryssar i ”Ta ut de reserverade också”.",

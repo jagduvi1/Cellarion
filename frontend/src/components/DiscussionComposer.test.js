@@ -37,3 +37,11 @@ test('underlined text is still underlined', async () => {
   await waitFor(() => expect(container.querySelector('.ProseMirror u')).not.toBeNull());
   expect(container.querySelector('.ProseMirror u').textContent).toBe('very');
 });
+
+test('the counter goes back to 0 when the form is emptied from outside, as after posting', async () => {
+  const { container, rerender } = render(<DiscussionComposer value="<p>Barolo or Barbaresco?</p>" onChange={() => {}} maxVisibleLength={5000} />);
+  const counter = () => container.querySelector('.discussion-composer__counter')?.textContent;
+  await waitFor(() => expect(counter()).toBe('21 / 5000'));
+  rerender(<DiscussionComposer value="" onChange={() => {}} maxVisibleLength={5000} />);
+  await waitFor(() => expect(counter()).toBe('0 / 5000'));
+});

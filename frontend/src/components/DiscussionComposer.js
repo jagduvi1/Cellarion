@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useEditor, EditorContent } from '@tiptap/react';
+import { useEditor, useEditorState, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
 import { useTranslation } from 'react-i18next';
@@ -59,6 +59,10 @@ export default function DiscussionComposer({
       onTextLengthChange?.(ed.getText().length);
     }
   });
+
+  // Read from the editor itself: a text put in from outside (the form emptied
+  // after posting) changes the editor after this component has drawn.
+  const textLength = useEditorState({ editor, selector: ({ editor: ed }) => ed?.getText().length ?? 0 });
 
   // External resets (e.g. clearing the form after submit) need to be reflected
   // back into the editor. We only update when the value diverges to avoid
@@ -155,7 +159,7 @@ export default function DiscussionComposer({
       />
       {typeof maxVisibleLength === 'number' && (
         <div className="discussion-composer__counter">
-          {editor.getText().length} / {maxVisibleLength}
+          {textLength} / {maxVisibleLength}
         </div>
       )}
     </div>

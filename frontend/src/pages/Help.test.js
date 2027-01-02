@@ -176,6 +176,8 @@ describe('the page', () => {
     expect(header('pickLists')).toBeInTheDocument();
     expect(screen.getByText(sections.pickLists.d1)).toBeInTheDocument();
     expect(Object.values(sections.pickLists).join(' ')).not.toMatch(/early access/i);
+    expect(sections.selectMode.d3).toMatch(/Pick list/);
+    expect(sections.selectMode.d3).not.toMatch(/early access/i);
     expect(await screen.findByRole('link', { name: /Go to Pick lists/ })).toHaveAttribute('href', '/pick-lists');
   });
 });
