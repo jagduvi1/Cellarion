@@ -246,33 +246,16 @@ describe('BottleFilterModal — sweetness', () => {
 });
 
 describe('BottleFilterModal — price paid', () => {
-  const [from, to] = ['#bfm-price-min', '#bfm-price-max'].map((id) => () => document.querySelector(id));
-
   test('hidden without a currency to ask in', () => {
     renderModal();
     expect(screen.queryByText('bottleDetail.pricePaid')).not.toBeInTheDocument();
   });
 
-  test('a bound goes out on Enter or when the field is left, with its currency; the other stays as it was', () => {
-    const { onApply, filters } = renderModal({ maxPrice: '50', priceCurrency: 'CHF' }, { priceCurrency: 'CHF' });
-    fireEvent.change(from(), { target: { value: '9.5' } });
-    expect(onApply).not.toHaveBeenCalled(); // not while typing
-    fireEvent.keyDown(from(), { key: 'Enter' });
-    expect(onApply).toHaveBeenLastCalledWith({ ...filters, minPrice: '9.5', maxPrice: '50', priceCurrency: 'CHF' });
-  });
-
-  test('an emptied last bound takes the currency with it; leaving a field untouched applies nothing', () => {
-    const { onApply, filters } = renderModal({ minPrice: '20', priceCurrency: 'CHF' }, { priceCurrency: 'CHF' });
-    fireEvent.blur(to());
-    expect(onApply).not.toHaveBeenCalled();
-    fireEvent.change(from(), { target: { value: '' } });
-    fireEvent.blur(from());
-    expect(onApply).toHaveBeenLastCalledWith({ ...filters, minPrice: '', maxPrice: '', priceCurrency: '', includeUnpriced: '' });
-  });
-
   test('a range chosen in another currency keeps it, and "Clear all" takes the range off', () => {
-    const { onApply } = renderModal({ minPrice: '20', priceCurrency: 'SEK' }, { priceCurrency: 'EUR' });
-    expect(screen.getAllByText('SEK')).toHaveLength(2);
+    const { onApply, filters } = renderModal({ minPrice: '20', priceCurrency: 'SEK' }, { priceCurrency: 'EUR', prices: { stops: [10, 20, 40], lowest: 10, highest: 40, unpriced: 0 } });
+    expect(screen.getByText('20 SEK')).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('slider', { name: 'Lowest price' }), { target: { value: '2' } });
+    expect(onApply).toHaveBeenLastCalledWith({ ...filters, minPrice: '40', maxPrice: '' });
     fireEvent.click(screen.getByText('cellarDetail.clearAllFilters'));
     expect(onApply).toHaveBeenLastCalledWith(expect.objectContaining({ minPrice: '', maxPrice: '', priceCurrency: '' }));
   });
@@ -281,10 +264,20 @@ describe('BottleFilterModal — price paid', () => {
     const prices = { stops: [10, 20, 40], lowest: 10, highest: 40, unpriced: 5 };
     const pill = () => screen.queryByRole('button', { name: /cellarDetail\.includeUnpriced|^Include bottles without a price/ });
 
-    test('the slider sets a bound with its currency', () => {
+    test('the slider sets a bound with its currency; the other stays as it was, and the last one takes the currency with it', () => {
       const { onApply, filters } = renderModal({}, { priceCurrency: 'CHF', prices });
       fireEvent.change(screen.getByRole('slider', { name: 'Highest price' }), { target: { value: '1' } });
       expect(onApply).toHaveBeenLastCalledWith({ ...filters, minPrice: '', maxPrice: '20', priceCurrency: 'CHF' });
+      cleanup();
+
+      const both = renderModal({ minPrice: '20', maxPrice: '30', priceCurrency: 'CHF' }, { priceCurrency: 'CHF', prices });
+      fireEvent.change(screen.getByRole('slider', { name: 'Lowest price' }), { target: { value: '0' } });
+      expect(both.onApply).toHaveBeenLastCalledWith({ ...both.filters, minPrice: '', maxPrice: '30', priceCurrency: 'CHF' });
+      cleanup();
+
+      const one = renderModal({ minPrice: '20', priceCurrency: 'CHF' }, { priceCurrency: 'CHF', prices });
+      fireEvent.change(screen.getByRole('slider', { name: 'Lowest price' }), { target: { value: '0' } });
+      expect(one.onApply).toHaveBeenLastCalledWith({ ...one.filters, minPrice: '', maxPrice: '', priceCurrency: '', includeUnpriced: '' });
     });
 
     test('the switch is added to the range, and goes away with its last bound and with "Clear all"', () => {

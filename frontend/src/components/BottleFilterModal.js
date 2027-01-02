@@ -140,10 +140,10 @@ function FilterSection({ label, icon, children, defaultExpanded = true }) {
 // applied server-side after search like Placement, so no facet counts.
 // ratingScale: the user's rating scale ('5' | '20' | '100') — the rating range
 // is typed in that scale and stored normalised.
-// priceCurrency: offers "Price paid", from and to, in this currency (a range
+// priceCurrency: offers "Price paid", a slider, in this currency (a range
 // already chosen in another keeps its own); null hides it.
 // prices: what its slider and its switch need, in that currency
-// (hooks/usePriceStops); null leaves the two fields.
+// (hooks/usePriceStops); null while it is not known: no slider then.
 // showDrunkRatings: offers "count the bottles I drank" under the rating range
 // (filters.drunkRatings → ?drunkRatings=1): an unrated bottle is filtered and
 // sorted by how the member rated the bottles of its wine and vintage they

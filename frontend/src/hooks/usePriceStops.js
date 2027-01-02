@@ -7,8 +7,7 @@ import { getPriceStops } from '../api/cellars';
  * /api/cellars/multi/price-stops), or null while it is not known. Asked each
  * time the window opens, since any bottle added or drunk may have moved the
  * stops; the last answer for the same cellars and currency shows meanwhile.
- * Without an answer (offline, a server error) the window has its two fields and
- * no slider.
+ * Without an answer (offline, a server error) the window has no slider.
  */
 export default function usePriceStops(apiFetch, { open, cellarIds, currency }) {
   const key = open && currency ? `${cellarIds.join(',')}|${currency}` : null;

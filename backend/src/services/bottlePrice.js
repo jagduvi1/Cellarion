@@ -25,6 +25,8 @@ const PAID_FIELDS = 'price currency priceSetAt purchaseDate';
 const DEFAULT_CURRENCY = 'USD';
 const RECENT_RATE_DAYS = 30;
 const MAX_PRICE_STOPS = 40;
+// About how many places a handle of the slider has, for it to follow the hand.
+const SLIDER_PLACES = 100;
 // A large stop is rounded to this many digits: 1 234 567 is 1 230 000.
 const STOP_DIGITS = 3;
 
@@ -109,14 +111,38 @@ function wholeStop(amount, round) {
   return round(amount / unit) * unit;
 }
 
+// The smallest of 1, 2, 5, 10, 20, 50… that is not below `least`.
+function roundStep(least) {
+  const unit = 10 ** Math.max(0, Math.floor(Math.log10(least)));
+  return [1, 2, 5, 10].map((n) => n * unit).find((step) => step >= least);
+}
+
+// `stops` with round amounts between them, each gap with as much of the slider
+// as the others. None outside `lowest` and `highest`, where no bottle is.
+function fillGaps(stops, lowest, highest) {
+  const perGap = SLIDER_PLACES / (stops.length - 1);
+  return stops.flatMap((from, i) => {
+    if (i === stops.length - 1) return [from];
+    const to = stops[i + 1];
+    const step = roundStep((to - from) / perGap);
+    const between = [];
+    for (let amount = (Math.floor(from / step) + 1) * step; amount < to; amount += step) {
+      if (amount >= lowest && amount <= highest) between.push(amount);
+    }
+    return [from, ...between];
+  });
+}
+
 /**
  * The amounts a price slider stops at, for what was paid, lowest first. They
  * follow the prices, not an even scale: one dear bottle would squeeze all the
  * others into its first part. Every price is a stop while they are few; more
- * are taken at even shares of the bottles. The first stop is not above the
- * lowest price and the last not below the highest, so the two together leave
- * no price out. The other way round they would: no bottle cost as much as a
- * last stop that was rounded up, so priceStops sends the exact prices too.
+ * are taken at even shares of the bottles. Round amounts fill the gaps between
+ * them (fillGaps): a cellar with two prices would otherwise have a slider with
+ * nothing between its ends. The first stop is not above the lowest price and
+ * the last not below the highest, so the two together leave no price out. The
+ * other way round they would: no bottle cost as much as a last stop that was
+ * rounded up, so priceStops sends the exact prices too.
  * None with fewer than two different prices: there is nothing to choose between.
  */
 function stopsFor(amounts) {
@@ -127,7 +153,8 @@ function stopsFor(amounts) {
     own = Array.from({ length: MAX_PRICE_STOPS }, (_, i) => amounts[Math.round(i * share)]);
   }
   const last = own.length - 1;
-  return [...new Set(own.map((amount, i) => wholeStop(amount, i === 0 ? Math.floor : i === last ? Math.ceil : Math.round)))];
+  const stops = [...new Set(own.map((amount, i) => wholeStop(amount, i === 0 ? Math.floor : i === last ? Math.ceil : Math.round)))];
+  return fillGaps(stops, own[0], own[last]);
 }
 
 /**

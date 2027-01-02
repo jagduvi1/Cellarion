@@ -79,13 +79,9 @@ const openFilter = async () => fireEvent.click(await screen.findByLabelText('cel
 test('a range chosen in the filter goes to the server in the member\'s currency, and is one chip', async () => {
   renderAt('/cellars/c1');
   await openFilter();
-  await screen.findByText('bottleDetail.pricePaid');
-  const [from, to] = ['#bfm-price-min', '#bfm-price-max'].map((id) => document.querySelector(id));
-  fireEvent.change(from, { target: { value: '20' } });
-  fireEvent.blur(from);
+  await drag(LOW, 1);
   await waitFor(() => expect(lastCall().get('minPrice')).toBe('20'));
-  fireEvent.change(to, { target: { value: '50' } });
-  fireEvent.blur(to);
+  await drag(HIGH, 2);
   await waitFor(() => expect(Object.fromEntries(lastCall())).toMatchObject({ minPrice: '20', maxPrice: '50', priceCurrency: 'CHF' }));
   expect(chips()).toEqual(['cellarDetail.ratingChipRange:20 CHF|50 CHF']);
 
@@ -119,6 +115,7 @@ const pill = () => screen.queryByRole('button', { name: /^cellarDetail\.includeU
 /** A handle drawn over these stops with the mouse, and let go. */
 const drag = async (name, ...places) => {
   const slider = await handle(name);
+  await act(async () => {}); // it listens for the hand from an effect, which may come after it is drawn
   const pointer = (type, clientX) => fireEvent(slider, Object.assign(new MouseEvent(type, { bubbles: true, clientX }), { pointerType: 'mouse' }));
   pointer('pointerdown', 100);
   pointer('pointermove', 130);
@@ -205,18 +202,19 @@ test('a link with the switch and no amount asks for nothing', async () => {
 test.each([
   ['fails', async () => ({ ok: false, status: 500, json: async () => ({ error: 'no' }) })],
   ['gets no answer', async () => { throw new TypeError('offline'); }],
-])('when the request for the stops %s, the two fields are there and nothing is said of it', async (_how, answer) => {
+])('when the request for the stops %s, there is no slider and no error, and a range from before is still said', async (_how, answer) => {
   stopsFor = answer;
-  renderAt('/cellars/c1');
+  const { unmount } = renderAt('/cellars/c1');
   await openFilter();
   await waitFor(() => expect(stopCalls()).toHaveLength(1));
+  expect(screen.queryByText('bottleDetail.pricePaid')).toBeNull();
+  expect(document.querySelector('.alert-error')).toBeNull();
+  unmount();
+  renderAt('/cellars/c1?minPrice=20&priceCurrency=CHF');
+  await openFilter();
   await screen.findByText('bottleDetail.pricePaid');
   expect(screen.queryByRole('slider')).toBeNull();
-  expect(document.querySelector('.alert-error')).toBeNull();
-  const from = document.querySelector('#bfm-price-min');
-  fireEvent.change(from, { target: { value: '20' } });
-  fireEvent.blur(from);
-  await waitFor(() => expect(lastCall().get('minPrice')).toBe('20'));
+  expect(screen.getAllByText('cellarDetail.ratingChipMin:20 CHF')).toHaveLength(2); // the chip, and in the window
 });
 
 test('while the stops in the new currency are on their way, those of the old one are not shown under its name', async () => {
