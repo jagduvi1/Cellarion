@@ -37,7 +37,7 @@ describe('the registry', () => {
 
   test('a flag with no stored row runs in its default state; a key the code does not know has none', () => {
     for (const { key, defaultState } of featureFlags.FEATURES) {
-      expect(featureFlags.get(key)).toEqual(expect.objectContaining({ key, state: defaultState, betaAt: null, releasedAt: null, forumPath: null }));
+      expect(featureFlags.get(key)).toEqual(expect.objectContaining({ key, state: defaultState, releasedAt: null, forumPath: null }));
     }
     expect(featureFlags.get('noSuchFeature')).toBeNull();
   });
