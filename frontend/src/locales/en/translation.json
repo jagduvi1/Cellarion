@@ -6563,6 +6563,7 @@
   "policyChanges": {
     "title": "What is new in this version",
     "earlier": "Earlier changes",
+    "forumPlace": "In the forum we also keep how far you have read in each thread, so that it opens where you stopped.",
     "addOnsAtOnce": "Add-ons: before you connect one, you see everything it asks for. You now allow all of it together or do not connect it. Only what is marked as optional can be left out.",
     "whereBought": "If you let an add-on see what you paid for a bottle, it also sees when and where you bought it. The policy did not say so before.",
     "addOns": "A new part about add-ons: apps by others that you can connect to your account, what they can see and do, and who is responsible for the data they get.",
