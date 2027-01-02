@@ -3,7 +3,6 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import { getYearInWine } from '../../api/stats';
-import { useFeature } from '../../utils/featureFlags';
 import { readStored, writeStored } from '../../utils/safeStorage';
 import { cardsFor, inviteYear, invitedKey, seenKey } from '../../utils/yearInWine';
 import Modal from '../Modal';
@@ -30,7 +29,6 @@ const TYPING = 'input, textarea, select, [contenteditable=""], [contenteditable=
 export default function YearInWineInvite() {
   const { t } = useTranslation();
   const { user, apiFetch, offlineSession } = useAuth();
-  const on = useFeature('yearInWine');
   const location = useLocation();
   const navigate = useNavigate();
   // The year the server has something to tell about, then whether its dialog is up.
@@ -42,7 +40,7 @@ export default function YearInWineInvite() {
   const returnTo = useRef(null);
 
   // After the privacy-policy acknowledgement, never on top of it.
-  const allowed = on && !!user && !user.isDemo && !offlineSession && !user.requiresPolicyReconsent;
+  const allowed = !!user && !user.isDemo && !offlineSession && !user.requiresPolicyReconsent;
   // Read on every render: a tab left open over midnight is invited on its next page.
   const year = allowed ? inviteYear(new Date()) : null;
 

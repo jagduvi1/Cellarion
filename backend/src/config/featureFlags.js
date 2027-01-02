@@ -36,29 +36,6 @@ const STATES = Object.freeze(['off', 'superadmin', 'beta', 'everyone']);
 // frontend (earlyAccess.features.<key>.name). `since` is the day the flag
 // entered the code — the "in beta since" date until a super admin moves it.
 const FEATURES = Object.freeze([
-  // Your year in wine: a member's calendar year from their own bottles, as a
-  // short run-through of cards and two share images (pages/YearInWine,
-  // services/yearInWine, GET /api/stats/year-in-wine). The summary and its
-  // API answer for everyone; the flag only decides who sees the page and the
-  // Statistics banner that leads to it. Off until a super admin moves it to
-  // beta, which is when the early-access members are told.
-  Object.freeze({
-    key: 'yearInWine',
-    title: 'Your year in wine',
-    defaultState: 'off',
-    since: '2026-12-08',
-  }),
-  // Editing in the analytics table: Vintage, Price and Currency typed in
-  // place, spreadsheet style (components/AnalyticsTableEdit), saved in
-  // batches through POST /api/bottles/bulk-edit. The endpoint answers for
-  // everyone and saves into the bottle's own fields; the flag only decides
-  // who sees the table's Edit button.
-  Object.freeze({
-    key: 'tableEdit',
-    title: 'Edit prices and vintages in the table',
-    defaultState: 'beta',
-    since: '2026-12-12',
-  }),
   Object.freeze({
     key: 'bottlesFirst',
     title: 'Your bottles first on the vintage page',
@@ -68,7 +45,7 @@ const FEATURES = Object.freeze([
   // Tastings: an evening with a host, a flight of wines and a group of
   // tasters who score from their phones, open or blind, guests by link
   // (pages/tastings, services/tasting*.js, /api/tastings, /api/tasting-guest,
-  // /api/tasting-groups, /api/tasting-writeups, the MCP tasting tools). Unlike the flags above, the API is closed too
+  // /api/tasting-groups, /api/tasting-writeups, the MCP tasting tools). The API is closed too
   // while this is off (middleware/featureOpen): a guest is a kind of person
   // the Privacy Policy has to describe before one can exist. From beta on the
   // API answers every caller alike and the flag only decides who sees the
@@ -101,15 +78,6 @@ const FEATURES = Object.freeze([
     title: 'Add-ons',
     defaultState: 'off',
     since: '2026-12-23',
-  }),
-  // The Statistics page's map by region (components/charts/RegionMap), on a phone too, in
-  // place of the one by country. The places come with the statistics for everyone
-  // (services/statsService regionMap); the flag only decides who sees the map.
-  Object.freeze({
-    key: 'regionMap',
-    title: 'Your wines on the map',
-    defaultState: 'off',
-    since: '2026-12-27',
   }),
   // The wine, vintage and bottle pages with one job each and one look: the
   // vintage page as the main one, a short bottle page, and the wine page under

@@ -14,7 +14,6 @@ let auth;
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => auth }));
 
 const { default: YearInWineInvite } = await import('./YearInWineInvite');
-const { __setFeatureFlagsForTest } = await import('../../utils/featureFlags');
 
 function memoryStorage() {
   const m = new Map();
@@ -55,11 +54,9 @@ beforeEach(() => {
   answer = fullYear({ year: 2026 });
   api = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ yearInWine: answer }) }));
   auth = { apiFetch: api, user: { id: 'u1', preferences: {} } };
-  __setFeatureFlagsForTest([{ key: 'yearInWine', state: 'everyone' }]);
 });
 
 afterEach(() => {
-  __setFeatureFlagsForTest([]);
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -148,14 +145,6 @@ test('a tab left open over New Year is invited on the next page it opens', async
   fireEvent.click(screen.getByText('another page'));
   await settle();
   expect(invitation()).not.toBeNull();
-});
-
-test('with the feature off nothing is asked', async () => {
-  __setFeatureFlagsForTest([]);
-  openApp();
-  await settle();
-  expect(invitation()).toBeNull();
-  expect(api).not.toHaveBeenCalled();
 });
 
 test.each([

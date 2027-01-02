@@ -6788,16 +6788,6 @@
     "feedbackSent": "Din feedback har kommit fram till Cellarion-teamet. Svaret kommer som ett supportsvar: i appen under Support, och via e-post om du inte har stängt av det.",
     "openSupport": "Öppna Support",
     "features": {
-      "yearInWine": {
-        "description": "Ditt år utifrån dina egna flaskor: vad du öppnade och lade till, druvan, regionen och landet du drack mest, din bästa flaska och den du väntade längst på. En kort genomgång som du kan hoppa över, och en bild att dela, med eller utan vad det kostade.",
-        "name": "Ditt år med vin",
-        "where": "Överst på sidan Statistik."
-      },
-      "tableEdit": {
-        "name": "Redigera priser och årgångar i tabellen",
-        "description": "Fyll i priser och rätta årgångar för många flaskor samtidigt, som i ett kalkylblad. Skriv och tryck på Retur för att gå nedåt i kolumnen eller Tab för att gå längs raden. Ändringarna sparas automatiskt.",
-        "where": "På instrumentpanelen, under fliken Tabell, finns knappen Redigera."
-      },
       "bottlesFirst": {
         "name": "Dina flaskor visas först på årgångssidan",
         "description": "Sidan för ett vin och en årgång öppnas med dina flaskor i en tabell med plats, pris, butik och inköpsdatum. Välj Markera för att ange inköpsuppgifter för flera flaskor samtidigt eller pennan för att redigera en. Vinet och årgången visas nedanför.",

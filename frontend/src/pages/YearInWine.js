@@ -3,7 +3,6 @@ import { Link, Navigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { getYearInWine } from '../api/stats';
-import { useFeature, useFeatureFlagsReady } from '../utils/featureFlags';
 import { friendlyError, responseError } from '../utils/friendlyError';
 import { readStored, writeStored } from '../utils/safeStorage';
 import { cardsFor, invitedKey, latestYear, seenKey } from '../utils/yearInWine';
@@ -35,8 +34,6 @@ export default function YearInWine() {
   const { t } = useTranslation();
   const { apiFetch } = useAuth();
   const { year: yearParam } = useParams();
-  const on = useFeature('yearInWine');
-  const flagsReady = useFeatureFlagsReady();
   const names = useTaxonomyNames();
   const latest = latestYear();
   const asked = yearParam != null && /^\d{4}$/.test(yearParam) ? Number(yearParam) : null;
@@ -48,7 +45,7 @@ export default function YearInWine() {
   const [money, setMoney] = useState('covered');
 
   useEffect(() => {
-    if (!on || badParam) return undefined;
+    if (badParam) return undefined;
     const controller = new AbortController();
     setState({ loading: true, error: null, y: null });
     setMoney('covered');
@@ -77,7 +74,7 @@ export default function YearInWine() {
       }
     })();
     return () => controller.abort();
-  }, [apiFetch, year, on, badParam, t]);
+  }, [apiFetch, year, badParam, t]);
 
   const y = state.y;
   const storyDone = useCallback(() => {
@@ -87,7 +84,6 @@ export default function YearInWine() {
   const reveal = useCallback(() => setMoney('shown'), []);
   const decline = useCallback(() => setMoney('declined'), []);
 
-  if (flagsReady && !on) return <Navigate to="/statistics" replace />;
   if (badParam) return <Navigate to="/year-in-wine" replace />;
 
   const header = (
@@ -107,7 +103,7 @@ export default function YearInWine() {
     </nav>
   );
 
-  if (!flagsReady || state.loading) {
+  if (state.loading) {
     return <div className="yiw-page">{header}<p className="yiw-status">{t('yearInWine.loading')}</p></div>;
   }
   if (state.error) {

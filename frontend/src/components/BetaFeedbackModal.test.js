@@ -14,7 +14,7 @@ vi.mock('../api/support', () => ({ submitSupportTicket: (...a) => submitSupportT
 
 const BetaFeedbackModal = (await import('./BetaFeedbackModal')).default;
 
-const renderForm = () => render(<MemoryRouter><BetaFeedbackModal feature="tableEdit" onClose={() => {}} /></MemoryRouter>);
+const renderForm = () => render(<MemoryRouter><BetaFeedbackModal feature="tastings" onClose={() => {}} /></MemoryRouter>);
 
 beforeEach(() => { vi.clearAllMocks(); });
 
@@ -23,10 +23,10 @@ test('sends a ticket naming the feature, and thanks the sender', async () => {
   renderForm();
   const send = screen.getByRole('button', { name: 'Send feedback' });
   expect(send).toBeDisabled();
-  fireEvent.change(screen.getByRole('textbox'), { target: { value: '  Enter going down the column is great  ' } });
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: '  The results page is great  ' } });
   fireEvent.click(send);
   await waitFor(() => expect(submitSupportTicket).toHaveBeenCalledWith(auth.apiFetch, {
-    category: 'beta', feature: 'tableEdit', message: 'Enter going down the column is great',
+    category: 'beta', feature: 'tastings', message: 'The results page is great',
   }));
   expect(await screen.findByText(/Your feedback is with the Cellarion team/)).toBeInTheDocument();
 });

@@ -111,9 +111,10 @@ test('whatever fails closes it, and is logged', async () => {
 });
 
 test('every feature at once: his, those that are open to anybody, and none that is off', async () => {
-  featureFlags.set({ addOns: { state: 'superadmin' }, tastings: { state: 'off' }, tableEdit: { state: 'beta' } });
-  const KEYS = ['addOns', 'tastings', 'tableEdit', 'noSuchFeature'];
-  expect(KEYS.map(await openFeaturesFor(HIM))).toEqual([true, false, true, false]);
-  expect(KEYS.map(await openFeaturesFor(MEMBER))).toEqual([false, false, true, false]);
-  expect(KEYS.map(await openFeaturesFor(undefined))).toEqual([false, false, true, false]);
+  const KEYS = ['addOns', 'tastings', 'noSuchFeature'];
+  const open = async (who) => KEYS.map(await openFeaturesFor(who));
+  featureFlags.set({ addOns: { state: 'superadmin' }, tastings: { state: 'off' } });
+  expect([await open(HIM), await open(MEMBER), await open(undefined)]).toEqual([[true, false, false], [false, false, false], [false, false, false]]);
+  featureFlags.set({ addOns: { state: 'superadmin' }, tastings: { state: 'beta' } });
+  expect([await open(HIM), await open(MEMBER), await open(undefined)]).toEqual([[true, true, false], [false, true, false], [false, true, false]]);
 });

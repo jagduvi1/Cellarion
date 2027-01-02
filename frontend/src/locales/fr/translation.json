@@ -6607,16 +6607,6 @@
     "feedbackSent": "Votre retour a bien été transmis à l'équipe Cellarion. La réponse arrive comme une réponse d'assistance : dans l'application sous Assistance, et par e-mail sauf si vous avez désactivé ces e-mails.",
     "openSupport": "Ouvrir l'Assistance",
     "features": {
-      "yearInWine": {
-        "description": "Votre année à partir de vos propres bouteilles : ce que vous avez ouvert et ajouté, le cépage, la région et le pays que vous avez le plus bus, votre meilleure bouteille et celle que vous avez attendue le plus longtemps. Un court déroulé que vous pouvez passer, et une image à partager, avec ou sans ce que cela a coûté.",
-        "name": "Votre année en vin",
-        "where": "En haut de la page Statistiques."
-      },
-      "tableEdit": {
-        "name": "Modifier les prix et les millésimes dans le tableau",
-        "description": "Complétez les prix et corrigez les millésimes de nombreuses bouteilles à la fois, comme dans un tableur : saisissez la valeur, puis appuyez sur Entrée pour descendre dans la colonne ou sur Tab pour avancer dans la ligne. Les modifications s'enregistrent toutes seules.",
-        "where": "Dans le Tableau de bord, onglet Tableau : le bouton Modifier."
-      },
       "bottlesFirst": {
         "name": "Vos bouteilles en premier sur la page du millésime",
         "description": "La page d'un vin et de son millésime s'ouvre sur vos bouteilles, dans un tableau : l'emplacement de chacune, son prix, le lieu et la date d'achat. Choisissez « Renseigner les détails d'achat » pour compléter plusieurs bouteilles à la fois, ou le crayon pour en modifier une seule. Le millésime et le vin viennent ensuite.",

@@ -1,8 +1,8 @@
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { fullYear, testT } from '../components/yearInWine/__fixtures__/yearInWine';
 
-// Your year in wine: behind its flag, the run-through on the first visit to a
+// Your year in wine: the run-through on the first visit to a
 // year and the full page after it, what it cost covered until asked for, and
 // a picture to share that carries the cost only when its owner chose to see
 // it and to add it.
@@ -18,7 +18,6 @@ let auth;
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth }));
 
 const { default: YearInWine } = await import('./YearInWine');
-const { __setFeatureFlagsForTest } = await import('../utils/featureFlags');
 const { toBlob } = await import('html-to-image');
 
 const ok = (body) => ({ ok: true, status: 200, json: async () => body });
@@ -35,18 +34,11 @@ function memoryStorage() {
   };
 }
 
-function Where() {
-  const loc = useLocation();
-  return <div data-testid="where">{loc.pathname}</div>;
-}
-
 const renderPage = (at = '/year-in-wine/2025') => render(
   <MemoryRouter initialEntries={[at]}>
     <Routes>
       <Route path="/year-in-wine" element={<YearInWine />} />
       <Route path="/year-in-wine/:year" element={<YearInWine />} />
-      <Route path="/statistics" element={<Where />} />
-      <Route path="*" element={<Where />} />
     </Routes>
   </MemoryRouter>,
 );
@@ -55,20 +47,11 @@ beforeEach(() => {
   vi.stubGlobal('localStorage', memoryStorage());
   answer = fullYear();
   api = vi.fn(async () => ok({ yearInWine: answer }));
-  auth = { apiFetch: api, user: { id: 'u1', preferences: { earlyAccess: true } } };
-  __setFeatureFlagsForTest([{ key: 'yearInWine', state: 'beta' }]);
+  auth = { apiFetch: api, user: { id: 'u1', preferences: {} } };
 });
 
 afterEach(() => {
-  __setFeatureFlagsForTest([]);
   vi.unstubAllGlobals();
-});
-
-test('with the feature off the page is not there: it goes to Statistics, and asks nothing', async () => {
-  __setFeatureFlagsForTest([]);
-  renderPage();
-  expect(await screen.findByTestId('where')).toHaveTextContent('/statistics');
-  expect(api).not.toHaveBeenCalled();
 });
 
 test('the year asked for is read in the browser\'s time zone', async () => {
@@ -145,20 +128,15 @@ test('the glass in the picture carries its colours itself: the copy that becomes
 describe('a year opens when it is over', () => {
   const thisYear = new Date().getFullYear();
 
-  test.each([['everyone'], ['beta']])(
-    'the running year is locked (flag %s, early access on): its address goes to the last full year, and it is never asked for',
-    async (state) => {
-      __setFeatureFlagsForTest([{ key: 'yearInWine', state }]);
-      renderPage(`/year-in-wine/${thisYear}`);
-      await screen.findByText('yearInWine.story.skip');
-      expect(api).toHaveBeenCalledTimes(1);
-      expect(api.mock.calls[0][0]).toContain(`year=${thisYear - 1}&`);
-      expect(api.mock.calls[0][0]).not.toContain(`year=${thisYear}`);
-    },
-  );
+  test('the running year is locked: its address goes to the last full year, and it is never asked for', async () => {
+    renderPage(`/year-in-wine/${thisYear}`);
+    await screen.findByText('yearInWine.story.skip');
+    expect(api).toHaveBeenCalledTimes(1);
+    expect(api.mock.calls[0][0]).toContain(`year=${thisYear - 1}&`);
+    expect(api.mock.calls[0][0]).not.toContain(`year=${thisYear}`);
+  });
 
   test('the way on to the next year stops at the last one that is open', async () => {
-    __setFeatureFlagsForTest([{ key: 'yearInWine', state: 'everyone' }]);
     window.localStorage.setItem(`yearInWine.seen.${thisYear - 1}`, '1');
     answer = fullYear({ year: thisYear - 1 });
     renderPage(`/year-in-wine/${thisYear - 1}`);

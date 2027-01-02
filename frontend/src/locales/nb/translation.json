@@ -5130,16 +5130,6 @@
     "feedbackSent": "Tilbakemeldingen din er sendt til Cellarion-teamet. Du får svar på samme måte som fra brukerstøtte: i appen under «Brukerstøtte», og på e-post hvis du ikke har slått det av.",
     "openSupport": "Åpne brukerstøtte",
     "features": {
-      "yearInWine": {
-        "name": "Vinåret ditt",
-        "description": "Året ditt sett gjennom flaskene dine: hva du åpnet og la til, druen, regionen og landet som gikk igjen oftest, den beste flasken og den du ventet lengst på. En kort gjennomgang du kan hoppe over, og et bilde du kan dele, med eller uten prisene.",
-        "where": "Øverst på siden «Statistikk»."
-      },
-      "tableEdit": {
-        "name": "Rediger priser og årganger i tabellen",
-        "description": "Fyll inn priser og rett årganger for mange flasker samtidig, som i et regneark: skriv, og trykk på Enter for å gå nedover kolonnen eller Tab for å gå bortover raden. Endringene lagres av seg selv.",
-        "where": "På siden «Analyse», i fanen «Tabell»: knappen «Rediger»."
-      },
       "bottlesFirst": {
         "name": "Flaskene dine først på årgangssiden",
         "description": "Siden for en vin og årgang viser flaskene dine først, i en tabell: hvor hver flaske står, prisen, butikken og når den ble kjøpt. Trykk på «Velg» for å legge inn kjøpsdetaljer for flere flasker samtidig, eller på blyanten for å redigere én. Årgangen og vinen kommer under.",
@@ -5149,11 +5139,6 @@
         "name": "Tillegg",
         "description": "Lager du en app eller en tjeneste for folk som liker vin? Registrer den som et tillegg, så medlemmer kan koble den til kontoen sin. Den kan legge til noe i Cellarion, men aldri slette noe et medlem har.",
         "where": "I menyen, under Tillegg: Lag ditt eget."
-      },
-      "regionMap": {
-        "name": "Vinene dine på kartet",
-        "description": "Et kart med en prikk på hver region du har vin fra, større jo flere flasker det er. Velg en del av verden eller et land for å se nærmere, og trykk på en prikk for å se flaskene.",
-        "where": "På siden «Statistikk»."
       },
       "tastings": {
         "name": "Vinsmakinger",

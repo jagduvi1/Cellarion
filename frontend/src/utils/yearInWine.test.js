@@ -28,8 +28,9 @@ describe('a year opens when it is over', () => {
   });
 
   test('December announces the running year', () => {
-    expect(teaserYear(local(2026, 12, 1))).toBe(2026);
+    expect(teaserYear(local(2026, 12, 15))).toBe(2026);
     expect(teaserYear(local(2026, 12, 31))).toBe(2026);
+    expect(teaserYear(local(2026, 12, 14))).toBeNull();
     expect(teaserYear(local(2026, 11, 30))).toBeNull();
     expect(teaserYear(local(2027, 1, 1))).toBeNull();
   });

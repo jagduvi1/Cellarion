@@ -33,13 +33,13 @@ function get(path) {
 afterEach(() => featureFlags.set({}));
 
 test('a feature in beta is listed with its dates and forum thread, and nothing else', async () => {
-  featureFlags.set({ tableEdit: { state: 'beta', betaAt: '2026-10-10T09:00:00.000Z', forumPath: '/community/discussions/vintage-page', betaNotifiedAt: '2026-10-10T09:00:00.000Z' } });
+  featureFlags.set({ tastings: { state: 'beta', betaAt: '2026-10-10T09:00:00.000Z', forumPath: '/community/discussions/vintage-page', betaNotifiedAt: '2026-10-10T09:00:00.000Z' } });
   const { status, headers, body } = await get('/api/site/features');
   expect(status).toBe(200);
   expect(headers['cache-control']).toBe('public, max-age=60');
   // Other flags may be listed too; this one carries exactly these fields.
-  expect(body.features.find((f) => f.key === 'tableEdit')).toEqual({
-    key: 'tableEdit', state: 'beta', betaAt: '2026-10-10T09:00:00.000Z', releasedAt: null, forumPath: '/community/discussions/vintage-page',
+  expect(body.features.find((f) => f.key === 'tastings')).toEqual({
+    key: 'tastings', state: 'beta', betaAt: '2026-10-10T09:00:00.000Z', releasedAt: null, forumPath: '/community/discussions/vintage-page',
   });
   for (const f of body.features) {
     expect(Object.keys(f).sort()).toEqual(['betaAt', 'forumPath', 'key', 'releasedAt', 'state']);
@@ -47,9 +47,9 @@ test('a feature in beta is listed with its dates and forum thread, and nothing e
 });
 
 test.each(['off', 'superadmin'])('a feature in the state %s is left out entirely', async (state) => {
-  featureFlags.set({ tableEdit: { state } });
+  featureFlags.set({ tastings: { state } });
   const { body } = await get('/api/site/features');
-  expect(body.features.find((f) => f.key === 'tableEdit')).toBeUndefined();
+  expect(body.features.find((f) => f.key === 'tastings')).toBeUndefined();
 });
 
 // GET /api/site/review — whether this server reviews contributions, so the

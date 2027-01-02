@@ -30,7 +30,6 @@ import ValueOverTimeChart from '../components/ValueOverTimeChart';
 import YearInWineEntry from '../components/yearInWine/YearInWineEntry';
 import WhenNear from '../components/WhenNear';
 import useTaxonomyNames from '../hooks/useTaxonomyNames';
-import { useFeature } from '../utils/featureFlags';
 import { taxonomyName } from '../utils/taxonomyName';
 import Icon from '../components/Icon';
 import { PanelsTopLeft } from 'lucide-react';
@@ -74,7 +73,6 @@ function Statistics() {
   const taxonomyNames = useTaxonomyNames();
   const placeLabel = (item) => taxonomyName(item.name, taxonomyNames);
   const { apiFetch } = useAuth();
-  const hasRegionMap = useFeature('regionMap');
   const navigate = useNavigate();
   const [stats, setStats]  = useState(null);
   const [loading, setLoading] = useState(true);
@@ -395,9 +393,8 @@ function Statistics() {
           />
         </div>
 
-        {/* The map: by region, or by country (desktop only, hover-based) for those who do not
-            have the other one yet, and where no region has a place. */}
-        {hasRegionMap && stats.regionMap?.places.length > 0 ? (
+        {/* The map: by region, or by country (desktop only, hover-based) where no region has a place. */}
+        {stats.regionMap?.places.length > 0 ? (
           <div className="stats-card stats-card--full">
             <h2 className="stats-card-title">{t('statistics.sections.collectionOrigins')}</h2>
             <WhenNear height={420}>

@@ -27,7 +27,7 @@ beforeEach(() => {
   updatePreferences.mockResolvedValue({ success: true });
   auth = { user: { id: 'u1', preferences: { earlyAccess: false } }, updatePreferences };
   __setFeatureFlagsForTest([
-    { key: 'tableEdit', state: 'beta', betaAt: '2026-12-12T08:00:00.000Z', releasedAt: null, forumPath: '/community/discussions/table-edit' },
+    { key: 'tastings', state: 'beta', betaAt: '2026-12-27T08:00:00.000Z', releasedAt: null, forumPath: '/community/discussions/tastings' },
   ]);
 });
 
@@ -35,9 +35,9 @@ test('the list shows what is in early access even with the switch off; feedback 
   renderIt();
   const toggle = screen.getByRole('checkbox');
   expect(toggle).not.toBeChecked();
-  expect(screen.getByText('Edit prices and vintages in the table')).toBeInTheDocument();
-  expect(screen.getByText(/in the Table tab: the Edit button/)).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Discuss with other testers' })).toHaveAttribute('href', '/community/discussions/table-edit');
+  expect(screen.getByText('Tastings')).toBeInTheDocument();
+  expect(screen.getByText(/In the menu: Tastings/)).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Discuss with other testers' })).toHaveAttribute('href', '/community/discussions/tastings');
   expect(screen.queryByRole('button', { name: 'Give feedback' })).toBeNull();
 });
 
@@ -56,34 +56,34 @@ test('with early access on, Give feedback opens the form for that feature', () =
   renderIt();
   expect(screen.getByRole('checkbox')).toBeChecked();
   fireEvent.click(screen.getByRole('button', { name: 'Give feedback' }));
-  return screen.findByTestId('feedback').then((el) => expect(el).toHaveTextContent('tableEdit'));
+  return screen.findByTestId('feedback').then((el) => expect(el).toHaveTextContent('tastings'));
 });
 
 test('nothing in early access says so; a feature released lately is listed, an old release is not', () => {
   const recent = new Date(Date.now() - 5 * 24 * 3600 * 1000).toISOString();
   const old = new Date(Date.now() - 200 * 24 * 3600 * 1000).toISOString();
   __setFeatureFlagsForTest([
-    { key: 'tableEdit', state: 'everyone', betaAt: null, releasedAt: recent, forumPath: null },
+    { key: 'tastings', state: 'everyone', betaAt: null, releasedAt: recent, forumPath: null },
     { key: 'ancient', state: 'everyone', betaAt: null, releasedAt: old, forumPath: null },
   ]);
   renderIt();
   expect(screen.getByText('Nothing is in early access right now.')).toBeInTheDocument();
   expect(screen.getByText('Recently released')).toBeInTheDocument();
-  expect(screen.getByText('Edit prices and vintages in the table')).toBeInTheDocument();
+  expect(screen.getByText('Tastings')).toBeInTheDocument();
   expect(screen.queryByText('ancient')).toBeNull();
 });
 
 test('a demo account, which cannot file tickets, gets no feedback button', () => {
   auth = { ...auth, user: { ...auth.user, isDemo: true, preferences: { earlyAccess: true } } };
   renderIt();
-  expect(screen.getByText('Edit prices and vintages in the table')).toBeInTheDocument();
+  expect(screen.getByText('Tastings')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Give feedback' })).toBeNull();
 });
 
 test('the heading, the date line and the empty text say "early access", never "beta"', () => {
   const listed = renderIt();
   expect(screen.getByRole('heading', { name: 'In early access now' })).toBeInTheDocument();
-  expect(screen.getByText(/In early access since/)).toHaveTextContent('12 December 2026');
+  expect(screen.getByText(/In early access since/)).toHaveTextContent('27 December 2026');
   expect(listed.container).not.toHaveTextContent(/beta/i);
   listed.unmount();
 

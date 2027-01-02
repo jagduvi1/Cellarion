@@ -1,10 +1,9 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
-import { __setFeatureFlagsForTest } from '../utils/featureFlags';
 import Statistics from './Statistics';
 
-// Which map the Statistics page has: by region for those who have it, else by country as
-// before. "See these wines" opens the bottles of that region by its id, because two
+// Which map the Statistics page has: by region, or by country where no region has a place.
+// "See these wines" opens the bottles of that region by its id, because two
 // countries can have a region of one name.
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k, o) => (o && typeof o === 'object' && o.count != null ? `${k}:${o.count}` : k) }) }));
@@ -33,25 +32,22 @@ const empty = () => {
 const PIEDMONT = { id: 'r1', name: 'Piedmont', country: 'Italy', code: 'IT', lat: 44.75, lng: 8.05, count: 1 };
 const Where = () => { const { pathname, search } = useLocation(); return <p data-testid="where">{pathname + search}</p>; };
 
-const show = (state, regionMap) => {
-  __setFeatureFlagsForTest([{ key: 'regionMap', state }]);
-  auth = { user: { id: 'u1', preferences: { earlyAccess: true } }, apiFetch: vi.fn(async (url) => ({ ok: true, status: 200, json: async () => (url === '/api/stats/overview' ? { stats: { ...empty(), regionMap } } : {}) })) };
+const show = (regionMap) => {
+  auth = { user: { id: 'u1', preferences: {} }, apiFetch: vi.fn(async (url) => ({ ok: true, status: 200, json: async () => (url === '/api/stats/overview' ? { stats: { ...empty(), regionMap } } : {}) })) };
   render(<MemoryRouter initialEntries={['/statistics']}><Routes><Route path="/statistics" element={<Statistics />} /><Route path="*" element={<Where />} /></Routes></MemoryRouter>);
 };
-afterEach(() => __setFeatureFlagsForTest([]));
 
-test('whoever has it sees the map by region, and its wines are those of the region itself', async () => {
-  show('beta', { places: [PIEDMONT], notOnMap: 0 });
+test('the map is by region, and its wines are those of the region itself', async () => {
+  show({ places: [PIEDMONT], notOnMap: 0 });
   fireEvent.click(await screen.findByText('by region'));
   expect(screen.getByTestId('where')).toHaveTextContent('/cellars/cA?region=r1&scope=owned');
 });
 
 test.each([
-  ['before it is open', 'off', { places: [PIEDMONT], notOnMap: 0 }],
-  ['without a place for any region', 'everyone', { places: [], notOnMap: 1 }],
-  ['from a server that does not know it yet', 'everyone', undefined],
-])('the map by country stays %s', async (_when, state, regionMap) => {
-  show(state, regionMap);
+  ['without a place for any region', { places: [], notOnMap: 1 }],
+  ['from a server that does not send the places', undefined],
+])('the map is by country %s', async (_when, regionMap) => {
+  show(regionMap);
   expect(await screen.findByText('by country')).toBeInTheDocument();
   expect(screen.queryByText('by region')).toBeNull();
 });
