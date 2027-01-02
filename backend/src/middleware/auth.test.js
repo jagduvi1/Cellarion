@@ -186,6 +186,13 @@ describe('optionalAuth', () => {
 
     expect(next).toHaveBeenCalled();
     expect(req.user).toBeNull();
+    expect(req.tokenRefused).toBe(true);
+  });
+
+  test('a visitor without a token is not one whose token was refused', async () => {
+    const req = makeReq();
+    await optionalAuth(req, makeRes(), jest.fn());
+    expect(req.tokenRefused).toBeUndefined();
   });
 
   test('attaches req.user for a valid token', async () => {

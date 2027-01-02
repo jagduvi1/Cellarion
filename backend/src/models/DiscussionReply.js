@@ -55,8 +55,9 @@ const discussionReplySchema = new mongoose.Schema({
   }
 }, { timestamps: true });
 
-// Thread view: replies in chronological order
-discussionReplySchema.index({ discussion: 1, createdAt: 1 });
+// Thread view: replies in chronological order. With _id, as the order decides
+// a reply's number and two can be written in the same millisecond.
+discussionReplySchema.index({ discussion: 1, createdAt: 1, _id: 1 });
 
 /**
  * Purge original body text from replies soft-deleted more than 30 days ago.

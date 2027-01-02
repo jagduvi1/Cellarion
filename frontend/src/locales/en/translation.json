@@ -4211,7 +4211,23 @@
       "general": "General"
     },
     "seoTitle": "Wine Discussions — Cellarion Community",
-    "seoDescription": "Public wine discussion forum: tasting notes, food pairing, cellar tips, and recommendations from Cellarion users."
+    "seoDescription": "Public wine discussion forum: tasting notes, food pairing, cellar tips, and recommendations from Cellarion users.",
+    "thread": {
+      "newReplies_one": "{{count}} new reply",
+      "newReplies_other": "{{count}} new replies",
+      "place": "Go to a reply",
+      "replyOf": "Reply {{number}} of {{total}}",
+      "numberOf": "{{number}} of {{total}}",
+      "youWereHere": "You were here",
+      "first": "First reply",
+      "latest": "Latest reply",
+      "loadEarlier": "Load earlier replies",
+      "openQuote": "Show the whole post",
+      "backTo": "Back to {{number}}",
+      "linkTo": "Link to reply {{number}}",
+      "showAll": "Show all",
+      "showLess": "Show less"
+    }
   },
   "wineDiscussions": {
     "title": "Discussions about this wine",
@@ -4745,7 +4761,8 @@
         "summary": "Connect with other wine lovers through reviews and discussions.",
         "d1": "Reviews tab: browse wine reviews from other users.",
         "d2": "Discussions tab: forum-style threads. Create new discussions, reply to others.",
-        "d3": "Follow other users and view their profiles."
+        "d3": "Follow other users and view their profiles.",
+        "d4": "A discussion opens at the first reply you have not read. In a long one, drag the slider to get to any reply."
       },
       "wineRequests": {
         "title": "Wine Requests",

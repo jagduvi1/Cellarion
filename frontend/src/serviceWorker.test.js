@@ -179,6 +179,20 @@ describe('service worker API cache', () => {
     expect([...caches.store.keys()]).toEqual(['cellarion-v4']);
   });
 
+  // It is saved again and again while somebody reads, and no cached answer holds it.
+  it('keeps them when the place in a forum thread is saved', async () => {
+    const caches = makeCaches({ [`cellarion-api-v2-${ALICE}`]: [] });
+    const handlers = loadWorker({ caches, network: vi.fn() });
+
+    await dispatchFetch(handlers, request('/api/discussions/a-thread-1a2b3c/place', { token: tokenFor(ALICE), method: 'PUT' }));
+    await flush();
+    expect([...caches.store.keys()]).toEqual([`cellarion-api-v2-${ALICE}`]);
+
+    await dispatchFetch(handlers, request('/api/discussions/a-thread-1a2b3c/replies', { token: tokenFor(ALICE), method: 'POST' }));
+    await flush();
+    expect(caches.store.size).toBe(0);
+  });
+
   it('deletes the old shared v1 API cache on activate', async () => {
     const caches = makeCaches({
       'cellarion-v4': [],

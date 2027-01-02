@@ -1,0 +1,223 @@
+/* A browser goes to the reply in an address by itself too, when it finds it:
+   to the same place as utils/threadScroll. */
+.thread .reply-card {
+  scroll-margin-top: calc(var(--thread-top) + 1rem);
+}
+
+/* The line where the replies begin that came since the last visit. */
+.thread-new-line {
+  font: var(--text-ui);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.75rem 0;
+  color: var(--color-primary);
+}
+
+.thread-new-line::before,
+.thread-new-line::after {
+  content: '';
+  flex: 1;
+  height: 2px;
+  background: var(--color-primary);
+}
+
+.thread-more {
+  padding: 1rem 0;
+  text-align: center;
+}
+
+/* ── The slider's place ──
+   On a screen with room beside the text it stands there and follows the
+   reader. Everywhere else it waits behind the button in the dock, so the text
+   keeps the whole width. */
+.thread-side__veil {
+  display: none;
+}
+
+@media (min-width: 1200px) {
+  /* The column is as long as the page, from the first post to the end of the
+     composer: what sticks in a column goes up with its end. */
+  .discussion-detail:has(.thread-side) {
+    position: relative;
+  }
+
+  .thread-side {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(100% + 0.5rem);
+    width: 176px;
+  }
+
+  .thread-side .thread-slider {
+    position: sticky;
+    top: calc(var(--thread-top) + 1rem);
+    height: min(30rem, calc(100vh - var(--thread-top) - 7rem));
+  }
+
+  /* overflow-x: hidden makes the content area a scroll container of its own, in
+     which nothing sticks; clip cuts off the same and is none. */
+  .main-content:has(.thread-side) {
+    overflow-x: clip;
+  }
+}
+
+@media (max-width: 1199.98px) {
+  .thread-side {
+    display: none;
+  }
+
+  .thread-side--open {
+    display: block;
+  }
+
+  /* Over the text and the Reply button, under the menus. */
+  .thread-side--open .thread-side__veil {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    width: 100%;
+    padding: 0;
+    border: none;
+    background: var(--color-overlay);
+    touch-action: none;
+  }
+
+  /* Above its button. On a low screen it takes what there is between the bars. */
+  .thread-side--open .thread-slider {
+    position: fixed;
+    z-index: 60;
+    left: calc(1rem + env(safe-area-inset-left, 0px));
+    bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+    width: min(15rem, calc(100vw - 2rem));
+    height: min(26rem, calc(100vh - var(--thread-top) - 6rem));
+    height: min(26rem, calc(100dvh - var(--thread-top) - 6rem - env(safe-area-inset-bottom, 0px)));
+    padding: 0.5rem 1rem;
+    background: var(--color-surface-raised);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-lg);
+  }
+}
+
+@media (max-width: 768px) {
+  .thread-side--open .thread-slider {
+    bottom: calc(var(--bottom-nav-height) + 5rem + env(safe-area-inset-bottom, 0px));
+    height: min(26rem, calc(100vh - var(--thread-top) - var(--bottom-nav-height) - 6rem));
+    height: min(26rem, calc(100dvh - var(--thread-top) - var(--bottom-nav-height) - 6rem - env(safe-area-inset-bottom, 0px)));
+  }
+}
+
+/* ── The dock ──
+   What floats at the bottom beside the Reply button (JumpToReplyButton.css, at
+   the other end of the same row): the counter that opens the slider, and the
+   way back from a quote. */
+.thread-dock {
+  position: fixed;
+  z-index: 60;
+  left: calc(1rem + env(safe-area-inset-left, 0px));
+  /* The Reply button ends 1.25rem from the right and is at most this wide. */
+  right: calc(9rem + env(safe-area-inset-right, 0px));
+  bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-wrap: wrap-reverse;
+  align-items: center;
+  gap: 0.5rem;
+  /* Empty or not, it lies over the text: only what is in it takes a tap. */
+  pointer-events: none;
+}
+
+.thread-dock > * {
+  pointer-events: auto;
+}
+
+.thread-dock__button {
+  font: var(--text-ui);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  min-height: 44px;
+  padding: 0 1rem;
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-md);
+  cursor: pointer;
+}
+
+.thread-dock__button:hover {
+  background: var(--color-surface-hover);
+}
+
+.thread-dock__back {
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.thread-dock__error {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 30rem;
+  margin: 0;
+  box-shadow: var(--shadow-md);
+}
+
+@media (min-width: 1200px) {
+  .thread-dock {
+    left: 50%;
+    right: auto;
+    width: max-content;
+    max-width: 30rem;
+    transform: translateX(-50%);
+    justify-content: center;
+  }
+
+  .thread-dock__place {
+    display: none;
+  }
+}
+
+@media (max-width: 1199.98px) {
+  /* Somebody who writes has the keyboard open and needs the room. */
+  .discussion-detail:has(.discussion-detail__reply-form:focus-within) .thread-dock {
+    display: none;
+  }
+
+  /* At the end of the page the counter stands under the composer, not on it. */
+  .discussion-detail:has(.thread-dock__place) {
+    padding-bottom: 5rem;
+  }
+}
+
+@media (max-width: 768px) {
+  .thread-dock {
+    bottom: calc(var(--bottom-nav-height) + 1rem + env(safe-area-inset-bottom, 0px));
+    right: calc(8rem + env(safe-area-inset-right, 0px));
+  }
+}
+
+/* The Reply button is a round one of 48px here. */
+@media (max-width: 380px) {
+  .thread-dock {
+    right: calc(4.5rem + env(safe-area-inset-right, 0px));
+  }
+
+  .thread-dock__button {
+    padding: 0 0.75rem;
+  }
+}
+
+@media print {
+  .thread-side,
+  .thread-dock,
+  .thread-more {
+    display: none;
+  }
+}

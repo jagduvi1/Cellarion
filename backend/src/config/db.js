@@ -64,6 +64,12 @@ const connectDB = async () => {
     Tasting.syncIndexes().catch(err =>
       console.warn('[db] Tasting.syncIndexes failed:', err.message)
     );
+    // DiscussionReply: a database can hold a { discussion, createdAt } index,
+    // which the one that ends with _id covers. The sync drops it.
+    const DiscussionReply = require('../models/DiscussionReply');
+    DiscussionReply.syncIndexes().catch(err =>
+      console.warn('[db] DiscussionReply.syncIndexes failed:', err.message)
+    );
   } catch (error) {
     // Log the reason (DNS, auth, TLS, bad URI) but mask any credentials
     // embedded in a mongodb:// URI that error messages may echo back.

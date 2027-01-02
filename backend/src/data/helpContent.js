@@ -380,6 +380,7 @@ const sections = [
       'Reviews tab: browse wine reviews from other users.',
       'Discussions tab: forum-style threads. Start a discussion or reply to others.',
       'Follow other users and view their profiles.',
+      'A discussion opens at the first reply you have not read. In a long one, drag the slider to get to any reply.',
     ],
     tourId: 'start-discussion',
   },

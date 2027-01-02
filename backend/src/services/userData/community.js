@@ -117,8 +117,8 @@ module.exports = [
     model: DiscussionRead, category: 'personal-data', userFields: ['user'],
     purge: (ctx) => DiscussionRead.deleteMany({ user: ctx.userId }),
     exportFragment: async (ctx) => ({
-      discussionReads: markTrunc(ctx, 'discussionReads', await DiscussionRead.find({ user: ctx.userId }).select('discussion lastReadAt').limit(EXPORT_MAX).lean())
-        .map(r => ({ discussion: r.discussion, lastReadAt: r.lastReadAt })),
+      discussionReads: markTrunc(ctx, 'discussionReads', await DiscussionRead.find({ user: ctx.userId }).select('discussion lastReadAt readTo').limit(EXPORT_MAX).lean())
+        .map(r => ({ discussion: r.discussion, lastReadAt: r.lastReadAt, readTo: r.readTo })),
     }),
   },
   {

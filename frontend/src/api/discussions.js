@@ -15,6 +15,14 @@ export const deleteDiscussion = (apiFetch, id) =>
 export const getDiscussionReplies = (apiFetch, discussionId, params = '') =>
   apiFetch(`/api/discussions/${discussionId}/replies${params ? `?${params}` : ''}`);
 
+/** When each reply of a thread was written and by whom, for the slider: { total, writers, points }. */
+export const getThreadTimeline = (apiFetch, discussionId) =>
+  apiFetch(`/api/discussions/${discussionId}/timeline`);
+
+/** The furthest reply the member has had on the screen: the thread opens after it. Also as the page is left. */
+export const saveThreadPlace = (apiFetch, discussionId, replyId) =>
+  apiFetch(`/api/discussions/${discussionId}/place`, { method: 'PUT', headers: JSON_HEADERS, body: JSON.stringify({ reply: replyId }), keepalive: true });
+
 export const createReply = (apiFetch, discussionId, data) =>
   apiFetch(`/api/discussions/${discussionId}/replies`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(data) });
 
