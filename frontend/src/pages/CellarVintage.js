@@ -5,12 +5,11 @@ import AddedMoreNote from '../components/AddedMoreNote';
 import BottleUndoNotice, { bottleNoticeName } from '../components/BottleUndoNotice';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
-import { useFeature } from '../utils/featureFlags';
 import { getCellarVintage } from '../api/cellars';
 import { getBottle, bulkUpdateBottles, openBottle } from '../api/bottles';
 import { lookupMaturityProfile, lookupPriceHistory } from '../api/somm';
 import AuthImage from '../components/AuthImage';
-import CollapsibleBlock, { CollapseToggle } from '../components/CollapsibleBlock';
+import CollapsibleBlock from '../components/CollapsibleBlock';
 import { useCollapsedBlocks } from '../utils/collapsedBlocks';
 import Modal from '../components/Modal';
 import WineHeader from '../components/WineHeader';
@@ -18,7 +17,7 @@ import { cellarListFrom } from '../utils/useBackHere';
 import MaturityPhaseTable from '../components/bottle/MaturityPhaseTable';
 import MaturityTimeline from '../components/bottle/MaturityTimeline';
 import DrinkWindowEditor from '../components/bottle/DrinkWindowEditor';
-import { editorStart, personalPhaseLabels } from '../components/bottle/PersonalWindowTimeline';
+import { editorStart, personalPhaseLabels } from '../components/bottle/drinkWindowStart';
 import LotHistory from '../components/bottle/LotHistory';
 import VintageBottleTable from '../components/bottle/VintageBottleTable';
 import PersonalDataCard from '../components/bottle/PersonalDataCard';
@@ -40,23 +39,20 @@ import JournalPrompt, { journalPromptOptedOut } from '../components/JournalPromp
 import { getMaturityStatus, getPersonalWindowStatus, personalWindowBadgeText } from '../utils/drinkStatus';
 import { bottleAnchorYear, getMaturityPhases, getPersonalWindowPhases } from '../utils/maturityUtils';
 import { totalsByCurrency } from '../utils/onOrder';
-import { isReserved, reservationSummary } from '../utils/reservation';
-import { glassesLeft, daysLeft, freshnessStatus } from '../utils/openBottle';
-import { bottleSizeLabel, DEFAULT_SIZE } from '../config/bottleSizes';
 import { sharedBarcode, vintageBarcodeTargets } from '../utils/barcode';
-import { slotLabel, wallWords } from '../utils/slotLabel';
+import { wallWords } from '../utils/slotLabel';
 import './CellarDetail.css';
 import './BottleDetail.css';
 import './CellarVintage.css';
 import '../components/winePages/winePages.css';
 import { formatVintage } from '../utils/vintage';
 import { useContributionReviewed } from '../utils/contributionReview';
-import { formatDay, formatPrice } from '../utils/appLocale';
+import { formatPrice } from '../utils/appLocale';
 import { DOT } from '../utils/dot';
 import useTaxonomyNames from '../hooks/useTaxonomyNames';
 import { taxonomyName } from '../utils/taxonomyName';
 import Icon from '../components/Icon';
-import { BookOpen, Bookmark, EllipsisVertical, Flag, ImagePlus, ListPlus, LogOut, MapPin, Plus, ScanBarcode, Send, SquarePen, Wine, X } from 'lucide-react';
+import { BookOpen, EllipsisVertical, Flag, ImagePlus, ListPlus, LogOut, MapPin, Plus, ScanBarcode, Send, SquarePen, X } from 'lucide-react';
 
 const DrinkOneModal = lazy(() => import('../components/DrinkOneModal'));
 const AddToPickListModal = lazy(() => import('../components/AddToPickListModal'));
@@ -82,16 +78,12 @@ const safeDecode = (s) => {
 };
 
 /**
- * One wine and vintage in a cellar. The same page whether the cellar holds
- * one bottle of the vintage or forty, reached by tapping any entry in the
- * cellar list, and in the same order: the wine, the vintage, the bottles —
- * or, with early access (flag bottlesFirst), the bottles first as a table,
- * then the vintage and the wine. Drink, Edit vintage and Add sit in a bar
- * that stays in reach.
- *
- * With the flag winePages it is the main page of the three: buttons for the
- * other vintages the member has, a menu of actions on every bottle, and one
- * kind of card (renderCards).
+ * One wine and vintage in a cellar: the main page of the three (wine, vintage,
+ * bottle). The same page whether the cellar holds one bottle of the vintage or
+ * forty, reached by tapping any entry in the cellar list: buttons for the other
+ * vintages the member has, the bottles as a table with a menu of actions on
+ * each, then one kind of card in two columns (renderCards). Drink, Edit vintage
+ * and Add sit in a bar that stays in reach.
  *
  * Its data comes from GET
  * /api/cellars/:id/vintages/…, and every save goes through the routes the
@@ -103,10 +95,8 @@ function CellarVintage() {
   const reviewed = useContributionReviewed();
   const { id, wineId, vintage: vintageParam } = useParams();
   const { apiFetch, user } = useAuth();
-  // Blocks the member folded away, remembered on the account: the three
-  // sections, and the cards with a title of their own.
-  const newPages = useFeature('winePages');
-  const { isCollapsed, toggle, expand } = useCollapsedBlocks({ startFolded: newPages });
+  // Cards the member folded away, remembered on the account.
+  const { isCollapsed, toggle, expand } = useCollapsedBlocks();
   const blockProps = (blockId, label) => ({ id: blockId, label, collapsed: isCollapsed(blockId), onToggle: () => toggle(blockId) });
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -202,8 +192,8 @@ function CellarVintage() {
     return () => { cancelled = true; };
   }, [apiFetch, wineId, vintage]);
 
-  // What the vintage is worth on the market, as on the bottle page (not for
-  // NV or an unknown year), with the rates to show it in the reader's currency.
+  // What the vintage is worth on the market (not for NV or an unknown year),
+  // with the rates to show it in the reader's currency.
   useEffect(() => {
     if (!vintage || vintage === 'NV' || vintage === 'Unknown') { setPriceHistory(null); return undefined; }
     let cancelled = false;
@@ -224,10 +214,7 @@ function CellarVintage() {
   const wine = data?.wine || null;
   const cellar = data?.cellar || null;
   const canEdit = !!cellar && ['owner', 'editor'].includes(cellar.userRole);
-  // Early access: the shared top of the vintage and bottle pages.
-  // Early access: the bottles first, as a table that edits several at once.
-  const bottlesFirst = useFeature('bottlesFirst');
-  const ownVintages = useOwnVintages(wineId, { enabled: newPages && !!data, version: `${bottles.length}:${data?.consumedCount}` });
+  const ownVintages = useOwnVintages(wineId, { enabled: !!data, version: `${bottles.length}:${data?.consumedCount}` });
   // Bottles of this wine and year go on a pick list from here, not only from
   // each bottle's own page. Same rule as the bottle page: an owner or editor,
   // bottles still in the cellar.
@@ -320,7 +307,7 @@ function CellarVintage() {
   const bottlesFolded = foldable && !showAllBottles;
 
   // What the bottles share, per field: the common value, nothing at all, or
-  // values that differ — the vintage section says which.
+  // values that differ.
   const sharedState = (field) => {
     const values = new Set(bottles.map((b) => (filled(b[field]) ? String(b[field]).trim() : '')));
     if (values.size === 1) {
@@ -334,7 +321,7 @@ function CellarVintage() {
   const [from, to, peakFrom, peakUntil] = windowFields.map((s) => (s.kind === 'shared' ? s.value : null));
   const notes = sharedState('notes');
   // The shared window in whole years, as the bottle page reads a bottle's
-  // own: the early-access timeline draws it. None while the bottles differ.
+  // own: the timeline draws it. None while the bottles differ.
   const toYear = (v) => (v === null ? null : parseInt(v, 10));
   const ownWindow = windowDiffers ? null : getPersonalWindowStatus({
     drinkFrom: toYear(from), drinkTo: toYear(to), peakFrom: toYear(peakFrom), peakUntil: toYear(peakUntil),
@@ -342,7 +329,7 @@ function CellarVintage() {
 
   const anchorYear = bottleAnchorYear(first);
   // An NV window is meaningful only in relative mode (offsets from purchase)
-  // and with a year to measure from — the bottle page's rule (ViewDetails).
+  // and with a year to measure from — the bottle page's rule (utils/bottlePhase).
   // An old absolute NV profile waits for review; a relative one with no
   // bottle left to anchor it shows no years at all (offsets read as years
   // would say "Declining", "0–1").
@@ -405,7 +392,7 @@ function CellarVintage() {
   const suggestFix = () => {
     setMoreOpen(null);
     // The form opens in the wine record: unfold it if the member folded it.
-    expand('vintage.wine', 'vintage.record');
+    expand('vintage.record');
     setSuggestSignal((n) => n + 1);
   };
 
@@ -583,33 +570,6 @@ function CellarVintage() {
   ) : (
     <PriceTrackingToggle bottleId={photoBottleId} vintage={vintage} />
   );
-  // The page's parts, placed in one of two orders below: the bottles first
-  // (flag bottlesFirst), or the wine, the vintage, then the bottles. `inside`
-  // is placed at the end of a section's body, so it folds with the section.
-  const renderWine = (inside = null) => (
-    <>
-      {/* 1. The wine: who made it, where, the grapes, the description. */}
-      <section aria-labelledby="cvb-wine-title">
-        <div className="cvb-h2-row">
-          <h2 id="cvb-wine-title" className="cvb-h2">{t('cellarVintageBeta.wineTitle', 'The wine')}</h2>
-          <CollapseToggle
-            collapsed={isCollapsed('vintage.wine')}
-            onToggle={() => toggle('vintage.wine')}
-            label={t('cellarVintageBeta.wineTitle', 'The wine')}
-            controls="cvb-wine-body"
-          />
-        </div>
-        <div id="cvb-wine-body" className="cvb-section-body" hidden={isCollapsed('vintage.wine')}>
-        {wine && !user?.isDemo && <OwnerInquiryCard apiFetch={apiFetch} wineId={wine._id} />}
-        <CollapsibleBlock {...blockProps('vintage.tasting', t('bottleDetail.tastingProfile', 'Tasting profile'))}>
-          <TastingProfileCard wine={wine} onReport={canSuggest ? () => setModal('report') : undefined} />
-        </CollapsibleBlock>
-        {renderRecord()}
-        {inside}
-        </div>
-      </section>
-    </>
-  );
   // The sommelier's window with how to serve it, and the member's own.
   const renderWindows = () => (
     <>
@@ -672,7 +632,7 @@ function CellarVintage() {
             {windowLink(t('bottleDetail.windowSetOwn', 'Set your own window'), { afterSentence: true })}
           </span>
         ) : ownWindow ? (
-          // The bottle page's own-window timeline, its status on the marker.
+          // The member's own window as a timeline, its status on the marker.
           <>
             <MaturityTimeline
               phases={getPersonalWindowPhases(ownWindow, ownLabels, thisYear)}
@@ -706,65 +666,6 @@ function CellarVintage() {
       </div>
     </>
   );
-  const renderVintage = (inside = null) => (
-    <>
-      {/* 2. The vintage: the sommelier's window, what you keep for it. */}
-      <section aria-labelledby="cvb-vintage-title">
-        <div className="cvb-h2-row">
-          <h2 id="cvb-vintage-title" className="cvb-h2">{t('cellarVintageBeta.vintageTitle', 'This vintage: {{vintage}}', { vintage: formatVintage(vintage, t) })}</h2>
-          <CollapseToggle
-            collapsed={isCollapsed('vintage.vintage')}
-            onToggle={() => toggle('vintage.vintage')}
-            label={t('cellarVintageBeta.vintageTitle', 'This vintage: {{vintage}}', { vintage: formatVintage(vintage, t) })}
-            controls="cvb-vintage-body"
-          />
-        </div>
-        <div id="cvb-vintage-body" className="cvb-section-body" hidden={isCollapsed('vintage.vintage')}>
-        <div className="card cvb-vintage">
-          {renderWindows()}
-          <div className="cvb-block">
-            <span className="bd-section-label">{t('common.notes')}</span>
-            {notes.kind === 'shared' ? (
-              <p className="cellar-vintage-notes">{notes.value}</p>
-            ) : notes.kind === 'differs' ? (
-              <span className="cvb-muted">
-                {bottlesFirst
-                  ? t('cellarVintageBeta.notesDifferAbove', 'Each bottle has its own note: see your bottles above.')
-                  : t('cellarVintageBeta.notesDiffer', 'Each bottle has its own note: see the bottles below.')}
-                {/* The notes are on the rows: a folded list opens from here too. */}
-                {bottlesFolded && (
-                  <>
-                    {' '}
-                    <button type="button" className="cvb-inline-link" onClick={() => { setShowAllBottles(true); expand('vintage.bottles'); }}>
-                      {t('cellarVintageBeta.showBottles', { count: bottles.length })}
-                    </button>
-                  </>
-                )}
-              </span>
-            ) : (
-              <span className="cvb-muted">{t('cellarVintageBeta.noNotes', 'No notes yet.')}</span>
-            )}
-          </div>
-          {/* What the vintage is worth, as on the bottle page — and,
-              while nobody has priced it, the request to track it. */}
-          {vintage !== 'NV' && vintage !== 'Unknown' && priceHistory !== null && (priceHistory.length > 0 || canTrackPrice) && (
-            <div className="cvb-block">
-              <span className="bd-section-label">{t('bottleDetail.priceEvolution')}</span>
-              {renderPrice()}
-            </div>
-          )}
-          {canEditVintage && (
-            <button type="button" className="btn btn-secondary btn-small cvb-edit-vintage" onClick={() => setModal('edit')}>
-              {t('cellarVintageBeta.editVintage', 'Edit vintage')}
-            </button>
-          )}
-        </div>
-        {renderPersonal()}
-        {inside}
-        </div>
-      </section>
-    </>
-  );
   const rowMenu = (bottle, linkState) => (
     <BottleRowMenu
       bottle={bottle}
@@ -777,11 +678,13 @@ function CellarVintage() {
       onDrink={(b) => setRowAction({ what: 'drink', bottle: b })}
     />
   );
-  // The bottles in one card; `heading` is its title where no section has one,
-  // `end` closes it.
-  const renderBottleCard = (heading = null, end = null) => (
+  // The bottles in one card: where they sit, what came and went, what was paid
+  // — once, at the head of the list — then the table of them. A long list starts
+  // folded: the stock line is the glance, the rows are a tap away. The note they
+  // share closes the card.
+  const renderBottles = () => (
     <div className="card cvb-bottles">
-      {heading}
+      <h2>{t('cellarVintage.bottlesTitle', 'Your bottles')}</h2>
       {stockItems.length > 0 && <div className="cvb-stock">{stockItems}</div>}
       {bottles.length === 0 ? (
         <p className="cellar-vintage-empty">{t('cellarVintage.noneLeft', 'None of this vintage left in this cellar.')}</p>
@@ -803,7 +706,7 @@ function CellarVintage() {
               <span aria-hidden="true">{bottlesFolded ? ' ▾' : ' ▴'}</span>
             </button>
           )}
-          {!bottlesFolded && (bottlesFirst || newPages ? (
+          {!bottlesFolded && (
             <VintageBottleTable
               id="cvb-bottle-list"
               bottles={bottles}
@@ -813,48 +716,22 @@ function CellarVintage() {
               showNote={notes.kind === 'differs'}
               canEdit={canEdit && !user?.isDemo}
               onPurchaseSaved={() => { setNotice(t('bulk.purchaseDoneTitle', 'Purchase details saved')); load(); }}
-              rowMenu={newPages ? rowMenu : null}
+              rowMenu={rowMenu}
             />
-          ) : (
-            <ul id="cvb-bottle-list" className="cvb-bottle-list">
-              {bottles.map((b) => (
-                <BottleRow key={b._id} bottle={b} cellarId={id} fromPath={pagePath} cellarList={cellarList} showNote={notes.kind === 'differs'} />
-              ))}
-            </ul>
-          ))}
+          )}
         </>
       )}
-      {end}
+      {notes.kind === 'shared' && (
+        <div className="wp-block">
+          <span className="bd-section-label">{t('common.notes')}</span>
+          <p className="cellar-vintage-notes">{notes.value}</p>
+        </div>
+      )}
     </div>
-  );
-  const renderBottles = () => (
-    <>
-      {/* 3. The bottles: where they sit, what came and went, what was
-          paid — once, at the head of the list (the page label above
-          already says how many) — then one row each with what differs
-          between them. A long list starts folded: the stock line is
-          the glance, the rows are a tap away. */}
-      <section aria-labelledby="cvb-bottles-title">
-        <div className="cvb-h2-row">
-          <h2 id="cvb-bottles-title" className="cvb-h2">{t('cellarVintage.bottlesTitle', 'Your bottles')}</h2>
-          <CollapseToggle
-            collapsed={isCollapsed('vintage.bottles')}
-            onToggle={() => toggle('vintage.bottles')}
-            label={t('cellarVintage.bottlesTitle', 'Your bottles')}
-            controls="cvb-bottles-body"
-          />
-        </div>
-        <div id="cvb-bottles-body" className="cvb-section-body" hidden={isCollapsed('vintage.bottles')}>
-        {renderBottleCard()}
-        {!bottlesFirst && renderHistory()}
-        </div>
-      </section>
-    </>
   );
   const renderHistory = () => (
     <>
-      {/* What happened to the bottles already drunk, and the other
-          vintages of the wine as links to their own pages. */}
+      {/* What happened to the bottles already drunk. */}
       {data.historyBottleId && (
         <CollapsibleBlock {...blockProps('vintage.history', t('cellarVintageBeta.historyLabel', 'Drunk and other vintages'))}>
           <LotHistory
@@ -862,7 +739,9 @@ function CellarVintage() {
             bottleId={data.historyBottleId}
             vintage={vintage}
             isOwner={cellar?.userRole === 'owner'}
-            vintagePage={{ cellarId: id, fromPath: pagePath, consumedCount: data.consumedCount || 0, ...(newPages ? { drunkOnly: true } : {}) }}
+            cellarId={id}
+            fromPath={pagePath}
+            consumedCount={data.consumedCount || 0}
           />
         </CollapsibleBlock>
       )}
@@ -870,7 +749,7 @@ function CellarVintage() {
   );
   const renderReviews = () => (
     <>
-      {/* Reviews of the wine, this vintage first — as on the bottle page. */}
+      {/* Reviews of the wine, this vintage first. */}
       {wine && (
         <CollapsibleBlock {...blockProps('vintage.reviews', t('reviews.communityReviews', 'Reviews'))}>
           <WineReviewsCard wine={wine} vintage={vintage} communityRating={wine.communityRating} />
@@ -879,22 +758,14 @@ function CellarVintage() {
     </>
   );
 
-  // Flag winePages: the bottles across the page, then one kind of card in two
-  // columns — when to drink it and how it tastes, then the rest.
+  // The bottles across the page, then one kind of card in two columns — when to
+  // drink it and how it tastes, then the rest.
   const priceShown = vintage !== 'NV' && vintage !== 'Unknown' && priceHistory !== null && (priceHistory.length > 0 || canTrackPrice);
   const renderCards = () => (
     <>
       <div className="wp-first">
         <CollapsibleBlock {...blockProps('vintage.bottles', t('cellarVintage.bottlesTitle', 'Your bottles'))}>
-          {renderBottleCard(
-            <h2>{t('cellarVintage.bottlesTitle', 'Your bottles')}</h2>,
-            notes.kind === 'shared' && (
-              <div className="wp-block">
-                <span className="bd-section-label">{t('common.notes')}</span>
-                <p className="cellar-vintage-notes">{notes.value}</p>
-              </div>
-            ),
-          )}
+          {renderBottles()}
         </CollapsibleBlock>
       </div>
       <div className="wp-grid">
@@ -907,7 +778,7 @@ function CellarVintage() {
             </section>
           </CollapsibleBlock>
           <CollapsibleBlock {...blockProps('vintage.tasting', t('bottleDetail.tastingProfile', 'Tasting profile'))}>
-            <TastingProfileCard wine={wine} bars onReport={canSuggest ? () => setModal('report') : undefined} />
+            <TastingProfileCard wine={wine} onReport={canSuggest ? () => setModal('report') : undefined} />
           </CollapsibleBlock>
         </div>
         <div className="wp-col">
@@ -937,7 +808,7 @@ function CellarVintage() {
   );
 
   return (
-    <div className={`cellar-detail-page cellar-vintage-page cvb-page${!loading && data && hasActions ? ' cvb-page--bar' : ''}${newPages ? ' wp-page' : ''}`}>
+    <div className={`cellar-detail-page cellar-vintage-page cvb-page${!loading && data && hasActions ? ' cvb-page--bar' : ''} wp-page`}>
       {error && (
         <div className="alert alert-error" role="alert">
           {error}
@@ -960,7 +831,7 @@ function CellarVintage() {
         kind={t('cellarVintageBeta.kind', 'Vintage')}
         wine={wine}
         vintage={vintage}
-        phase={newPages && !windowDiffers && !nvUnanchored ? <MaturityPill own={ownWindow} sommelier={profileReviewed ? maturityStatus : null} /> : null}
+        phase={!windowDiffers && !nvUnanchored ? <MaturityPill own={ownWindow} sommelier={profileReviewed ? maturityStatus : null} /> : null}
         line={cellar ? (bottles.length > 0
           ? t('cellarVintageBeta.kindLine', { count: bottles.length, cellar: cellar.name })
           : t('cellarVintageBeta.kindLineNone', 'This wine and year · none left in {{cellar}}', { cellar: cellar.name })) : null}
@@ -992,36 +863,8 @@ function CellarVintage() {
         <div className="loading">{t('common.loading')}</div>
       ) : !data ? null : (
         <>
-          {newPages && <VintageButtons vintages={ownVintages} current={vintage} wineId={wineId} cellarId={id} linkState={cellarList ? { cellarList } : undefined} />}
-          {newPages ? renderCards() : bottlesFirst ? (
-            // What is in the cellar first, across the page; then the vintage
-            // and the wine side by side (one column on a phone). Every card
-            // sits inside one of the three sections and folds with it: what
-            // was drunk and the other vintages under the vintage, the reviews
-            // under the wine.
-            <>
-              <div className="cvb-first">{renderBottles()}</div>
-              <div className="cvb-grid">
-                <div className="cvb-col">
-                  {renderVintage(renderHistory())}
-                </div>
-                <div className="cvb-col">
-                  {renderWine(renderReviews())}
-                </div>
-              </div>
-            </>
-          ) : (
-            <div className="cvb-grid">
-              <div className="cvb-col">
-                {renderWine()}
-              </div>
-              <div className="cvb-col">
-                {renderVintage()}
-                {renderBottles()}
-                {renderReviews()}
-              </div>
-            </div>
-          )}
+          <VintageButtons vintages={ownVintages} current={vintage} wineId={wineId} cellarId={id} linkState={cellarList ? { cellarList } : undefined} />
+          {renderCards()}
         </>
       )}
 
@@ -1084,7 +927,7 @@ function CellarVintage() {
           <ReportWineModal
             wine={wine}
             defaultReason={modal === 'report' ? 'wrong_tasting_profile' : null}
-            onSuggestFix={canSuggest ? () => { setModal(null); expand('vintage.wine', 'vintage.record'); setSuggestSignal((n) => n + 1); } : undefined}
+            onSuggestFix={canSuggest ? () => { setModal(null); expand('vintage.record'); setSuggestSignal((n) => n + 1); } : undefined}
             onClose={() => setModal(null)}
           />
         )}
@@ -1152,56 +995,6 @@ function CellarVintage() {
         <JournalPrompt bottle={journalBottle} onDone={() => { setJournalBottle(null); load(); }} />
       )}
     </div>
-  );
-}
-
-/**
- * One bottle of the vintage: what differs between them — where it sits, the
- * size when it is not a standard bottle, the price, the shop, when it was
- * bought, open or spoken for, and its own note when the bottles do not share
- * one. The row opens the bottle's own page, which leads back here.
- */
-function BottleRow({ bottle, cellarId, fromPath, cellarList, showNote }) {
-  const { t } = useTranslation();
-  const slot = slotLabel(bottle.rackInfo, t);
-  const facts = [
-    bottle.bottleSize && bottle.bottleSize !== DEFAULT_SIZE ? bottleSizeLabel(bottle.bottleSize, t) : null,
-    filled(bottle.price) ? `${formatPrice(bottle.price)} ${bottle.currency || ''}`.trim() : null,
-    filled(bottle.purchaseLocation) ? bottle.purchaseLocation : null,
-    bottle.purchaseDate ? formatDay(bottle.purchaseDate, { year: 'numeric', month: 'short' }) : null,
-  ].filter(Boolean);
-  const open = bottle.openedAt && bottle.status === 'active';
-  const reserved = bottle.status === 'active' && isReserved(bottle);
-  const note = showNote ? (bottle.notes || '').split('\n')[0].trim() : '';
-
-  return (
-    <li>
-      <Link to={`/cellars/${cellarId}/bottles/${bottle._id}`} state={cellarList ? { fromVintage: fromPath, cellarList } : { fromVintage: fromPath }} className="cvb-bottle">
-        <span className="cvb-bottle-main">
-          <span className="cvb-bottle-slot"><Icon icon={MapPin} size="sm" /> {slot}</span>
-          {facts.length > 0 && <span className="cvb-bottle-facts">{facts.join(DOT)}</span>}
-          {note && <span className="cvb-bottle-note">{note}</span>}
-        </span>
-        {(open || reserved) && (
-          <span className="cvb-bottle-badges">
-            {open && (
-              <span className={`badge open-bottle-badge open-bottle-badge--${freshnessStatus(bottle) || 'ok'}`}>
-                <Icon icon={Wine} size={12} /> {t('bottleCard.openBadge', '{{glasses}} gl · {{days}}d', { glasses: glassesLeft(bottle), days: Math.max(0, daysLeft(bottle) ?? 0) })}
-              </span>
-            )}
-            {reserved && (
-              <span className="badge reserved-badge" title={reservationSummary(bottle, t)}>
-                <Icon icon={Bookmark} size={12} /> {bottle.reservedUntil != null
-                  ? t('bottleCard.reservedUntil', { year: bottle.reservedUntil })
-                  : t('bottleCard.reserved')}
-              </span>
-            )}
-          </span>
-        )}
-        {/* Each bottle still has its own page: its price, slot, opening it. */}
-        <span className="cvb-bottle-open">{t('cellarVintageBeta.viewBottle', 'View bottle')} <span aria-hidden="true">›</span></span>
-      </Link>
-    </li>
   );
 }
 

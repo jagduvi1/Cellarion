@@ -219,16 +219,15 @@ const CELLAR_SORTS = ['-createdAt', 'createdAt', 'name', '-name', 'producer', '-
 // tool; the frontend's utils/cellarSort.js keeps the same list.
 const HISTORY_SORTS = ['-consumedAt', 'consumedAt', '-rating', 'rating', 'name', '-name', 'producer', '-producer', 'vintage', '-vintage', 'price', '-price', '-quantity', 'quantity', 'maturity'];
 
-// The blocks of the wine and vintage page a member can fold away: its three
-// sections and the cards with a title of their own (the frontend's
-// utils/collapsedBlocks.js keeps the same list). Remembered per account as
+// The cards of the vintage page a member can fold away (the frontend's
+// utils/collapsedBlocks.js keeps the same list; 'vintage.wine' is no card, but
+// is in the list of accounts that folded it). Remembered per account as
 // preferences.collapsedBlocks — so a fold follows the member to any device —
 // and validated in accountOps.
 const COLLAPSIBLE_BLOCKS = [
   'vintage.wine', 'vintage.vintage', 'vintage.bottles',
   'vintage.tasting', 'vintage.record', 'vintage.personal', 'vintage.history', 'vintage.reviews',
-  // Blocks that start folded on the new pages (flag winePages): listed once
-  // the member has opened them.
+  // Blocks that start folded: listed once the member has opened them.
   'vintage.recordOpen', 'vintage.priceOpen',
 ];
 

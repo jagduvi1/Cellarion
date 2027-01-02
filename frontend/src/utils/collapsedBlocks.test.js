@@ -22,10 +22,10 @@ describe('collapsedBlocks', () => {
     expect(COLLAPSIBLE_BLOCKS.every((b) => b.startsWith('vintage.'))).toBe(true);
   });
 
-  it('startFolded: the wine record and the price are folded until opened, and that is what is remembered', async () => {
+  it('the wine record and the price are folded until opened, and that is what is remembered', async () => {
     auth.user = { preferences: { collapsedBlocks: ['vintage.record'] } };
     auth.updatePreferences = vi.fn().mockResolvedValue({ success: true });
-    const { result } = renderHook(() => useCollapsedBlocks({ startFolded: true }));
+    const { result } = renderHook(() => useCollapsedBlocks());
     expect(['vintage.record', 'vintage.price', 'vintage.tasting'].map(result.current.isCollapsed)).toEqual([true, true, false]);
 
     act(() => result.current.toggle('vintage.price'));
@@ -55,11 +55,11 @@ describe('collapsedBlocks', () => {
     await waitFor(() => expect(auth.updatePreferences).toHaveBeenLastCalledWith({ collapsedBlocks: ['vintage.tasting', 'vintage.wine'] }));
 
     // expand unfolds only what is folded, and saves nothing when there is nothing to unfold.
-    act(() => result.current.expand('vintage.wine', 'vintage.record'));
+    act(() => result.current.expand('vintage.wine', 'vintage.history'));
     expect(result.current.isCollapsed('vintage.wine')).toBe(false);
     await waitFor(() => expect(auth.updatePreferences).toHaveBeenLastCalledWith({ collapsedBlocks: ['vintage.tasting'] }));
     const calls = auth.updatePreferences.mock.calls.length;
-    act(() => result.current.expand('vintage.record'));
+    act(() => result.current.expand('vintage.history'));
     await act(async () => {});
     expect(auth.updatePreferences.mock.calls.length).toBe(calls);
   });

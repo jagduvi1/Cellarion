@@ -21,11 +21,11 @@ const CONSUMED_REASON_ICONS = { drank: Wine, gifted: Gift, sold: Coins, other: P
  * note given then (editable by the owner). For a bottle the viewer drank and
  * rated or described, "Share as review" starts a review of the wine from that
  * rating and note, linked to this bottle; once one exists the same button
- * edits it. `onReviewSaved` tells the page, so its reviews list can reload.
+ * edits it.
  * The editor also offers the move to Other (NotWineAction); `onMovedToOther`
  * tells the page once the drink is there.
  */
-function ConsumedDetails({ bottle, canEdit, onUpdate, onReviewSaved, onMovedToOther }) {
+function ConsumedDetails({ bottle, canEdit, onUpdate, onMovedToOther }) {
   const { t } = useTranslation();
   const { user, apiFetch } = useAuth();
   const reason = bottle.consumedReason || bottle.status;
@@ -136,7 +136,7 @@ function ConsumedDetails({ bottle, canEdit, onUpdate, onReviewSaved, onMovedToOt
             prefill={{ rating: bottle.consumedRating ?? null, ratingScale: bottle.consumedRatingScale, overall: bottle.consumedNote || '' }}
             bottleId={bottle._id}
             onClose={() => setReviewOpen(false)}
-            onSaved={(review) => { if (review) setLinkedReview(review); if (onReviewSaved) onReviewSaved(review); }}
+            onSaved={(review) => { if (review) setLinkedReview(review); }}
           />
         )}
       </Suspense>

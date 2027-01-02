@@ -36,12 +36,6 @@ const STATES = Object.freeze(['off', 'superadmin', 'beta', 'everyone']);
 // frontend (earlyAccess.features.<key>.name). `since` is the day the flag
 // entered the code — the "in beta since" date until a super admin moves it.
 const FEATURES = Object.freeze([
-  Object.freeze({
-    key: 'bottlesFirst',
-    title: 'Your bottles first on the vintage page',
-    defaultState: 'beta',
-    since: '2026-12-16',
-  }),
   // Tastings: an evening with a host, a flight of wines and a group of
   // tasters who score from their phones, open or blind, guests by link
   // (pages/tastings, services/tasting*.js, /api/tastings, /api/tasting-guest,
@@ -78,16 +72,6 @@ const FEATURES = Object.freeze([
     title: 'Add-ons',
     defaultState: 'off',
     since: '2026-12-23',
-  }),
-  // The wine, vintage and bottle pages with one job each and one look: the
-  // vintage page as the main one, a short bottle page, and the wine page under
-  // the same top with the vintages the member has (components/winePages).
-  // Everything on them is saved through the routes the ordinary pages use.
-  Object.freeze({
-    key: 'winePages',
-    title: 'Wine, vintage and bottle pages with one job each',
-    defaultState: 'off',
-    since: '2026-12-29',
   }),
 ]);
 

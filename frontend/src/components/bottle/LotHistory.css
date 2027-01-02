@@ -1,23 +1,8 @@
-/* "This wine in your cellar" — the viewer's other bottles of the wine, and
-   what happened to the ones already drunk. Card chrome (.card) and the colour
-   tokens come from styles/common.css, so this file only lays the rows out and
-   both themes follow automatically. */
+/* "Drunk from this vintage" on the vintage page. Card chrome (.card) and the
+   colour tokens come from styles/common.css, so this file only lays the rows
+   out and both themes follow automatically. */
 
-.lot-history__lot + .lot-history__lot {
-  margin-top: 1.25rem;
-}
 
-.lot-history__vintage {
-  font: var(--text-title);
-  margin: 0 0 0.15rem;
-  color: var(--color-text);
-}
-
-.lot-history__counts {
-  margin: 0 0 0.6rem;
-  font: var(--text-meta);
-  color: var(--color-text-secondary);
-}
 
 .lot-history__events {
   list-style: none;
@@ -35,10 +20,6 @@
   border-left: 2px solid var(--color-input-border);
 }
 
-.lot-history__event--current {
-  border-left-color: var(--color-border-focus);
-}
-
 .lot-history__event-head {
   display: flex;
   align-items: center;
@@ -46,8 +27,7 @@
   gap: 0.4rem 0.6rem;
 }
 
-.lot-history__link,
-.lot-history__self {
+.lot-history__link {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
@@ -59,12 +39,6 @@
 .lot-history__link:hover,
 .lot-history__link:focus-visible {
   text-decoration: underline;
-}
-
-.lot-history__self em {
-  color: var(--color-text-muted);
-  font: var(--text-caption);
-  font-style: normal;
 }
 
 .lot-history__date {
@@ -81,97 +55,12 @@
   overflow-wrap: anywhere;
 }
 
-.lot-history__others {
-  margin-top: 1.1rem;
-  padding-top: 0.9rem;
-  border-top: 1px solid var(--color-input-border);
-}
-
-.lot-history__toggle {
-  background: none;
-  border: none;
-  padding: 0;
-  font: var(--text-ui);
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  text-decoration: underline;
-}
-
-.lot-history__toggle:hover,
-.lot-history__toggle:focus-visible {
-  color: var(--color-text);
-}
-
-.lot-history__hint {
-  margin: 0.5rem 0 0.9rem;
-  font: var(--text-caption);
-  color: var(--color-text-muted);
-}
-
-/* Heading row with the vintage page link. */
-.lot-history__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
-
 .lot-history__head h2 {
   margin-bottom: 0;
 }
 
-.lot-history__vintage-link {
-  font: var(--text-ui);
-  color: var(--color-primary);
-  white-space: nowrap;
-}
-
-/* On the vintage page: the drunk bottles of this vintage, and the other
-   vintages as rows that open their own pages. */
-.lot-history__head + .lot-history__events,
-.lot-history__head + .lot-history__vintage-rows {
+.lot-history__head + .lot-history__events {
   margin-top: 0.75rem;
-}
-
-.lot-history__vintage-rows {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.lot-history__vintage-rows li + li {
-  border-top: 1px solid var(--color-border-light);
-}
-
-.lot-history__vintage-row {
-  display: flex;
-  align-items: baseline;
-  gap: 0.75rem;
-  padding: 0.55rem 0;
-  color: var(--color-text);
-  text-decoration: none;
-}
-
-.lot-history__vintage-row:hover .lot-history__vintage-year,
-.lot-history__vintage-row:focus-visible .lot-history__vintage-year {
-  color: var(--color-primary);
-  text-decoration: underline;
-}
-
-.lot-history__vintage-year {
-  font-weight: 600;
-  min-width: 3.2rem;
-}
-
-.lot-history__vintage-counts {
-  flex: 1;
-  font: var(--text-meta);
-  color: var(--color-text-secondary);
-}
-
-.lot-history__vintage-go {
-  color: var(--color-text-muted);
 }
 
 .lot-history__more {

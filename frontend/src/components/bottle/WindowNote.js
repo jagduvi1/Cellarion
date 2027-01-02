@@ -4,7 +4,7 @@ import TranslatedLine, { useOriginalText } from './TranslatedText';
 /**
  * The note under a drink window (WineVintageProfile.sommNotes), in the reader's
  * language where the server sent a translation beside it (`localized`), else in
- * English. Shared by the bottle page and the vintage page.
+ * English.
  */
 export default function WindowNote({ profile }) {
   const [original, toggleOriginal] = useOriginalText();

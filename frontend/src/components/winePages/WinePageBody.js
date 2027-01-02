@@ -29,11 +29,10 @@ const ReportWineModal = lazy(() => import('../ReportWineModal'));
 
 /**
  * The wine page under the same top, on the same width and with the same cards
- * as the vintage and bottle pages (flag winePages). What is true of the wine
- * whatever year or bottle a member has: its facts, how it tastes, when its
- * vintages are at their best, where it comes from. A member also sees which
- * vintages of it they have. pages/WineDetail loads the wine and keeps what a
- * search engine reads.
+ * as the vintage and bottle pages. What is true of the wine whatever year or
+ * bottle a member has: its facts, how it tastes, when its vintages are at their
+ * best, where it comes from. A member also sees which vintages of it they have.
+ * pages/WineDetail loads the wine and keeps what a search engine reads.
  *
  * `serving`: the page's own serving line, a node.
  */
@@ -101,7 +100,7 @@ export default function WinePageBody({ wine, context, serving }) {
       <div className="wp-grid">
         <div className="wp-col">
           <InYourCellar vintages={vintages} wineId={wine._id} linkState={cellarList ? { cellarList } : undefined} />
-          <TastingProfileCard wine={wine} bars>{serving}</TastingProfileCard>
+          <TastingProfileCard wine={wine}>{serving}</TastingProfileCard>
           <WhenToDrinkCard context={context} signedIn={!!user} />
         </div>
         <div className="wp-col">

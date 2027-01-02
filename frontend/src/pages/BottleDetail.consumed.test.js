@@ -17,14 +17,10 @@ vi.mock('react-i18next', () => {
 // The page's cards are beside the point here.
 vi.mock('../components/bottle/HeroImage', () => ({ default: () => null }));
 vi.mock('../components/bottle/ConsumedDetails', () => ({ default: () => <div data-testid="consumed-details" /> }));
-vi.mock('../components/bottle/ViewDetails', () => ({ default: () => null }));
 vi.mock('../components/bottle/EditForm', () => ({ default: () => null }));
 vi.mock('../components/BottleJourney', () => ({ default: () => null }));
 vi.mock('../components/bottle/OwnerInquiryCard', () => ({ default: () => null }));
 vi.mock('../components/bottle/PersonalDataCard', () => ({ default: () => null }));
-vi.mock('../components/bottle/LotHistory', () => ({ default: () => null }));
-vi.mock('../components/bottle/TastingProfileCard', () => ({ default: () => null }));
-vi.mock('../components/bottle/WineReviewsCard', () => ({ default: () => null }));
 vi.mock('../components/ShareButton', () => ({ default: () => null }));
 vi.mock('../components/CollapsibleBlock', () => ({ default: ({ children }) => <div>{children}</div> }));
 vi.mock('../utils/collapsedBlocks', () => ({

@@ -20,9 +20,9 @@ vi.mock('react-i18next', () => {
 // The photo the page hands to its top (WineHeader), in the page's own order
 // of choice: the top draws it through AuthImage.
 vi.mock('../components/AuthImage', () => ({ default: ({ src }) => <img data-testid="photo" src={src} alt="" /> }));
-// "Reload" stands for any action on the page that re-reads the bottle.
-vi.mock('../components/bottle/ViewDetails', () => ({
-  default: ({ onWineChanged }) => <button type="button" onClick={onWineChanged}>reload</button>,
+// "Change wine" stands for any action on the page that re-reads the bottle.
+vi.mock('../components/ChangeWineModal', () => ({
+  default: ({ onChanged }) => <button type="button" onClick={() => onChanged({ alsoMoved: 0 })}>reload</button>,
 }));
 // The two per-wine cards say which wine they were opened for, as a card that
 // keeps what it loaded would.
@@ -36,9 +36,6 @@ vi.mock('../components/bottle/PersonalDataCard', async () => {
 });
 vi.mock('../components/bottle/EditForm', () => ({ default: () => null }));
 vi.mock('../components/BottleJourney', () => ({ default: () => null }));
-vi.mock('../components/bottle/LotHistory', () => ({ default: () => null }));
-vi.mock('../components/bottle/TastingProfileCard', () => ({ default: () => null }));
-vi.mock('../components/bottle/WineReviewsCard', () => ({ default: () => null }));
 vi.mock('../components/ShareButton', () => ({ default: () => null }));
 vi.mock('../components/CollapsibleBlock', () => ({ default: ({ children }) => <div>{children}</div> }));
 vi.mock('../utils/collapsedBlocks', () => ({
@@ -85,6 +82,11 @@ const renderAtFirstBottle = () => render(
   </MemoryRouter>,
 );
 const photo = () => screen.queryByTestId('photo')?.getAttribute('src') || 'no-photo';
+const reload = async () => {
+  fireEvent.click(screen.getAllByRole('button', { name: 'cellarDetail.moreActions' })[0]);
+  fireEvent.click(screen.getAllByRole('menuitem', { name: /changeWine\.action/ })[0]);
+  fireEvent.click(await screen.findByText('reload'));
+};
 const goToTheOtherBottle = async () => {
   fireEvent.click(screen.getByText('to the other bottle'));
   await screen.findByRole('heading', { name: /Rioja/ });
@@ -126,7 +128,7 @@ test('the same bottle read again after its photo went shows no photo', async () 
   await waitFor(() => expect(photo()).toMatch(/\/api\/uploads\/b1\.webp$/));
 
   answers.b1 = { bottle: bottle('b1', BAROLO), userRole: 'owner' };
-  fireEvent.click(screen.getByText('reload'));
+  await reload();
 
   await waitFor(() => expect(photo()).toBe('no-photo'));
 });
@@ -136,7 +138,7 @@ test('the same bottle moved to another wine opens both per-wine cards for the ne
   await waitFor(() => expect(screen.getByTestId('inquiry-card')).toHaveTextContent('w1'));
 
   answers.b1 = { bottle: bottle('b1', RIOJA), userRole: 'owner' };
-  fireEvent.click(screen.getByText('reload'));
+  await reload();
 
   await waitFor(() => expect(screen.getByTestId('inquiry-card')).toHaveTextContent('w2'));
   expect(screen.getByTestId('personal-card')).toHaveTextContent('w2');

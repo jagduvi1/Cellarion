@@ -1608,7 +1608,6 @@
     "lotNothing": "Nothing to copy to the other bottles: the drink window and price did not change.",
     "lotFailed": "This bottle is saved, but applying to the other bottles failed: {{error}}",
     "consumeReservedWarning": "This bottle is {{reservation}}. Removing it will end that plan — continue only if you're sure.",
-    "personalWindow": "Your Drink Window",
     "yourWindowTooltip": "This status comes from your own drink window for this bottle, not the sommelier profile.",
     "personalNotReady": "Not ready — from {{year}}",
     "personalEarly": "Early — peak from {{year}}",
@@ -1636,7 +1635,6 @@
     "windowSaveFailed": "Could not save your window. Please try again.",
     "notInRack": "Not in a rack yet",
     "placeInRack": "Place in a rack",
-    "purchase": "Purchase",
     "priceEvolution": "Price Evolution",
     "premiumFeature": "Premium feature",
     "premiumFeatureDesc": "Track how the market value of this wine changes over time. Available on the Premium plan.",
@@ -1671,7 +1669,6 @@
     "noRatingOption": "— no rating —",
     "noteOptional": "Note (optional)",
     "notePlaceholder": "How was it? Any tasting notes?",
-    "reportPrice": "Report incorrect price",
     "reportTastingProfile": "Report tasting profile",
     "maturityPhaseFrom": "from {{year}}",
     "maturityPhaseUntil": "until {{year}}",
@@ -1687,9 +1684,6 @@
     "rackSlot": "slot",
     "grapes": "Grape Varieties",
     "noGrapes": "No grape varieties listed",
-    "contributePhotoTitle": "Help the community",
-    "contributePhotoMsg": "This wine has no photo yet. Adding one helps other collectors recognise it — it will be reviewed before going public.",
-    "contributePhotoMsgUnreviewed": "This wine has no photo yet. Adding one helps everyone on this server recognise it.",
     "contributePhotoAction": "Add a photo",
     "contributeGrapesTitle": "Help the community",
     "contributeGrapesMsg": "Grape varieties aren't listed for this wine yet. Suggest them and our team will review.",
@@ -1768,26 +1762,11 @@
     },
     "backToVintage": "Back to the vintage",
     "barcode": "Barcode",
-    "purchaseLink": "Link",
     "kind": "Bottle",
-    "allOfVintage": "All bottles of this vintage",
-    "reportWineIssue": "Report an issue with this wine"
+    "allOfVintage": "All bottles of this vintage"
   },
   "lotHistory": {
-    "title": "This wine in your cellar",
-    "remaining_one": "{{count}} in your cellar",
-    "remaining_other": "{{count}} in your cellar",
-    "consumed_one": "{{count}} drunk",
-    "consumed_other": "{{count}} drunk",
-    "thisBottle": "this bottle",
-    "noneThisVintage": "No bottles of this vintage.",
-    "showOtherVintages_one": "Other vintage you have ({{count}})",
-    "showOtherVintages_other": "Other vintages you have ({{count}})",
-    "hideOtherVintages": "Hide other vintages",
-    "otherVintagesHint": "Kept apart on purpose: how a different vintage showed says nothing about when this one is ready.",
-    "openVintage": "Open the vintage page →",
     "drunkTitle": "Drunk from this vintage",
-    "otherVintagesTitle": "Other vintages",
     "allInHistory_one": "The one in the cellar history",
     "allInHistory_other": "All {{count}} in the cellar history"
   },
@@ -4347,17 +4326,6 @@
     "wineNotFound": "Wine not found",
     "goToCellarion": "Go to Cellarion",
     "wines": "Wines",
-    "profilePending": "Not yet assessed",
-    "profilePendingTitle": "This wine has not been through assessment yet — profiles are generated and reviewed over time",
-    "profilePendingBody": "This wine hasn’t been assessed yet. A tasting profile appears here once it has been.",
-    "provenanceAi": "AI-generated",
-    "provenanceAiTitle": "Written by AI from the wine’s identity — a starting point, not a fact",
-    "provenanceCurator": "Curator-verified",
-    "provenanceCuratorTitle": "A sommelier has verified this profile",
-    "tastingProfile": "Tasting profile",
-    "structure": "Structure",
-    "flavours": "Flavours",
-    "pairsWith": "Pairs with",
     "reportIssue": "Report an issue",
     "whenToDrink": "When to drink",
     "windowReviewedTag": "Sommelier-reviewed",
@@ -6490,7 +6458,6 @@
       "note": "Note",
       "none": "None",
       "edit": "Edit this bottle",
-      "editOne": "Edit the bottle at {{place}}",
       "selectAll": "Select all",
       "selectOne": "Select {{place}}",
       "shared": "Every bottle: {{values}}",
@@ -7254,11 +7221,6 @@
     "feedbackSent": "Your feedback is with the Cellarion team. The answer comes like a support reply: in the app under Support, and by email unless you turned those off.",
     "openSupport": "Open Support",
     "features": {
-      "bottlesFirst": {
-        "name": "Your bottles first on the vintage page",
-        "description": "A wine and vintage's page opens on your bottles, as a table: where each one sits, its price, the shop and when it was bought. Choose Select to set the purchase details of several bottles at once, or the pencil to edit one. The vintage and the wine follow below.",
-        "where": "On a vintage's page: tap a wine in your cellar."
-      },
       "tastings": {
         "name": "Tastings",
         "description": "Run a tasting alone or with a group, open or blind. Everyone scores from their own phone, guests join by link or QR code without an account, you decide when each wine is revealed, and the results are worked out for you. Afterwards your notes can go to your journal and your own bottles.",
@@ -7268,11 +7230,6 @@
         "name": "Add-ons",
         "description": "Do you build an app or a service for people who like wine? Register it as an add-on, so that members can connect it to their account. It can add something to Cellarion, but never delete what a member has.",
         "where": "In the menu, under Add-ons: Build your own."
-      },
-      "winePages": {
-        "name": "New wine, vintage and bottle pages",
-        "description": "Three pages with one job each and the same look. The vintage page is the main one: all your bottles of a wine and year, with a menu on each to open, drink, show in the rack or edit it. The bottle page is short, with only what belongs to that bottle. The wine page shows which vintages you have.",
-        "where": "Tap a wine in your cellar."
       }
     }
   },
@@ -7571,8 +7528,6 @@
     "sectionLower": "lower"
   },
   "cellarVintageBeta": {
-    "wineTitle": "The wine",
-    "vintageTitle": "This vintage: {{vintage}}",
     "drink": "Drink a bottle",
     "drinkShort": "Drink",
     "editVintage": "Edit vintage",
@@ -7584,9 +7539,6 @@
     "windowDiffers": "Differs between the bottles. Edit vintage sets one for all of them.",
     "windowSetForAll": "Set one window for all",
     "notSet": "Not set yet.",
-    "notesDiffer": "Each bottle has its own note: see the bottles below.",
-    "notesDifferAbove": "Each bottle has its own note: see your bottles above.",
-    "noNotes": "No notes yet.",
     "savedNote": "Saved for the vintage.",
     "kind": "Vintage",
     "kindLine_one": "Your bottle of this wine and year in {{cellar}}",
@@ -7597,7 +7549,6 @@
     "photoHint": "A photo of this vintage’s label. It shows on all your bottles of this vintage.",
     "reportWine": "Report a problem with this wine",
     "recommend": "Recommend to a friend",
-    "viewBottle": "View bottle",
     "rackSlots_one": "{{rack}} · slot {{slots}}",
     "rackSlots_other": "{{rack}} · slots {{slots}}",
     "paid_one": "Paid: {{amount}}",

@@ -1,7 +1,7 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 
-// The pencil in the vintage page's bottle table opens a bottle straight in
+// "Edit this bottle" in the vintage page's bottle table opens it straight in
 // its edit form; saving or cancelling goes back to the vintage page, the
 // edit being the errand. A copy to the other bottles that failed stays on
 // the bottle page, where its banner says so.
@@ -15,7 +15,6 @@ vi.mock('react-i18next', () => {
 });
 // The page's cards are beside the point here.
 vi.mock('../components/bottle/HeroImage', () => ({ default: () => null }));
-vi.mock('../components/bottle/ViewDetails', () => ({ default: () => null }));
 vi.mock('../components/bottle/EditForm', () => ({
   default: ({ bottle, onSaved, onCancel }) => (
     <div data-testid="edit-form">
@@ -28,9 +27,6 @@ vi.mock('../components/bottle/EditForm', () => ({
 vi.mock('../components/BottleJourney', () => ({ default: () => null }));
 vi.mock('../components/bottle/OwnerInquiryCard', () => ({ default: () => null }));
 vi.mock('../components/bottle/PersonalDataCard', () => ({ default: () => null }));
-vi.mock('../components/bottle/LotHistory', () => ({ default: () => null }));
-vi.mock('../components/bottle/TastingProfileCard', () => ({ default: () => null }));
-vi.mock('../components/bottle/WineReviewsCard', () => ({ default: () => null }));
 vi.mock('../components/ShareButton', () => ({ default: () => null }));
 vi.mock('../components/CollapsibleBlock', () => ({ default: ({ children }) => <div>{children}</div> }));
 vi.mock('../utils/collapsedBlocks', () => ({

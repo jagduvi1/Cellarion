@@ -13,14 +13,10 @@ vi.mock('react-i18next', () => {
 });
 vi.mock('../components/AuthImage', () => ({ default: ({ src }) => <img src={src} alt="" /> }));
 vi.mock('../components/bottle/HeroImage', () => ({ default: ({ isPending }) => <div data-testid="hero">{String(isPending)}</div> }));
-vi.mock('../components/bottle/ViewDetails', () => ({ default: () => null }));
 vi.mock('../components/bottle/EditForm', () => ({ default: () => null }));
 vi.mock('../components/BottleJourney', () => ({ default: () => null }));
 vi.mock('../components/bottle/OwnerInquiryCard', () => ({ default: () => null }));
 vi.mock('../components/bottle/PersonalDataCard', () => ({ default: () => null }));
-vi.mock('../components/bottle/LotHistory', () => ({ default: () => null }));
-vi.mock('../components/bottle/TastingProfileCard', () => ({ default: () => null }));
-vi.mock('../components/bottle/WineReviewsCard', () => ({ default: () => null }));
 vi.mock('../components/ShareButton', () => ({ default: () => null }));
 vi.mock('../components/ImageUpload', () => ({ default: ({ bottleId, wineDefinitionId }) => <div data-testid="upload">{bottleId}:{wineDefinitionId}</div> }));
 vi.mock('../components/CollapsibleBlock', () => ({ default: ({ children }) => <div>{children}</div> }));

@@ -1,7 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAuth } from '../../contexts/AuthContext';
-import { updateBottle } from '../../api/bottles';
 import { getPersonalWindowPhases } from '../../utils/maturityUtils';
 import { validateDrinkWindowFields } from '../../utils/drinkStatus';
 import { timelineModel } from './MaturityTimeline';
@@ -50,20 +48,19 @@ const windowOf = (b) => ({
 
 /**
  * The member's own drink window on the timeline's bar, with a handle on each
- * boundary to slide in whole years. Saves the same four fields the classic
- * edit form writes; `onSaved` gets them as the server stored them.
+ * boundary to slide in whole years. `onSaved` gets the four years as the
+ * server stored them.
  *
  * `initial` is a closed window ({ drinkFrom, peakFrom, peakUntil, drinkTo },
  * the peak null when there is none) and `axis` ({ lo, hi }) the years the bar
  * spans, both fixed by the caller for the whole edit.
  *
- * `save` writes the four fields somewhere else than the one bottle (the
- * vintage page: every bottle of the vintage at once). It gets them and
- * answers { ok, error?, stored? }, `stored` being the years as kept.
+ * `save` writes the four fields (the vintage page: on every bottle of the
+ * vintage at once). It gets them and answers { ok, error?, stored? }, `stored`
+ * being the years as kept.
  */
-function DrinkWindowEditor({ bottleId, initial, axis, labels, year, canRemove = false, openSides = null, save: saveFields = null, intro = null, saveLabel = null, onSaved, onCancel }) {
+function DrinkWindowEditor({ initial, axis, labels, year, canRemove = false, openSides = null, save: store, intro = null, saveLabel = null, onSaved, onCancel }) {
   const { t } = useTranslation();
-  const { apiFetch } = useAuth();
   const [win, setWin] = useState(initial);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
@@ -150,11 +147,6 @@ function DrinkWindowEditor({ bottleId, initial, axis, labels, year, canRemove = 
     : { ...w, ...middleThird(w.drinkFrom, w.drinkTo) }));
 
   const failed = t('bottleDetail.windowSaveFailed', 'Could not save your window. Please try again.');
-  const store = saveFields || (async (next) => {
-    const res = await updateBottle(apiFetch, bottleId, next);
-    const data = await res.json().catch(() => ({}));
-    return res.ok ? { ok: true, stored: data.bottle } : { ok: false, error: data.error };
-  });
   const save = async (next) => {
     const invalid = validateDrinkWindowFields(next, t);
     if (invalid) { setError(invalid); return; }

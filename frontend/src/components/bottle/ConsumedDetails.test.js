@@ -39,8 +39,7 @@ beforeEach(() => {
 });
 
 test('"Share as review" opens a new review filled with the rating, the note and the vintage, linked to the bottle', async () => {
-  const onReviewSaved = vi.fn();
-  render(<ConsumedDetails bottle={drunk()} canEdit onUpdate={() => {}} onReviewSaved={onReviewSaved} />);
+  render(<ConsumedDetails bottle={drunk()} canEdit onUpdate={() => {}} />);
 
   fireEvent.click(await screen.findByText('reviews.shareAsReview'));
   await screen.findByText('save-review');
@@ -55,7 +54,6 @@ test('"Share as review" opens a new review filled with the rating, the note and 
   expect(new URLSearchParams(api.mock.calls[0][0].split('?')[1]).get('audience')).toBe('mine');
 
   fireEvent.click(screen.getByText('save-review'));
-  expect(onReviewSaved).toHaveBeenCalledTimes(1);
   // Saved: the same button now edits that review.
   expect(await screen.findByText('reviews.editSharedReview')).toBeInTheDocument();
 });
