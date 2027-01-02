@@ -7487,14 +7487,14 @@
   },
   "adminAiLanguage": {
     "title": "Språk för AI-skrivna vintexter",
-    "intro": "AI kan också skriva varje vins provningsanteckningar, smaker och matrekommendationer på ett av appens språk. Den engelska texten förblir oförändrad. Sökning, matchning och liknande viner använder den, och Registry Bridge delar den. Vinets övriga uppgifter påverkas inte.",
-    "help": "Bara nya AI-texter skrivs på detta språk. Befintliga viner behåller sin engelska text tills profilen skrivs om. Viner från Registry Bridge och profiler som en granskare skriver förblir alltid på engelska. Den här installationen behöver engelskan för att dela uppgifterna.",
+    "intro": "AI:n kan också skriva smaknoteringen för ett vin och anteckningen under ett drickfönster på ett av appens språk. Den engelska texten står kvar som den är: sökning, matchning och liknande viner läser den, och Registry Bridge delar den. På sidorna för vinet, flaskan och årgången visas översättningen för läsare som har appen på det språket.",
+    "help": "Nya texter översätts när de skrivs. De du redan har, även de från Registry Bridge, översätts när du startar det här nedanför.",
     "label": "Språk",
     "off": "Avstängd (engelska)",
     "save": "Spara",
     "saving": "Sparar…",
-    "saved": "Sparat. Nya vinprofiler skrivs också på detta språk.",
-    "savedOff": "Sparat. Nya vinprofiler skrivs endast på engelska."
+    "saved": "Sparat. Nya texter om viner skrivs också på det här språket.",
+    "savedOff": "Sparat. Nya texter om viner skrivs bara på engelska."
   },
   "labelCrop": {
     "title": "Närbild av etiketten",
